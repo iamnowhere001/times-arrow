@@ -6,8 +6,10 @@
  * 数字一律来自 `buildScanReport()`，组件不做第二套统计。
  */
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import type { Photo } from '@/types';
 import { formatBytes } from '@/lib/format/format';
+import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
 import { Stat, StatPill } from '@/components/common/Stat';
 import type { DuplicateScanReport, IgnoredDuplicateGroup } from '@/lib/duplicate/ignoredGroups';
 
@@ -15,6 +17,11 @@ interface DuplicateReportPanelProps {
   report: DuplicateScanReport;
   ignoredGroups: IgnoredDuplicateGroup[];
   onRestoreIgnored: (key: string) => void;
+  /**
+   * 图库照片：仅用于给「已忽略」条目找回封面（按 fileId 匹配）。
+   * 忽略记录只存了 fileId 与文件名，不存图片本身 —— 照片被删掉时封面就该消失。
+   */
+  photos: Photo[];
 }
 
 /** 忽略时间只精确到日：这里要认出「哪次标记的」，不需要时分秒 */
@@ -25,12 +32,67 @@ const formatIgnoredDate = (ts: number): string => {
   return date.toLocaleDateString('zh-CN');
 };
 
+/**
+ * 已忽略组的封面缩略图。
+ *
+ * 单独成组件的唯一原因：`useThumbnailSrc` 是 Hook，不能写在 `cover ?` 分支里；
+ * 照片找不到时渲染占位块，而不是把整条记录藏起来 —— 用户仍需要「恢复」这个出口。
+ */
+const IgnoredCover = ({ photo }: { photo: Photo }) => {
+  const src = useThumbnailSrc(photo, 72);
+  return src ? (
+    <img
+      src={src}
+      alt=""
+      aria-hidden="true"
+      loading="lazy"
+      decoding="async"
+      className="w-9 h-9 shrink-0 rounded-md object-cover border border-[var(--border-subtle)] bg-[var(--bg-card)]"
+    />
+  ) : (
+    <span className="w-9 h-9 shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-glass-active)]" />
+  );
+};
+
+const MissingCover = () => (
+  <span
+    aria-hidden="true"
+    className="w-9 h-9 shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-glass-active)] flex items-center justify-center text-[var(--text-quaternary)]"
+  >
+    <svg
+      className="w-4 h-4"
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+      strokeWidth="1.6"
+    >
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <circle cx="8.5" cy="10" r="1.5" />
+      <path d="M21 16l-5-5-5 5-2-2-3 3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  </span>
+);
+
 export const DuplicateReportPanel = ({
   report,
   ignoredGroups,
   onRestoreIgnored,
+  photos,
 }: DuplicateReportPanelProps) => {
   const [isIgnoredListOpen, setIsIgnoredListOpen] = useState(false);
+
+  /**
+   * 只有真的展开「已忽略」列表时才建索引：上万张照片建一次 Map 不贵，
+   * 但没必要在用户只是看报告时白跑一遍。
+   */
+  const coverById = useMemo(() => {
+    if (!isIgnoredListOpen || ignoredGroups.length === 0) return null;
+    const index = new Map<string, Photo>();
+    photos.forEach((photo) => {
+      if (photo.fileId) index.set(photo.fileId, photo);
+    });
+    return index;
+  }, [isIgnoredListOpen, ignoredGroups.length, photos]);
 
   return (
     <>
@@ -88,28 +150,40 @@ export const DuplicateReportPanel = ({
           {isIgnoredListOpen && (
             <>
               <ul className="mt-2 max-h-64 overflow-y-auto custom-scrollbar space-y-1.5">
-                {ignoredGroups.map((item) => (
-                  <li
-                    key={item.key}
-                    className="flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-glass)] px-2.5 py-2"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs text-[var(--text-primary)] truncate" title={item.label}>
-                        {item.label}
-                      </p>
-                      <p className="text-xs text-[var(--text-quaternary)] tabular-nums">
-                        {item.memberCount} 张 · {formatIgnoredDate(item.ignoredAt)}
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => onRestoreIgnored(item.key)}
-                      className="shrink-0 text-xs text-[var(--accent-blue)] hover:opacity-80 px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)]"
-                      title="取消忽略，下次检测重新显示这一组"
+                {ignoredGroups.map((item) => {
+                  const cover = item.coverFileId ? coverById?.get(item.coverFileId) : undefined;
+                  // 名字是认组的唯一线索，把当时的前几个成员名摊在悬浮说明里
+                  const namesHint =
+                    item.memberNames && item.memberNames.length > 0
+                      ? item.memberNames.join('、')
+                      : item.label;
+                  return (
+                    <li
+                      key={item.key}
+                      className="flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-glass)] px-2 py-2"
                     >
-                      恢复
-                    </button>
-                  </li>
-                ))}
+                      {cover ? <IgnoredCover photo={cover} /> : <MissingCover />}
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className="text-xs text-[var(--text-primary)] truncate"
+                          title={namesHint}
+                        >
+                          {item.label}
+                        </p>
+                        <p className="text-xs text-[var(--text-quaternary)] tabular-nums">
+                          {item.memberCount} 张 · {formatIgnoredDate(item.ignoredAt)}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => onRestoreIgnored(item.key)}
+                        className="shrink-0 text-xs text-[var(--accent-blue)] hover:opacity-80 px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)]"
+                        title="取消忽略，下次检测重新显示这一组"
+                      >
+                        恢复
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
               <p className="mt-2.5 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
                 按组内成员的内容指纹记录。增删照片或调整阈值让成员变化后，这组会重新出现。

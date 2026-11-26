@@ -13,6 +13,8 @@ import { Stat, StatPill } from '@/components/common/Stat';
 import { DotGrid } from '@/components/common/DotField';
 import DuplicateReportPanel from '@/components/duplicate/DuplicateReportPanel';
 import { DUPLICATE_SIMILARITY_MAX, DUPLICATE_SIMILARITY_MIN } from '@/lib/duplicate/constants';
+import { groupDisplayNameOf } from '@/lib/duplicate/groupTitle';
+import { scanCounterTextOf, scanOverallPercentOf, scanStageOf } from '@/lib/duplicate/scanProgress';
 import { releasableSizeOf } from '@/lib/duplicate/ignoredGroups';
 import type { DuplicateScanReport, IgnoredDuplicateGroup } from '@/lib/duplicate/ignoredGroups';
 
@@ -142,6 +144,8 @@ interface DuplicateDetectorProps {
   onRestoreIgnored: (key: string) => void;
   /** 本次检测报告：数字由 hook 统一算出，组件不另起一套统计 */
   scanReport: DuplicateScanReport;
+  /** 图库照片：仅供右栏「已忽略」列表按 fileId 找回封面，不参与检测 */
+  photos: Photo[];
 }
 
 /** 检测完成后默认展开的组数：首屏直接看到内容，又不至于把页面拉得过长 */
@@ -181,8 +185,8 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
     <div
       role="checkbox"
       aria-checked={marked}
-      aria-label={`${marked ? '取消选择' : '选择删除'} ${photo.name}`}
-      title={`${photo.name}${photo.dateTaken ? `\n拍摄 ${formatDateTime(photo.dateTaken)}` : ''}\n创建 ${formatDateTime(photo.dateCreated)}\n修改 ${formatDateTime(photo.lastModified)}`}
+      aria-label={`${marked ? '取消标记：' : '标记为待删除：'}${photo.name}`}
+      title={`${photo.name}${photo.dateTaken ? `\n拍摄 ${formatDateTime(photo.dateTaken)}` : ''}\n创建 ${formatDateTime(photo.dateCreated)}\n修改 ${formatDateTime(photo.lastModified)}\n单击标记为待删除 · 双击预览`}
       tabIndex={0}
       onClick={() => onToggle(photo)}
       onDoubleClick={() => onQuickLook(photo)}
@@ -315,6 +319,7 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   ignoredGroups,
   onRestoreIgnored,
   scanReport,
+  photos,
 }) => {
   /** 展开的组（以组内最早照片 id 标识，见 groupKeyOf） */
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
@@ -563,10 +568,46 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
     onDeleteDuplicates(markedPhotos);
   }, [markedPhotos, onDeleteDuplicates]);
 
-  const percent =
-    progress && progress.total > 0
-      ? Math.min(100, Math.round((progress.processed / progress.total) * 100))
-      : 0;
+  /**
+   * 进度按阶段各自算，再合成两段式整体进度：指纹占前一半、比对占后一半。
+   * 直接用 processed / total 会让比对阶段停在 100%（那里 processed 已等于 total）；
+   * 只用阶段内百分比又会在切阶段时从 100% 跳回 0%。
+   * 详见 lib/duplicate/scanProgress。
+   */
+  const percent = scanOverallPercentOf(progress);
+  const stageIndex = scanStageOf(progress);
+  const stageLabel =
+    progress?.phase === 'comparing' ? '正在比对分组…' : '正在计算图片指纹（dHash）…';
+  const compareDone = progress?.compareDone ?? 0;
+  const compareTotal = progress?.compareTotal ?? 0;
+
+  /** 右侧的剩余时间；比对阶段没有可靠的线性估计，只说「在做什么」 */
+  const etaText = (() => {
+    if (!progress) return '正在估算剩余时间…';
+    if (progress.phase === 'comparing') {
+      return compareTotal > 0 && compareDone >= compareTotal ? '即将完成' : '正在归并相似图片…';
+    }
+    if (progress.processed >= progress.total) return '即将完成';
+    if (progress.etaMs && progress.etaMs > 1000)
+      return `预计剩余 ${formatDuration(progress.etaMs)}`;
+    return '正在估算剩余时间…';
+  })();
+
+  /**
+   * 读屏播报：只在「阶段切换 / 结果落定」时换文案。
+   * 百分比不进来 —— 每 100ms 播报一次数字比不播报更糟。
+   */
+  const hasScanRun = progress !== null;
+  const scanPhase = progress?.phase;
+  const announcement = useMemo(() => {
+    if (isProcessing) {
+      return scanPhase === 'comparing' ? '第 2 步，正在比对分组' : '第 1 步，正在计算图片指纹';
+    }
+    if (isRepartitioning) return '正在按新参数重新分组';
+    if (duplicateGroups.length > 0) return `检测完成，找到 ${duplicateGroups.length} 组相似照片`;
+    if (hasScanRun) return '检测完成，未找到相似照片';
+    return '';
+  }, [isProcessing, isRepartitioning, scanPhase, duplicateGroups.length, hasScanRun]);
 
   const allExpanded =
     duplicateGroups.length > 0 &&
@@ -621,7 +662,9 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden xl:flex items-center gap-1.5 text-[var(--text-tertiary)] mr-1 text-xs">
+            {/* 操作提示：xl 才显示会让 1024–1279 的窗口完全没有提示，
+                而这页的单击语义与图库不同（标记删除），必须更早可见 */}
+            <div className="hidden md:flex items-center gap-1.5 text-[var(--text-tertiary)] mr-1 text-xs">
               <span className="kbd">单击</span>标记
               <span className="w-px h-3 bg-[var(--border-subtle)] mx-1" />
               <span className="kbd">双击</span>预览
@@ -636,6 +679,11 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
             </button>
           </div>
         </div>
+      </div>
+
+      {/* 读屏播报区：阶段切换与结果落定时才换文案，不跟着百分比抖动 */}
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {announcement}
       </div>
 
       <div className="flex-1 flex min-h-0">
@@ -784,26 +832,34 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
                     <div className="w-5 h-5 rounded-full border-2 border-[var(--border-subtle)] border-t-[var(--accent-blue)] animate-spin shrink-0" />
                     <div className="min-w-0">
                       <div className="text-sm font-medium text-[var(--text-primary)] truncate">
-                        {progress?.phase === 'comparing'
-                          ? '正在比对分组…'
-                          : '正在计算图片指纹（dHash）…'}
+                        {stageLabel}
                       </div>
                       <div className="text-xs text-[var(--text-tertiary)]">
-                        图片越多耗时越长，检测期间请保持窗口打开
+                        第 {stageIndex} 步 / 共 2 步 · 检测期间请保持窗口打开
                       </div>
                     </div>
                   </div>
 
                   <div className="flex items-end justify-between mb-2">
                     <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-                      已处理 {progress?.processed ?? 0} / {progress?.total ?? 0} 张
+                      {scanCounterTextOf(progress)}
                     </span>
                     <span className="text-xl font-semibold text-[var(--accent-blue)] tabular-nums leading-none">
                       {percent}%
                     </span>
                   </div>
 
-                  <div className="h-2 rounded-full bg-[var(--bg-glass-hover)] overflow-hidden">
+                  {/* 进度条带 progressbar 语义：读屏能读到当前阶段的完成度，
+                      而不只是「转圈中」 */}
+                  <div
+                    role="progressbar"
+                    aria-label={`检测进度，第 ${stageIndex} 步 / 共 2 步`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={percent}
+                    aria-valuetext={scanCounterTextOf(progress)}
+                    className="h-2 rounded-full bg-[var(--bg-glass-hover)] overflow-hidden"
+                  >
                     <div
                       className="h-full rounded-full bg-[linear-gradient(90deg,var(--accent-blue),var(--accent-blue-hover))] transition-[width] duration-200 ease-out"
                       style={{ width: `${percent}%` }}
@@ -814,15 +870,7 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
                     <span className="tabular-nums">
                       已用时 {formatDuration(progress?.elapsedMs ?? 0)}
                     </span>
-                    <span className="tabular-nums">
-                      {progress?.phase === 'comparing'
-                        ? '即将完成'
-                        : progress && progress.processed >= progress.total
-                          ? '即将完成'
-                          : progress?.etaMs && progress.etaMs > 1000
-                            ? `预计剩余 ${formatDuration(progress.etaMs)}`
-                            : '正在估算剩余时间…'}
-                    </span>
+                    <span className="tabular-nums">{etaText}</span>
                   </div>
 
                   {(progress?.skipped ?? 0) > 0 && (
@@ -926,6 +974,8 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
                   const meta = groupMeta[groupIndex];
                   const original = meta?.original ?? group[0];
                   const groupAvgSim = meta?.avgSim ?? null;
+                  // 组头用原图文件名做身份：位置编号会随删除与重分组漂移，文件名不会
+                  const groupName = groupDisplayNameOf(group);
 
                   return (
                     // content-visibility：上百组常驻 DOM 时，跳过屏外组的布局与绘制，滚动更跟手。
@@ -942,6 +992,7 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
                           aria-expanded={isExpanded}
                           aria-controls={`duplicate-group-panel-${groupIndex}`}
                           title={isExpanded ? '收起本组' : '展开本组'}
+                          aria-label={`第 ${groupIndex + 1} 组，共 ${duplicateGroups.length} 组：${groupName} 等 ${group.length} 张，${isExpanded ? '收起' : '展开'}`}
                           className="flex items-center gap-2.5 min-w-0 flex-1 text-left select-none"
                         >
                           {/* 箭头专属热区：折叠时弱化、悬停 / 展开时提亮 */}
@@ -954,8 +1005,11 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
                           >
                             <ChevronIcon expanded={isExpanded} />
                           </span>
-                          <span className="text-sm font-medium text-[var(--text-primary)] shrink-0 tabular-nums">
-                            相似组 {groupIndex + 1}
+                          <span
+                            className="text-sm font-medium text-[var(--text-primary)] min-w-0 truncate"
+                            title={groupName}
+                          >
+                            {groupName}
                           </span>
                           {/* 完全相同时并进同一颗胶囊，避免两个中性 chip 并排；只有 <100% 才另起一颗 */}
                           <span
@@ -1144,29 +1198,8 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
               report={scanReport}
               ignoredGroups={ignoredGroups}
               onRestoreIgnored={onRestoreIgnored}
+              photos={photos}
             />
-
-            {inSelectionMode && (
-              <section className="mt-auto px-4 py-4 border-t border-[var(--border-subtle)]">
-                <p className="text-xs text-[var(--text-secondary)] mb-2.5">
-                  待删除{' '}
-                  <span className="font-semibold text-[var(--accent-pink)] tabular-nums">
-                    {markedPhotos.length}
-                  </span>{' '}
-                  张
-                  <span className="text-[var(--text-tertiary)]">
-                    {' '}
-                    · 约 {formatBytes(markedSize)}
-                  </span>
-                </p>
-                <button
-                  onClick={handleConfirmDelete}
-                  className="w-full flex items-center justify-center gap-1.5 h-9 rounded-xl text-xs font-semibold text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-pink),var(--accent-pink-deep))] hover:brightness-110 transition-all duration-200 shadow-lg shadow-[rgba(var(--accent-pink-rgb),0.25)] active:scale-[0.98]"
-                >
-                  移至回收站
-                </button>
-              </section>
-            )}
           </aside>
         )}
       </div>

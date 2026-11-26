@@ -48,6 +48,16 @@ export interface DuplicateScanProgress {
   elapsedMs: number;
   /** 预计剩余毫秒；无法估算时为 undefined */
   etaMs?: number;
+  /**
+   * 比对阶段已完成的候选簇数。
+   * 只在 `phase === 'comparing'` 时有意义；指纹阶段恒为 0。
+   *
+   * 为什么要单独给一组计数：`processed` 在比对阶段已经等于 `total`，
+   * 直接拿它算百分比会让进度条停在 100% 却仍在跑（用户以为卡死）。
+   */
+  compareDone?: number;
+  /** 比对阶段需要两两比对的候选簇总数；0 表示没有可近似比对的簇 */
+  compareTotal?: number;
   phase: DuplicateScanPhase;
 }
 
@@ -385,6 +395,9 @@ export const findDuplicatePhotos = async (
   const needCompute = candidates.length;
   let computed = 0;
   let lastEmitAt = 0;
+  // 比对阶段的分母要等候选簇切分完才知道，因此先声明、由 report 每次读取最新值
+  let compareDone = 0;
+  let compareTotal = 0;
 
   const report = (phase: DuplicateScanPhase, force = false) => {
     if (!onProgress) return;
@@ -406,6 +419,8 @@ export const findDuplicatePhotos = async (
       skipped,
       elapsedMs,
       etaMs,
+      compareDone,
+      compareTotal,
       phase,
     });
   };
@@ -427,8 +442,6 @@ export const findDuplicatePhotos = async (
   report('hashing', true);
 
   // 2) 精确相同分组
-  report('comparing', true);
-
   const entries: HashedEntry[] = [];
   for (const photo of photos) {
     const hash = imageHashCache.get(hashKeyOf(photo));
@@ -458,8 +471,16 @@ export const findDuplicatePhotos = async (
   // 3) 近似相似聚类（仅在体积相近的簇内）
   const remaining = entries.filter((entry) => !consumed.has(entry.photo.id));
 
+  const clusters = clusterBySize(remaining);
+  // 超限的簇不参与近似比对（防止 O(n²) 退化），也不计入分母 ——
+  // 分母只统计真正会跑两两比较的簇，进度条才不会从 100% 退回。
+  compareTotal = clusters.filter(
+    (cluster) => cluster.length >= 2 && cluster.length <= SIMILAR_CLUSTER_LIMIT
+  ).length;
+  report('comparing', true);
+
   let handledClusters = 0;
-  for (const cluster of clusterBySize(remaining)) {
+  for (const cluster of clusters) {
     assertLive();
     if (cluster.length < 2 || cluster.length > SIMILAR_CLUSTER_LIMIT) continue;
 
@@ -489,6 +510,9 @@ export const findDuplicatePhotos = async (
 
     // 大库下「逐簇两两比对」是一长串同步任务，定期让出主线程，避免列表滚动被卡住
     handledClusters += 1;
+    compareDone += 1;
+    // 每簇结束上报一次（report 内部 100ms 节流），比对阶段才有可见的推进
+    report('comparing');
     if (handledClusters % CLUSTER_YIELD_EVERY === 0) await yieldToMain();
   }
 

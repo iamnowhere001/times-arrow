@@ -122,6 +122,57 @@ describe('忽略集的记录与恢复', () => {
   });
 });
 
+describe('已忽略组的可辨认信息', () => {
+  it('记录封面 fileId 与前几个成员名，供「已忽略」列表显示', () => {
+    const group = [
+      { ...photo('a', 'finger-a'), name: 'IMG_2034.jpg', isRecommended: true },
+      { ...photo('b', 'finger-b'), name: 'IMG_2034-副本.jpg' },
+      { ...photo('c', 'finger-c'), name: 'IMG_2034-副本 2.jpg' },
+      { ...photo('d', 'finger-d'), name: 'IMG_2034-副本 3.jpg' },
+    ];
+    const [entry] = recordIgnoredGroup([], group, 1000) ?? [];
+    expect(entry.coverFileId).toBe('finger-a');
+    // 最多留 3 个名字：够认出是哪一组，又不会把配置撑大
+    expect(entry.memberNames).toEqual(['IMG_2034.jpg', 'IMG_2034-副本.jpg', 'IMG_2034-副本 2.jpg']);
+  });
+
+  it('旧记录没有封面字段时保持原样（不写 undefined 键）', () => {
+    // 旧版本写下的条目只有这四个字段，读回后不能多出空字段
+    const legacy = { key: 'k', memberCount: 2, label: 'a.jpg', ignoredAt: 10 };
+    expect(normalizeIgnoredGroups([legacy])).toEqual([legacy]);
+
+    // 只有路径、没有内容指纹的组（拖放降级 / 未算指纹）不该凭空造出封面 id
+    const pathOnly = [
+      makePhoto({ id: 'x', path: '/库/x.jpg' }),
+      makePhoto({ id: 'y', path: '/库/y.jpg' }),
+    ];
+    const [entry] = recordIgnoredGroup([], pathOnly) ?? [];
+    expect(entry.coverFileId).toBeUndefined();
+  });
+
+  it('坏字段被过滤：非字符串名字、空封面 id 都不会进配置', () => {
+    const raw = [
+      {
+        key: 'k1',
+        memberCount: 2,
+        label: 'a.jpg',
+        ignoredAt: 10,
+        coverFileId: '',
+        memberNames: ['a.jpg', 42, '', 'b.jpg', 'c.jpg', 'd.jpg'],
+      },
+    ];
+    expect(normalizeIgnoredGroups(raw)).toEqual([
+      {
+        key: 'k1',
+        memberCount: 2,
+        label: 'a.jpg',
+        ignoredAt: 10,
+        memberNames: ['a.jpg', 'b.jpg', 'c.jpg'],
+      },
+    ]);
+  });
+});
+
 describe('配置里的忽略集容错', () => {
   it('旧配置缺字段 / 坏数据 / 重复 key 都能安全读出', () => {
     expect(normalizeIgnoredGroups(undefined)).toEqual([]);

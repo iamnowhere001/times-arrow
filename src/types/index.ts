@@ -184,6 +184,13 @@ export interface IgnoredDuplicateGroup {
   /** 记录时组内第一张照片的文件名 */
   label: string;
   ignoredAt: number;
+  /**
+   * 记录时组内原图的 fileId：用于在「已忽略」列表里显示一张可辨认的封面。
+   * 旧配置没有这个字段，缺省时退化为无封面的占位块（不阻塞解析）。
+   */
+  coverFileId?: string;
+  /** 记录时组内前几个文件名：封面照片已被删除 / 移走时，仍能靠名字认出是哪一组 */
+  memberNames?: string[];
 }
 
 /** AI 分析结果缓存条目 */

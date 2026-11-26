@@ -1108,6 +1108,7 @@ const App: React.FC = () => {
               ignoredGroups,
               onRestoreIgnored: handleRestoreIgnoredGroup,
               scanReport,
+              photos,
             }}
             timelinePhotos={timelinePhotos}
             onTimelineQuickLook={setQuickLookPhoto}

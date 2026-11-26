@@ -88,11 +88,21 @@ export const recordIgnoredGroup = (
   const key = groupIdentityKey(group);
   if (!key || ignored.some((item) => item.key === key)) return null;
 
+  // 封面取「建议保留」那张（与组头标题同源），成员名最多留 3 个：
+  // 只为让用户认出「当初忽略的是哪一组」，不需要完整清单。
+  const original = group.find((photo) => photo.isRecommended) ?? group[0];
+  const memberNames = group
+    .slice(0, 3)
+    .map((photo) => photo.name)
+    .filter((name): name is string => typeof name === 'string' && name.length > 0);
+
   const entry: IgnoredDuplicateGroup = {
     key,
     memberCount: group.length,
-    label: group[0]?.name || '未命名照片',
+    label: original?.name || '未命名照片',
     ignoredAt: now,
+    ...(original?.fileId ? { coverFileId: original.fileId } : {}),
+    ...(memberNames.length > 0 ? { memberNames } : {}),
   };
   // 新的在前；达到上限时淘汰最旧的几条，保持配置体积有界
   return [entry, ...ignored].slice(0, MAX_IGNORED_GROUPS);
@@ -122,6 +132,11 @@ export const normalizeIgnoredGroups = (raw: unknown): IgnoredDuplicateGroup[] =>
       continue;
     }
     seen.add(candidate.key);
+    const memberNames = Array.isArray(candidate.memberNames)
+      ? candidate.memberNames
+          .filter((name): name is string => typeof name === 'string' && name.length > 0)
+          .slice(0, 3)
+      : [];
     result.push({
       key: candidate.key,
       memberCount:
@@ -133,6 +148,11 @@ export const normalizeIgnoredGroups = (raw: unknown): IgnoredDuplicateGroup[] =>
         typeof candidate.ignoredAt === 'number' && Number.isFinite(candidate.ignoredAt)
           ? candidate.ignoredAt
           : 0,
+      // 可选字段：只在存在时写入，避免旧记录的深比较多出 undefined 键
+      ...(typeof candidate.coverFileId === 'string' && candidate.coverFileId.length > 0
+        ? { coverFileId: candidate.coverFileId }
+        : {}),
+      ...(memberNames.length > 0 ? { memberNames } : {}),
     });
     if (result.length >= MAX_IGNORED_GROUPS) break;
   }
