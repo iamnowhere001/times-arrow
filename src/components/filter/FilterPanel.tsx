@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { useModalA11y } from '@/hooks/useModalA11y';
 import { PhotoFilters } from '@/types';
 import {
   DATE_PRESET_OPTIONS,
@@ -75,6 +76,8 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
   onClose,
 }) => {
   const datePreset = matchDatePreset(filters);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalA11y({ isOpen: true, onClose, containerRef: dialogRef });
 
   const applyPreset = (preset: 'today' | '7d' | '30d' | 'year') => {
     const range = datePresetRange(preset);
@@ -88,8 +91,11 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
 
   return (
     <div
+      ref={dialogRef}
+      id="advanced-filters"
       className="absolute right-0 top-full mt-2 z-50 w-[336px] max-w-[calc(100vw-24px)] max-h-[72vh] overflow-y-auto custom-scrollbar rounded-2xl border border-[var(--border-default)] bg-[var(--bg-elevated)] backdrop-blur-xl shadow-2xl p-4 space-y-4 animate-fadeIn"
       role="dialog"
+      aria-modal="true"
       aria-label="筛选条件"
       onClick={(e) => e.stopPropagation()}
     >

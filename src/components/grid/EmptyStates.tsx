@@ -266,7 +266,11 @@ export const QuietEmptyState: React.FC<QuietEmptyStateProps> = ({
       <div
         className={`mb-6 flex h-16 w-16 items-center justify-center rounded-2xl border animate-fadeInUp ${TONE_CLASS[tone]}`}
       >
-        <Glyph kind={kind} />
+        {/* 静态插画在整屏空白里会显得「页面卡住了」，给它 3px / 6s 的呼吸；
+            减小动态效果的偏好由全局降级兜住 */}
+        <span className="animate-float flex">
+          <Glyph kind={kind} />
+        </span>
       </div>
 
       <p

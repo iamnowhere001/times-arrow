@@ -115,3 +115,78 @@ describe('弹层基座统一（D17）', () => {
     expect(shell).toContain('aria-modal');
   });
 });
+
+describe('键盘与状态反馈回归', () => {
+  const readSource = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
+
+  it('弹层优先于整页视图接管快捷键，原生交互元素不再触发图库导航', () => {
+    const source = readSource('src/hooks/useKeyboardShortcuts.ts');
+    const overlayGuard = source.indexOf('if (e.defaultPrevented || isOverlayOpen) return;');
+    const pageViewGuard = source.indexOf('if (isDuplicateDetectorOpen)');
+    expect(overlayGuard).toBeGreaterThan(-1);
+    expect(overlayGuard).toBeLessThan(pageViewGuard);
+    expect(source.match(/if \(contextMenu \|\| isInteractive\) return;/g)).toHaveLength(3);
+  });
+
+  it('焦点循环排除 inert 控件，媒体预览可绕开隐藏控制条', () => {
+    const source = readSource('src/hooks/useModalA11y.ts');
+    expect(source).toContain("!el.closest('[inert]')");
+    expect(source).toContain("initialFocus === 'container'");
+    expect(source).toContain('document.fullscreenElement');
+
+    const quickLook = readSource('src/components/detail/QuickLook.tsx');
+    expect(quickLook).toContain("initialFocus: 'container'");
+    expect(quickLook).toContain('role="dialog"');
+    expect(quickLook.match(/inert=\{!showControls\}/g)?.length).toBeGreaterThanOrEqual(4);
+    expect(quickLook).toContain('shouldFocusCloseRef.current = true');
+    expect(quickLook).toContain("addEventListener('keydown', revealForKeyboard, true)");
+    const focusEffect = quickLook.indexOf(
+      'if (!showControls || !shouldFocusCloseRef.current) return;'
+    );
+    const keyboardEffect = quickLook.indexOf('const revealForKeyboard');
+    expect(focusEffect).toBeGreaterThan(-1);
+    expect(focusEffect).toBeLessThan(keyboardEffect);
+  });
+
+  it('删除确认只响应焦点所在按钮，不再全局吞掉 Enter', () => {
+    const source = readSource('src/components/modal/DeleteConfirmModal.tsx');
+    expect(source).toContain('confirmRef.current?.focus()');
+    expect(source).not.toContain("window.addEventListener('keydown', onKey)");
+  });
+
+  it('快捷键总览复用弹层焦点管理', () => {
+    const source = readSource('src/components/common/ShortcutsOverlay.tsx');
+    expect(source).toContain("import { useModalA11y } from '@/hooks/useModalA11y'");
+    expect(source).toContain('useModalA11y({ isOpen: true, onClose, containerRef: dialogRef })');
+    expect(source).toContain('ref={dialogRef}');
+  });
+
+  it('收起导航与详情抽屉时，内部控件退出 Tab 顺序', () => {
+    const sidebar = readSource('src/components/layout/Sidebar.tsx');
+    const details = readSource('src/components/detail/DetailsPane.tsx');
+    expect(sidebar).toContain('inert={!isOpen}');
+    expect(sidebar).toContain('aria-hidden={!isOpen}');
+    expect(details).toContain('inert={!isDetailsPaneOpen}');
+    expect(details).toContain('aria-hidden={!isDetailsPaneOpen}');
+  });
+
+  it('导出预览失败可见且可重试，生成中禁止保存', () => {
+    const source = readSource('src/components/detail/DetailsPane.tsx');
+    expect(source).toContain('setPreviewError(');
+    expect(source).toContain('role="alert"');
+    expect(source).toContain('重新生成预览');
+    expect(source).toContain('disabled={isGeneratingPreview || (!previewData && !previewError)}');
+  });
+
+  it('列表排序使用原生按钮，地图地点选择有键盘闭环', () => {
+    const grid = readSource('src/components/grid/ImageGrid.tsx');
+    expect(grid).toContain('aria-sort={active ?');
+    expect(grid).toContain('onClick={() => onSort(sortKey)}');
+
+    const map = readSource('src/components/map/LocationMap.tsx');
+    expect(map).toContain("case 'PageDown':");
+    expect(map).toContain("case 'Enter':");
+    expect(map).toContain('aria-describedby="map-keyboard-help"');
+    expect(map).toContain('aria-live="polite"');
+  });
+});

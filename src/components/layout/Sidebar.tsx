@@ -844,6 +844,8 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside
+      inert={!isOpen}
+      aria-hidden={!isOpen}
       className={`${isOpen ? 'w-[244px]' : 'w-0 border-0'} bg-[var(--bg-secondary)] backdrop-blur-xl border-r border-[var(--border-subtle)] h-full select-none transition-[width] duration-300 ease-entrance overflow-hidden shrink-0`}
     >
       {/* 抽屉式收展：内层锁定 244px 宽，收起时整块滑出而不挤压内部文字换行 */}
@@ -1351,8 +1353,19 @@ const Sidebar: React.FC<SidebarProps> = ({
           <div
             role="radiogroup"
             aria-label="外观模式"
-            className="flex items-center gap-0.5 p-0.5 rounded-[10px] bg-[var(--bg-input)] border border-[var(--border-subtle)]"
+            className="relative flex items-center gap-0.5 p-0.5 rounded-[10px] bg-[var(--bg-input)] border border-[var(--border-subtle)]"
           >
+            {/* 与顶栏视图切换同一套滑轨：三个档位始终只有一个琥珀底，切换是「滑过去」而不是两次淡入 */}
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-8px)/3)] rounded-lg bg-[rgba(var(--accent-blue-rgb),0.15)] ring-1 ring-inset ring-[rgba(var(--accent-blue-rgb),0.32)] transition-transform duration-300 ease-spring ${
+                themeMode === 'dark'
+                  ? 'translate-x-[calc(200%+4px)]'
+                  : themeMode === 'light'
+                    ? 'translate-x-[calc(100%+2px)]'
+                    : 'translate-x-0'
+              }`}
+            />
             {(
               [
                 { id: 'system', fullLabel: '跟随系统', icon: <MonitorIcon /> },
@@ -1378,9 +1391,9 @@ const Sidebar: React.FC<SidebarProps> = ({
                   onClick={() => {
                     if (!active) onThemeModeChange(option.id);
                   }}
-                  className={`flex flex-1 items-center justify-center h-7 rounded-lg border border-transparent transition-colors duration-150 ${
+                  className={`relative z-10 flex flex-1 items-center justify-center h-7 rounded-lg border border-transparent transition-[color,background-color,transform] duration-150 active:scale-[0.96] ${
                     active
-                      ? 'border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.15)] text-[var(--accent-blue)]'
+                      ? 'text-[var(--accent-blue)]'
                       : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] active:bg-[var(--bg-glass-active)]'
                   }`}
                 >

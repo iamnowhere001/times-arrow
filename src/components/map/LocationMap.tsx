@@ -148,7 +148,7 @@ const MinusIcon = () => (
 
 /** 视频角标：与图库 / 时光画廊同一套语汇 */
 const DurationBadge = ({ text }: { text: string }) => (
-  <span className="absolute bottom-1 right-1 z-20 rounded-md bg-black/62 px-1.5 py-0.5 font-numeric text-[9.5px] leading-none tabular-nums text-white/92">
+  <span className="absolute bottom-1 right-1 z-20 rounded-md bg-black/62 px-1.5 py-0.5 font-numeric text-xs leading-none tabular-nums text-white/92">
     {text}
   </span>
 );
@@ -557,6 +557,7 @@ const LocationMap: React.FC<LocationMapProps> = ({
     moved: boolean;
   } | null>(null);
   const didDragRef = useRef(false);
+  const keyboardSiteKeyRef = useRef<string | null>(null);
   const latestPointerRef = useRef({ x: 0, y: 0 });
   const dragRafRef = useRef(0);
 
@@ -694,6 +695,7 @@ const LocationMap: React.FC<LocationMapProps> = ({
       hit.longitude,
       hit.latitude
     );
+    keyboardSiteKeyRef.current = hit.key;
   };
 
   const handleDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -731,9 +733,25 @@ const LocationMap: React.FC<LocationMapProps> = ({
     setHasInteracted(true);
   }, [points, viewport]);
 
-  /** 键盘兜底：方向键平移、+/- 缩放、0 回到全部地点（与 QuickLook 的缩放键位一致） */
+  /** 键盘兜底：方向键平移、+/- 缩放、0 复位；PageUp/PageDown 选地点、Enter 看照片 */
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const selectCluster = (cluster: GeoCluster, center: boolean) => {
+      e.preventDefault();
+      keyboardSiteKeyRef.current = cluster.key;
+      setHasInteracted(true);
+      setHover(null);
+      openSite(
+        cluster.points.map((point) => point.photo),
+        cluster.longitude,
+        cluster.latitude
+      );
+      if (!center) return;
+      const world = projectLngLat(cluster.longitude, cluster.latitude);
+      setCamera((prev) =>
+        prev ? clampCamera({ ...prev, centerX: world.x, centerY: world.y }, viewport) : prev
+      );
+    };
     const pan = (dx: number, dy: number) => {
       e.preventDefault();
       setCamera((prev) =>
@@ -775,6 +793,34 @@ const LocationMap: React.FC<LocationMapProps> = ({
       case '0':
         e.preventDefault();
         handleResetView();
+        break;
+      case 'PageDown':
+      case 'PageUp':
+        if (clusters.length === 0) return;
+        {
+          const current = clusters.findIndex(
+            (cluster) => cluster.key === keyboardSiteKeyRef.current
+          );
+          const direction = e.key === 'PageDown' ? 1 : -1;
+          const next =
+            current < 0
+              ? direction > 0
+                ? 0
+                : clusters.length - 1
+              : (current + direction + clusters.length) % clusters.length;
+          selectCluster(clusters[next], true);
+        }
+        break;
+      case 'Home':
+        if (clusters[0]) selectCluster(clusters[0], true);
+        break;
+      case 'End':
+        if (clusters.length > 0) selectCluster(clusters[clusters.length - 1], true);
+        break;
+      case 'Enter':
+        e.preventDefault();
+        if (activeSite) onQuickLook(activeSite.photos[0], activeSite.photos);
+        else if (clusters[0]) selectCluster(clusters[0], true);
         break;
       default:
         break;
@@ -917,6 +963,7 @@ const LocationMap: React.FC<LocationMapProps> = ({
         ref={containerRef}
         role="region"
         aria-label="照片地点地图"
+        aria-describedby="map-keyboard-help"
         tabIndex={0}
         onKeyDown={handleKeyDown}
         className={`relative min-h-0 flex-1 overflow-hidden bg-[var(--bg-primary)] outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.5)] ${
@@ -940,7 +987,16 @@ const LocationMap: React.FC<LocationMapProps> = ({
           }}
         />
 
-        <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
+        <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden="true" />
+        <p id="map-keyboard-help" className="sr-only">
+          方向键平移，加减号缩放，零复位。PageUp 和 PageDown 切换地点，Enter 查看该地点照片，Home 和
+          End 跳到首个或最后一个地点。
+        </p>
+        <div aria-live="polite" className="sr-only">
+          {activeSite
+            ? `已选择 ${activeSite.placeHint}，共 ${activeSite.photos.length} 张照片`
+            : ''}
+        </div>
 
         {isEmpty ? (
           <div className="absolute inset-0 flex items-center justify-center px-8">
@@ -1160,7 +1216,7 @@ const LocationMap: React.FC<LocationMapProps> = ({
             {!hasInteracted && (
               <div className="pointer-events-none absolute bottom-4 right-4 z-20 hidden md:block">
                 <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1 text-[11px] text-[var(--text-quaternary)] backdrop-blur-xl">
-                  滚轮缩放 · 拖拽平移 · 双击放大 · 点击光点看照片
+                  滚轮缩放 · 拖拽平移 · 双击放大 · 点击光点看照片 · PageUp / PageDown 切换地点
                 </span>
               </div>
             )}

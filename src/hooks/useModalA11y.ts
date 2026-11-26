@@ -32,12 +32,14 @@ export interface ModalA11yOptions {
   containerRef: RefObject<HTMLElement | null>;
   /** 批量操作进行中：Esc 不关闭 */
   disabled?: boolean;
+  /** 全屏媒体预览从容器起焦点，避免打开后立即聚焦按钮而阻止控制条自动隐藏 */
+  initialFocus?: 'first' | 'container';
 }
 
 /** 可见的可聚焦元素；隐藏元素（display:none）不该进入 Tab 循环 */
 const focusableIn = (container: HTMLElement): HTMLElement[] =>
   Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    (el) => el.getClientRects().length > 0
+    (el) => el.getClientRects().length > 0 && !el.closest('[inert]')
   );
 
 export const useModalA11y = ({
@@ -45,6 +47,7 @@ export const useModalA11y = ({
   onClose,
   containerRef,
   disabled = false,
+  initialFocus = 'first',
 }: ModalA11yOptions): void => {
   // 回调与禁用态用 ref 镜像：避免 onClose 每次渲染新建导致 effect 反复重挂、
   // 进而把焦点反复抢回弹层第一个元素
@@ -63,12 +66,13 @@ export const useModalA11y = ({
     restoreRef.current = active instanceof HTMLElement ? active : null;
 
     if (!container.hasAttribute('tabindex')) container.setAttribute('tabindex', '-1');
-    const initial = focusableIn(container)[0] ?? container;
+    const initial =
+      initialFocus === 'container' ? container : (focusableIn(container)[0] ?? container);
     initial.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (disabledRef.current) return;
+        if (disabledRef.current || document.fullscreenElement) return;
         event.preventDefault();
         onCloseRef.current();
         return;
@@ -101,5 +105,5 @@ export const useModalA11y = ({
       restoreRef.current = null;
       if (restore && document.contains(restore)) restore.focus();
     };
-  }, [isOpen, containerRef]);
+  }, [initialFocus, isOpen, containerRef]);
 };

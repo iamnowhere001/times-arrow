@@ -21,20 +21,7 @@ const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
 }) => {
   const confirmRef = useRef<HTMLButtonElement>(null);
 
-  // Enter 确认：保持与系统弹窗一致的键盘习惯；执行中不响应（Esc 关闭交由 useModalA11y）
-  useEffect(() => {
-    if (!isOpen || isBusy) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        onConfirm();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, isBusy, onConfirm]);
-
-  // 焦点落到主操作按钮上：键盘用户一眼能看出回车会落在哪
+  // 焦点落到主操作按钮上，Enter 由原生按钮语义处理；不能全局监听，否则焦点在「取消」时仍会确认。
   useEffect(() => {
     if (isOpen) confirmRef.current?.focus();
   }, [isOpen]);

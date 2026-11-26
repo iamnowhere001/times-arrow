@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { FacePerson, Photo } from '@/types';
 import { useFaceRecognition } from '@/hooks/useFaceRecognition';
 import { ChevronLeftIcon } from '@/components/icons';
@@ -81,6 +81,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState('');
+  const renameCommitRef = useRef<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
 
   const modelState = model?.state ?? 'unknown';
@@ -123,11 +124,30 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
   }, []);
 
   const commitRename = useCallback(async () => {
-    if (!editingId) return;
+    if (!editingId || renameCommitRef.current === editingId) return;
     const id = editingId;
+    renameCommitRef.current = id;
     setEditingId(null);
-    await renamePerson(id, draftName);
+    try {
+      await renamePerson(id, draftName);
+    } finally {
+      renameCommitRef.current = null;
+    }
   }, [editingId, draftName, renamePerson]);
+
+  const handleRenameKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLInputElement>) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        void commitRename();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setEditingId(null);
+      }
+    },
+    [commitRename]
+  );
 
   const scanBanner = scanning ? (
     <div className="mx-auto mb-6 w-full max-w-[560px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4">
@@ -207,6 +227,27 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
     </div>
   );
 
+  const loadingState = (
+    <div role="status" aria-live="polite" className="mx-auto max-w-[720px] py-16">
+      <div className="mb-6 flex items-center justify-center gap-2 text-[13px] text-[var(--text-tertiary)]">
+        <span className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--border-default)] border-t-[var(--accent-blue)]" />
+        正在读取人像数据…
+      </div>
+      <div
+        className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-6"
+        aria-hidden="true"
+      >
+        {[0, 1, 2, 3, 4].map((item) => (
+          <div key={item} className="animate-pulse">
+            <div className="aspect-square rounded-2xl bg-[var(--bg-glass)]" />
+            <div className="mx-1 mt-3 h-3 w-2/3 rounded-full bg-[var(--bg-glass)]" />
+            <div className="mx-1 mt-2 h-2.5 w-1/2 rounded-full bg-[var(--bg-glass)]" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
   const personCard = (person: FacePerson) => {
     const selected = selectedIds.includes(person.id);
     const editing = editingId === person.id;
@@ -267,16 +308,14 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
           {editing ? (
             <input
               autoFocus
+              aria-label="人物姓名"
               value={draftName}
               maxLength={40}
               placeholder="输入姓名"
               onChange={(event) => setDraftName(event.target.value)}
               onBlur={() => void commitRename()}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') void commitRename();
-                if (event.key === 'Escape') setEditingId(null);
-              }}
-              className="h-6 min-w-0 flex-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1.5 text-[13px] text-[var(--text-primary)] outline-none focus:border-[var(--accent-blue)]"
+              onKeyDown={handleRenameKeyDown}
+              className="h-8 min-w-0 flex-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1.5 text-[13px] text-[var(--text-primary)] outline-none focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)]"
             />
           ) : (
             <>
@@ -289,7 +328,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
                   title="重命名"
                   aria-label={`重命名 ${displayName(person)}`}
                   onClick={() => startRename(person)}
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--text-tertiary)] opacity-0 transition-opacity hover:text-[var(--text-primary)] group-hover:opacity-100 focus-visible:opacity-100"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-tertiary)] opacity-0 transition-opacity hover:text-[var(--text-primary)] group-hover:opacity-100 focus-visible:opacity-100"
                 >
                   <PencilGlyph className="h-3.5 w-3.5" />
                 </button>
@@ -324,16 +363,14 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
           {editingId === selectedPerson.id ? (
             <input
               autoFocus
+              aria-label="人物姓名"
               value={draftName}
               maxLength={40}
               placeholder="输入姓名"
               onChange={(event) => setDraftName(event.target.value)}
               onBlur={() => void commitRename()}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') void commitRename();
-                if (event.key === 'Escape') setEditingId(null);
-              }}
-              className="h-7 min-w-0 max-w-[240px] rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 text-[14px] text-[var(--text-primary)] outline-none focus:border-[var(--accent-blue)]"
+              onKeyDown={handleRenameKeyDown}
+              className="h-8 min-w-0 max-w-[240px] rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 text-[14px] text-[var(--text-primary)] outline-none focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)]"
             />
           ) : (
             <h1 className="truncate text-[17px] font-semibold text-[var(--text-primary)]">
@@ -420,7 +457,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
               <button
                 type="button"
                 onClick={() => setError(null)}
-                className="shrink-0 opacity-70 transition-opacity hover:opacity-100"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg opacity-70 transition-opacity hover:opacity-100"
                 aria-label="关闭错误提示"
               >
                 ×
@@ -433,7 +470,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
               <button
                 type="button"
                 onClick={() => setNotice(null)}
-                className="shrink-0 text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-primary)]"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-primary)]"
                 aria-label="关闭提示"
               >
                 ×
@@ -469,17 +506,9 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
           ) : (
             <>
               {!modelReady && !loading && onboarding}
-              {!modelReady && loading && (
-                <p className="py-24 text-center text-[13px] text-[var(--text-tertiary)]">
-                  正在检查人像模型…
-                </p>
-              )}
+              {!modelReady && loading && loadingState}
               {modelReady && scanBanner}
-              {modelReady && loading && (
-                <p className="py-24 text-center text-[13px] text-[var(--text-tertiary)]">
-                  正在读取人像数据…
-                </p>
-              )}
+              {modelReady && loading && loadingState}
               {modelReady && !loading && people.length === 0 && !scanning && (
                 <div className="mx-auto mt-[8vh] w-full max-w-[520px] px-6 text-center">
                   <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--bg-input)] text-[var(--text-tertiary)]">

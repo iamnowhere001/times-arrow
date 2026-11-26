@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Photo } from '@/types';
 import { formatVideoDuration, isVideoPhoto, isVideoPlaybackUncertain } from '@/utils';
 import VideoPlayer, { VideoPlayerHandle } from '@/components/detail/VideoPlayer';
+import { useModalA11y } from '@/hooks/useModalA11y';
 
 interface QuickLookProps {
   photo: Photo;
@@ -91,6 +92,9 @@ const QuickLook: React.FC<QuickLookProps> = ({
   const [showSpinner, setShowSpinner] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const shouldFocusCloseRef = useRef(false);
+  useModalA11y({ isOpen: true, onClose, containerRef: dialogRef, initialFocus: 'container' });
   const mediaRef = useRef<HTMLDivElement>(null);
   const controlsTimeoutRef = useRef<number | null>(null);
   const videoControlRef = useRef<VideoPlayerHandle | null>(null);
@@ -375,7 +379,16 @@ const QuickLook: React.FC<QuickLookProps> = ({
     (e: KeyboardEvent) => {
       // 带修饰键的组合留给系统 / 应用级快捷键：否则 ⌘F 会被当成「收藏」、
       // ⌘R 旋转图片、⌘0 重置缩放，与系统习惯直接冲突
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+      const target = e.target as HTMLElement | null;
+      const isInteractive = target?.closest(
+        'button, input, select, textarea, a, [contenteditable="true"], [role="menuitemradio"]'
+      );
+      if (
+        isInteractive &&
+        [' ', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)
+      )
+        return;
 
       // 全屏时 Esc 交给浏览器退出全屏，不能让预览被一并关掉
       if (e.key === 'Escape' && document.fullscreenElement) return;
@@ -487,7 +500,10 @@ const QuickLook: React.FC<QuickLookProps> = ({
     // 幻灯片播放期间顶栏常显，方便随时暂停
     if (isSlideshow) return;
     controlsTimeoutRef.current = window.setTimeout(() => {
-      if (scale === 1) setShowControls(false);
+      const active = document.activeElement;
+      const hasFocusedControl =
+        active !== dialogRef.current && Boolean(dialogRef.current?.contains(active));
+      if (scale === 1 && !hasFocusedControl) setShowControls(false);
     }, 3000);
   }, [isSlideshow, scale]);
 
@@ -499,6 +515,25 @@ const QuickLook: React.FC<QuickLookProps> = ({
       if (controlsTimeoutRef.current !== null) window.clearTimeout(controlsTimeoutRef.current);
     };
   }, [resetControlsTimeout]);
+
+  useLayoutEffect(() => {
+    if (!showControls || !shouldFocusCloseRef.current) return;
+    shouldFocusCloseRef.current = false;
+    dialogRef.current?.querySelector<HTMLElement>('button[aria-label="关闭预览"]')?.focus();
+  }, [showControls]);
+
+  useEffect(() => {
+    if (showControls) return;
+    const revealForKeyboard = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      event.preventDefault();
+      event.stopPropagation();
+      shouldFocusCloseRef.current = true;
+      setShowControls(true);
+    };
+    window.addEventListener('keydown', revealForKeyboard, true);
+    return () => window.removeEventListener('keydown', revealForKeyboard, true);
+  }, [showControls]);
 
   /* ------------------------------ 图片拖动 ------------------------------ */
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -535,11 +570,17 @@ const QuickLook: React.FC<QuickLookProps> = ({
 
   return (
     <div
-      className="immersive-surface fixed inset-0 z-[100] bg-[rgba(12,11,10,0.96)] backdrop-blur-xl flex flex-col animate-fadeIn overflow-hidden select-none"
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`预览 ${photo.name}`}
+      className="immersive-surface fixed inset-0 z-[100] bg-[rgba(12,11,10,0.96)] backdrop-blur-xl flex flex-col animate-overlayIn overflow-hidden select-none"
       onClick={handleBackdropClick}
+      onFocusCapture={resetControlsTimeout}
     >
       {/* 顶栏：文件名 / 序号 / 缩放或视频信息 */}
       <div
+        aria-hidden={!showControls}
         className={`absolute top-6 left-0 right-0 flex justify-center z-30 transition-opacity duration-500 ${chromeClass}`}
         onClick={(e) => e.stopPropagation()}
       >
@@ -593,6 +634,8 @@ const QuickLook: React.FC<QuickLookProps> = ({
       </div>
 
       <button
+        type="button"
+        inert={!showControls}
         onClick={(e) => {
           e.stopPropagation();
           onClose();
@@ -617,6 +660,8 @@ const QuickLook: React.FC<QuickLookProps> = ({
 
       {onToggleFavorite && (
         <button
+          type="button"
+          inert={!showControls}
           onClick={(e) => {
             e.stopPropagation();
             toggleFavorite();
@@ -787,6 +832,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
 
         {hasPrev && (
           <div
+            inert={!showControls}
             className={`absolute left-0 z-20 group cursor-pointer transition-opacity duration-300 ${chromeClass} ${
               isVideo
                 ? 'top-1/2 -translate-y-1/2 -mt-3 p-3 pl-4'
@@ -818,6 +864,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
 
         {hasNext && (
           <div
+            inert={!showControls}
             className={`absolute right-0 z-20 group cursor-pointer transition-opacity duration-300 ${chromeClass} ${
               isVideo
                 ? 'top-1/2 -translate-y-1/2 -mt-3 p-3 pr-4'
@@ -852,6 +899,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
       {!isVideo && (
         <div
           className={`absolute bottom-8 left-0 right-0 flex justify-center z-30 pointer-events-none transition-all duration-500 transform ${showControls ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'}`}
+          inert={!showControls}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="bg-[var(--bg-elevated)] backdrop-blur-xl border border-[rgba(255,255,255,0.1)] rounded-2xl px-2 py-2 flex items-center gap-1 shadow-2xl pointer-events-auto">

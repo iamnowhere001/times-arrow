@@ -132,7 +132,7 @@ const ImageCard = React.memo(
         onDoubleClick={() => onOpen(photo)}
         onContextMenu={(e) => onMenu(e, photo)}
         style={enterDelay !== undefined ? { animationDelay: `${enterDelay}ms` } : undefined}
-        className={`group relative flex flex-col items-center p-px rounded-lg cursor-pointer w-full h-full transition-[transform,opacity,background-color,box-shadow] duration-200 ease-entrance ${enterDelay !== undefined ? 'animate-fadeInUp ' : ''}${
+        className={`group relative flex flex-col items-center p-px rounded-lg cursor-pointer w-full h-full transition-[transform,opacity,background-color,box-shadow] duration-300 ease-entrance ${enterDelay !== undefined ? 'animate-fadeInUp ' : ''}${
           isExiting
             ? 'opacity-0 scale-[0.92] pointer-events-none'
             : isSelected
@@ -141,9 +141,9 @@ const ImageCard = React.memo(
         }`}
       >
         <div
-          className={`relative flex-1 min-h-0 w-full rounded-md overflow-hidden bg-[var(--bg-card)] border shadow-[var(--shadow-photo)] transition-[border-color,box-shadow] duration-200 ease-entrance ${
+          className={`relative flex-1 min-h-0 w-full rounded-md overflow-hidden bg-[var(--bg-card)] border shadow-[var(--shadow-photo)] transition-[border-color,box-shadow] duration-300 ease-entrance ${
             isSelected
-              ? 'border-transparent ring-2 ring-inset ring-[var(--accent-blue)] group-hover:shadow-[var(--shadow-photo-hover)]'
+              ? 'border-transparent group-hover:shadow-[var(--shadow-photo-hover)]'
               : 'border-[var(--border-subtle)] group-hover:border-[var(--border-hover)] group-hover:shadow-[var(--shadow-photo-hover)]'
           }`}
         >
@@ -152,7 +152,7 @@ const ImageCard = React.memo(
             className={`absolute top-1.5 left-1.5 z-10 transition-[opacity,transform] duration-200 ease-entrance ${
               isSelected
                 ? 'opacity-100 scale-100'
-                : 'opacity-0 scale-90 group-hover:opacity-100 group-hover:scale-100'
+                : 'opacity-0 scale-90 group-hover:opacity-100 group-hover:scale-100 group-focus-within:opacity-100 group-focus-within:scale-100'
             }`}
           >
             <button
@@ -221,7 +221,7 @@ const ImageCard = React.memo(
                   ? 'border-[rgba(var(--accent-pink-rgb),0.55)] bg-[rgba(var(--accent-pink-rgb),0.25)] text-[var(--accent-pink)] shadow-lg shadow-[rgba(var(--accent-pink-rgb),0.25)] hover:bg-[rgba(var(--accent-pink-rgb),0.35)]'
                   : isSelected
                     ? 'opacity-100 hover:border-white hover:bg-[rgba(0,0,0,0.65)]'
-                    : 'opacity-0 group-hover:opacity-100 hover:border-white hover:bg-[rgba(0,0,0,0.65)]'
+                    : '-translate-y-1 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 hover:border-white hover:bg-[rgba(0,0,0,0.65)]'
               }`}
               title="收藏"
               aria-label="收藏"
@@ -286,7 +286,9 @@ const ImageCard = React.memo(
               muted
               playsInline
               className={`w-full h-full object-contain transition-[opacity,transform] duration-300 ease-entrance ${
-                loaded ? 'opacity-100 scale-100 group-hover:scale-[1.03]' : 'opacity-0 scale-105'
+                loaded
+                  ? 'opacity-100 scale-100 group-hover:scale-[1.04] group-hover:duration-500'
+                  : 'opacity-0 scale-105'
               }`}
               onLoadedData={handleImageLoad}
               onError={handleImageError}
@@ -297,7 +299,9 @@ const ImageCard = React.memo(
               src={mediaSrc ?? undefined}
               alt={photo.name}
               className={`w-full h-full object-contain transition-[opacity,transform] duration-300 ease-entrance ${
-                loaded ? 'opacity-100 scale-100 group-hover:scale-[1.03]' : 'opacity-0 scale-105'
+                loaded
+                  ? 'opacity-100 scale-100 group-hover:scale-[1.04] group-hover:duration-500'
+                  : 'opacity-0 scale-105'
               }`}
               loading="lazy"
               decoding="async"
@@ -307,6 +311,15 @@ const ImageCard = React.memo(
               onError={handleImageError}
             />
           )}
+
+          {/* 选中环独立成一层：用透明度过渡取代「conditional ring」的硬切，
+              选中 / 取消选中都看得见它来去；内层再压一道极淡琥珀光，让选中的照片「亮起来」 */}
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-0 z-[4] rounded-[inherit] ring-2 ring-inset ring-[var(--accent-blue)] shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.3),inset_0_0_20px_-6px_rgba(var(--accent-blue-rgb),0.55)] transition-opacity duration-200 ease-entrance ${
+              isSelected ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
 
           {/* 视频播放标识：让静态首帧一眼可辨 */}
           {isVideo && !loadError && (
@@ -348,8 +361,10 @@ const ImageCard = React.memo(
                 durationLabel ? 'pl-14' : 'pl-2.5'
               } ${
                 cameraLabel ? 'pr-9' : 'pr-2.5'
-              } pt-6 pb-1.5 bg-[linear-gradient(to_top,rgba(0,0,0,0.82),rgba(0,0,0,0.48)_58%,transparent)] transition-opacity duration-200 ease-entrance ${
-                isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+              } pt-6 pb-1.5 bg-[linear-gradient(to_top,rgba(0,0,0,0.82),rgba(0,0,0,0.48)_58%,transparent)] transition-[opacity,transform] duration-300 ease-entrance ${
+                isSelected
+                  ? 'opacity-100 translate-y-0'
+                  : 'opacity-0 translate-y-1.5 group-hover:translate-y-0 group-hover:opacity-100'
               }`}
             >
               <p

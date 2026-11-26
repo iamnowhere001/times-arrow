@@ -48,42 +48,23 @@
   --ease-smooth: cubic-bezier(0.19, 1, 0.22, 1);
   /* 出场（元素进入视线的落位曲线）：快启动、长尾收束 */
   --ease-entrance: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 回弹（短距离、有生命感的那一下）：只给「刚刚发生了什么」用 ——
+     弹窗落位、Toast 进场、分段控件的滑块。长距离位移不用它，否则会晃。 */
+  --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
 
-  /* 与下方 @keyframes fadeIn 保持一致，让 animate-fadeIn 真正产出 CSS */
-  --animate-fadeIn: fadeIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-fadeInUp: fadeInUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-scaleIn: scaleIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
-
-  @keyframes fadeIn {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  @keyframes fadeInUp {
-    from {
-      opacity: 0;
-      transform: translateY(12px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  @keyframes scaleIn {
-    from {
-      opacity: 0;
-      transform: scale(0.96);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
+  /* 动画令牌与下方 @keyframes 一一对应。
+     刻意把 @keyframes 放在 @theme 之外（全局）：这样 animate-* 工具类与
+     手写 animation 的类共用同一份关键帧，不会出现「两处同名 keyframes 值不同」的漂移。 */
+  --animate-fadeIn: fadeIn 200ms var(--ease-entrance) both;
+  --animate-fadeInUp: fadeInUp 260ms var(--ease-entrance) both;
+  /* 弹层落位：从 0.97 起跳，比原来的 0.96 更收敛，回弹也只在最后 1~2px 内发生 */
+  --animate-scaleIn: popIn 220ms var(--ease-spring) both;
+  --animate-popIn: popIn 160ms var(--ease-spring) both;
+  --animate-toastIn: toastIn 320ms var(--ease-spring) both;
+  /* 全屏遮罩只做透明度：它铺满视口，一旦带上位移，开场 200ms 会从边缘漏出一条缝 */
+  --animate-overlayIn: overlayIn 180ms ease-out both;
+  /* 空状态插画的呼吸：位移只有 3px、周期 6s，用来证明界面「醒着」而不是在催促 */
+  --animate-float: float 6s ease-in-out infinite;
 }
 
 /* 无原生标题栏（macOS hiddenInset）时：标记可拖动窗口的区域；
@@ -568,14 +549,48 @@
   }
 }
 
-@keyframes scaleIn {
+/* 弹层 / 浮层落位：位移只 4px、缩放只到 0.97。
+   再大就成了「弹出来」，暗房里不需要那种热闹。 */
+@keyframes popIn {
   from {
     opacity: 0;
-    transform: scale(0.95);
+    transform: translateY(4px) scale(0.97);
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Toast 从下方推上来：比弹层多走一点位移，因为它要「到达」用户眼前 */
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 全屏遮罩的进场：只有透明度。遮罩铺满视口，任何位移都会在边缘漏出底下的界面。 */
+@keyframes overlayIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 自动消失的倒计时：宽度不变，用 scaleX 走完，避免每帧触发重排 */
+@keyframes toastProgress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
   }
 }
 
@@ -613,7 +628,7 @@
     transform: translateY(0);
   }
   50% {
-    transform: translateY(-6px);
+    transform: translateY(-3px);
   }
 }
 

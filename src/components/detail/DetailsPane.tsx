@@ -99,6 +99,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
     null
   );
   const [isGeneratingPreview, setIsGeneratingPreview] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
 
   const [isEditingName, setIsEditingName] = useState(false);
   const [tempName, setTempName] = useState('');
@@ -114,6 +115,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
   useEffect(() => {
     setIsExportMode(false);
     setPreviewData(null);
+    setPreviewError(null);
     setExportSettings({ format: 'image/jpeg', quality: 0.9 });
     setIsEditingName(false);
     setTagInput('');
@@ -213,6 +215,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
 
     const generate = async () => {
       setIsGeneratingPreview(true);
+      setPreviewError(null);
       try {
         const img = new Image();
         img.crossOrigin = 'anonymous';
@@ -278,6 +281,8 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
       } catch (error) {
         if (cancelled) return;
         logger.error('Preview generation failed', error);
+        setPreviewData(null);
+        setPreviewError('无法生成导出预览，请确认图片可读取后重试。');
       } finally {
         if (!cancelled) setIsGeneratingPreview(false);
       }
@@ -379,7 +384,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
         >
           <div className="w-16 h-16 rounded-xl bg-[var(--bg-glass)] flex items-center justify-center mb-4">
             <svg
-              className="w-8 h-8 text-[var(--text-quaternary)]"
+              className="w-8 h-8 text-[var(--text-quaternary)] animate-float"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -402,6 +407,8 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
     // 抽屉式收展：外层只过渡宽度并裁掉溢出，内层保持固定宽度，
     // 内容因此是「滑出去」而不是被挤扁
     <div
+      inert={!isDetailsPaneOpen}
+      aria-hidden={!isDetailsPaneOpen}
       className={`h-full overflow-hidden transition-[width] duration-300 ease-entrance ${isDetailsPaneOpen ? 'w-[380px]' : 'w-0'}`}
     >
       <div
@@ -574,10 +581,17 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                         <label className="text-xs font-medium text-[var(--text-secondary)] mb-1 block">
                           格式
                         </label>
-                        <div className="flex bg-[var(--bg-input)] rounded-xl p-1 border border-[var(--border-subtle)] shadow-xs">
+                        <div
+                          className="flex bg-[var(--bg-input)] rounded-xl p-1 border border-[var(--border-subtle)] shadow-xs"
+                          role="radiogroup"
+                          aria-label="导出格式"
+                        >
                           {['image/jpeg', 'image/png', 'image/webp'].map((fmt) => (
                             <button
                               key={fmt}
+                              type="button"
+                              role="radio"
+                              aria-checked={exportSettings.format === fmt}
                               onClick={() => setExportSettings((s) => ({ ...s, format: fmt }))}
                               className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-all ${
                                 exportSettings.format === fmt
@@ -594,7 +608,10 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                       {exportSettings.format !== 'image/png' && (
                         <div>
                           <div className="flex justify-between mb-1">
-                            <label className="text-xs font-medium text-[var(--text-secondary)]">
+                            <label
+                              htmlFor="export-quality"
+                              className="text-xs font-medium text-[var(--text-secondary)]"
+                            >
                               质量
                             </label>
                             <span className="text-xs font-medium text-[var(--accent-cyan)]">
@@ -602,6 +619,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                             </span>
                           </div>
                           <input
+                            id="export-quality"
                             type="range"
                             min="0.1"
                             max="1"
@@ -619,8 +637,14 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                       )}
 
                       <button
-                        onClick={handleDownload}
-                        className="w-full py-2 bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] hover:bg-[linear-gradient(135deg,var(--accent-blue-hover),var(--accent-blue))] text-[var(--accent-contrast)] text-xs font-medium rounded-xl shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.3)] transition-all active:scale-95 flex items-center justify-center gap-2"
+                        type="button"
+                        onClick={
+                          previewError
+                            ? () => setExportSettings((settings) => ({ ...settings }))
+                            : handleDownload
+                        }
+                        disabled={isGeneratingPreview || (!previewData && !previewError)}
+                        className="w-full py-2 bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] hover:bg-[linear-gradient(135deg,var(--accent-blue-hover),var(--accent-blue))] text-[var(--accent-contrast)] text-xs font-medium rounded-xl shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.3)] transition-all active:scale-95 flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100"
                       >
                         <svg
                           className="w-4 h-4"
@@ -635,8 +659,20 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                             d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
                           ></path>
                         </svg>
-                        保存图片
+                        {isGeneratingPreview
+                          ? '正在生成预览…'
+                          : previewError
+                            ? '重新生成预览'
+                            : '保存图片'}
                       </button>
+                      {previewError && (
+                        <p
+                          role="alert"
+                          className="text-[11px] leading-5 text-[var(--color-signal-danger)]"
+                        >
+                          {previewError}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>

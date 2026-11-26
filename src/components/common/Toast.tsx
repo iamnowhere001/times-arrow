@@ -17,6 +17,8 @@ const Toast: React.FC<ToastProps> = ({ message, type = 'info', onClose, duration
   const autoDismiss = duration !== undefined ? duration : type === 'error' || action ? 0 : 3200;
   const [isVisible, setIsVisible] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
+  /** 指针停在卡片上时同时冻结「倒计时」与它的进度线，两者不能各走各的 */
+  const [isPaused, setIsPaused] = useState(false);
   const closeTimerRef = useRef<number | null>(null);
   const leaveTimerRef = useRef<number | null>(null);
   // 剩余自动关闭时间：指针悬停在卡片上时暂停倒计时，移开后从剩余时间继续
@@ -60,6 +62,7 @@ const Toast: React.FC<ToastProps> = ({ message, type = 'info', onClose, duration
 
   /** 悬停：暂停倒计时，并记住还剩多久 */
   const handleMouseEnter = () => {
+    setIsPaused(true);
     if (autoDismiss <= 0 || closeTimerRef.current === null) return;
     clearCloseTimer();
     remainingRef.current = Math.max(
@@ -70,6 +73,7 @@ const Toast: React.FC<ToastProps> = ({ message, type = 'info', onClose, duration
 
   /** 移开：从剩余时间接着倒计时 */
   const handleMouseLeave = () => {
+    setIsPaused(false);
     if (autoDismiss <= 0 || isLeaving) return;
     startCloseTimer(remainingRef.current);
   };
@@ -88,11 +92,18 @@ const Toast: React.FC<ToastProps> = ({ message, type = 'info', onClose, duration
     warning: 'bg-[rgba(var(--accent-orange-rgb),0.18)] text-[var(--accent-orange)]',
   };
 
+  const barColors: Record<ToastType, string> = {
+    success: 'bg-[var(--accent-green)]',
+    info: 'bg-[var(--accent-cyan)]',
+    error: 'bg-[var(--accent-pink)]',
+    warning: 'bg-[var(--accent-orange)]',
+  };
+
   return (
     <div
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className={`pointer-events-auto flex items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-tooltip)] px-4 py-3 shadow-2xl ring-1 backdrop-blur-xl transition-all duration-300 ease-out ${
+      className={`pointer-events-auto relative flex items-center gap-3 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-tooltip)] px-4 py-3 shadow-2xl ring-1 backdrop-blur-xl transition-[transform,opacity] duration-300 ease-spring ${
         isLeaving
           ? 'translate-y-3 opacity-0'
           : isVisible
@@ -202,6 +213,19 @@ const Toast: React.FC<ToastProps> = ({ message, type = 'info', onClose, duration
           <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12"></path>
         </svg>
       </button>
+
+      {/* 倒计时进度线：只在会自动消失的 Toast 上出现。
+          它把「还剩多久」变成可读的，指针停下时与计时器一起冻结 —— 不能各走各的。 */}
+      {autoDismiss > 0 && (
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left opacity-70 ${barColors[type]}`}
+          style={{
+            animation: `toastProgress ${autoDismiss}ms linear forwards`,
+            animationPlayState: isPaused ? 'paused' : 'running',
+          }}
+        />
+      )}
     </div>
   );
 };

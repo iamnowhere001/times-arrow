@@ -160,12 +160,25 @@ export function useKeyboardShortcuts({
     [gridRef, selectedIds.size, selectionAnchorRef, setSelectedIds, viewMode, visiblePhotos]
   );
 
+  const isOverlayOpen =
+    quickLookPhoto ||
+    isRenameModalOpen ||
+    isDeleteModalOpen ||
+    isExportModalOpen ||
+    isAiSettingsOpen ||
+    isUpdateModalOpen ||
+    isAdjustDateModalOpen ||
+    isSaveAlbumModalOpen ||
+    isFilterPanelOpen ||
+    isClearListConfirmOpen;
+
   // 主视图键盘闭环：
   // 空格 / Enter → QuickLook；⌘A → 全选当前视图；⌘⇧F → 批量收藏；⌘F → 聚焦搜索；
   // 方向键 → 单选移动；⌘⌫ / Delete → 删除确认；Esc → 关闭右键菜单，其次清除选择。
   // 弹层打开或焦点在输入框内时全部让行。
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || isOverlayOpen) return;
       // 快捷键总览已打开：Esc 或再按 ? 关闭，并吞掉其余按键，避免背后交互被误触
       if (isShortcutsOpen) {
         if (e.key === 'Escape' || e.key === '?') {
@@ -214,26 +227,13 @@ export function useKeyboardShortcuts({
         }
         return;
       }
-      // 弹层打开时全局快捷键一律让行：尤其是 Delete / Backspace，
-      // 否则会在当前弹层之上再叠一个「移至回收站」确认框
-      if (
-        quickLookPhoto ||
-        isRenameModalOpen ||
-        isDeleteModalOpen ||
-        isExportModalOpen ||
-        isAiSettingsOpen ||
-        isUpdateModalOpen ||
-        isAdjustDateModalOpen ||
-        isSaveAlbumModalOpen ||
-        isFilterPanelOpen ||
-        isClearListConfirmOpen
-      )
-        return;
-
       const target = e.target as HTMLElement | null;
       const isTextInput =
         target &&
         (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+      const isInteractive = target?.closest(
+        'button, a, input, textarea, select, label, [contenteditable="true"], [role="button"], [role="checkbox"]'
+      );
 
       const cmd = e.metaKey || e.ctrlKey;
 
@@ -273,7 +273,7 @@ export function useKeyboardShortcuts({
         return;
       }
       if (e.key === ' ' || e.key === 'Enter') {
-        if (contextMenu) return;
+        if (contextMenu || isInteractive) return;
         if (visiblePhotos.length === 0) return;
         e.preventDefault();
         const targetPhoto = visiblePhotos.find((p) => selectedIds.has(p.id)) ?? visiblePhotos[0];
@@ -282,7 +282,7 @@ export function useKeyboardShortcuts({
       }
       // Home / End：大库里逐行按方向键太慢，直接跳首尾
       if (e.key === 'Home' || e.key === 'End') {
-        if (contextMenu) return;
+        if (contextMenu || isInteractive) return;
         if (visiblePhotos.length === 0) return;
         e.preventDefault();
         const target =
@@ -298,7 +298,7 @@ export function useKeyboardShortcuts({
         e.key === 'ArrowUp' ||
         e.key === 'ArrowDown'
       ) {
-        if (contextMenu) return;
+        if (contextMenu || isInteractive) return;
         e.preventDefault();
         handleArrowNavigation(e.key);
         return;
@@ -317,6 +317,7 @@ export function useKeyboardShortcuts({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     quickLookPhoto,
+    isOverlayOpen,
     isRenameModalOpen,
     isDeleteModalOpen,
     isDuplicateDetectorOpen,

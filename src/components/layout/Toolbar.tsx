@@ -163,6 +163,12 @@ interface ToolButtonProps {
    */
   hoverColor?: string;
   size?: 'sm' | 'md';
+  /**
+   * 由外部分段控件承担选中底色时，按钮只负责「变琥珀」。
+   * 用在外观 / 网格·列表这类分段控件里：底色由背后一块滑动的指示器统一绘制，
+   * 按钮各自上底色会让切换变成两次淡入，而不是一次滑移。
+   */
+  flatActive?: boolean;
 }
 
 /**
@@ -187,12 +193,16 @@ const ToolButton: React.FC<ToolButtonProps> = ({
   disabled,
   hoverColor,
   size = 'md',
+  flatActive = false,
 }) => {
   const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const highlighted = hovered || focused;
+  const showTooltip = highlighted && !disabled;
   /** 顶带统一一条 40px 的高度，控件随之收成 28 / 32 两档 */
   const dim = size === 'sm' ? 'w-7 h-7' : 'w-8 h-8';
   const radius = size === 'sm' ? 'rounded-lg' : 'rounded-[10px]';
-  const tint = !disabled && !active && !danger && hovered ? hoverColor : undefined;
+  const tint = !disabled && !active && !danger && highlighted ? hoverColor : undefined;
 
   return (
     <div className="relative shrink-0">
@@ -202,24 +212,28 @@ const ToolButton: React.FC<ToolButtonProps> = ({
         disabled={disabled}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         aria-label={title}
-        className={`flex items-center justify-center ${dim} ${radius} border border-transparent transition-all duration-200 ${
+        className={`relative z-10 flex items-center justify-center ${dim} ${radius} border border-transparent transition-[color,background-color,border-color,transform] duration-200 ${
           disabled
             ? 'opacity-30 cursor-not-allowed text-[var(--text-quaternary)]'
             : danger
               ? 'text-[var(--accent-pink)] hover:bg-[rgba(var(--accent-pink-rgb),0.12)] active:bg-[rgba(var(--accent-pink-rgb),0.2)]'
               : active
-                ? SOFT_ACTIVE
+                ? flatActive
+                  ? 'text-[var(--accent-blue)]'
+                  : SOFT_ACTIVE
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] active:bg-[var(--bg-glass-active)]'
-        }`}
+        } ${disabled ? '' : 'active:scale-[0.94]'}`}
         style={tint ? { color: tint } : undefined}
       >
         {icon}
       </button>
 
-      {hovered && !disabled && (
+      {showTooltip && (
         <div className="absolute top-full mt-2 left-1/2 transform -translate-x-1/2 z-50 pointer-events-none">
-          <div className="bg-[var(--bg-tooltip)] backdrop-blur-xl text-[var(--text-primary)] text-xs font-medium px-3 py-1.5 rounded-lg shadow-xl border border-[var(--border-subtle)] whitespace-nowrap">
+          <div className="origin-top animate-popIn bg-[var(--bg-tooltip)] backdrop-blur-xl text-[var(--text-primary)] text-xs font-medium px-3 py-1.5 rounded-lg shadow-xl border border-[var(--border-subtle)] whitespace-nowrap">
             {title}
             <div className="absolute -top-1 left-1/2 transform -translate-x-1/2 w-2 h-2 bg-[var(--bg-tooltip)] rotate-45 border-l border-t border-[var(--border-subtle)]"></div>
           </div>
@@ -248,9 +262,9 @@ const ActionButton: React.FC<{
     onClick={onClick}
     title={title}
     aria-label={title}
-    className={`flex items-center h-8 pl-2 pr-2.5 gap-1.5 rounded-[10px] shrink-0 transition-all duration-200 active:scale-[0.98] ${
+    className={`flex items-center h-8 pl-2 pr-2.5 gap-1.5 rounded-[10px] shrink-0 transition-[background-color,box-shadow,transform,filter] duration-200 ease-entrance active:scale-[0.98] ${
       variant === 'solid'
-        ? 'bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-deep))] text-[var(--accent-contrast)] shadow-[0_2px_10px_-3px_rgba(var(--accent-blue-rgb),0.65)] hover:brightness-110'
+        ? 'bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-deep))] text-[var(--accent-contrast)] shadow-[0_2px_10px_-3px_rgba(var(--accent-blue-rgb),0.65)] hover:-translate-y-px hover:brightness-110 hover:shadow-[0_6px_16px_-6px_rgba(var(--accent-blue-rgb),0.7)]'
         : 'border border-[var(--border-default)] bg-[var(--bg-glass)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] hover:border-[var(--border-hover)]'
     }`}
   >
@@ -371,8 +385,8 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
         {/* ===== 中：搜索（⌘F 聚焦，Esc 清空）+ 筛选 ===== */}
         <div className="flex-1 min-w-0 flex justify-center items-center gap-1.5 px-2">
-          <div className="relative w-full min-w-[124px] xl:min-w-[140px] max-w-[420px] group">
-            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-quaternary)] group-focus-within:text-[var(--accent-cyan)] transition-colors">
+          <div className="relative w-full min-w-0 max-w-[420px] group transition-[max-width] duration-300 ease-entrance focus-within:max-w-[460px]">
+            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-quaternary)] group-focus-within:text-[var(--accent-cyan)] transition-[color,transform] duration-200 group-focus-within:scale-110">
               <SearchIcon className="w-[15px] h-[15px]" />
             </span>
             <input
@@ -392,7 +406,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
                   searchInputRef.current?.blur();
                 }
               }}
-              className="w-full h-8 pl-9 pr-8 xl:pr-14 rounded-[10px] bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[13px] text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden transition-all duration-200 focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)] hover:border-[var(--border-hover)]"
+              className="w-full h-8 pl-9 pr-8 xl:pr-14 rounded-[10px] bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[13px] text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden transition-[background-color,border-color,box-shadow] duration-200 focus:bg-[var(--bg-glass)] focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)] hover:border-[var(--border-hover)]"
               placeholder="搜索照片、相机、格式…"
               aria-label="搜索照片"
             />
@@ -403,7 +417,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
                   onSearchQueryChange('');
                   searchInputRef.current?.focus();
                 }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center justify-center w-[18px] h-[18px] rounded-full text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all"
+                className="animate-popIn absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-6 h-6 rounded-full text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
                 title="清除搜索"
                 aria-label="清除搜索"
               >
@@ -422,7 +436,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
                 </svg>
               </button>
             ) : (
-              <span className="absolute right-2 top-1/2 -translate-y-1/2 hidden xl:flex items-center pointer-events-none">
+              <span className="absolute right-2 top-1/2 -translate-y-1/2 hidden xl:flex items-center pointer-events-none transition-opacity duration-150 group-focus-within:opacity-0">
                 <span className="kbd !h-[18px] !min-w-[18px] !px-1 !text-xs">⌘F</span>
               </span>
             )}
@@ -437,6 +451,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
               title="筛选条件"
               aria-label="筛选条件"
               aria-expanded={isFilterOpen}
+              aria-controls="advanced-filters"
               className={`relative flex items-center justify-center w-8 h-8 rounded-[10px] border border-transparent transition-all duration-200 ${
                 advancedFilterCount > 0 || isFilterOpen
                   ? SOFT_ACTIVE
@@ -469,13 +484,22 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
         {/* ===== 右：视图与辅助控制 ===== */}
         <div className="flex items-center gap-1.5 shrink-0">
-          <div className="flex items-center gap-0.5 h-8 p-0.5 rounded-[10px] bg-[var(--bg-input)] border border-[var(--border-subtle)]">
+          <div className="relative flex items-center gap-0.5 h-8 p-0.5 rounded-[10px] bg-[var(--bg-input)] border border-[var(--border-subtle)]">
+            {/* 分段滑轨：选中态是一块会滑过去的琥珀底，而不是两个各自淡入的背景。
+                几何与按钮同档（28×28 / 圆角 8 / 间距 2），切换时只有一块色在移动。 */}
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-7 rounded-lg bg-[linear-gradient(135deg,rgba(var(--accent-blue-rgb),0.22),rgba(var(--accent-blue-rgb),0.12))] ring-1 ring-inset ring-[rgba(var(--accent-blue-rgb),0.32)] shadow-[0_1px_6px_-2px_rgba(var(--accent-blue-rgb),0.5)] transition-transform duration-300 ease-spring ${
+                viewMode === 'list' ? 'translate-x-[30px]' : 'translate-x-0'
+              }`}
+            />
             <ToolButton
               onClick={() => setViewMode('grid')}
               icon={<GridIcon />}
               title="网格视图"
               active={viewMode === 'grid'}
               size="sm"
+              flatActive
             />
             <ToolButton
               onClick={() => setViewMode('list')}
@@ -483,6 +507,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
               title="列表视图"
               active={viewMode === 'list'}
               size="sm"
+              flatActive
             />
           </div>
 

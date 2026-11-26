@@ -824,7 +824,7 @@ const YearRailBase: React.FC<YearRailProps> = ({
                           hasContent ? `跳转到 ${m + 1} 月 · ${count} 项` : `${m + 1} 月暂无内容`
                         }
                         aria-label={`跳转到 ${year} 年 ${m + 1} 月${hasContent ? `，共 ${count} 项` : '，暂无内容'}`}
-                        className={`h-3 rounded-[3px] transition-all duration-200 ${
+                        className={`h-6 rounded-[3px] transition-all duration-200 ${
                           isCurrent
                             ? 'bg-[var(--accent-blue)] shadow-[0_0_6px_rgba(var(--accent-blue-rgb),0.55)]'
                             : hasContent
@@ -932,7 +932,7 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
                 type="button"
                 onClick={onJumpThisYear}
                 title="跳到今年的照片"
-                className="h-[24px] rounded-md border border-[var(--border-subtle)] px-2 text-[11px] font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
+                className="h-7 rounded-md border border-[var(--border-subtle)] px-2 text-[11px] font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
               >
                 这一年
               </button>
@@ -942,7 +942,7 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
                 type="button"
                 onClick={onJumpToday}
                 title="跳到今天所在的月份"
-                className="h-[24px] rounded-md border border-[var(--border-subtle)] px-2 text-[11px] font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
+                className="h-7 rounded-md border border-[var(--border-subtle)] px-2 text-[11px] font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
               >
                 这一天
               </button>
@@ -966,7 +966,7 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
                 aria-checked={active}
                 title={`${opt.label}显示 · ${opt.hint}`}
                 onClick={() => onDensityChange(opt.key)}
-                className={`h-[22px] rounded-md px-2.5 text-[11px] font-medium transition-colors duration-150 ${
+                className={`h-7 rounded-md px-2.5 text-[11px] font-medium transition-colors duration-150 ${
                   active
                     ? 'bg-[var(--bg-glass-active)] text-[var(--text-primary)]'
                     : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]'
@@ -1250,6 +1250,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -1265,6 +1266,12 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
         typeof target.closest === 'function' &&
         target.closest('button, a, [role="button"], input, textarea, select')
       );
+
+      if (
+        onInteractive &&
+        ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' ', '1', '2', '3'].includes(e.key)
+      )
+        return;
 
       const currentIndex = activeMonthKey ? orderedMonthKeys.indexOf(activeMonthKey) : 0;
 

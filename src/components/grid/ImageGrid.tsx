@@ -118,12 +118,38 @@ const SortIndicator: React.FC<{ active: boolean; direction: SortDirection }> = (
     className={`ml-1 inline-flex items-center justify-center w-4 h-4 transition-all duration-200 ${
       active
         ? 'opacity-100 text-[var(--accent-cyan)]'
-        : 'opacity-0 text-[var(--text-quaternary)] group-hover:opacity-50'
+        : 'opacity-0 text-[var(--text-quaternary)] group-hover:opacity-50 group-focus-visible:opacity-50'
     }`}
   >
     {active ? (direction === 'desc' ? '↓' : '↑') : null}
   </span>
 );
+
+const SortHeader: React.FC<{
+  sortKey: SortKey;
+  label: string;
+  sortConfig: SortConfig;
+  onSort: (key: SortKey) => void;
+  className?: string;
+}> = ({ sortKey, label, sortConfig, onSort, className }) => {
+  const active = sortConfig.key === sortKey;
+  return (
+    <th
+      className={`p-0 ${className ?? ''}`}
+      aria-sort={active ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        title={`按${label}排序`}
+        className="group flex h-full w-full items-center px-4 py-3 text-left transition-colors select-none hover:bg-[var(--bg-glass)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent-blue)]"
+      >
+        {label}
+        <SortIndicator active={active} direction={sortConfig.direction} />
+      </button>
+    </th>
+  );
+};
 
 /** 网格缩放：对角双向箭头 */
 const ResizeIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
@@ -395,7 +421,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
             step="0.1"
             value={scale}
             onChange={(e) => onScaleChange(parseFloat(e.target.value))}
-            className="w-16 2xl:w-20 appearance-none cursor-pointer accent-[var(--accent-blue)] focus:outline-hidden"
+            className="w-16 2xl:w-20 appearance-none cursor-pointer rounded-full accent-[var(--accent-blue)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
             aria-label="网格大小"
           />
           <span className="text-xs font-mono text-[var(--text-tertiary)] w-8 text-right">
@@ -434,7 +460,11 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
      * 顶栏因此只需要承载导入与视图控制。
      */
     const selectionBar = inSelectMode ? (
-      <div className="mb-3 mx-4 shrink-0 rounded-xl border backdrop-blur-xl px-3.5 py-2 flex items-center gap-2.5 min-h-[46px] transition-all duration-300 bg-[rgba(var(--accent-blue-rgb),0.08)] border-[rgba(var(--accent-blue-rgb),0.25)] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.1)]">
+      <div
+        role="region"
+        aria-label="批量操作"
+        className="animate-popIn mb-3 mx-4 shrink-0 rounded-xl border backdrop-blur-xl px-3.5 py-2 flex flex-wrap items-center gap-2.5 min-h-[46px] transition-all duration-300 bg-[rgba(var(--accent-blue-rgb),0.08)] border-[rgba(var(--accent-blue-rgb),0.25)] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.1)]"
+      >
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="relative flex w-2.5 h-2.5 shrink-0">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--accent-blue)] opacity-50"></span>
@@ -465,7 +495,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
 
         <div className="flex-1" />
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {/* 常驻的「全选 / 取消全选」开关：⌘A 本来就是切换语义，
             按钮此前在全部选中后消失，等于收走了唯一的批量撤回入口 */}
           <button
@@ -658,70 +688,36 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
             </th>
             <th className="px-4 py-3 w-10"></th>
 
-            <th
-              className="px-4 py-3 cursor-pointer group hover:bg-[var(--bg-glass)] transition-colors select-none"
-              onClick={() => onSort('name')}
-            >
-              <div className="flex items-center">
-                名称{' '}
-                <SortIndicator
-                  active={sortConfig.key === 'name'}
-                  direction={sortConfig.direction}
-                />
-              </div>
-            </th>
+            <SortHeader sortKey="name" label="名称" sortConfig={sortConfig} onSort={onSort} />
 
-            <th
-              className="px-4 py-3 cursor-pointer group hover:bg-[var(--bg-glass)] transition-colors select-none"
-              onClick={() => onSort('dateTaken')}
-            >
-              <div className="flex items-center">
-                内容创建时间{' '}
-                <SortIndicator
-                  active={sortConfig.key === 'dateTaken'}
-                  direction={sortConfig.direction}
-                />
-              </div>
-            </th>
+            <SortHeader
+              sortKey="dateTaken"
+              label="内容创建时间"
+              sortConfig={sortConfig}
+              onSort={onSort}
+            />
 
-            <th
-              className="px-4 py-3 cursor-pointer group hover:bg-[var(--bg-glass)] transition-colors select-none"
-              onClick={() => onSort('dateModified')}
-            >
-              <div className="flex items-center">
-                修改时间{' '}
-                <SortIndicator
-                  active={sortConfig.key === 'dateModified'}
-                  direction={sortConfig.direction}
-                />
-              </div>
-            </th>
+            <SortHeader
+              sortKey="dateModified"
+              label="修改时间"
+              sortConfig={sortConfig}
+              onSort={onSort}
+            />
 
-            <th
-              className="px-4 py-3 cursor-pointer group hover:bg-[var(--bg-glass)] transition-colors select-none"
-              onClick={() => onSort('dateCreated')}
-            >
-              <div className="flex items-center">
-                创建时间{' '}
-                <SortIndicator
-                  active={sortConfig.key === 'dateCreated'}
-                  direction={sortConfig.direction}
-                />
-              </div>
-            </th>
+            <SortHeader
+              sortKey="dateCreated"
+              label="创建时间"
+              sortConfig={sortConfig}
+              onSort={onSort}
+            />
 
-            <th
-              className="px-4 py-3 cursor-pointer group hover:bg-[var(--bg-glass)] transition-colors select-none rounded-tr-lg"
-              onClick={() => onSort('size')}
-            >
-              <div className="flex items-center">
-                大小{' '}
-                <SortIndicator
-                  active={sortConfig.key === 'size'}
-                  direction={sortConfig.direction}
-                />
-              </div>
-            </th>
+            <SortHeader
+              sortKey="size"
+              label="大小"
+              sortConfig={sortConfig}
+              onSort={onSort}
+              className="rounded-tr-lg"
+            />
           </tr>
         </thead>
       );

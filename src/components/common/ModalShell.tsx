@@ -18,9 +18,9 @@ interface ModalShellProps {
 
 /* Tailwind 只静态扫描字面类名，动态拼接的 z-[${n}] 不会生成，必须整串写明 */
 const OVERLAY_CLASS: Record<60 | 70 | 80, string> = {
-  60: 'fixed inset-0 z-[60] flex items-center justify-center bg-[var(--bg-overlay)] backdrop-blur-md animate-fadeIn',
-  70: 'fixed inset-0 z-[70] flex items-center justify-center bg-[var(--bg-overlay)] backdrop-blur-md animate-fadeIn',
-  80: 'fixed inset-0 z-[80] flex items-center justify-center bg-[var(--bg-overlay)] backdrop-blur-md animate-fadeIn',
+  60: 'fixed inset-0 z-[60] flex items-center justify-center bg-[var(--bg-overlay)] backdrop-blur-md animate-overlayIn',
+  70: 'fixed inset-0 z-[70] flex items-center justify-center bg-[var(--bg-overlay)] backdrop-blur-md animate-overlayIn',
+  80: 'fixed inset-0 z-[80] flex items-center justify-center bg-[var(--bg-overlay)] backdrop-blur-md animate-overlayIn',
 };
 
 /**
