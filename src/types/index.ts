@@ -447,3 +447,24 @@ export interface RenameOptions {
   /** 「乱码修复」模式的子选项 */
   repair?: RepairNameOptions;
 }
+
+/**
+ * 导出结束汇总（由 ExportModal 回传）。
+ *
+ * 放在 types/ 而不是组件里：编排层（导出流程 Hook）要据此做决策 ——
+ * 哪些失败可重试、文件消失的条目怎么剔除 —— 而 hooks 不应反向依赖组件。
+ */
+export interface ExportSummary {
+  succeeded: number;
+  failed: number;
+  cancelled: boolean;
+  /** 首个失败原因（已翻译成用户可读的说明），供调用方在汇总里带上 */
+  firstError?: string;
+  /** 实际写入的目标目录，让用户知道文件去哪了 */
+  targetDir: string;
+  /**
+   * 源文件已不在磁盘（外部删除 / 移动）的照片：调用方应把它们从列表剔除，
+   * 并从「重新导出」集合中排除 —— 再试多少次都只会失败。
+   */
+  gonePhotos?: Photo[];
+}

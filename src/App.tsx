@@ -1,13 +1,7 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { assetKeyOf } from '@/lib/media/photoIdentity';
 import { Photo, SortConfig, ViewMode, SortKey } from '@/types';
-import { isVideoPhoto, clearImageHashCache } from '@/utils';
-import {
-  installMemoryPressureListener,
-  releaseMemory,
-  startHeapWatch,
-} from '@/lib/cache/cacheManager';
-import { clearDragThumbnailCache } from '@/lib/cache/dragThumbnail';
+import { installMemoryPressureListener, startHeapWatch } from '@/lib/cache/cacheManager';
 import { buildContextMenuActions } from '@/lib/contextMenuActions';
 import { createFsErrorReporter } from '@/lib/fs/ipcGuard';
 import { createUndoActionFactory, undoLastOperation, type UndoDeps } from '@/lib/fs/lastOperation';
@@ -15,7 +9,6 @@ import { useToasts } from '@/hooks/useToasts';
 import { useThemeMode } from '@/hooks/useThemeMode';
 import { useDuplicateDetection } from '@/hooks/useDuplicateDetection';
 import { useBatchTags } from '@/hooks/useBatchTags';
-import { createEmptyFilters } from '@/lib/filter/filters';
 import { deriveEmptyStateCopy, libraryViewName } from '@/lib/filter/libraryViewState';
 import { savePersistedConfig } from '@/lib/persistence/persistence';
 import { isPathInLibrary } from '@/lib/persistence/sources';
@@ -26,6 +19,8 @@ import AppViews from '@/components/layout/AppViews';
 import AppOverlays from '@/components/layout/AppOverlays';
 import { useAppMenuEvents } from '@/hooks/useAppMenuEvents';
 import { useAppModals } from '@/hooks/useAppModals';
+import { useClearLibrary } from '@/hooks/useClearLibrary';
+import { useExportFlow } from '@/hooks/useExportFlow';
 import { useLibraryFilters } from '@/hooks/useLibraryFilters';
 import { useMainViewNavigation } from '@/hooks/useMainViewNavigation';
 import ImageGrid from '@/components/grid/ImageGrid';
@@ -33,9 +28,6 @@ import type { ImageGridHandle } from '@/types/grid';
 import DetailsPane from '@/components/detail/DetailsPane';
 import ViewErrorFallback from '@/components/common/ViewErrorFallback';
 import type { ContextMenuItem } from '@/types/contextMenu';
-// 仍以类型身份使用：handleExportFinish 的回调签名由它推导
-import ExportModal from '@/components/modal/ExportModal';
-import { clearThumbnailCache } from '@/lib/cache/thumbCache';
 import ErrorBoundary from '@/components/common/ErrorBoundary';
 import DragOverlay from '@/components/common/DragOverlay';
 import LoadingOverlay from '@/components/common/LoadingOverlay';
@@ -210,10 +202,6 @@ const App: React.FC = () => {
     removeIdsFromSelection,
   } = useSelection({ photos, visiblePhotos });
 
-  // 导出弹层（开关在 modals.exportModal，这里只保留实际进入导出的条目）
-  /** 实际进入导出流程的条目（视频不走重编码导出，会被排除） */
-  const [exportTargets, setExportTargets] = useState<Photo[]>([]);
-
   // 网格句柄：方向键导航需要 scrollToPhoto + 按真实行几何取上下邻居
   const gridRef = useRef<ImageGridHandle>(null);
 
@@ -360,6 +348,10 @@ const App: React.FC = () => {
       pruneDuplicateGroups,
     ]
   );
+
+  // 导出流程：选中 → 弹层 → 结束汇总（见 hooks/useExportFlow）
+  const { exportTargets, handleExportSelected, handleExportFinish, handleCloseExport } =
+    useExportFlow({ selectedPhotos, showToast, fsGuard, exportModal: modals.exportModal });
 
   // ---------------------------------------------------------------------------
   // 目录监听（N5）：事件应用与订阅见 hooks/useWatcherSync —— 主进程只做过滤 +
@@ -527,50 +519,6 @@ const App: React.FC = () => {
   // 延迟显示遮罩 / 拖放计数 / 取消中断（showLoadingSoon、beginDropWork、handleCancelLoading 等）
   // 已全部收口在 hooks/useIngestPipeline，这里只保留调用点与返回值解构
 
-  // 清空照片列表：只清空列表与派生缓存，磁盘文件不动
-  const handleClearList = useCallback(() => {
-    // 释放降级路径（拖放无磁盘路径）创建的 ObjectURL，避免 blob 常驻内存
-    photos.forEach((photo) => {
-      if (photo.url && photo.url.startsWith('blob:')) {
-        URL.revokeObjectURL(photo.url);
-      }
-    });
-
-    setPhotos([]);
-    setSelectedIds(new Set());
-    setQuickLookPhoto(null);
-    setContextMenu(null);
-    setFilters(createEmptyFilters());
-    setSearchQuery('');
-    importedPathsRef.current.clear();
-    // N8：来源记录一并清空 —— 清空列表的语义是「重新开始」，
-    // 留下来源会让下次启动又把刚清掉的库恢复回来
-    sourcesRef.current = [];
-    setSources([]);
-    setUnavailableSourcePaths(new Set());
-    void savePersistedConfig({ sources: [] });
-    clearDragThumbnailCache();
-    clearThumbnailCache();
-    // 列表清空后指纹也失去意义，一并释放（否则切库后缓存只增不减）
-    clearImageHashCache();
-    cancelRequestedRef.current = false;
-    releaseMemory('soft', 'clear-list');
-    // 列表已清空：停掉目录监听，避免外部变动事件打到空列表上产生噪音提示
-    unwatchCurrentDir();
-    showToast('已清空照片列表', 'info');
-    // oxlint-disable-next-line react-hooks/exhaustive-deps — 其余调用均为稳定 setter / ref，读取 .current 不构成 stale 风险
-  }, [photos, showToast, unwatchCurrentDir]);
-
-  // 卸载兜底（停掉主进程 watcher）已随 hooks/useWatcherSync 一并迁出
-
-  // 清空照片列表：入口只负责「请求」，确认与执行分开走。
-  // 侧栏底部与右键菜单共用这一条路径，都会先停下来确认一次
-  const handleRequestClearList = modals.clearList.open;
-  const handleConfirmClearList = useCallback(() => {
-    modals.clearList.close();
-    handleClearList();
-  }, [handleClearList, modals.clearList]);
-
   // 元数据批量补齐（loadMetadata）与统一入库管线（ingestFiles）已迁至 hooks/useIngestPipeline
 
   // 目录变动事件的应用（applyWatcherEvent）、暂存合并（flushPendingWatcherEvents）
@@ -645,6 +593,25 @@ const App: React.FC = () => {
     duplicateGroups,
   });
 
+  // 清空列表：跨域复位清单（照片 / 选择 / 预览 / 筛选 / 来源 / 缓存 / 监听）见 hooks/useClearLibrary
+  const { handleRequestClearList, handleConfirmClearList, handleClearList } = useClearLibrary({
+    photos,
+    setPhotos,
+    setSelectedIds,
+    setQuickLookPhoto,
+    setContextMenu,
+    setFilters,
+    setSearchQuery,
+    importedPathsRef,
+    sourcesRef,
+    setSources,
+    setUnavailableSourcePaths,
+    cancelRequestedRef,
+    unwatchCurrentDir,
+    showToast,
+    clearListModal: modals.clearList,
+  });
+
   // Shift 区间选择 / 全选 / 清空选择已迁至 hooks/useSelection
 
   // 批量收藏 / 取消收藏：选中项全部是收藏时 → 全部取消，否则 → 全部收藏
@@ -665,24 +632,6 @@ const App: React.FC = () => {
   // 单张照片的外部动作（复制图片 / 在访达中定位 / 复制路径 / 用默认应用打开）
   // 见 hooks/usePhotoActions —— 它们只依赖路径与 Toast，不属于图库编排
   const { copyImage, showInFolder, copyPath, openInEditor } = usePhotoActions(showToast);
-
-  // 打开导出弹层（默认导出当前选中项；视频不参与重编码导出）
-  const handleExportSelected = useCallback(() => {
-    if (selectedPhotos.length === 0) {
-      showToast('请先选择要导出的项目', 'info');
-      return;
-    }
-    const targets = selectedPhotos.filter((p) => !isVideoPhoto(p));
-    if (targets.length === 0) {
-      showToast('视频暂不支持导出，可在访达中直接复制原文件', 'info');
-      return;
-    }
-    if (targets.length < selectedPhotos.length) {
-      showToast(`已跳过 ${selectedPhotos.length - targets.length} 个视频`, 'info');
-    }
-    setExportTargets(targets);
-    modals.exportModal.open();
-  }, [selectedPhotos, showToast, modals.exportModal]);
 
   // Context Menu Actions 定义在 handleCheckDuplicates 之后（见下方），
   // 避免引用尚未初始化的函数。
@@ -907,60 +856,6 @@ const App: React.FC = () => {
     });
 
   // 空状态 / 情境条文案的派生（isEmptyLibrary / gridViewTitle 等）已并入 hooks/useLibraryDerived
-
-  /** 整页视图返回图库：供 AppViews 的返回按钮与 ErrorBoundary 兜底共用 */
-
-  /**
-   * 导出完成后的汇总判定与 Toast。
-   *
-   * 这段留在 App 而不是塞进 AppOverlays：它是**决策**（哪些算可重试失败、
-   * 文件消失怎么分流、重试集合怎么构造），不是「开关 → 渲染」的映射。
-   * AppOverlays 只接收决好的结果。
-   */
-  const handleExportFinish = useCallback<
-    NonNullable<React.ComponentProps<typeof ExportModal>['onFinish']>
-  >(
-    ({ succeeded, failed, cancelled, firstError, targetDir, gonePhotos }) => {
-      modals.exportModal.close();
-      // 源文件已被外部删除 / 移动的条目：剔除出列表，且不进「重新导出」集合
-      const gone = gonePhotos ?? [];
-      if (gone.length > 0) fsGuard.reportGone(gone);
-      // 重试必须带着目标重新打开弹层：只开弹层会得到一个空的「已选择 0 张照片」
-      const goneIds = new Set(gone.map((p) => p.id));
-      const retryTargets = exportTargets.filter((p) => !goneIds.has(p.id));
-      setExportTargets([]);
-      const retryExport = {
-        label: '重新导出',
-        onClick: () => {
-          setExportTargets(retryTargets);
-          modals.exportModal.open();
-        },
-      };
-      // 失败原因不再一律归咎于重名：实际原因（解码失败 / 无权限 / 磁盘满）由弹层回传
-      const reason = firstError ? `：${firstError}` : '';
-      const dirName = targetDir.split(/[\\/]/).filter(Boolean).pop() ?? '';
-      const where = dirName ? `到「${dirName}」` : '';
-      // 汇总里的「失败」只算真正可重试的：文件消失的条目已单独提示并剔除
-      const retriableFailed = failed - gone.length;
-      if (cancelled) {
-        showToast(
-          `导出已取消：完成 ${succeeded} 张${retriableFailed > 0 ? `，失败 ${retriableFailed} 张${reason}` : ''}`,
-          'warning'
-        );
-      } else if (retriableFailed === 0) {
-        showToast(`已导出 ${succeeded} 张${where}`, 'success');
-      } else if (succeeded > 0) {
-        showToast(
-          `已导出 ${succeeded} 张，${retriableFailed} 张失败${reason}`,
-          'warning',
-          retryExport
-        );
-      } else {
-        showToast(`导出失败：${retriableFailed} 张照片均未成功${reason}`, 'error', retryExport);
-      }
-    },
-    [exportTargets, fsGuard, showToast, modals.exportModal]
-  );
 
   return (
     <div
@@ -1264,10 +1159,7 @@ const App: React.FC = () => {
         onApplyDateAdjustment={handleApplyDateAdjustment}
         selectedPhotos={selectedPhotos}
         updateChecker={updateChecker}
-        onCloseExport={() => {
-          modals.exportModal.close();
-          setExportTargets([]);
-        }}
+        onCloseExport={handleCloseExport}
         exportTargets={exportTargets}
         onExportFinish={handleExportFinish}
         quickLookPhoto={quickLookPhoto}
