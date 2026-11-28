@@ -1,6 +1,6 @@
 # 架构说明
 
-> **最后更新**：2026-11-21 · **适用版本**：0.6.6
+> **最后更新**：2026-11-28 · **适用版本**：0.6.6
 > **事实源**：`electron/main.js`、`electron/main/`、`electron/lib/`、`src/`（分层与依赖方向由 `tests/main-process/layering.test.cjs` 断言）
 >
 > 这是「系统怎么分层、依赖往哪走、改一处要动哪些地方」的唯一技术地图。
@@ -165,7 +165,7 @@ electron/
     └── logger.cjs          #   主进程日志器
 
 src/
-├── App.tsx                 # 组合根：状态装配 + 布局骨架（含图库视图内联）
+├── App.tsx                 # 组合根：状态装配 + 布局骨架（图库视图内联；筛选 / 导出 / 清空编排在 hooks）
 ├── main.tsx                # 挂载入口
 ├── components/             # 按域分组的 UI
 │   ├── layout/             #   Sidebar（+ sidebarIcons）/ Toolbar / ActiveFiltersBar /
