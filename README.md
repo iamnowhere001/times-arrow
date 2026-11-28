@@ -297,11 +297,8 @@ DMG 约 88MB（安装后约 276MB），其中 Electron Framework 本体占 190MB
 
 **实现约束（不影响使用，但改代码时须知）**
 
-- **lint 分两层**：ESLint 只检查 JS/CJS（主进程与构建脚本），TS/TSX 由 oxlint（type-aware）检查；两层都要求 0 problems，规则清单见 `.oxlintrc.json`。
-- **仓库已全量 Prettier 格式化**（2026-11-05，95 个文件 / 约 1.5 万行 diff，按约定单独提交）；新增文件须保持 `format:check` 通过。
-- **本机无法初始化 Chromium 沙箱**：开发需用 `PHOTOMINDER_DISABLE_SANDBOX=1`（或 `test:smoke:no-sandbox`）；打包产物不受影响。
-- **`movePhotosToTrash` 仍串行**：批量删除数百张时是逐次 IPC 往返（见 CODE_REVIEW P2-23）。
-- **通用图标已收敛到 `src/components/icons/`**（返回箭头 3 份、刷新 / 重置、漏斗、加号各 2 份 → 各 1 份）；仍有若干同形但坐标或线宽不同的图标留在各自组件内，未强行合并（见 CODE_REVIEW 附录 E.2）。`ImageGrid` 内仍有两套虚拟化实现（`VirtualGrid` / `VirtualList`）。
+- 开发环境、lint 分层、沙箱限制与验证命令统一见 [`docs/quality.md`](./docs/quality.md)，不在本文件复述。
+- 已知技术债（批量删除仍串行、部分同形图标未合并、`strictNullChecks` 未开等）见 [`docs/architecture.md`](./docs/architecture.md) §7 与 [`CODE_REVIEW.md`](./CODE_REVIEW.md) §3。
 
 ---
 
@@ -309,14 +306,10 @@ DMG 约 88MB（安装后约 276MB），其中 Electron Framework 本体占 190MB
 
 个人维护为主，欢迎 Issue 与 Pull Request。
 
-1. 从 `main` 拉出 `feat/xxx` 或 `fix/xxx` 分支；提交前确保 `npm run verify` 通过；改构建 / 入口时再跑 `npm run build`（改主进程务必跑 `test:main`）。
-2. 提交信息遵循 Conventional Commits（`feat` / `fix` / `refactor` / `docs` / `chore` / `style` / `test`，可带 scope），一次提交只做一件事。
-3. 代码沿用现有结构与命名：渲染进程 `src/`、主进程 `electron/`、领域与基础设施逻辑 `src/lib/`、状态编排 `src/hooks/`；界面文案用中文，注释与文档同语言。
-4. 涉及文件操作 / 持久化的改动必须处理失败路径（写盘失败、文件被外部移动或删除），不得静默吞错。
-5. 新增「接收渲染层路径」的 IPC 时，**必须**在入口调用 `isPathAuthorized()` 并拒绝未授权路径；注册走 `handle()` 而非 `ipcMain.handle`。
-6. 复用既有唯一入口（文件名规则、时间语义、dHash、搜索匹配、LRU 缓存），不要在调用点另写一份 —— 详见上文「代码组织约定」。
-7. 行为或功能变化时同步更新 `README.md`、`TODO.md` 与 `CODE_REVIEW.md`；不引入与「纯本地」定位冲突的依赖（云同步、遥测等）。
-8. 全量 Prettier 格式化不与功能改动混在同一提交（会产生数千行 diff）。
+改动前先读 [`AGENTS.md`](./AGENTS.md)：§5 是改动流程与 DoD，§7 是提交规范。这里只强调两条底线：
+
+1. 涉及文件操作 / 持久化的改动必须处理失败路径（写盘失败、文件被外部移动或删除），不得静默吞错。
+2. 不引入与「纯本地」定位冲突的依赖（云同步、遥测、第三方 SDK）。
 
 ---
 
