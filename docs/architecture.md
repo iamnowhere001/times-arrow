@@ -174,7 +174,9 @@ src/
 │   │                       #   ThumbnailImage / EmptyStates
 │   ├── timeline/           #   TimelineGallery（编排）+ TimelineCard / FilmStrip /
 │   │                       #   MonthBlock / YearSection / YearRail / timelineModel
-│   ├── map/                #   LocationMap
+│   ├── map/                #   LocationMap（编排）+ LocationMapHeader / MapZoomControls /
+│   │                       #   HoverCard / SiteStrip / LocationMapEmpty / mapCanvas /
+│   │                       #   mapModel / mapIcons
 │   ├── detail/             #   DetailsPane / QuickLook / VideoPlayer / BatchTagsPanel
 │   ├── duplicate/          #   DuplicateDetector / DuplicateReportPanel
 │   ├── about/              #   AboutView

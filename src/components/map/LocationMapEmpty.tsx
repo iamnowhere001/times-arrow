@@ -1,0 +1,35 @@
+import { MapPinIcon } from './mapIcons';
+
+interface LocationMapEmptyProps {
+  /** 全部照片数：用来区分「还没导入」和「导入了但没有 GPS」 */
+  photoCount: number;
+  onBack: () => void;
+}
+
+/** 空状态：没有任何带 GPS 的照片时铺满地图区域 */
+export default function LocationMapEmpty({ photoCount, onBack }: LocationMapEmptyProps) {
+  return (
+    <div className="absolute inset-0 flex items-center justify-center px-8">
+      <div className="max-w-sm text-center animate-fadeInUp">
+        <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-3xl bg-[rgba(var(--accent-blue-rgb),0.1)] border border-[rgba(var(--accent-blue-rgb),0.22)] text-[var(--accent-blue)]">
+          <MapPinIcon size={30} />
+        </div>
+        <h2 className="mb-2 text-xl font-semibold text-[var(--text-primary)]">
+          还没有带地点的照片
+        </h2>
+        <p className="mb-6 text-sm leading-relaxed text-[var(--text-tertiary)]">
+          {photoCount === 0
+            ? '导入照片后，带 GPS 信息的照片会在这里落成光点，按拍摄地点聚成一个个可浏览的地点。'
+            : `当前图库里的 ${photoCount} 张照片都没有记录拍摄地点。在手机相机的设置里开启「记录位置」再拍摄，导进来就会出现在这里。`}
+        </p>
+        <button
+          type="button"
+          onClick={onBack}
+          className="rounded-xl border border-[var(--border-default)] px-4 py-2 text-sm font-medium text-[var(--text-secondary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
+        >
+          返回图库
+        </button>
+      </div>
+    </div>
+  );
+}
