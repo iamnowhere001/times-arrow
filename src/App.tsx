@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { assetKeyOf } from '@/lib/media/photoIdentity';
-import { MediaFilter, Photo, PhotoFilters, SortConfig, ViewMode, SortKey } from '@/types';
+import { Photo, SortConfig, ViewMode, SortKey } from '@/types';
 import { isVideoPhoto, clearImageHashCache } from '@/utils';
 import {
   installMemoryPressureListener,
@@ -26,6 +26,7 @@ import AppViews from '@/components/layout/AppViews';
 import AppOverlays from '@/components/layout/AppOverlays';
 import { useAppMenuEvents } from '@/hooks/useAppMenuEvents';
 import { useAppModals } from '@/hooks/useAppModals';
+import { useLibraryFilters } from '@/hooks/useLibraryFilters';
 import { useMainViewNavigation } from '@/hooks/useMainViewNavigation';
 import ImageGrid from '@/components/grid/ImageGrid';
 import type { ImageGridHandle } from '@/types/grid';
@@ -67,27 +68,22 @@ const App: React.FC = () => {
   const [scale, setScale] = useState(1);
   // 十个弹层 / 面板的开关集中管理：加一个弹窗只改 useAppModals，这里零改动
   const modals = useAppModals();
-  // 可组合筛选（N3）：统一承载收藏 / 隐藏 / 媒体类型 / 标签 / 日期 / 相机 / 格式 / 大小 / 时长
-  const [filters, setFilters] = useState<PhotoFilters>(createEmptyFilters);
-  /** 侧栏分类（全部 / 收藏 / 已隐藏）：由筛选状态派生，保持与筛选面板一致 */
-  const activeCategory = filters.hiddenOnly
-    ? 'hidden'
-    : filters.favoritesOnly
-      ? 'favorites'
-      : 'all';
-
-  const updateFilters = useCallback((patch: Partial<PhotoFilters>) => {
-    setFilters((prev) => ({ ...prev, ...patch }));
-  }, []);
-
-  const resetFilters = useCallback(() => {
-    setFilters(createEmptyFilters());
-  }, []);
-  /** K20：条件条的「清除全部」要连搜索词一起清，否则清完仍看不到全部照片 */
-  const handleResetViewContext = useCallback(() => {
-    resetFilters();
-    setSearchQuery('');
-  }, [resetFilters]);
+  // 筛选 / 搜索 / 侧栏分类：同一份视图上下文（见 hooks/useLibraryFilters）
+  const {
+    filters,
+    setFilters,
+    updateFilters,
+    resetFilters,
+    resetViewContext,
+    searchQuery,
+    setSearchQuery,
+    searchInputRef,
+    activeCategory,
+    mediaFilter,
+    handleSelectNav,
+    handleSelectTag,
+    handleFilterByDate,
+  } = useLibraryFilters();
 
   /** 事件回调需读取最新照片列表：用 ref 避免闭包过期与依赖抖动 */
   const photosRef = useRef<Photo[]>([]);
@@ -156,13 +152,6 @@ const App: React.FC = () => {
   } = usePersistedLibraryData({ setPhotos, photosRef, showToast, setFilters });
 
   // 落盘失败统一提示 / 启动配置加载 / 视频元数据 / 偏好落盘 见 hooks/useAppConfig
-
-  // 搜索（文件名 / 相机 / 格式）
-  const [searchQuery, setSearchQuery] = useState('');
-  const searchInputRef = useRef<HTMLInputElement>(null);
-
-  // 媒体筛选由 filters 统一承载（侧栏导航与筛选面板共用同一份状态）
-  const mediaFilter = filters.mediaFilter;
 
   // 智能相簿：只存一组筛选条件，内容随图库实时求值（见 hooks/useSmartAlbums）
   const {
@@ -348,17 +337,6 @@ const App: React.FC = () => {
     progress: batchTagsProgress,
     rankedTags,
   } = useBatchTags({ photos, selectedIds, tagsRef, setPhotos, showToast });
-
-  /** 侧栏标签：点击即筛，再点取消；与筛选面板共用同一份 filters.tags */
-  const handleSelectTag = useCallback(
-    (name: string) => {
-      const current = filters.tags;
-      updateFilters({
-        tags: current.includes(name) ? current.filter((item) => item !== name) : [...current, name],
-      });
-    },
-    [filters.tags, updateFilters]
-  );
 
   // 已导入路径集合与 forgetImportedPaths 已迁至 hooks/usePersistedLibraryData
 
@@ -819,23 +797,6 @@ const App: React.FC = () => {
 
   // 传给 memo 组件（Toolbar / Sidebar）的回调必须保持引用稳定，
   // 否则每次 App 渲染都会生成新函数，React.memo 直接失效。
-  /**
-   * 点顶部日期胶囊 → 把筛选收敛到「这一天」。
-   * 走的是与筛选面板完全相同的 dateFrom / dateTo 条件（闭区间，本地日历日），
-   * 因此条件条上会出现可逐条清除的胶囊，不会变成一条看不见的暗规则。
-   */
-  const handleFilterByDate = useCallback(
-    (timestamp: number) => {
-      const d = new Date(timestamp);
-      if (Number.isNaN(d.getTime())) return;
-      updateFilters({
-        dateFrom: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime(),
-        dateTo: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime(),
-      });
-    },
-    [updateFilters]
-  );
-
   const handleOpenSaveAlbum = modals.saveAlbum.open;
   const handleSelectTimeline = useCallback(() => goTo('timeline'), [goTo]);
   const handleSelectMap = useCallback(() => goTo('map'), [goTo]);
@@ -853,15 +814,7 @@ const App: React.FC = () => {
     void handleCheckDuplicates();
   }, [handleCheckDuplicates]);
 
-  // 侧栏分类选择：分类与媒体类型一起写入筛选状态（与筛选面板共用同一份数据）
-  const handleSelectNav = useCallback((category: string, filter: MediaFilter) => {
-    setFilters((prev) => ({
-      ...prev,
-      favoritesOnly: category === 'favorites',
-      hiddenOnly: category === 'hidden',
-      mediaFilter: filter,
-    }));
-  }, []);
+  // 侧栏分类选择与媒体类型已随 hooks/useLibraryFilters 一并迁出
 
   // 空状态文案与主按钮：判定在 libraryViewState，这里只把动作映射成回调
   const emptyCopy = deriveEmptyStateCopy({
@@ -1174,7 +1127,7 @@ const App: React.FC = () => {
               onPatch={updateFilters}
               onResetFilters={resetFilters}
               onClearSearch={() => setSearchQuery('')}
-              onResetAll={handleResetViewContext}
+              onResetAll={resetViewContext}
               onSaveAsAlbum={modals.saveAlbum.open}
               resultCount={visiblePhotos.length}
               totalCount={filters.hiddenOnly ? counts.hidden : counts.all}
