@@ -50,6 +50,14 @@ export interface PersistedLibraryDataResult {
   setHidden: (ids: string[], value: boolean) => void;
   /** 更新照片信息（标签 / AI 结果变更时同步落盘） */
   handleUpdatePhoto: (id: string, data: Partial<Photo>) => void;
+  /**
+   * 应用拍摄时间修正：按内容指纹写入 override 并落盘（不改动原文件）。
+   * 返回生效 / 跳过的数量，供调用方决定提示文案 —— ref 的写与落盘的先后
+   * 是这里的职责，调用方不需要知道 override 存在哪里。
+   */
+  applyDateAdjustments: (
+    adjustments: Array<{ photo: Photo; timestamp: number }>
+  ) => Promise<{ applied: number; skipped: number }>;
 }
 
 export function usePersistedLibraryData({
@@ -159,6 +167,38 @@ export function usePersistedLibraryData({
     [photosRef, setPhotos]
   );
 
+  /** 拍摄时间修正：写 override → 同步列表 → 落盘；无磁盘路径的条目跳过并计数 */
+  const applyDateAdjustments = useCallback(
+    async (adjustments: Array<{ photo: Photo; timestamp: number }>) => {
+      const byId = new Map<string, number>();
+      let applied = 0;
+      let skipped = 0;
+
+      for (const { photo, timestamp } of adjustments) {
+        if (!photo.fileId && !photo.path) {
+          skipped += 1;
+          continue;
+        }
+        dateOverridesRef.current.set(assetKeyOf(photo), timestamp);
+        byId.set(photo.id, timestamp);
+        applied += 1;
+      }
+
+      if (applied > 0) {
+        setPhotos((prev) =>
+          prev.map((p) => {
+            const ts = byId.get(p.id);
+            return ts === undefined ? p : { ...p, dateTaken: ts, dateAdjusted: true };
+          })
+        );
+        await savePersistedConfig({ dateOverrides: Object.fromEntries(dateOverridesRef.current) });
+      }
+
+      return { applied, skipped };
+    },
+    [setPhotos]
+  );
+
   return {
     favoritesRef,
     hiddenRef,
@@ -172,5 +212,6 @@ export function usePersistedLibraryData({
     toggleFavorite,
     setHidden,
     handleUpdatePhoto,
+    applyDateAdjustments,
   };
 }

@@ -13,6 +13,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type Dispatch,
@@ -49,6 +50,12 @@ export interface LibrarySourcesResult {
   /** 运行时判定为不可用的来源路径（不存在 / 卷未挂载）；不落盘，每次启动重探 */
   unavailableSourcePaths: Set<string>;
   setUnavailableSourcePaths: Dispatch<SetStateAction<Set<string>>>;
+  /** 侧栏「文件夹」来源区：目录逐个列出 */
+  directorySources: LibrarySource[];
+  /** 单独添加的文件聚合为一行 */
+  fileSources: LibrarySource[];
+  /** 不可用来源数量（侧栏标注用） */
+  unavailableSourceCount: number;
   /** 「恢复上次的图库」确认框：每个会话只问一次 */
   isRestorePromptOpen: boolean;
   setIsRestorePromptOpen: Dispatch<SetStateAction<boolean>>;
@@ -209,12 +216,23 @@ export function useLibrarySources({
     setIsRestorePromptOpen(true);
   }, [isConfigLoaded, photosRef, sources]);
 
+  // 侧栏「文件夹」来源区：目录逐个列出，单独添加的文件聚合为一行
+  const directorySources = useMemo(
+    () => sources.filter((source) => source.kind === 'directory'),
+    [sources]
+  );
+  const fileSources = useMemo(() => sources.filter((source) => source.kind === 'file'), [sources]);
+  const unavailableSourceCount = unavailableSourcePaths.size;
+
   return {
     sources,
     sourcesRef,
     setSources,
     unavailableSourcePaths,
     setUnavailableSourcePaths,
+    directorySources,
+    fileSources,
+    unavailableSourceCount,
     isRestorePromptOpen,
     setIsRestorePromptOpen,
     rememberSources,

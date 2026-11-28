@@ -1,5 +1,4 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
-import { assetKeyOf } from '@/lib/media/photoIdentity';
 import { Photo, SortConfig, ViewMode, SortKey } from '@/types';
 import { installMemoryPressureListener, startHeapWatch } from '@/lib/cache/cacheManager';
 import { buildContextMenuActions } from '@/lib/contextMenuActions';
@@ -9,8 +8,6 @@ import { useToasts } from '@/hooks/useToasts';
 import { useThemeMode } from '@/hooks/useThemeMode';
 import { useDuplicateDetection } from '@/hooks/useDuplicateDetection';
 import { useBatchTags } from '@/hooks/useBatchTags';
-import { deriveEmptyStateCopy, libraryViewName } from '@/lib/filter/libraryViewState';
-import { savePersistedConfig } from '@/lib/persistence/persistence';
 import { isPathInLibrary } from '@/lib/persistence/sources';
 import Sidebar from '@/components/layout/Sidebar';
 import Toolbar from '@/components/layout/Toolbar';
@@ -141,6 +138,7 @@ const App: React.FC = () => {
     setHidden,
     rekeyImportedPaths,
     handleUpdatePhoto,
+    applyDateAdjustments,
   } = usePersistedLibraryData({ setPhotos, photosRef, showToast, setFilters });
 
   // 落盘失败统一提示 / 启动配置加载 / 视频元数据 / 偏好落盘 见 hooks/useAppConfig
@@ -170,6 +168,8 @@ const App: React.FC = () => {
     filterOptions,
     gridViewTitle,
     emptyKind,
+    emptyCopy,
+    libraryViewLabel,
   } = useLibraryDerived({
     photos,
     sortConfig,
@@ -177,16 +177,6 @@ const App: React.FC = () => {
     searchQuery,
     albums,
     activeCategory,
-  });
-
-  /**
-   * 左栏收起时顶栏补位的「现在在看什么」（参考系统照片 App：收起侧栏后左上角
-   * 变成「人物 / 7 个项目」）。侧栏展开时这件事由高亮行负责，顶栏不重复。
-   */
-  const libraryViewLabel = libraryViewName({
-    category: activeCategory,
-    mediaFilter,
-    albumName: albums.find((album) => album.id === activeAlbumId)?.name,
   });
 
   // 选择集与其交互（见 hooks/useSelection）：单击 / Shift 连选 / 全选 / 筛选变化后收敛。  // 调用点必须在 useDuplicateDetection 之前：删除流程要把「从选中集中摘除」注入给它。
@@ -384,6 +374,9 @@ const App: React.FC = () => {
     setSources,
     unavailableSourcePaths,
     setUnavailableSourcePaths,
+    directorySources,
+    fileSources,
+    unavailableSourceCount,
     isRestorePromptOpen,
     setIsRestorePromptOpen,
     rememberSources,
@@ -461,33 +454,10 @@ const App: React.FC = () => {
 
   // 标注资产按内容指纹持久化，改名 / 移动无需迁移；会话去重集合的同步见 hooks/usePersistedLibraryData
 
-  /** 应用拍摄时间修正：写入 override 并落盘（不改动原文件） */
+  /** 应用拍摄时间修正：override 的写入与落盘见 hooks/usePersistedLibraryData */
   const handleApplyDateAdjustment = useCallback(
     async (adjustments: DateAdjustment[]) => {
-      const byId = new Map<string, number>();
-      let applied = 0;
-      let skipped = 0;
-
-      for (const { photo, timestamp } of adjustments) {
-        if (!photo.fileId && !photo.path) {
-          skipped += 1;
-          continue;
-        }
-        dateOverridesRef.current.set(assetKeyOf(photo), timestamp);
-        byId.set(photo.id, timestamp);
-        applied += 1;
-      }
-
-      if (applied > 0) {
-        setPhotos((prev) =>
-          prev.map((p) => {
-            const ts = byId.get(p.id);
-            return ts === undefined ? p : { ...p, dateTaken: ts, dateAdjusted: true };
-          })
-        );
-        await savePersistedConfig({ dateOverrides: Object.fromEntries(dateOverridesRef.current) });
-      }
-
+      const { applied, skipped } = await applyDateAdjustments(adjustments);
       modals.adjustDate.close();
 
       if (applied === 0) {
@@ -498,8 +468,7 @@ const App: React.FC = () => {
         showToast(`已调整 ${applied} 项的日期与时间`, 'success');
       }
     },
-    // oxlint-disable-next-line react-hooks/exhaustive-deps — dateOverridesRef 是稳定 ref，只在提交时读取 .current
-    [showToast]
+    [applyDateAdjustments, modals.adjustDate, showToast]
   );
 
   /** 保存相簿：关闭弹层后交给 hooks/useSmartAlbums 的 handleSaveAlbum */
@@ -734,13 +703,7 @@ const App: React.FC = () => {
 
   // 媒体统计 / 相簿命中数 / 侧栏高亮已并入 hooks/useLibraryDerived
 
-  // 侧栏「文件夹」来源区：目录逐个列出，单独添加的文件聚合为一行
-  const directorySources = useMemo(
-    () => sources.filter((source) => source.kind === 'directory'),
-    [sources]
-  );
-  const fileSources = useMemo(() => sources.filter((source) => source.kind === 'file'), [sources]);
-  const unavailableSourceCount = unavailableSourcePaths.size;
+  // 侧栏「文件夹」来源区（directorySources / fileSources / 不可用计数）见 hooks/useLibrarySources
 
   // 筛选面板可选项（相机 / 格式 / 标签）已并入 hooks/useLibraryDerived
 
@@ -765,13 +728,7 @@ const App: React.FC = () => {
 
   // 侧栏分类选择与媒体类型已随 hooks/useLibraryFilters 一并迁出
 
-  // 空状态文案与主按钮：判定在 libraryViewState，这里只把动作映射成回调
-  const emptyCopy = deriveEmptyStateCopy({
-    kind: emptyKind,
-    searchQuery,
-    mediaFilter,
-    totalCount: counts.all,
-  });
+  // 空状态文案与主按钮的派生已并入 hooks/useLibraryDerived
 
   // handleUpdatePhoto（标签 / AI 结果落盘）已迁至 hooks/usePersistedLibraryData
 

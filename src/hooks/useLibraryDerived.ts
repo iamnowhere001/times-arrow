@@ -22,7 +22,12 @@ import {
   hasAdvancedFilters,
   matchesFilters,
 } from '@/lib/filter/filters';
-import { deriveLibraryViewState, type EmptyKind } from '@/lib/filter/libraryViewState';
+import {
+  deriveEmptyStateCopy,
+  deriveLibraryViewState,
+  libraryViewName,
+  type EmptyKind,
+} from '@/lib/filter/libraryViewState';
 
 export interface UseLibraryDerivedParams {
   photos: Photo[];
@@ -88,6 +93,13 @@ export interface LibraryDerivedResult {
   gridViewTitle: string;
   /** 当前空状态的种类（仅当可见列表为 0 时有意义，判定与取值见 libraryViewState） */
   emptyKind: EmptyKind;
+  /** 空状态的文案与主按钮（由 emptyKind 派生，App 只把 action 映射成回调） */
+  emptyCopy: ReturnType<typeof deriveEmptyStateCopy>;
+  /**
+   * 左栏收起时顶栏补位的「现在在看什么」。
+   * 侧栏展开时这件事由高亮行回答，顶栏不重复。
+   */
+  libraryViewLabel: string;
   /** 当前是否处于「已隐藏」视图 */
   isHiddenView: boolean;
 }
@@ -198,6 +210,20 @@ export function useLibraryDerived({
     favoritesOnly: filters.favoritesOnly,
   });
 
+  const emptyCopy = deriveEmptyStateCopy({
+    kind: viewState.emptyKind,
+    searchQuery,
+    mediaFilter: filters.mediaFilter,
+    totalCount: counts.all,
+  });
+
+  // 顶栏补位的「现在在看什么」：相簿视图直接用相簿名（用户自己起的名字）
+  const libraryViewLabel = libraryViewName({
+    category: activeCategory,
+    mediaFilter: filters.mediaFilter,
+    albumName: albums.find((album) => album.id === activeAlbumId)?.name,
+  });
+
   return {
     groupedPhotos,
     sortedPhotos,
@@ -209,5 +235,7 @@ export function useLibraryDerived({
     activeAlbumId,
     filterOptions,
     ...viewState,
+    emptyCopy,
+    libraryViewLabel,
   };
 }
