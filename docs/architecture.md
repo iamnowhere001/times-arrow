@@ -141,7 +141,9 @@ electron/
 │   ├── crash-report.cjs    #   主进程异常落盘与下次启动提示
 │   ├── data-assets.cjs     #   指纹 / 配置导入导出 / 重连 / 日志 / 备份
 │   ├── health.cjs          #   数据健康检查与迁移报告
-│   ├── media-pipeline.cjs  #   扫描 / EXIF / 缩略图 / HEIC / dHash
+│   ├── media-pipeline.cjs  #   扫描 / 缩略图 / HEIC / dHash 编排
+│   ├── media/              #   EXIF / 图片尺寸解析（纯 Buffer 逻辑）
+│   │   └── exif.cjs        #     parseExifBuffer / readImageSize
 │   ├── migrations.cjs      #   config / ai-cache 的 v1→v2 迁移
 │   ├── store.cjs           #   JSON 存储、原子写、损坏备份
 │   ├── updater.cjs         #   GitHub Release 检查 / DMG 下载 / 安装引导
@@ -166,11 +168,12 @@ src/
 ├── App.tsx                 # 组合根：状态装配 + 布局骨架（含图库视图内联）
 ├── main.tsx                # 挂载入口
 ├── components/             # 按域分组的 UI
-│   ├── layout/             #   Sidebar / Toolbar / ActiveFiltersBar / ToastStack /
-│   │                       #   AppViews（整页视图路由）/ AppOverlays（全部弹层与浮层）
+│   ├── layout/             #   Sidebar（+ sidebarIcons）/ Toolbar / ActiveFiltersBar /
+│   │                       #   ToastStack / AppViews（整页视图路由）/ AppOverlays（全部弹层与浮层）
 │   ├── grid/               #   ImageGrid（工具栏与组合）/ VirtualGrid / VirtualList / ImageCard /
 │   │                       #   ThumbnailImage / EmptyStates
-│   ├── timeline/           #   TimelineGallery
+│   ├── timeline/           #   TimelineGallery（编排）+ TimelineCard / FilmStrip /
+│   │                       #   MonthBlock / YearSection / YearRail / timelineModel
 │   ├── map/                #   LocationMap
 │   ├── detail/             #   DetailsPane / QuickLook / VideoPlayer / BatchTagsPanel
 │   ├── duplicate/          #   DuplicateDetector / DuplicateReportPanel
