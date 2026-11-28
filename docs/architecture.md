@@ -178,7 +178,9 @@ src/
 │   │                       #   HoverCard / SiteStrip / LocationMapEmpty / mapCanvas /
 │   │                       #   mapModel / mapIcons
 │   ├── detail/             #   DetailsPane / QuickLook / VideoPlayer / BatchTagsPanel
-│   ├── duplicate/          #   DuplicateDetector / DuplicateReportPanel
+│   ├── duplicate/          #   DuplicateDetector（编排）+ DuplicateDetectorHeader / ContextBar /
+│   │                       #   GroupRow / PhotoCard / ScanProgressView / IntroState / CleanState /
+│   │                       #   SettingsPanel / duplicateModel / duplicateIcons / DuplicateReportPanel
 │   ├── about/              #   AboutView
 │   ├── people/             #   PeopleView（人像网格 / 人物详情 / 模型下载引导）
 │   ├── filter/             #   FilterPanel
