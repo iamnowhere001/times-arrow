@@ -57,7 +57,7 @@ function buildHelperScript({
   const newAppPath = path.join(stageDir, `${appName}.app`);
 
   return `#!/bin/sh
-# 由时光画框生成：等主进程退出后替换应用包并重启。请勿手动修改。
+# 由显影生成：等主进程退出后替换应用包并重启。请勿手动修改。
 set -u
 
 PID=${q(String(pid))}

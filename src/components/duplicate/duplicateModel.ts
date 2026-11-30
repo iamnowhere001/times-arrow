@@ -109,5 +109,5 @@ export const summaryLineOf = (options: {
   if (isRepartitioning) return '正在按新参数重新分组…';
   if (isProcessing) return comparing ? '正在比对分组…' : '正在为图片计算指纹并分组…';
   if (scope === 'selected') return `仅检测选中的 ${selectedCount} 项，全部在本机完成`;
-  return '以感知哈希比对相似图片，全部在本机完成';
+  return '以感知哈希比对相似图片';
 };

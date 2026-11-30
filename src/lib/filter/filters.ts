@@ -112,33 +112,72 @@ const DURATION_RANGES: Record<DurationFilter, { min: number; max: number }> = {
 };
 
 /**
+ * 相机标识的派生缓存。
+ *
+ * `cameraKeyOf` 在搜索索引、筛选面板可选项与每张卡片的渲染里都会被调用，
+ * 每次都要 trim + toLowerCase。照片对象是不可变替换的，因此按对象身份缓存结果；
+ * 同时逐次比对原始 make / model 字符串，兜住原地修改的情况。
+ */
+const cameraKeyCache = new WeakMap<
+  Photo,
+  { make: string | undefined; model: string | undefined; value: string | null }
+>();
+
+/**
  * 照片的相机标识：EXIF 厂商 + 机型。
  * 机型常已包含厂商（如 `Apple iPhone 15 Pro`），此时不再重复厂商。
  */
 export const cameraKeyOf = (photo: Photo): string | null => {
-  const make = photo.exif?.make?.trim() || '';
-  const model = photo.exif?.model?.trim() || '';
-  if (!make && !model) return null;
-  if (make && model) {
-    return model.toLowerCase().startsWith(make.toLowerCase()) ? model : `${make} ${model}`;
+  const rawMake = photo.exif?.make;
+  const rawModel = photo.exif?.model;
+  const cached = cameraKeyCache.get(photo);
+  if (cached && cached.make === rawMake && cached.model === rawModel) return cached.value;
+
+  const make = rawMake?.trim() || '';
+  const model = rawModel?.trim() || '';
+  let value: string | null;
+  if (!make && !model) {
+    value = null;
+  } else if (make && model) {
+    value = model.toLowerCase().startsWith(make.toLowerCase()) ? model : `${make} ${model}`;
+  } else {
+    value = make || model;
   }
-  return make || model;
+
+  cameraKeyCache.set(photo, { make: rawMake, model: rawModel, value });
+  return value;
 };
 
-/** 从当前库提取可选的相机 / 格式清单（随元数据后台补齐而动态增长） */
-export const buildFilterOptions = (photos: Photo[]): { cameras: string[]; formats: string[] } => {
+/**
+ * 从当前库一次性提取相机 / 格式 / 标签三类可选项。
+ *
+ * 三者原先各扫一遍全库，元数据后台补齐时每批都要白扫两次；合并成单次遍历后，
+ * 大库导入期间的重复 O(n) 开销减半。
+ */
+export const buildFilterFacets = (
+  photos: Photo[]
+): { cameras: string[]; formats: string[]; tags: string[] } => {
   const cameras = new Set<string>();
   const formats = new Set<string>();
+  const tags = new Set<string>();
   for (const photo of photos) {
     const camera = cameraKeyOf(photo);
     if (camera) cameras.add(camera);
     const ext = extOfName(photo.name);
     if (ext) formats.add(ext);
+    photo.tags?.forEach((tag) => tags.add(tag));
   }
   return {
     cameras: [...cameras].sort((a, b) => a.localeCompare(b)),
     formats: [...formats].sort(),
+    tags: [...tags].sort((a, b) => a.localeCompare(b)),
   };
+};
+
+/** 从当前库提取可选的相机 / 格式清单（随元数据后台补齐而动态增长） */
+export const buildFilterOptions = (photos: Photo[]): { cameras: string[]; formats: string[] } => {
+  const { cameras, formats } = buildFilterFacets(photos);
+  return { cameras, formats };
 };
 
 /** 高级筛选（日期 / 相机 / 格式 / 大小 / 时长）的启用项数：用于工具栏角标 */
@@ -161,13 +200,7 @@ export const isFilterActive = (filters: PhotoFilters): boolean =>
   filters.favoritesOnly || filters.mediaFilter !== 'all' || hasAdvancedFilters(filters);
 
 /** 从当前库提取全部用户标签，供筛选面板与自动补全使用 */
-export const buildTagOptions = (photos: Photo[]): string[] => {
-  const tags = new Set<string>();
-  for (const photo of photos) {
-    photo.tags?.forEach((tag) => tags.add(tag));
-  }
-  return [...tags].sort((a, b) => a.localeCompare(b));
-};
+export const buildTagOptions = (photos: Photo[]): string[] => buildFilterFacets(photos).tags;
 
 /**
  * 参与搜索的文本片段。
@@ -194,31 +227,73 @@ const searchParts = (photo: Photo): string[] => [
  * 用 `WeakMap` 而不是普通 Map：照片对象被更新时是**整体替换**（`{...p, ...updates}`），
  * 旧对象失去引用后 WeakMap 条目会自动回收，不需要手工清理，也不会随编辑次数增长。
  *
- * 额外存一份指纹并逐次比对，是为了兜住「万一有人原地修改了 photo 字段」的情况 ——
- * 指纹与 haystack 都从同一份 `searchParts` 派生，因此两者不可能漂移。
+ * 失效判定改为逐字段比对，而不是每次重建整条指纹串。
+ * 原先每次查询都要 `searchParts(photo).join()` 一次 —— 那本身就是一次数组分配 + 长字符串
+ * 拼接，等于只省下了 `toLowerCase`，输入框仍然发涩。现在命中缓存时只做几次引用 / 字符串
+ * 比较，零分配；字段被原地修改（改名、换标签数组、追加标签、改 AI 描述）时依旧能失效。
  */
-const searchIndexCache = new WeakMap<Photo, { fingerprint: string; haystack: string }>();
+const searchIndexCache = new WeakMap<
+  Photo,
+  {
+    name: string;
+    type: string;
+    make: string | undefined;
+    model: string | undefined;
+    tags: string[] | undefined;
+    tagsLength: number;
+    aiTags: string[] | undefined;
+    aiTagsLength: number;
+    aiDescription: string | undefined;
+    haystack: string;
+  }
+>();
 
 /** 取（或建立）照片的搜索用 haystack —— 已小写、可直接 includes */
 const searchHaystack = (photo: Photo): string => {
-  const fingerprint = searchParts(photo).join('\u0000');
+  const tags = photo.tags;
+  const aiTags = photo.aiTags;
   const cached = searchIndexCache.get(photo);
-  if (cached && cached.fingerprint === fingerprint) return cached.haystack;
+  if (
+    cached &&
+    cached.name === photo.name &&
+    cached.type === photo.type &&
+    cached.make === photo.exif?.make &&
+    cached.model === photo.exif?.model &&
+    cached.tags === tags &&
+    cached.tagsLength === (tags?.length ?? 0) &&
+    cached.aiTags === aiTags &&
+    cached.aiTagsLength === (aiTags?.length ?? 0) &&
+    cached.aiDescription === photo.aiDescription
+  ) {
+    return cached.haystack;
+  }
 
-  const haystack = fingerprint.toLowerCase();
-  searchIndexCache.set(photo, { fingerprint, haystack });
+  const haystack = searchParts(photo).join('\u0000').toLowerCase();
+  searchIndexCache.set(photo, {
+    name: photo.name,
+    type: photo.type,
+    make: photo.exif?.make,
+    model: photo.exif?.model,
+    tags,
+    tagsLength: tags?.length ?? 0,
+    aiTags,
+    aiTagsLength: aiTags?.length ?? 0,
+    aiDescription: photo.aiDescription,
+    haystack,
+  });
   return haystack;
 };
+
+/** 已归一化（trim + 小写）的关键词是否命中；空关键词一律通过 */
+const matchesNormalizedSearch = (photo: Photo, normalizedQuery: string): boolean =>
+  !normalizedQuery || searchHaystack(photo).includes(normalizedQuery);
 
 /**
  * 关键词匹配：文件名 / MIME / 相机机型 / 用户标签 / AI 标签与描述。
  * AI 结果接入搜索后，「海边」「猫」这类语义词也能直接命中。
  */
-export const matchesSearch = (photo: Photo, rawQuery: string): boolean => {
-  const query = rawQuery.trim().toLowerCase();
-  if (!query) return true;
-  return searchHaystack(photo).includes(query);
-};
+export const matchesSearch = (photo: Photo, rawQuery: string): boolean =>
+  matchesNormalizedSearch(photo, rawQuery.trim().toLowerCase());
 
 /** 媒体类型展示名（侧栏 / 筛选面板 / 条件条 / 空状态共用） */
 export const MEDIA_FILTER_LABELS: Record<MediaFilter, string> = {
@@ -322,8 +397,17 @@ export const applyPhotoFilters = (
   filters: PhotoFilters,
   query: string,
   context: FilterContext = EMPTY_CONTEXT
-): Photo[] =>
-  photos.filter((photo) => matchesFilters(photo, filters, context) && matchesSearch(photo, query));
+): Photo[] => {
+  // 关键词归一化只做一次：此前每个条目都要 trim + toLowerCase 一遍同一个关键词
+  const normalizedQuery = query.trim().toLowerCase();
+  if (!normalizedQuery) {
+    return photos.filter((photo) => matchesFilters(photo, filters, context));
+  }
+  return photos.filter(
+    (photo) =>
+      matchesFilters(photo, filters, context) && matchesNormalizedSearch(photo, normalizedQuery)
+  );
+};
 
 // ---------------------------------------------------------------------------
 // 日期范围：预设 + 输入框 <-> 时间戳

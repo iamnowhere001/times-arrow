@@ -12,6 +12,25 @@ import { useVirtualViewport } from '@/hooks/useVirtualViewport';
 import { buildGridLayout, findRowAt, CARD_CHROME_HEIGHT } from '@/lib/grid/justifiedLayout';
 
 /**
+ * 「今天 / 昨天」的日期串缓存。
+ * 胶囊文案在滚动每一帧都会重新计算；原先每次都要构造两个 Date 并调用三次
+ * `toDateString()`，长列表惯性滚动时是稳定的每秒几百次分配。按本地日历日缓存后，
+ * 每帧只剩一次 `new Date(timestamp)` 与一次 `toDateString()`。
+ */
+let dayLabelCache = { stamp: '', today: '', yesterday: '' };
+
+function currentDayLabels(): { today: string; yesterday: string } {
+  const now = new Date();
+  const stamp = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+  if (stamp !== dayLabelCache.stamp) {
+    const y = new Date(now);
+    y.setDate(now.getDate() - 1);
+    dayLabelCache = { stamp, today: now.toDateString(), yesterday: y.toDateString() };
+  }
+  return dayLabelCache;
+}
+
+/**
  * 把时间戳格式化为「今天 / 昨天 / 具体日期」，用于滚动日期胶囊。
  * 与 App 的日期分组语义保持一致，只是轻量展示用途。
  *
@@ -21,11 +40,10 @@ import { buildGridLayout, findRowAt, CARD_CHROME_HEIGHT } from '@/lib/grid/justi
 export function formatDayCapsule(timestamp?: number): string | null {
   if (!timestamp || Number.isNaN(timestamp)) return null;
   const d = new Date(timestamp);
-  const today = new Date();
-  const y = new Date(today);
-  y.setDate(today.getDate() - 1);
-  if (d.toDateString() === today.toDateString()) return '今天';
-  if (d.toDateString() === y.toDateString()) return '昨天';
+  const { today, yesterday } = currentDayLabels();
+  const dayKey = d.toDateString();
+  if (dayKey === today) return '今天';
+  if (dayKey === yesterday) return '昨天';
   return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`;
 }
 
@@ -171,7 +189,9 @@ const VirtualGrid = forwardRef<
       if (first) anchorRef.current = { id: first.photo.id, offset: row.top - top };
     }, [scrollTop, rows]);
 
-    const startRow = rows.length > 0 ? Math.max(0, findRowAt(rows, scrollTop) - overscan) : 0;
+    // 首屏可见行只需二分一次：起点与顶部日期胶囊共用，避免同一位置重复查找
+    const firstVisibleRow = rows.length > 0 ? findRowAt(rows, scrollTop) : -1;
+    const startRow = firstVisibleRow >= 0 ? Math.max(0, firstVisibleRow - overscan) : 0;
     const endRow =
       rows.length > 0
         ? Math.min(
@@ -260,8 +280,8 @@ const VirtualGrid = forwardRef<
     // 顶部日期胶囊：仅当用户向下滚动超过首行、且提供了格式化函数时出现。
     // 取“最上方已滚动到的首行”对应的照片，随滚动实时换文案。
     let topCapsule: { label: string; timestamp: number } | null = null;
-    if (stickyDay && rows.length > 0) {
-      const row = rows[findRowAt(rows, scrollTop)];
+    if (stickyDay && firstVisibleRow >= 0) {
+      const row = rows[firstVisibleRow];
       if (row && scrollTop >= (row.height + CARD_CHROME_HEIGHT) * 0.6 && row.cells.length > 0) {
         topCapsule = stickyDay(row.cells[0].photo);
       }
@@ -274,7 +294,7 @@ const VirtualGrid = forwardRef<
         ref={scrollRef}
         onScroll={handleScroll}
         onClick={(e) => {
-          // 空白有两种：滚动容器的 padding 区，和卡片之间的间隙（内层布局容器）。
+          // 空白有两种：滚动容器自身，和卡片之间的间隙（内层布局容器）。
           // 只认 currentTarget 会让后者失效 —— 而间隙才是最常点到的空白。
           if (e.target === e.currentTarget || e.target === contentRef.current) {
             onBlankClick?.();
@@ -284,12 +304,12 @@ const VirtualGrid = forwardRef<
           // 空白区域右键（卡片自身会 stopPropagation）
           onContainerContextMenu?.(e);
         }}
-        className="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar min-h-0 p-4"
+        className="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar min-h-0"
         style={{ overflowAnchor: 'none' }}
       >
         {topCapsule !== null && (
           <div
-            className="pointer-events-none flex justify-start"
+            className="pointer-events-none flex justify-start pl-4"
             style={{ position: 'sticky', top: 4, zIndex: 30 }}
           >
             {/* 不加 key：文案变化时原地更新即可，加 key 会让胶囊每换一天就重播一次入场动画 */}

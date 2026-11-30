@@ -120,7 +120,7 @@ export function UpdateModal({
             <p className="text-xs leading-relaxed text-[var(--accent-green)]">
               {canInstall
                 ? '更新包已下载并通过校验。点击「安装并重启」后应用会退出，自动替换完成后重新打开。'
-                : '更新包已下载完成。请打开安装包，把「时光画框」拖入「应用程序」覆盖旧版本，然后退出并重新打开。'}
+                : '更新包已下载完成。请打开安装包，把「显影」拖入「应用程序」覆盖旧版本，然后退出并重新打开。'}
             </p>
             <p className="text-[11px] leading-relaxed text-[var(--text-tertiary)]">
               更新包未做代码签名：首次启动如被系统拦截，请在「应用程序」中右键应用选择「打开」。

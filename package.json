@@ -93,7 +93,7 @@
       "category": "public.app-category.photography",
       "icon": "build/icon.icns",
       "extendInfo": {
-        "CFBundleDisplayName": "时光画框"
+        "CFBundleDisplayName": "显影"
       },
       "target": [
         {

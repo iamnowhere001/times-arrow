@@ -11,7 +11,7 @@ import { resolve } from 'node:path';
  *   2. `productName` / `appId` 保持英文：前者决定 `.app` 文件名与 `userData` 的
  *      默认取值，后者决定 LaunchServices 的升级身份。
  *   3. `userData` 必须在主进程里**显式钉死**为英文路径 —— 显示名改成中文后
- *      `app.name` 会跟着变，若不钉死，数据目录会迁到 `Application Support/时光画框/`，
+ *      `app.name` 会跟着变，若不钉死，数据目录会迁到 `Application Support/显影/`，
  *      既有 config.json / 收藏 / 标签 / 人脸特征全部失联。
  *   4. 图标由 `build/icon-source.svg` 单一源生成，`icon.icns` 不手改。
  *
@@ -22,9 +22,9 @@ const ROOT = resolve(import.meta.dirname, '../..');
 const read = (relative: string) => readFileSync(resolve(ROOT, relative), 'utf8');
 
 describe('品牌口径（P0-4）', () => {
-  it('窗口标题与侧栏显示名统一为「时光画框」', () => {
-    expect(read('index.html')).toContain('<title>时光画框</title>');
-    expect(read('src/components/layout/Sidebar.tsx')).toContain('时光画框');
+  it('窗口标题与侧栏显示名统一为「显影」', () => {
+    expect(read('index.html')).toContain('<title>显影</title>');
+    expect(read('src/components/layout/Sidebar.tsx')).toContain('显影');
   });
 
   it('副标题「本地照片整理工作台」归到「关于与更新」，左栏只留名称', () => {
@@ -37,9 +37,9 @@ describe('品牌口径（P0-4）', () => {
 
   it('配置导入导出对话框用显示名', () => {
     const dataAssets = read('electron/main/data-assets.cjs');
-    expect(dataAssets).toContain("title: '导出时光画框配置'");
-    expect(dataAssets).toContain("title: '导入时光画框配置'");
-    expect(dataAssets).toContain("defaultPath: '时光画框-config.json'");
+    expect(dataAssets).toContain("title: '导出显影配置'");
+    expect(dataAssets).toContain("title: '导入显影配置'");
+    expect(dataAssets).toContain("defaultPath: '显影-config.json'");
   });
 
   it('导出格式标识保持 PhotoMinder，旧备份仍可导入', () => {
@@ -61,9 +61,9 @@ describe('品牌口径（P0-4）', () => {
       build: { mac?: { extendInfo?: Record<string, string> } };
     };
     const info = pkg.build.mac?.extendInfo ?? {};
-    expect(info.CFBundleDisplayName).toBe('时光画框');
+    expect(info.CFBundleDisplayName).toBe('显影');
     // CFBundleName 不能改：Electron 用它拼出自己的 Helper 进程名（`<CFBundleName> Helper.app`）。
-    // 改成中文后会去找「时光画框 Helper.app」，而实际文件是「PhotoMinder Helper.app」，
+    // 改成中文后会去找「显影 Helper.app」，而实际文件是「PhotoMinder Helper.app」，
     // 启动即 FATAL: Unable to find helper app（2026-11-21 实测崩溃过一次）。
     expect(info.CFBundleName).toBeUndefined();
   });

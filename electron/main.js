@@ -56,7 +56,7 @@ const { UNAUTHORIZED_ERROR, authorizeRoot, authorizePaths, isPathAuthorized } =
 /**
  * 数据目录钉死为英文 PhotoMinder —— 与「用户看得见的名字」解耦。
  *
- * 打包产物的 Info.plist 把 CFBundleDisplayName 写成「时光画框」之后，
+ * 打包产物的 Info.plist 把 CFBundleDisplayName 写成「显影」之后，
  * Electron 的 app.name 会跟着变成中文，`userData` 也随之迁到新的中文目录，
  * 现有 config.json / 收藏 / 标签 / 人脸特征会全部失联 —— 这正是 ADR-002
  * 当初不敢动 productName 的原因。现在显式钉死一次，冲突就消失了：

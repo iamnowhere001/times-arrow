@@ -132,7 +132,7 @@ const ImageCard = React.memo(
         onDoubleClick={() => onOpen(photo)}
         onContextMenu={(e) => onMenu(e, photo)}
         style={enterDelay !== undefined ? { animationDelay: `${enterDelay}ms` } : undefined}
-        className={`group relative flex flex-col items-center p-px rounded-lg cursor-pointer w-full h-full transition-[transform,opacity,background-color,box-shadow] duration-300 ease-entrance ${enterDelay !== undefined ? 'animate-fadeInUp ' : ''}${
+        className={`group relative flex flex-col items-center p-px rounded-[3px] cursor-pointer w-full h-full transition-[transform,opacity,background-color,box-shadow] duration-300 ease-entrance ${enterDelay !== undefined ? 'animate-fadeInUp ' : ''}${
           isExiting
             ? 'opacity-0 scale-[0.92] pointer-events-none'
             : isSelected
@@ -141,7 +141,7 @@ const ImageCard = React.memo(
         }`}
       >
         <div
-          className={`relative flex-1 min-h-0 w-full rounded-md overflow-hidden bg-[var(--bg-card)] border shadow-[var(--shadow-photo)] transition-[border-color,box-shadow] duration-300 ease-entrance ${
+          className={`relative flex-1 min-h-0 w-full rounded-[2px] overflow-hidden bg-[var(--bg-card)] border shadow-[var(--shadow-photo)] transition-[border-color,box-shadow] duration-300 ease-entrance ${
             isSelected
               ? 'border-transparent group-hover:shadow-[var(--shadow-photo-hover)]'
               : 'border-[var(--border-subtle)] group-hover:border-[var(--border-hover)] group-hover:shadow-[var(--shadow-photo-hover)]'

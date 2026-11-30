@@ -9,15 +9,14 @@
  * 集中后依赖链一眼可见；对外仍是逐项 useMemo，等价于拆分前 App 中的各段计算。
  */
 
-import { useMemo } from 'react';
+import { useDeferredValue, useMemo } from 'react';
 import { Photo, PhotoFilters, SmartAlbum, SortConfig } from '@/types';
 import { groupPhotos, sortPhotosByTimeline } from '@/lib/media/photoGrouping';
 import { buildLivePhotoIds, isSelfiePhoto, isScreenshotPhoto } from '@/lib/media/mediaTypes';
 import { isVideoPhoto } from '@/utils';
 import {
   applyPhotoFilters,
-  buildFilterOptions,
-  buildTagOptions,
+  buildFilterFacets,
   filtersEqual,
   hasAdvancedFilters,
   matchesFilters,
@@ -118,9 +117,18 @@ export function useLibraryDerived({
 
   const livePhotoIds = useMemo(() => buildLivePhotoIds(photos), [photos]);
 
+  /**
+   * 搜索词的降级值。
+   *
+   * 大库里一次过滤 + 重排是几十毫秒级的同步任务，直接绑输入框会让每次按键都掉帧。
+   * `useDeferredValue` 让输入框保持即时响应，列表在后台以低优先级追上；
+   * 关键词没有变化时（例如改的是筛选条件）它仍然是同步值，不会引入额外延迟。
+   */
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+
   const visiblePhotos = useMemo(
-    () => applyPhotoFilters(sortedPhotos, filters, searchQuery, { livePhotoIds }),
-    [sortedPhotos, filters, searchQuery, livePhotoIds]
+    () => applyPhotoFilters(sortedPhotos, filters, deferredSearchQuery, { livePhotoIds }),
+    [sortedPhotos, filters, deferredSearchQuery, livePhotoIds]
   );
 
   const counts = useMemo(() => {
@@ -172,17 +180,16 @@ export function useLibraryDerived({
   );
 
   // 筛选面板的可选项（相机 / 格式 / 标签）：随元数据与标签变化动态更新。
-  const filterOptions = useMemo(
-    () => ({ ...buildFilterOptions(photos), tags: buildTagOptions(photos) }),
-    [photos]
-  );
+  // 三类选项一次遍历得出，避免元数据回填时对全库重复扫描多趟。
+  const filterOptions = useMemo(() => buildFilterFacets(photos), [photos]);
 
   // 空状态 / 情境条文案派生（实现见 libraryViewState.ts）。
   // 与重构前一致：每次渲染直接计算，不做 memo。
   const viewState = deriveLibraryViewState({
     photoCount: photos.length,
     visibleCount: visiblePhotos.length,
-    searchQuery,
+    // 用降级后的关键词：否则会短暂出现「可见列表还是旧结果、空状态却按新关键词判定」
+    searchQuery: deferredSearchQuery,
     activeCategory,
     mediaFilter: filters.mediaFilter,
     hasAdvancedFilters: hasAdvancedFilters(filters),
@@ -191,7 +198,7 @@ export function useLibraryDerived({
 
   const emptyCopy = deriveEmptyStateCopy({
     kind: viewState.emptyKind,
-    searchQuery,
+    searchQuery: deferredSearchQuery,
     mediaFilter: filters.mediaFilter,
     totalCount: counts.all,
   });

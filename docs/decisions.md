@@ -13,7 +13,7 @@
 | 编号 | 决策 | 状态 | 守卫 |
 | --- | --- | --- | --- |
 | ADR-001 | 个人自用、纯本地优先 | ✅ 生效 | 代码审查 / 依赖审查 |
-| ADR-002 | 品牌双轨：显示名「时光画框」，标识保留 `PhotoMinder` | ✅ 生效 | `branding.test.ts` |
+| ADR-002 | 品牌双轨：显示名「显影」（原「时光画框」），标识保留 `PhotoMinder` | ✅ 生效 | `branding.test.ts` |
 | ADR-003 | 持久化主键用内容指纹 `fileId`，不用路径 | ✅ 生效 | 迁移守卫 / 数据资产测试 |
 | ADR-004 | 会话级路径授权，只有 6 个入口能产生授权 | ✅ 生效 | `ipc-security.test.cjs` |
 | ADR-005 | 沙箱默认开启 + CSP 唯一定义 + 读取前体积闸门 | ✅ 生效 | `ipc-security.test.cjs` / 冒烟 |
@@ -41,22 +41,22 @@
 
 ## ADR-002 · 品牌双轨
 
-**决策**：用户看得见的名字统一为「时光画框」（副标题「本地照片整理工作台」）；
+**决策**：用户看得见的名字统一为「显影」（副标题「本地照片整理工作台」）；
 `productName` / `appId` / 数据目录 / DMG 文件名 / 导出文件的 `payload.app` 一律保留 `PhotoMinder`。
 
 具体拆分（2026-11-21 起）：
 
 | 面向 | 取值 | 落点 |
 | --- | --- | --- |
-| 界面文案、窗口标题、导出对话框 | 时光画框 | `index.html`、`Sidebar.tsx`、`data-assets.cjs` |
-| Finder / Dock 下的名字 | 时光画框 | `mac.extendInfo.CFBundleDisplayName`（**只这一处**） |
+| 界面文案、窗口标题、导出对话框 | 显影 | `index.html`、`Sidebar.tsx`、`data-assets.cjs` |
+| Finder / Dock 下的名字 | 显影 | `mac.extendInfo.CFBundleDisplayName`（**只这一处**） |
 | `.app` 文件名、DMG 文件名、升级身份 | PhotoMinder | `productName` / `appId` |
 | Helper 进程名 | PhotoMinder | `CFBundleName`（**不要覆盖**） |
 | 数据目录 | PhotoMinder（钉死） | `electron/main.js` 的 `app.setPath('userData', ...)` |
 | 导出格式标识 | PhotoMinder | `payload.app` |
 
 **理由**：`CFBundleDisplayName` 一改，Electron 的 `app.name` 就跟着变中文，`userData`
-默认会迁到 `Application Support/时光画框/`，现有收藏 / 标签 / 相簿全部失联。
+默认会迁到 `Application Support/显影/`，现有收藏 / 标签 / 相簿全部失联。
 把 `userData` 显式钉死之后，「显示什么名字」与「数据存哪里」不再耦合，
 这才敢把 Finder 里的名字也换成中文。改 `payload.app` 则会切断旧备份的导入链路。
 
@@ -68,6 +68,13 @@
 
 **后果**：`.app` 文件名与 DMG 文件名仍是英文（`PhotoMinder.app`、`PhotoMinder-x.y.z-arm64.dmg`），
 这是受控例外 —— 终端路径与更新清单都依赖它稳定。
+
+**更名记录（2026-11-30）**：显示名由「时光画框」改为「显影」，走的是最轻的那一档 ——
+只改 `CFBundleDisplayName` 与界面 / 对话框文案。`productName` / `appId` / `.app` 文件名 /
+DMG 文件名 / `payload.app` / 数据目录一律不动，所以不需要任何迁移，历史备份照常导入。
+换名的理由是「画框」暗示装框展示，而这款工具真正在做的是把散在硬盘里的影像**显出来**；
+「显影」本身是暗房术语，与库内已有的暗房色板、时光画廊、离线地图共用一套语汇。
+下面那段 `CFBundleName` 雷区里写的「时光画框」是 2026-11-21 当时的实测记录，按事实保留。
 
 **守卫**：`tests/unit/branding.test.ts` 断言显示名、`productName` / `appId`、
 `userData` 钉死位置、`CFBundleName` 未被覆盖、以及图标单一源。

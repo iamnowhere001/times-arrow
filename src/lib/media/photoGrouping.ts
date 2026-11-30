@@ -61,37 +61,46 @@ export interface PhotoGroup {
 }
 
 /**
+ * 名称排序比较器。
+ * `String.prototype.localeCompare` 每次调用都可能构造 / 查找一个 Intl.Collator；
+ * 几万张照片的排序意味着几十万次比较，集中复用一个实例开销小得多，排序结果不变。
+ */
+const nameCollator = new Intl.Collator();
+
+/**
  * 按当前排序配置对照片排序，返回新数组（不修改入参）。
  * 与 UI 上「按名称 / 大小 / 各类时间排序」一一对应。
+ *
+ * 时间类排序先预计算每张照片的时间键，再对键排序：
+ * 原实现把 `photoTakenTime(a)` 写在比较器里，n log n 次比较就要重复取值 n log n 次，
+ * 大库（数万张）与导入期间的每次重排都会被放大成明显的 CPU 尖峰。
  */
 export function sortPhotos(photos: Photo[], sortConfig: SortConfig): Photo[] {
-  return [...photos].sort((a, b) => {
-    if (sortConfig.key === 'dateModified') {
-      // 「修改时间」必须只看 lastModified：与 dateTaken 共用取值会让两列排出来完全一样
-      const dateA = a.lastModified || 0;
-      const dateB = b.lastModified || 0;
-      return sortConfig.direction === 'asc' ? dateA - dateB : dateB - dateA;
-    }
-    if (sortConfig.key === 'dateTaken') {
-      const dateA = photoTakenTime(a);
-      const dateB = photoTakenTime(b);
-      return sortConfig.direction === 'asc' ? dateA - dateB : dateB - dateA;
-    }
-    if (sortConfig.key === 'dateCreated') {
-      const dateA = a.dateCreated || a.lastModified || 0;
-      const dateB = b.dateCreated || b.lastModified || 0;
-      return sortConfig.direction === 'asc' ? dateA - dateB : dateB - dateA;
-    }
-    if (sortConfig.key === 'name') {
-      return sortConfig.direction === 'asc'
-        ? a.name.localeCompare(b.name)
-        : b.name.localeCompare(a.name);
-    }
-    if (sortConfig.key === 'size') {
-      return sortConfig.direction === 'asc' ? a.size - b.size : b.size - a.size;
-    }
-    return 0;
-  });
+  const { key, direction } = sortConfig;
+
+  if (key === 'name') {
+    return [...photos].sort((a, b) =>
+      direction === 'asc'
+        ? nameCollator.compare(a.name, b.name)
+        : nameCollator.compare(b.name, a.name)
+    );
+  }
+
+  if (key === 'size') {
+    return [...photos].sort((a, b) => (direction === 'asc' ? a.size - b.size : b.size - a.size));
+  }
+
+  // 其余是时间维度：统一走「预计算时间键 + 数值排序」，缺失时间按 0 处理（与原实现一致）
+  const timeOf =
+    key === 'dateModified'
+      ? (photo: Photo) => photo.lastModified || 0
+      : key === 'dateTaken'
+        ? photoTakenTime
+        : (photo: Photo) => photo.dateCreated || photo.lastModified || 0;
+
+  const decorated = photos.map((photo) => ({ photo, time: timeOf(photo) }));
+  decorated.sort((a, b) => (direction === 'asc' ? a.time - b.time : b.time - a.time));
+  return decorated.map((entry) => entry.photo);
 }
 
 /**
@@ -133,7 +142,12 @@ export function groupPhotos(photos: Photo[], sortConfig: SortConfig): PhotoGroup
 /**
  * 时光画廊数据源：按拍摄时间升序排列的全部照片（忽略筛选 / 搜索），
  * 缺失时间戳的条目排到末尾。
+ *
+ * 与 `sortPhotos` 同理：先预计算时间键再排序，避免比较器里重复求值 n log n 次。
  */
 export function sortPhotosByTimeline(photos: Photo[]): Photo[] {
-  return [...photos].sort((a, b) => photoTakenTime(a) - photoTakenTime(b));
+  return photos
+    .map((photo) => ({ photo, time: photoTakenTime(photo) }))
+    .sort((a, b) => a.time - b.time)
+    .map((entry) => entry.photo);
 }

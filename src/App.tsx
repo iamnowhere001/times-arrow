@@ -28,7 +28,7 @@ import type { ContextMenuItem } from '@/types/contextMenu';
 import ErrorBoundary from '@/components/common/ErrorBoundary';
 import DragOverlay from '@/components/common/DragOverlay';
 import LoadingOverlay from '@/components/common/LoadingOverlay';
-import ActiveFiltersBar from '@/components/layout/ActiveFiltersBar';
+import ContextBar from '@/components/layout/ContextBar';
 import type { DateAdjustment } from '@/components/modal/AdjustDateModal';
 import { useAppConfig } from '@/hooks/useAppConfig';
 import { useCollapseAnimation } from '@/hooks/useCollapseAnimation';
@@ -189,6 +189,16 @@ const App: React.FC = () => {
     handleClearSelection,
     removeIdsFromSelection,
   } = useSelection({ photos, visiblePhotos });
+
+  /**
+   * 「全选 / 取消全选」按钮的当前态：只统计当前视图内的照片。
+   * 判定口径与列表视图表头的半选状态一致；消费方从 ImageGrid 移到 ContextBar，
+   * 因此在 App 里算一次即可。
+   */
+  const allVisibleSelected = useMemo(
+    () => visiblePhotos.length > 0 && visiblePhotos.every((p) => selectedIds.has(p.id)),
+    [visiblePhotos, selectedIds]
+  );
 
   // 网格句柄：方向键导航需要 scrollToPhoto + 按真实行几何取上下邻居
   const gridRef = useRef<ImageGridHandle>(null);
@@ -988,10 +998,17 @@ const App: React.FC = () => {
                 onResetFilters={resetFilters}
                 filterOptions={filterOptions}
                 hasVideos={counts.videos > 0 || filters.durationFilter !== 'any'}
+                sortConfig={sortConfig}
+                onSort={handleSortChange}
+                scale={scale}
+                onScaleChange={setScale}
                 onFilterOpenChange={handleFilterOpenChange}
               />
             </ErrorBoundary>
-            <ActiveFiltersBar
+            <ContextBar
+              viewTitle={gridViewTitle}
+              visibleCount={visiblePhotos.length}
+              totalCount={counts.all}
               filters={filters}
               searchQuery={searchQuery}
               activeAlbumName={albums.find((album) => album.id === activeAlbumId)?.name}
@@ -1000,8 +1017,15 @@ const App: React.FC = () => {
               onClearSearch={() => setSearchQuery('')}
               onResetAll={resetViewContext}
               onSaveAsAlbum={modals.saveAlbum.open}
-              resultCount={visiblePhotos.length}
-              totalCount={counts.all}
+              selectedCount={selectedIds.size}
+              allVisibleSelected={allVisibleSelected}
+              onClearSelection={handleClearSelection}
+              onSelectAll={handleSelectAllVisible}
+              onFavoriteSelected={handleFavoriteSelected}
+              onBatchRename={modals.rename.open}
+              onMoveSelected={() => handleMoveSelected()}
+              onExportSelected={handleExportSelected}
+              onShowDeleteConfirm={modals.deleteConfirm.open}
             />
             <ErrorBoundary
               label="图库"
@@ -1022,10 +1046,8 @@ const App: React.FC = () => {
                 onRangeSelect={handleRangeSelect}
                 onSelectAll={handleSelectAllVisible}
                 onClearSelection={handleClearSelection}
-                onFavoriteSelected={handleFavoriteSelected}
                 viewMode={viewMode}
                 scale={scale}
-                onScaleChange={setScale}
                 sortConfig={sortConfig}
                 onSort={(key) => handleSortChange(key)}
                 onToggleFavorite={toggleFavorite}
@@ -1041,11 +1063,8 @@ const App: React.FC = () => {
                   setContextMenu({ x: e.clientX, y: e.clientY, photo });
                 }}
                 onShowDeleteConfirm={modals.deleteConfirm.open}
-                onBatchRename={modals.rename.open}
-                onMoveSelected={() => handleMoveSelected()}
-                onExportSelected={handleExportSelected}
                 onFilterByDate={handleFilterByDate}
-                viewTitle={gridViewTitle}
+                viewKey={gridViewTitle}
                 emptyKind={emptyKind}
                 emptyHint={emptyCopy.hint}
                 emptyTitle={emptyCopy.title}

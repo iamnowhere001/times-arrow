@@ -86,7 +86,7 @@ describe('入口规则统一（静态断言）', () => {
 
   it('条件条接住了搜索词与相簿名', () => {
     const source = readFileSync(
-      resolve(process.cwd(), 'src/components/layout/ActiveFiltersBar.tsx'),
+      resolve(process.cwd(), 'src/components/layout/ContextBar.tsx'),
       'utf8'
     );
     expect(source).toContain('buildViewContext(');

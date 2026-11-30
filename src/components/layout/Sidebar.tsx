@@ -98,9 +98,8 @@ interface SidebarProps {
  * 一行只有一套走法。全栏共用这三个片段拼行，
  * 保证「导航行 / 相簿行 / 最近打开行」只是同一件事的不同密度，而不是三种控件。
  */
-const GROUP_CARD =
-  'rounded-xl bg-[var(--bg-sidebar-group)] border border-[var(--border-subtle)] p-1.5';
-const GROUP_DIVIDER = 'my-2 mx-1.5 border-t border-[var(--border-sidebar-divider)]';
+const GROUP_CARD = 'rounded-xl bg-[var(--bg-sidebar-group)] p-1';
+const GROUP_DIVIDER = 'my-1.5 mx-1 border-t border-[var(--border-sidebar-divider)]';
 
 const ROW_BASE =
   'group w-full flex items-center rounded-[9px] font-medium transition-all duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
@@ -151,7 +150,7 @@ const NavRow: React.FC<NavRowProps> = ({
       disabled={disabled}
       aria-current={active ? 'page' : undefined}
       title={title}
-      className={`${ROW_BASE} h-9 gap-2.5 px-2 text-[13px] ${ROW_STATE(!!active, disabled)}`}
+      className={`${ROW_BASE} h-8 gap-2 px-2 text-[13px] ${ROW_STATE(!!active, disabled)}`}
     >
       <span className={ROW_ICON(!!active, isZero && !active)}>{icon}</span>
       <span className={`truncate ${isZero && !active ? 'text-[var(--text-tertiary)]' : ''}`}>
@@ -191,7 +190,7 @@ const SectionLabel: React.FC<{
   action?: React.ReactNode;
   title?: string;
 }> = ({ children, action, title }) => (
-  <div className="flex items-center justify-between h-6 px-2 mb-1">
+  <div className="flex items-center justify-between h-5 px-2 mb-0.5">
     <h2
       title={title}
       className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-group-heading)] transition-colors"
@@ -403,29 +402,34 @@ const Sidebar: React.FC<SidebarProps> = ({
     <aside
       inert={!isOpen}
       aria-hidden={!isOpen}
-      className={`${isOpen ? 'w-[244px]' : 'w-0 border-0'} bg-[var(--bg-secondary)] backdrop-blur-xl border-r border-[var(--border-subtle)] h-full select-none transition-[width] duration-300 ease-entrance overflow-hidden shrink-0`}
+      className={`${isOpen ? 'w-[244px]' : 'w-0 border-0'} sidebar-glass isolate relative border-r border-[var(--border-subtle)] h-full select-none transition-[width] duration-300 ease-entrance overflow-hidden shrink-0`}
     >
+      {/*
+        玻璃底光层：只在本栏内部、垫在所有内容之下（-z-10 配合 isolate）。
+        它给「磨砂」一个可被看的理由 —— 没有它，半透明底只是在纸面上变浅一点，
+        看不出玻璃；有了它，光像从玻璃后面透出来，卡片与文字才有层级。
+      */}
+      <div aria-hidden="true" className="sidebar-aura -z-10" />
+
       {/* 抽屉式收展：内层锁定 244px 宽，收起时整块滑出而不挤压内部文字换行 */}
       <div
         className={`w-[244px] h-full flex flex-col transition-[opacity,transform] duration-200 ease-entrance ${isOpen ? 'opacity-100 translate-x-0 delay-75' : 'opacity-0 -translate-x-3'}`}
       >
         {/*
           顶带只留红绿灯与拖拽区。
-          高度 / 材质 / 底线仍与右邻 Toolbar 对齐（40px + --shadow-toolbar），
-          否则左上角会出现接缝台阶。品牌信息整体下移到导航区顶部，
-          这里不再放图标与文字 —— 顶带里空着比塞一个「不承载操作的 logo」更安静。
+          磨砂玻璃栏不再给顶带铺实色与底线：整栏要从头到尾是一块连续的玻璃，
+          顶带一旦有自己的底色和横线，玻璃在 40px 处就被「截断」成两段。
+          高度仍与右邻 Toolbar 对齐（40px），红绿灯才不会错位。
         */}
         <div
           aria-hidden="true"
-          className={`app-drag h-10 shrink-0 bg-[var(--bg-elevated)] backdrop-blur-xl border-b border-[var(--border-subtle)] shadow-[var(--shadow-toolbar)] ${
-            hasMacTrafficLights ? 'pl-[78px]' : ''
-          }`}
+          className={`app-drag h-10 shrink-0 ${hasMacTrafficLights ? 'pl-[78px]' : ''}`}
         />
 
         <div className="relative min-h-0 flex-1">
           <nav
             ref={navRef}
-            className="h-full overflow-y-auto px-2.5 py-3 space-y-2.5 custom-scrollbar"
+            className="h-full overflow-y-auto px-2.5 py-2 space-y-2 custom-scrollbar"
           >
             {/*
             品牌标题：从顶带下移到这里，成为内容区的第一行。
@@ -433,8 +437,8 @@ const Sidebar: React.FC<SidebarProps> = ({
             在 244px 宽的栏里每天重复一次定位说明，只是噪音。
           */}
             <div className="app-drag px-1.5">
-              <h1 className="truncate text-[16px] font-semibold tracking-tight text-[var(--text-primary)]">
-                时光画框
+              <h1 className="w-fit truncate text-[16px] font-semibold tracking-tight bg-gradient-to-r from-[var(--accent-yellow)] via-[var(--accent-blue)] to-[var(--accent-purple)] bg-clip-text text-transparent">
+                显影
               </h1>
             </div>
 
@@ -862,13 +866,13 @@ const Sidebar: React.FC<SidebarProps> = ({
           {/* 滚动渐隐：只让「被切开的边缘」柔化，不拦截指针、不遮挡内容 */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 top-0 h-7 bg-gradient-to-b from-[var(--bg-secondary)] to-transparent transition-opacity duration-200 ${
+            className={`pointer-events-none absolute inset-x-0 top-0 h-7 bg-gradient-to-b from-[var(--sidebar-fade)] to-transparent transition-opacity duration-200 ${
               navEdge.top ? 'opacity-100' : 'opacity-0'
             }`}
           />
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-[var(--bg-secondary)] to-transparent transition-opacity duration-200 ${
+            className={`pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-[var(--sidebar-fade)] to-transparent transition-opacity duration-200 ${
               navEdge.bottom ? 'opacity-100' : 'opacity-0'
             }`}
           />
@@ -879,7 +883,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           原先这里放外观三段控件，「帮助」组放快捷键与关于 —— 三者都是应用级配置，
           现在统一收进设置模块（通用 / 外观 / 快捷键 / 关于），主侧栏回归「只看照片」。
         */}
-        <div className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 backdrop-blur-sm">
+        <div className="shrink-0 border-t border-[var(--border-subtle)] px-3 py-2.5">
           <button
             type="button"
             onClick={onOpenSettings}

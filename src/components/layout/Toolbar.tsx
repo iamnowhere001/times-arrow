@@ -1,8 +1,9 @@
 import React, { useCallback, useState } from 'react';
-import { PhotoFilters, ViewMode } from '@/types';
+import { PhotoFilters, SortConfig, SortKey, ViewMode } from '@/types';
 import { countAdvancedFilters } from '@/lib/filter/filters';
 import { isElectronRuntime } from '@/lib/platform/runtime';
 import FilterPanel from '@/components/filter/FilterPanel';
+import SortControl from '@/components/layout/SortControl';
 import { FunnelIcon } from '@/components/icons';
 
 interface ToolbarProps {
@@ -36,6 +37,15 @@ interface ToolbarProps {
   filterOptions: { cameras: string[]; formats: string[]; tags: string[] };
   /** 库中是否含视频：决定筛选面板是否展示时长条件 */
   hasVideos: boolean;
+  /**
+   * 排序与网格缩放 —— 浏览设置。
+   * 原先以浮动胶囊压在网格第一行照片上：既遮内容，又只有滚到顶才看得见。
+   * 它们属于「怎么看」，和视图切换同级，因此常驻顶栏右区。
+   */
+  sortConfig: SortConfig;
+  onSort: (key: SortKey) => void;
+  scale: number;
+  onScaleChange: (scale: number) => void;
   /**
    * 筛选面板开合上报。
    * App 的全局快捷键需要据此让行：面板里的胶囊是普通按钮，
@@ -130,6 +140,24 @@ const PanelIcon = () => (
   >
     <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
     <line x1="15" y1="3" x2="15" y2="21"></line>
+  </svg>
+);
+
+/** 网格缩放：对角双向箭头（原先在网格浮层里，随排序一起迁到顶栏） */
+const ResizeIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg
+    className={className}
+    fill="none"
+    stroke="currentColor"
+    viewBox="0 0 24 24"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <polyline points="4 9 4 4 9 4"></polyline>
+    <polyline points="20 15 20 20 15 20"></polyline>
+    <line x1="4" y1="4" x2="10" y2="10"></line>
+    <line x1="20" y1="20" x2="14" y2="14"></line>
   </svg>
 );
 
@@ -282,11 +310,18 @@ const ActionButton: React.FC<{
 
 /**
  * 顶栏：三段式布局。
- * 左「侧栏开关 + 导入（+ 收起侧栏后的视图名）」→ 中「搜索 + 筛选」→ 右「视图控制」。
+ * 左「侧栏开关 + 导入（+ 收起侧栏后的视图名）」→ 中「搜索 + 筛选」→
+ * 右「排序 + 网格缩放 + 视图控制」。
  *
- * 顶栏只放「作用于当前视图」的东西：左区一处主操作（导入），右区两处视图开关
- * （网格 / 列表、详情面板）。凡是不作用于当前视图的——相似照片、清空照片列表、
- * 快捷键帮助——一律归侧栏，那才是「除了整理照片之外的事」的归属。
+ * 顶栏只放「作用于当前视图」的东西：左区一处主操作（导入），右区是浏览设置
+ * （排序 / 缩放）与视图开关（网格 / 列表、详情面板）。凡是不作用于当前视图的
+ * ——相似照片、清空照片列表、快捷键帮助——一律归侧栏，那才是「除了整理照片之外的事」
+ * 的归属。
+ *
+ * 排序与缩放上一版是压在网格第一行照片上的浮动胶囊：遮内容、只有滚到顶才看得见，
+ * 还与「网格 / 列表」这对同级开关分居两处。现在合进顶栏右区，顶栏之下只留一条
+ * 随上下文切换的情境条（见 ContextBar），杂志式的一排「工具条」到此收敛。
+ *
  * 唯一的例外是左栏收起后的视图名：它不作用于视图，但正是视图的方位本身，
  * 缺席会让人不知道自己站在哪儿。
  */
@@ -308,6 +343,10 @@ const Toolbar: React.FC<ToolbarProps> = ({
   onResetFilters,
   filterOptions,
   hasVideos,
+  sortConfig,
+  onSort,
+  scale,
+  onScaleChange,
   onFilterOpenChange,
 }) => {
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -324,7 +363,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
   return (
     <header
-      className={`app-drag h-10 shrink-0 bg-[var(--bg-elevated)] backdrop-blur-xl border-b border-[var(--border-subtle)] shadow-[var(--shadow-toolbar)] z-20 sticky top-0 ${
+      className={`app-drag h-10 shrink-0 bg-transparent border-b border-[var(--border-subtle)] shadow-[var(--shadow-toolbar)] z-20 sticky top-0 ${
         !isLeftPaneOpen && hasMacTrafficLights ? 'pl-[78px] pr-3' : 'px-3'
       }`}
     >
@@ -482,8 +521,37 @@ const Toolbar: React.FC<ToolbarProps> = ({
           </div>
         </div>
 
-        {/* ===== 右：视图与辅助控制 ===== */}
+        {/* ===== 右：浏览设置与视图控制 ===== */}
         <div className="flex items-center gap-1.5 shrink-0">
+          {/* 排序：紧凑下拉（当前字段 + 方向），不再用 5 个横排按钮 */}
+          <SortControl sortConfig={sortConfig} onSort={onSort} />
+
+          {/* 网格缩放只在网格视图出现；列表视图的行高由内容决定，这个滑块无处可调。
+              窄窗口（< lg）先让位给搜索框：那里连顶栏都要挤成两行，缩放是次要设置 */}
+          {viewMode === 'grid' && (
+            <div
+              className="hidden lg:flex items-center gap-2 h-8 pl-2.5 pr-2 rounded-[10px] bg-[var(--bg-input)] border border-[var(--border-subtle)]"
+              title="调整网格大小"
+            >
+              <ResizeIcon className="w-3.5 h-3.5 text-[var(--text-tertiary)] shrink-0" />
+              <input
+                type="range"
+                min="0.5"
+                max="2"
+                step="0.1"
+                value={scale}
+                onChange={(e) => onScaleChange(parseFloat(e.target.value))}
+                className="w-12 xl:w-16 2xl:w-20 appearance-none cursor-pointer rounded-full accent-[var(--accent-blue)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+                aria-label="网格大小"
+              />
+              <span className="w-9 text-right font-mono text-xs tabular-nums text-[var(--text-tertiary)]">
+                {Math.round(scale * 100)}%
+              </span>
+            </div>
+          )}
+
+          <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-[var(--border-subtle)]" />
+
           <div className="relative flex items-center gap-0.5 h-8 p-0.5 rounded-[10px] bg-[var(--bg-input)] border border-[var(--border-subtle)]">
             {/* 分段滑轨：选中态是一块会滑过去的琥珀底，而不是两个各自淡入的背景。
                 几何与按钮同档（28×28 / 圆角 8 / 间距 2），切换时只有一块色在移动。 */}

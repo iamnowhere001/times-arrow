@@ -146,7 +146,7 @@ describe('布局常量与渲染层的一致性（静态断言）', () => {
   it('CARD_PADDING 与 ImageCard 的 className 内边距一致', () => {
     const paddingClass: Record<number, string> = { 1: 'p-px', 2: 'p-0.5', 4: 'p-1' };
     expect(paddingClass[CARD_PADDING]).toBeDefined();
-    expect(readGrid()).toContain(`items-center ${paddingClass[CARD_PADDING]} rounded-lg`);
+    expect(readGrid()).toContain(`items-center ${paddingClass[CARD_PADDING]} rounded-[3px]`);
   });
 
   it('滚动容器扣掉横向 padding 后再铺行，并显式关掉横向滚动', () => {

@@ -654,7 +654,7 @@ export default function SettingsView({
             设置
           </h1>
           <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--text-tertiary)]">
-            时光画框
+            显影
             {version && (
               <span className="font-numeric tabular-nums text-[var(--text-quaternary)]">
                 v{version}

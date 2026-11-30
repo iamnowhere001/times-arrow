@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 interface VirtualViewportOptions {
   /**
    * 宽度按「内容区」算（扣掉滚动容器横向内边距）。
-   * 网格铺行必须开：clientWidth 含 p-4 的 32px，直接拿去铺行会让最右一张
+   * 网格铺行必须开：clientWidth 含横向 padding，直接拿去铺行会让最右一张
    * 越出内容区，撑出横向滚动条。列表只关心高度，无需开启。
    */
   contentWidth?: boolean;

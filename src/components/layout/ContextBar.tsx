@@ -3,7 +3,13 @@ import type { PhotoFilters } from '@/types';
 import { buildViewContext, type ViewContextChip } from '@/lib/filter/viewContext';
 import { FunnelIcon } from '@/components/icons';
 
-interface ActiveFiltersBarProps {
+interface ContextBarProps {
+  /** 默认态：当前分类名与数量（原先在网格内部单独占一行） */
+  viewTitle: string;
+  visibleCount: number;
+  totalCount: number;
+
+  /* ---- 筛选态 ---- */
   filters: PhotoFilters;
   /** K20：搜索词也要进条件条，否则「收藏夹里还叠着搜索」看不见 */
   searchQuery: string;
@@ -19,15 +25,23 @@ interface ActiveFiltersBarProps {
   onResetAll: () => void;
   /** 把当前条件存为智能相簿 */
   onSaveAsAlbum: () => void;
-  /** 当前筛选命中的结果数，用于即时反馈 */
-  resultCount: number;
-  /** 结果总数（清除筛选后的大小），用于「N / M」表达 */
-  totalCount: number;
+
+  /* ---- 选中态 ---- */
+  selectedCount: number;
+  allVisibleSelected: boolean;
+  onClearSelection: () => void;
+  onSelectAll: () => void;
+  onFavoriteSelected: () => void;
+  onBatchRename?: () => void;
+  onMoveSelected?: () => void;
+  onExportSelected?: () => void;
+  onShowDeleteConfirm: () => void;
 }
 
-const CloseIcon = () => (
+const CloseIcon = ({ size = 12 }: { size?: number }) => (
   <svg
-    className="w-3 h-3"
+    width={size}
+    height={size}
     fill="none"
     stroke="currentColor"
     viewBox="0 0 24 24"
@@ -38,17 +52,127 @@ const CloseIcon = () => (
   </svg>
 );
 
+/** 批量操作条上的图标：统一 14px / 1.8 线宽，与顶栏图标同一套笔触 */
+const barIcon = (path: React.ReactNode) => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className="shrink-0"
+  >
+    {path}
+  </svg>
+);
+
+const CheckIcon = () => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.4"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className="shrink-0"
+  >
+    <polyline points="5 13 10 18 19 7" />
+  </svg>
+);
+
+const HeartIcon = () =>
+  barIcon(
+    <path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+  );
+
+const PencilIcon = () =>
+  barIcon(
+    <>
+      <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+      <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+    </>
+  );
+
+const MoveIcon = () =>
+  barIcon(
+    <>
+      <path d="M3 7a2 2 0 012-2h3.5l2 2H19a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
+      <path d="M9.5 13.5h7m0 0l-2.5-2.5m2.5 2.5l-2.5 2.5" />
+    </>
+  );
+
+const ExportIcon = () =>
+  barIcon(<path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />);
+
+const TrashIcon = () =>
+  barIcon(
+    <>
+      <polyline points="3 6 5 6 21 6" />
+      <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
+    </>
+  );
+
+const SaveIcon = () =>
+  barIcon(
+    <>
+      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+      <polyline points="17 21 17 13 7 13 7 21" />
+      <polyline points="7 3 7 8 15 8" />
+    </>
+  );
+
+/** 悬停语义色：静止态统一中性，靠悬停表达「这一下会做什么颜色的动作」 */
+const TONE = {
+  neutral: 'hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]',
+  blue: 'hover:bg-[rgba(var(--accent-blue-rgb),0.14)] hover:text-[var(--accent-blue)]',
+  pink: 'hover:bg-[rgba(var(--accent-pink-rgb),0.14)] hover:text-[var(--accent-pink)]',
+  green: 'hover:bg-[rgba(var(--accent-green-rgb),0.14)] hover:text-[var(--accent-green)]',
+};
+
+const BarAction: React.FC<{
+  onClick: () => void;
+  icon: React.ReactNode;
+  label: string;
+  title: string;
+  tone?: keyof typeof TONE;
+}> = ({ onClick, icon, label, title, tone = 'neutral' }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    title={title}
+    className={`flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-[var(--text-secondary)] transition-[color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.4)] ${TONE[tone]}`}
+  >
+    {icon}
+    <span className="hidden md:inline">{label}</span>
+  </button>
+);
+
 /**
- * 已启用条件条（N3 / K20）。
+ * 顶栏之下的唯一一条情境条（默认 / 筛选 / 选中 三态互斥）。
  *
- * 存在的意义是「所见即所得」：任何会缩小结果集的条件 —— 搜索词、当前相簿、
- * 分类、媒体类型、日期、相机… —— 都在这里显式列出，既能一眼看清当前视图为什么
- * 少了照片，也能逐条或一次性清除。
+ * 此前这里是三块各自为政的横条：筛选条件胶囊独占一行、网格标题独占一行、
+ * 选中后批量操作条再插一行，网格右上角还压着排序缩放浮层 —— 一屏顶部最多四层，
+ * 而其中三层都在回答同一件事：「现在看到的是什么、能对它做什么」。
  *
- * K20 之前这里只看 PhotoFilters：只有搜索词时整条隐藏，点「收藏夹」保留的搜索词
- * 就成了看不见的暗规则。现在由 buildViewContext 统一汇总所有上下文。
+ * 现在收成一条 36px 的 rail，按上下文整体切换：
+ *   - 默认：分类名 + 数量（最小信息量，不打扰照片）；
+ *   - 筛选：条件 chips + 命中数 + 存为相簿 / 清除全部；
+ *   - 选中：已选数量 + 批量操作（筛选仍在时以「筛选 N」提示，不丢上下文）。
+ *
+ * 三态共用同一高度与左右边距，切换时照片区不位移，视觉上只是一行内容被替换。
+ *
+ * 整条不铺底色：顶栏与它都直接落在背景环境光上，头带因此完全透明，
+ * 只有内容与细线负责划分层级。
  */
-const ActiveFiltersBar: React.FC<ActiveFiltersBarProps> = ({
+const ContextBar: React.FC<ContextBarProps> = ({
+  viewTitle,
+  visibleCount,
+  totalCount,
   filters,
   searchQuery,
   activeAlbumName,
@@ -57,11 +181,21 @@ const ActiveFiltersBar: React.FC<ActiveFiltersBarProps> = ({
   onClearSearch,
   onResetAll,
   onSaveAsAlbum,
-  resultCount,
-  totalCount,
+  selectedCount,
+  allVisibleSelected,
+  onClearSelection,
+  onSelectAll,
+  onFavoriteSelected,
+  onBatchRename,
+  onMoveSelected,
+  onExportSelected,
+  onShowDeleteConfirm,
 }) => {
   const context = buildViewContext({ filters, searchQuery, albumName: activeAlbumName });
-  if (!context.active) return null;
+  const inSelectMode = selectedCount > 0;
+
+  // 图库为空且没有任何上下文时整条不出现：空状态页自己会解释「下一步做什么」
+  if (!inSelectMode && !context.active && visibleCount === 0) return null;
 
   const clearChip = (chip: ViewContextChip) => {
     if (chip.kind === 'search') onClearSearch();
@@ -69,66 +203,171 @@ const ActiveFiltersBar: React.FC<ActiveFiltersBarProps> = ({
     else if (chip.patch) onPatch(chip.patch);
   };
 
+  const noResults = visibleCount === 0;
+
   return (
-    <div className="mx-4 mt-3 shrink-0 rounded-xl border border-[rgba(var(--accent-blue-rgb),0.25)] bg-[rgba(var(--accent-blue-rgb),0.07)] backdrop-blur-xl px-3 py-2 flex items-center gap-2 flex-wrap">
-      <span className="flex items-center gap-1.5 text-xs font-medium text-[var(--accent-blue)] shrink-0">
-        <FunnelIcon />
-        当前视图
-      </span>
-
-      {context.chips.map((chip) => (
-        <button
-          key={chip.key}
-          type="button"
-          onClick={() => clearChip(chip)}
-          title={`清除「${chip.label}」`}
-          className="group flex items-center gap-1 pl-2 pr-1.5 py-0.5 rounded-full bg-[var(--bg-glass)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)] transition-all duration-200 max-w-[200px]"
-        >
-          <span className="truncate">{chip.label}</span>
-          <span className="flex items-center justify-center w-4 h-4 rounded-full text-[var(--text-tertiary)] group-hover:bg-[var(--bg-glass-hover)] group-hover:text-[var(--text-primary)] transition-colors shrink-0">
-            <CloseIcon />
+    <div
+      role="region"
+      aria-label={inSelectMode ? '批量操作' : context.active ? '当前视图与筛选条件' : '当前视图'}
+      className="mx-4 mt-1.5 mb-2 flex h-9 shrink-0 items-center gap-2 overflow-hidden"
+    >
+      {/* ===== 左：我是谁 / 我在筛选什么 / 我选了什么 ===== */}
+      {inSelectMode ? (
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="flex h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-blue)] shadow-[0_0_0_3px_rgba(var(--accent-blue-rgb),0.2)]" />
+          <span className="whitespace-nowrap text-[13px] font-semibold text-[var(--text-primary)]">
+            已选 {selectedCount} 项
           </span>
-        </button>
-      ))}
+          <button
+            type="button"
+            onClick={onClearSelection}
+            title="清除选择（Esc）"
+            className="flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+          >
+            <CloseIcon size={11} />
+            清除
+          </button>
+        </div>
+      ) : context.active ? (
+        <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+          <span className="flex shrink-0 items-center gap-1.5 rounded-md bg-[rgba(var(--accent-blue-rgb),0.14)] px-2 py-1 text-[11px] font-medium text-[var(--accent-blue)]">
+            <FunnelIcon size={12} />
+            当前视图
+          </span>
+          {context.chips.map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              onClick={() => clearChip(chip)}
+              title={`清除「${chip.label}」条件`}
+              aria-label={`清除「${chip.label}」条件`}
+              className="group flex max-w-[180px] shrink-0 items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1 pl-2 pr-1 text-xs text-[var(--text-secondary)] transition-all duration-200 hover:border-[rgba(var(--accent-blue-rgb),0.4)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+            >
+              <span className="truncate">{chip.label}</span>
+              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[var(--text-tertiary)] transition-colors group-hover:bg-[rgba(var(--accent-blue-rgb),0.18)] group-hover:text-[var(--text-primary)]">
+                <CloseIcon />
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span
+            className="truncate text-[13px] font-semibold text-[var(--text-primary)]"
+            title={viewTitle}
+          >
+            {viewTitle}
+          </span>
+          <span className="whitespace-nowrap font-numeric text-xs tabular-nums text-[var(--text-tertiary)]">
+            {visibleCount} 项
+          </span>
+        </div>
+      )}
 
-      <span className="text-xs text-[var(--text-tertiary)] tabular-nums shrink-0">
-        {resultCount} / {totalCount} 项
-      </span>
+      <div className="flex-1" />
 
-      <div className="flex-1 min-w-2" />
+      {/* ===== 右：对当前上下文整体能做什么 ===== */}
+      {inSelectMode ? (
+        <div className="flex shrink-0 items-center gap-1.5">
+          {/* 筛选仍在生效时给一个不打断的提示：避免「怎么只剩这几张」的疑问 */}
+          {context.active && (
+            <span
+              className="hidden items-center gap-1 rounded-md bg-[var(--bg-input)] px-1.5 py-1 text-[11px] text-[var(--text-tertiary)] lg:flex"
+              title={context.chips.map((chip) => chip.label).join(' · ')}
+            >
+              <FunnelIcon size={11} />
+              筛选 {context.chips.length}
+            </span>
+          )}
 
-      <button
-        type="button"
-        onClick={onSaveAsAlbum}
-        title="把当前条件保存为智能相簿，内容会随图库自动更新"
-        className="shrink-0 flex items-center gap-1 text-xs font-medium text-[var(--accent-blue)] px-2 py-1 rounded-lg hover:bg-[rgba(var(--accent-blue-rgb),0.12)] transition-all duration-200"
-      >
-        <svg
-          className="w-3.5 h-3.5"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-          <polyline points="17 21 17 13 7 13 7 21" />
-          <polyline points="7 3 7 8 15 8" />
-        </svg>
-        存为相簿
-      </button>
+          <div className="flex items-center gap-0.5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-input)] p-0.5">
+            <BarAction
+              onClick={onSelectAll}
+              icon={allVisibleSelected ? <CloseIcon /> : <CheckIcon />}
+              label={allVisibleSelected ? '取消全选' : '全选'}
+              title={allVisibleSelected ? '取消全选（⌘A）' : '全选当前视图（⌘A）'}
+            />
+            <BarAction
+              onClick={onFavoriteSelected}
+              icon={<HeartIcon />}
+              label="收藏"
+              title="收藏 / 取消收藏选中项（⌘⇧F）"
+              tone="pink"
+            />
+            {onBatchRename && (
+              <BarAction
+                onClick={onBatchRename}
+                icon={<PencilIcon />}
+                label="重命名"
+                title="批量重命名"
+                tone="blue"
+              />
+            )}
+            {onMoveSelected && (
+              <BarAction
+                onClick={onMoveSelected}
+                icon={<MoveIcon />}
+                label="移动到"
+                title="移动选中项到其他文件夹（可在面板中新建文件夹）"
+                tone="blue"
+              />
+            )}
+            {onExportSelected && (
+              <BarAction
+                onClick={onExportSelected}
+                icon={<ExportIcon />}
+                label="导出"
+                title="批量导出（转换格式 / 压缩）"
+                tone="green"
+              />
+            )}
+          </div>
 
-      <button
-        type="button"
-        onClick={onResetAll}
-        title="清除筛选条件与搜索词"
-        className="shrink-0 text-xs font-medium text-[var(--text-tertiary)] hover:text-[var(--accent-pink)] px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-hover)] transition-all duration-200"
-      >
-        清除全部
-      </button>
+          <button
+            type="button"
+            onClick={onShowDeleteConfirm}
+            title="移至回收站（⌘⌫）"
+            className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg bg-[linear-gradient(135deg,var(--accent-pink),var(--accent-pink-deep))] px-2.5 text-xs font-semibold text-[var(--accent-contrast)] shadow-[0_2px_10px_-4px_rgba(var(--accent-pink-rgb),0.6)] transition-all duration-200 hover:brightness-110 active:scale-[0.98]"
+          >
+            <TrashIcon />
+            <span className="hidden sm:inline">删除</span>
+          </button>
+        </div>
+      ) : context.active ? (
+        <div className="flex shrink-0 items-center gap-1">
+          <span
+            className={`rounded-md px-2 py-1 font-numeric text-xs tabular-nums ${
+              noResults
+                ? 'bg-[rgba(var(--accent-pink-rgb),0.12)] text-[var(--accent-pink)]'
+                : 'bg-[var(--bg-input)] text-[var(--text-secondary)]'
+            }`}
+            title={noResults ? '当前条件下没有照片' : '当前筛选命中数 / 图库总数'}
+          >
+            {visibleCount} <span className="text-[var(--text-quaternary)]">/</span> {totalCount} 项
+          </span>
+
+          <button
+            type="button"
+            onClick={onSaveAsAlbum}
+            title="把当前条件保存为智能相簿，内容会随图库自动更新"
+            className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-[var(--accent-blue)] transition-colors duration-200 hover:bg-[rgba(var(--accent-blue-rgb),0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+          >
+            <SaveIcon />
+            存为相簿
+          </button>
+
+          <button
+            type="button"
+            onClick={onResetAll}
+            title="清除筛选条件与搜索词"
+            className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-[var(--text-tertiary)] transition-colors duration-200 hover:bg-[rgba(var(--accent-pink-rgb),0.12)] hover:text-[var(--accent-pink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-pink-rgb),0.4)]"
+          >
+            清除全部
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 };
 
-export default ActiveFiltersBar;
+export default ContextBar;

@@ -41,7 +41,7 @@ export interface AboutContent {
 }
 
 export const ABOUT_CONTENT: AboutContent = {
-  appName: '时光画框',
+  appName: '显影',
   subtitle: '本地照片整理工作台',
   tagline:
     '把散落在硬盘各处的照片收进一处：认得出、找得到、放心删。文件操作直接作用于磁盘，除可选的 AI 分析外全程不联网。',

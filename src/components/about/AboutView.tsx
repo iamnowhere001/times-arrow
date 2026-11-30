@@ -306,7 +306,7 @@ const AboutView: React.FC<AboutViewProps> = ({
                     <p className="text-xs leading-relaxed text-[var(--accent-green)]">
                       {canInstall
                         ? '更新包已下载并通过校验。点击「安装并重启」后应用会退出，自动替换完成后重新打开。'
-                        : '更新包已下载完成。请打开安装包，把「时光画框」拖入「应用程序」覆盖旧版本，然后退出并重新打开。'}
+                        : '更新包已下载完成。请打开安装包，把「显影」拖入「应用程序」覆盖旧版本，然后退出并重新打开。'}
                     </p>
                     {download.filePath && (
                       <p className="break-all font-mono text-xs leading-relaxed text-[var(--text-quaternary)]">
