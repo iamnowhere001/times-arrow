@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Photo } from '@/types';
-import { photoOriginalTime } from '@/utils';
+import { compareByOriginalTime } from '@/utils';
 import ImmersiveView from '@/components/common/ImmersiveView';
 import { Stat } from '@/components/common/Stat';
 import {
@@ -309,7 +309,8 @@ const LocationMap: React.FC<LocationMapProps> = ({
 
   const openSite = useCallback(
     (sitePhotos: Photo[], longitude: number, latitude: number) => {
-      const ordered = [...sitePhotos].sort((a, b) => photoOriginalTime(a) - photoOriginalTime(b));
+      // 与重复检测共用同一套「谁更原始」：同组共享 EXIF 时仍能排出一个稳定顺序
+      const ordered = [...sitePhotos].sort(compareByOriginalTime);
       // 单张：点一下就直接看，不必先看照片条再点一次
       if (ordered.length === 1) {
         onQuickLook(ordered[0], ordered);

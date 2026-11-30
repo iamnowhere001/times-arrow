@@ -116,6 +116,23 @@ export const DuplicateReportPanel = ({
             已标记 {report.ignoredGroups} 组「不是重复」，当前显示 {report.visibleGroups} 组。
           </p>
         )}
+
+        {/* K10：跳过必须能说出原因。以前只写「已跳过不可能相似的图片」，等于什么都没解释 */}
+        {(report.identical > 0 || report.skipped > 0 || report.undecodable > 0) && (
+          <div className="mt-2.5 space-y-1 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
+            {report.identical > 0 && (
+              <p>{report.identical} 张内容指纹一致，直接归为完全重复（无需解码）。</p>
+            )}
+            {report.skipped > 0 && (
+              <p>
+                {report.skipped}{' '}
+                张的体积与宽高比都不具备可比对象，未计算指纹。把阈值放宽或调整筛选范围可再看一遍。
+              </p>
+            )}
+            {report.undecodable > 0 && <p>{report.undecodable} 张无法解码，未参与比对。</p>}
+          </div>
+        )}
+
         {report.deletedCount > 0 && (
           <div className="mt-3 rounded-lg border border-[rgba(var(--accent-green-rgb),0.28)] bg-[rgba(var(--accent-green-rgb),0.08)] px-2.5 py-2">
             <p className="text-[11px] text-[var(--text-secondary)]">本次已清理</p>
@@ -127,7 +144,8 @@ export const DuplicateReportPanel = ({
         )}
 
         <p className="mt-4 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
-          每组以创建时间最早的一张作为原图。删除只会移入系统回收站，随时可以还原。
+          推荐保留项按「拍摄 → 创建 → 修改时间 → 尺寸 → 体积 →
+          文件名」排出，与地图和详情页用同一套判断。 删除只会移入系统回收站，随时可以还原。
         </p>
       </section>
 

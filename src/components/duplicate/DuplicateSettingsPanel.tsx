@@ -8,6 +8,9 @@ interface DuplicateSettingsPanelProps {
   onSimilarityChange: (value: number) => void;
   scope: DuplicateScope;
   onScopeChange: (scope: DuplicateScope) => void;
+  /** 只找完全重复：不解码，只比对内容指纹 */
+  exactOnly: boolean;
+  onExactOnlyChange: (value: boolean) => void;
   selectedCount: number;
   scanReport: DuplicateScanReport;
   ignoredGroups: IgnoredDuplicateGroup[];
@@ -21,6 +24,8 @@ export default function DuplicateSettingsPanel({
   onSimilarityChange,
   scope,
   onScopeChange,
+  exactOnly,
+  onExactOnlyChange,
   selectedCount,
   scanReport,
   ignoredGroups,
@@ -42,7 +47,11 @@ export default function DuplicateSettingsPanel({
             >
               相似度阈值
             </span>
-            <span className="text-xs tabular-nums text-[var(--accent-cyan)]">≥ {similarity}%</span>
+            <span
+              className={`text-xs tabular-nums ${exactOnly ? 'text-[var(--text-quaternary)]' : 'text-[var(--accent-cyan)]'}`}
+            >
+              {exactOnly ? '不适用' : `≥ ${similarity}%`}
+            </span>
           </div>
           <input
             type="range"
@@ -51,7 +60,8 @@ export default function DuplicateSettingsPanel({
             step={2}
             value={similarity}
             onChange={(e) => onSimilarityChange(parseInt(e.target.value, 10))}
-            className="w-full accent-[var(--accent-blue)]"
+            disabled={exactOnly}
+            className="w-full accent-[var(--accent-blue)] disabled:opacity-40"
             aria-label="相似度阈值"
           />
           {/* 百分比本身就是刻度：右端越严越准，左端越松越多 */}
@@ -60,6 +70,24 @@ export default function DuplicateSettingsPanel({
             <span>更严格 · 找得准</span>
           </div>
         </div>
+
+        {/* 完全重复是「零风险」的那一档：内容指纹一致，连解码都不需要，秒级出结果 */}
+        <label className="mb-4 flex items-start gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={exactOnly}
+            onChange={(e) => onExactOnlyChange(e.target.checked)}
+            className="mt-0.5 accent-[var(--accent-blue)]"
+          />
+          <span className="min-w-0">
+            <span className="block text-xs font-medium text-[var(--text-secondary)]">
+              只找完全重复
+            </span>
+            <span className="block mt-0.5 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
+              不解码图片，只比对内容指纹：同一份文件的不同副本，秒级出结果。
+            </span>
+          </span>
+        </label>
 
         <div>
           <span className="block text-xs font-medium text-[var(--text-secondary)] mb-2">

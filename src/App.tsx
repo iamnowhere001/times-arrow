@@ -292,6 +292,10 @@ const App: React.FC = () => {
     setDuplicateSimilarity,
     duplicateScope,
     setDuplicateScope,
+    duplicateExactOnly,
+    setDuplicateExactOnly,
+    lastScanDescription,
+    handleRestoreLastScan,
     handleCheckDuplicates,
     handleCancelDuplicates,
     handleExitDuplicates,
@@ -907,6 +911,8 @@ const App: React.FC = () => {
               onCancel: handleCancelDuplicates,
               similarity: duplicateSimilarity,
               onSimilarityChange: setDuplicateSimilarity,
+              exactOnly: duplicateExactOnly,
+              onExactOnlyChange: setDuplicateExactOnly,
               scope: duplicateScope,
               onScopeChange: setDuplicateScope,
               selectedCount: duplicateSelectedCount,
@@ -915,6 +921,8 @@ const App: React.FC = () => {
               onRestoreIgnored: handleRestoreIgnoredGroup,
               scanReport,
               photos,
+              lastScanDescription,
+              onRestoreLastScan: handleRestoreLastScan,
             }}
             timelinePhotos={timelinePhotos}
             onTimelineQuickLook={setQuickLookPhoto}

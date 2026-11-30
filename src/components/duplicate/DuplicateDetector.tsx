@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { Photo, type DuplicateScope } from '@/types';
+import { Photo, type DuplicateGroup, type DuplicateScope } from '@/types';
 import { type DuplicateScanProgress } from '@/utils';
 import DeleteConfirmModal from '@/components/modal/DeleteConfirmModal';
 import { scanOverallPercentOf } from '@/lib/duplicate/scanProgress';
@@ -12,6 +12,7 @@ import DuplicateScanProgressView from './DuplicateScanProgressView';
 import DuplicateIntroState from './DuplicateIntroState';
 import DuplicateCleanState from './DuplicateCleanState';
 import DuplicateSettingsPanel from './DuplicateSettingsPanel';
+import DuplicateCompareView from './DuplicateCompareView';
 import {
   DEFAULT_EXPANDED_GROUPS,
   computeGroupMeta,
@@ -22,7 +23,7 @@ import {
 interface DuplicateDetectorProps {
   /** 返回图库（本页为整页视图，非弹窗） */
   onBack: () => void;
-  duplicateGroups: Photo[][];
+  duplicateGroups: DuplicateGroup[];
   onDeleteDuplicates: (photosToDelete: Photo[]) => void;
   isProcessing: boolean;
   /** 仅按新参数重新分组中（已有结果保留，只叠一条细进度） */
@@ -36,7 +37,10 @@ interface DuplicateDetectorProps {
   /** 相似度阈值（百分比，80–100）：越高越严格 */
   similarity: number;
   onSimilarityChange: (value: number) => void;
-  /** 比对范围：全库跨目录 / 仅同目录 */
+  /** 只找完全重复：不解码，只比对内容指纹 */
+  exactOnly: boolean;
+  onExactOnlyChange: (value: boolean) => void;
+  /** 比对范围：全库跨目录 / 仅同目录 / 仅选中 */
   scope: DuplicateScope;
   onScopeChange: (scope: DuplicateScope) => void;
   /** 侧边栏是否展开：收起时顶栏左侧需为红绿灯按钮让位 */
@@ -52,13 +56,16 @@ interface DuplicateDetectorProps {
   scanReport: DuplicateScanReport;
   /** 图库照片：仅供右栏「已忽略」列表按 fileId 找回封面，不参与检测 */
   photos: Photo[];
+  /** 上次检测摘要与还原入口（F27）：跨重启显示「上次扫到哪」 */
+  lastScanDescription: string | null;
+  onRestoreLastScan: () => void;
 }
 
 /**
  * 相似图片检测（整页视图）。
  *
  * 状态、展开 / 选中集合与删除确认都在这里；顶栏、情境条、分组行、
- * 检测进度、空状态与右侧参数面板分别在同目录的独立文件里。
+ * 检测进度、空状态、并排对比与右侧参数面板分别在同目录的独立文件里。
  */
 const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   onBack,
@@ -72,6 +79,8 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   onCancel,
   similarity,
   onSimilarityChange,
+  exactOnly,
+  onExactOnlyChange,
   scope,
   onScopeChange,
   isLeftPaneOpen,
@@ -81,6 +90,8 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   onRestoreIgnored,
   scanReport,
   photos,
+  lastScanDescription,
+  onRestoreLastScan,
 }) => {
   /** 展开的组（以组内最早照片 id 标识，见 groupKeyOf） */
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
@@ -92,6 +103,13 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   const [mountedGroups, setMountedGroups] = useState<Set<string>>(new Set());
   /** 被勾选「待删除」的照片 id，默认空，不做任何默认选择 */
   const [markedIds, setMarkedIds] = useState<Set<string>>(new Set());
+  /**
+   * 每组用户显式选定的保留项（组 key → 照片 id）。
+   * 未显式选择时按检测管线给的推荐项（`isRecommended`）展示，因此默认就有一张「保留」。
+   */
+  const [keepIds, setKeepIds] = useState<Map<string, string>>(new Map());
+  /** 正在并排对比的组 key */
+  const [compareKey, setCompareKey] = useState<string | null>(null);
   /** 批量删除前的二次确认（复用主图库同一套确认框） */
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
 
@@ -102,6 +120,8 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
     const wasProcessing = wasProcessingRef.current;
     if (isProcessing && !wasProcessing) {
       setMarkedIds(new Set());
+      setKeepIds(new Map());
+      setCompareKey(null);
       setExpandedGroups(new Set());
       setMountedGroups(new Set());
     } else if (!isProcessing && wasProcessing) {
@@ -117,16 +137,31 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
     wasProcessingRef.current = isProcessing;
   }, [isProcessing, duplicateGroups]);
 
-  // 分组变化（例如删除后）时，清掉已不存在的选中 id
+  // 分组变化（例如删除后）时，清掉已不存在的选中 id 与保留选择
   useEffect(() => {
     setMarkedIds((prev) => {
       if (prev.size === 0) return prev;
       const valid = new Set<string>();
-      duplicateGroups.forEach((group) => group.forEach((p) => valid.add(p.id)));
+      duplicateGroups.forEach((group) => group.photos.forEach((p) => valid.add(p.id)));
       let changed = false;
       const next = new Set<string>();
       prev.forEach((id) => {
         if (valid.has(id)) next.add(id);
+        else changed = true;
+      });
+      return changed ? next : prev;
+    });
+
+    // 保留选择指向的照片被删掉后必须一并清掉，否则组里没有任何一张显示「保留」，
+    // 用户会以为这组没有推荐项
+    setKeepIds((prev) => {
+      if (prev.size === 0) return prev;
+      const valid = new Set<string>();
+      duplicateGroups.forEach((group) => group.photos.forEach((p) => valid.add(p.id)));
+      let changed = false;
+      const next = new Map<string, string>();
+      prev.forEach((photoId, key) => {
+        if (valid.has(photoId)) next.set(key, photoId);
         else changed = true;
       });
       return changed ? next : prev;
@@ -177,7 +212,21 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
     });
   }, [expandedGroups, duplicateGroups]);
 
-  const allPhotos = useMemo(() => duplicateGroups.flatMap((g) => g), [duplicateGroups]);
+  /** 照片 id → 所属组 key：单选改保留、删除保留项时都要反查 */
+  const groupKeyByPhoto = useMemo(() => {
+    const index = new Map<string, string>();
+    duplicateGroups.forEach((group) => {
+      const key = groupKeyOf(group);
+      if (!key) return;
+      group.photos.forEach((photo) => index.set(photo.id, key));
+    });
+    return index;
+  }, [duplicateGroups]);
+
+  const allPhotos = useMemo(
+    () => duplicateGroups.flatMap((group) => group.photos),
+    [duplicateGroups]
+  );
 
   const groupMeta = useMemo(() => computeGroupMeta(duplicateGroups), [duplicateGroups]);
 
@@ -194,12 +243,14 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   /** 每组被选中的数量，用于组头统计与「整组删除」提示 */
   const groupMarkedCounts = useMemo(
     () =>
-      duplicateGroups.map((group) => group.reduce((n, p) => n + (markedIds.has(p.id) ? 1 : 0), 0)),
+      duplicateGroups.map((group) =>
+        group.photos.reduce((n, p) => n + (markedIds.has(p.id) ? 1 : 0), 0)
+      ),
     [duplicateGroups, markedIds]
   );
 
   const stats = useMemo(() => {
-    const totalDuplicateCount = duplicateGroups.reduce((sum, g) => sum + g.length, 0);
+    const totalDuplicateCount = duplicateGroups.reduce((sum, g) => sum + g.photos.length, 0);
     return {
       groupCount: duplicateGroups.length,
       totalDuplicateCount,
@@ -214,6 +265,22 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   const { count: copyCount, bytes: copyBytes } = useMemo(
     () => releasableSizeOf(duplicateGroups),
     [duplicateGroups]
+  );
+
+  /**
+   * 本组当前的保留项：用户显式选择 > 未标记的推荐项 > 未标记的第一张 > 推荐项。
+   * 最后两级是为了「用户把推荐项也勾成待删」时不至于出现「保留」和「待删」同时标在同一张上。
+   */
+  const keepIdOf = useCallback(
+    (group: DuplicateGroup): string => {
+      const explicit = keepIds.get(groupKeyOf(group));
+      if (explicit && group.photos.some((p) => p.id === explicit)) return explicit;
+      const recommended = group.photos.find((p) => p.isRecommended);
+      if (recommended && !markedIds.has(recommended.id)) return recommended.id;
+      const unmarked = group.photos.find((p) => !markedIds.has(p.id));
+      return unmarked?.id || recommended?.id || group.photos[0]?.id || '';
+    },
+    [keepIds, markedIds]
   );
 
   const handleToggleGroup = useCallback((key: string) => {
@@ -234,14 +301,27 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
     });
   }, [duplicateGroups]);
 
-  const handleTogglePhoto = useCallback((photo: Photo) => {
-    setMarkedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(photo.id)) next.delete(photo.id);
-      else next.add(photo.id);
-      return next;
-    });
-  }, []);
+  /** 单击标记：若把「保留项」标成待删，同时撤销那一组的保留选择，避免两条状态互相打架 */
+  const handleTogglePhoto = useCallback(
+    (photo: Photo) => {
+      const groupKey = groupKeyByPhoto.get(photo.id);
+      const turningOn = !markedIds.has(photo.id);
+      if (turningOn && groupKey && keepIds.get(groupKey) === photo.id) {
+        setKeepIds((prev) => {
+          const next = new Map(prev);
+          next.delete(groupKey);
+          return next;
+        });
+      }
+      setMarkedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(photo.id)) next.delete(photo.id);
+        else next.add(photo.id);
+        return next;
+      });
+    },
+    [groupKeyByPhoto, keepIds, markedIds]
+  );
 
   const handleQuickLook = useCallback((photo: Photo) => onQuickLook(photo), [onQuickLook]);
 
@@ -256,19 +336,48 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
 
   const handleClearSelection = useCallback(() => setMarkedIds(new Set()), []);
 
-  /** 把「除原图外的拷贝」加入待删除集合 */
-  const markCopiesOfGroup = (group: Photo[], next: Set<string>) => {
-    const original = group.find((p) => p.isRecommended) || group[0];
-    group.forEach((p) => {
-      if (p.id !== original.id) next.add(p.id);
+  /** 把「除指定保留项外的成员」加入待删除集合 */
+  const markCopiesOfGroup = (group: DuplicateGroup, keepId: string, next: Set<string>) => {
+    group.photos.forEach((p) => {
+      if (p.id !== keepId) next.add(p.id);
     });
   };
 
   /** 单组：只保留最早的原始照片，其余拷贝标记为待删除 */
-  const handleKeepOriginalInGroup = useCallback((group: Photo[]) => {
+  const handleKeepOriginalInGroup = useCallback((group: DuplicateGroup) => {
+    const keepId = group.photos.find((p) => p.isRecommended)?.id ?? group.photos[0]?.id ?? '';
+    if (!keepId) return;
+    setKeepIds((prev) => new Map(prev).set(groupKeyOf(group), keepId));
     setMarkedIds((prev) => {
       const next = new Set<string>(prev);
-      markCopiesOfGroup(group, next);
+      markCopiesOfGroup(group, keepId, next);
+      return next;
+    });
+  }, []);
+
+  /** 单张：保留这一张，组内其余成员标记为待删除（F26 的「保留这张」单选） */
+  const handleKeepPhotoInGroup = useCallback((group: DuplicateGroup, photo: Photo) => {
+    setKeepIds((prev) => new Map(prev).set(groupKeyOf(group), photo.id));
+    setMarkedIds((prev) => {
+      const next = new Set<string>(prev);
+      group.photos.forEach((p) => next.delete(p.id));
+      markCopiesOfGroup(group, photo.id, next);
+      return next;
+    });
+  }, []);
+
+  /** 整组保留：清掉这一组的待删标记，保留选择回到推荐项 */
+  const handleKeepGroup = useCallback((group: DuplicateGroup) => {
+    const key = groupKeyOf(group);
+    setKeepIds((prev) => {
+      if (!prev.has(key)) return prev;
+      const next = new Map(prev);
+      next.delete(key);
+      return next;
+    });
+    setMarkedIds((prev) => {
+      const next = new Set(prev);
+      group.photos.forEach((p) => next.delete(p.id));
       return next;
     });
   }, []);
@@ -276,7 +385,14 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   /** 批量（非默认）：每组保留最初的原图，删除重复拷贝 */
   const handleKeepAllOriginals = useCallback(() => {
     const next = new Set<string>();
-    duplicateGroups.forEach((group) => markCopiesOfGroup(group, next));
+    const nextKeep = new Map<string, string>();
+    duplicateGroups.forEach((group) => {
+      const keepId = group.photos.find((p) => p.isRecommended)?.id ?? group.photos[0]?.id;
+      if (!keepId) return;
+      nextKeep.set(groupKeyOf(group), keepId);
+      markCopiesOfGroup(group, keepId, next);
+    });
+    setKeepIds(nextKeep);
     setMarkedIds(next);
   }, [duplicateGroups]);
 
@@ -300,6 +416,24 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   /** 重新分组那一条细进度用的总百分比；检测面板内部自行计算，不重复传 */
   const percent = scanOverallPercentOf(progress);
 
+  const compareGroup = useMemo(
+    () => (compareKey ? (duplicateGroups.find((g) => groupKeyOf(g) === compareKey) ?? null) : null),
+    [compareKey, duplicateGroups]
+  );
+
+  const handleCompare = useCallback((group: DuplicateGroup) => {
+    const key = groupKeyOf(group);
+    if (key) setCompareKey(key);
+  }, []);
+
+  const handleKeepFromCompare = useCallback(
+    (photo: Photo) => {
+      if (!compareGroup) return;
+      handleKeepPhotoInGroup(compareGroup, photo);
+    },
+    [compareGroup, handleKeepPhotoInGroup]
+  );
+
   /**
    * 读屏播报：只在「阶段切换 / 结果落定」时换文案。
    * 百分比不进来 —— 每 100ms 播报一次数字比不播报更糟。
@@ -308,11 +442,12 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   const scanPhase = progress?.phase;
   const announcement = useMemo(() => {
     if (isProcessing) {
+      if (scanPhase === 'exact') return '正在按内容指纹找出完全重复的图片';
       return scanPhase === 'comparing' ? '第 2 步，正在比对分组' : '第 1 步，正在计算图片指纹';
     }
     if (isRepartitioning) return '正在按新参数重新分组';
-    if (duplicateGroups.length > 0) return `检测完成，找到 ${duplicateGroups.length} 组相似照片`;
-    if (hasScanRun) return '检测完成，未找到相似照片';
+    if (duplicateGroups.length > 0) return `检测完成，找到 ${duplicateGroups.length} 组重复照片`;
+    if (hasScanRun) return '检测完成，未找到重复照片';
     return '';
   }, [isProcessing, isRepartitioning, scanPhase, duplicateGroups.length, hasScanRun]);
 
@@ -327,6 +462,7 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
     comparing: progress?.phase === 'comparing',
     scope,
     selectedCount,
+    exactOnly,
   });
 
   return (
@@ -379,7 +515,11 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
             {isProcessing && <DuplicateScanProgressView progress={progress} onCancel={onCancel} />}
 
             {!isProcessing && duplicateGroups.length === 0 && progress === null && (
-              <DuplicateIntroState onRecheck={onRecheck} />
+              <DuplicateIntroState
+                onRecheck={onRecheck}
+                lastScanDescription={lastScanDescription}
+                onRestoreLastScan={onRestoreLastScan}
+              />
             )}
 
             {!isProcessing && duplicateGroups.length === 0 && progress !== null && (
@@ -406,9 +546,14 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
                       renderCards={shouldRenderCards}
                       markedIds={markedIds}
                       markedCount={groupMarkedCounts[groupIndex] || 0}
+                      keepId={keepIdOf(group)}
+                      keepDecided={!!groupKey && keepIds.has(groupKey)}
                       meta={groupMeta[groupIndex]}
                       onToggleGroup={handleToggleGroup}
                       onKeepOriginal={handleKeepOriginalInGroup}
+                      onKeepGroup={handleKeepGroup}
+                      onKeepPhoto={handleKeepPhotoInGroup}
+                      onCompare={handleCompare}
                       onSelectAll={handleGroupSelectAll}
                       onIgnore={onIgnoreGroup}
                       onTogglePhoto={handleTogglePhoto}
@@ -428,6 +573,8 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
             onSimilarityChange={onSimilarityChange}
             scope={scope}
             onScopeChange={onScopeChange}
+            exactOnly={exactOnly}
+            onExactOnlyChange={onExactOnlyChange}
             selectedCount={selectedCount}
             scanReport={scanReport}
             ignoredGroups={ignoredGroups}
@@ -437,11 +584,21 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
         )}
       </div>
 
+      {/* 并排对比：把「凭什么留这张」摆到眼前，再决定删不删 */}
+      <DuplicateCompareView
+        isOpen={compareGroup !== null}
+        group={compareGroup}
+        keepId={compareGroup ? keepIdOf(compareGroup) : ''}
+        onKeep={handleKeepFromCompare}
+        onClose={() => setCompareKey(null)}
+      />
+
       {/* 与主图库共用同一个确认框：一键清空成百上千张之前必须先停下来确认一次 */}
       <DeleteConfirmModal
         isOpen={isDeleteConfirmOpen}
         count={markedPhotos.length}
         isDiskOperation
+        items={markedPhotos.map((photo) => ({ name: photo.name, size: photo.size || 0 }))}
         onClose={() => setIsDeleteConfirmOpen(false)}
         onConfirm={handleDeleteConfirmed}
       />

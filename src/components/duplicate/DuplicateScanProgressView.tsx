@@ -21,7 +21,11 @@ export default function DuplicateScanProgressView({
   const percent = scanOverallPercentOf(progress);
   const stageIndex = scanStageOf(progress);
   const stageLabel =
-    progress?.phase === 'comparing' ? '正在比对分组…' : '正在计算图片指纹（dHash）…';
+    progress?.phase === 'exact'
+      ? '正在找出完全重复的照片…'
+      : progress?.phase === 'comparing'
+        ? '正在比对分组…'
+        : '正在计算图片指纹（dHash）…';
   const compareDone = progress?.compareDone ?? 0;
   const compareTotal = progress?.compareTotal ?? 0;
 
@@ -47,7 +51,7 @@ export default function DuplicateScanProgressView({
               {stageLabel}
             </div>
             <div className="text-xs text-[var(--text-tertiary)]">
-              第 {stageIndex} 步 / 共 2 步 · 检测期间请保持窗口打开
+              第 {stageIndex} 步 / 共 2 步 · 可以离开这一页，检测会在后台继续
             </div>
           </div>
         </div>
@@ -83,9 +87,14 @@ export default function DuplicateScanProgressView({
           <span className="tabular-nums">{etaText}</span>
         </div>
 
-        {(progress?.skipped ?? 0) > 0 && (
+        {(progress?.identicalGroups ?? 0) > 0 && (
           <p className="mt-4 text-xs text-[var(--text-quaternary)]">
-            已跳过 {progress?.skipped} 张体积唯一、不可能相似的图片
+            已按内容指纹找到 {progress?.identicalGroups} 组完全重复
+          </p>
+        )}
+        {(progress?.skipped ?? 0) > 0 && (
+          <p className="mt-1 text-xs text-[var(--text-quaternary)]">
+            已跳过 {progress?.skipped} 张：体积与宽高比都不具备可比对象
           </p>
         )}
         {(progress?.cached ?? 0) > 0 && (

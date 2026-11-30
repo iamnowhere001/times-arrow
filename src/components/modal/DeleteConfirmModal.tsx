@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import ModalShell from '@/components/common/ModalShell';
+import { formatBytes } from '@/lib/format/format';
 
 interface DeleteConfirmModalProps {
   isOpen: boolean;
@@ -9,7 +10,15 @@ interface DeleteConfirmModalProps {
   onConfirm: () => void;
   /** K19：删除进行中 —— 按钮置灰、Enter / Esc 不响应，避免重复提交 */
   isBusy?: boolean;
+  /**
+   * 待删清单（可选）。重复检测页一次可能清掉上百张，
+   * 只给一个数字不够 —— 用户需要在按下去之前看到**具体动了哪些文件**。
+   */
+  items?: { name: string; size: number }[];
 }
+
+/** 清单里最多平铺多少行：再多就折叠成「还有 N 个」，避免把确认框撑成一页 */
+const MAX_LISTED_ITEMS = 8;
 
 const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
   isOpen,
@@ -18,6 +27,7 @@ const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
   onClose,
   onConfirm,
   isBusy = false,
+  items,
 }) => {
   const confirmRef = useRef<HTMLButtonElement>(null);
 
@@ -29,6 +39,9 @@ const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
   if (!isOpen) return null;
 
   const photoCount = `${count} 个项目`;
+  const listed = items && items.length > 0 ? items : null;
+  const listedBytes = listed ? listed.reduce((sum, item) => sum + item.size, 0) : 0;
+  const overflow = listed ? Math.max(0, listed.length - MAX_LISTED_ITEMS) : 0;
 
   return (
     <ModalShell
@@ -36,7 +49,7 @@ const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
       onClose={onClose}
       a11yDisabled={isBusy}
       ariaLabel={isDiskOperation ? '移至回收站确认' : '移除确认'}
-      panelClassName="bg-[var(--bg-modal)] backdrop-blur-xl rounded-xl shadow-2xl w-[380px] max-w-[90vw] overflow-hidden border border-[var(--border-subtle)] animate-scaleIn p-6"
+      panelClassName="bg-[var(--bg-modal)] backdrop-blur-xl rounded-xl shadow-2xl w-[420px] max-w-[90vw] overflow-hidden border border-[var(--border-subtle)] animate-scaleIn p-6"
     >
       <div className="flex items-start gap-4 mb-5">
         <div className="shrink-0 w-10 h-10 rounded-full bg-[rgba(var(--accent-pink-rgb),0.15)] flex items-center justify-center">
@@ -65,6 +78,34 @@ const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
           </p>
         </div>
       </div>
+
+      {listed && (
+        <div className="mb-5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-glass)] overflow-hidden">
+          <ul className="max-h-40 overflow-y-auto custom-scrollbar divide-y divide-[var(--border-subtle)]">
+            {listed.slice(0, MAX_LISTED_ITEMS).map((item, index) => (
+              <li
+                key={`${item.name}-${index}`}
+                className="flex items-center justify-between gap-3 px-2.5 py-1.5 text-xs"
+              >
+                <span className="truncate text-[var(--text-secondary)]" title={item.name}>
+                  {item.name}
+                </span>
+                <span className="shrink-0 tabular-nums text-[var(--text-quaternary)]">
+                  {formatBytes(item.size)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="flex items-center justify-between gap-3 px-2.5 py-1.5 border-t border-[var(--border-subtle)] text-xs">
+            <span className="text-[var(--text-quaternary)]">
+              {overflow > 0 ? `还有 ${overflow} 个未列出` : '共'}
+            </span>
+            <span className="tabular-nums text-[var(--text-secondary)]">
+              {formatBytes(listedBytes)}
+            </span>
+          </div>
+        </div>
+      )}
 
       <div className="flex justify-end gap-3">
         <button

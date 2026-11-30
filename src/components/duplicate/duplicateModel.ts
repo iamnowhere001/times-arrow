@@ -1,4 +1,4 @@
-import type { Photo, DuplicateScope } from '@/types';
+import type { DuplicateGroup, DuplicateGroupKind, DuplicateScope, Photo } from '@/types';
 import { hammingDistance } from '@/utils';
 
 /** 检测完成后默认展开的组数：首屏直接看到内容，又不至于把页面拉得过长 */
@@ -53,46 +53,51 @@ export const similarityVs = (photo: Photo, base: Photo): number | null => {
  * 组的稳定身份：组内按时间升序，第一张即最早的原图。
  * 用照片 id 而非数组下标 —— 删除整组后，后面的组不会因下标前移而「替位继承」展开态。
  */
-export const groupKeyOf = (group: Photo[]): string => group[0]?.id ?? '';
+export const groupKeyOf = (group: DuplicateGroup): string => group.photos[0]?.id ?? '';
 
 export interface GroupMeta {
-  /** 建议保留的那张（组内最早） */
+  /** 建议保留的那张（组内最早，由 compareByOriginalTime 决出） */
   original: Photo;
   /** 其余照片相对保留项的相似度；保留项自身固定 100 */
   sims: Map<string, number>;
-  /** 拷贝的平均相似度；无可算项时为 null */
-  avgSim: number | null;
 }
 
 /**
- * 每组一次算清「保留项 / 相似度 / 平均相似度」。
+ * 每组一次算清「保留项 / 各项相似度」。
  * 之前这些是写在渲染里的：每次点选或折叠都会对全部重复照片重跑 hammingDistance，
  * 上千张时足够造成明显掉帧。
+ *
+ * 组内最低相似度不再在这里算：它是分组的产物（完整链接保证组内两两达标），
+ * 由检测管线随组返回，界面直接用 —— 两处各算一次才会出现「69% 与 ≥ 80%」。
  */
-export const computeGroupMeta = (groups: Photo[][]): GroupMeta[] =>
+export const computeGroupMeta = (groups: DuplicateGroup[]): GroupMeta[] =>
   groups.map((group) => {
-    const original = group.find((p) => p.isRecommended) || group[0];
+    const original = group.photos.find((p) => p.isRecommended) || group.photos[0];
     const sims = new Map<string, number>();
-    let sum = 0;
-    let count = 0;
-    group.forEach((p) => {
+    group.photos.forEach((p) => {
       if (p.id === original.id) {
         sims.set(p.id, 100);
         return;
       }
       const value = similarityVs(p, original);
-      if (value !== null) {
-        sims.set(p.id, value);
-        sum += value;
-        count += 1;
-      }
+      if (value !== null) sims.set(p.id, value);
     });
-    return {
-      original,
-      sims,
-      avgSim: count > 0 ? Math.round(sum / count) : null,
-    };
+    return { original, sims };
   });
+
+/** 组类型的中文标签：决定组头怎么写、以及「这组有多可信」 */
+export const groupKindLabel = (kind: DuplicateGroupKind): string => {
+  if (kind === 'identical') return '完全相同';
+  if (kind === 'exact') return '几乎相同';
+  return '相似';
+};
+
+/** 组头的相似度说明：三种类型都必须能一眼看出「凭什么在一起」 */
+export const groupConfidenceOf = (group: DuplicateGroup): string => {
+  if (group.kind === 'identical') return '内容指纹一致 · 同一份文件';
+  if (group.kind === 'exact') return '感知哈希一致 · 像素几乎相同';
+  return `组内最低相似 ${group.minSimilarity}%`;
+};
 
 /**
  * 顶栏副标题负责「这一页在做什么」，具体数量交给下面的情境条，
@@ -104,10 +109,12 @@ export const summaryLineOf = (options: {
   comparing: boolean;
   scope: DuplicateScope;
   selectedCount: number;
+  exactOnly: boolean;
 }): string => {
-  const { isRepartitioning, isProcessing, comparing, scope, selectedCount } = options;
+  const { isRepartitioning, isProcessing, comparing, scope, selectedCount, exactOnly } = options;
   if (isRepartitioning) return '正在按新参数重新分组…';
   if (isProcessing) return comparing ? '正在比对分组…' : '正在为图片计算指纹并分组…';
+  if (exactOnly) return '只比对内容指纹，不解码图片';
   if (scope === 'selected') return `仅检测选中的 ${selectedCount} 项，全部在本机完成`;
   return '以感知哈希比对相似图片';
 };

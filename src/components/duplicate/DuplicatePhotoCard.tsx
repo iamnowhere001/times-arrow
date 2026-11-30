@@ -31,15 +31,23 @@ const TimeRow: FC<{ label: string; value: string; strong?: boolean }> = ({
 const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
   photo,
   marked,
+  keep,
+  keepDecided,
   similarity,
   onToggle,
+  onKeep,
   onQuickLook,
 }: {
   photo: Photo;
   marked: boolean;
-  /** 与组内「保留项」的相似度百分比；原图自身为 100，无法计算时为 null */
+  /** 本组当前的保留项（用户显式选择或默认推荐） */
+  keep: boolean;
+  /** 用户是否显式选过保留项：为真时「原图」绿标让位给「保留」 */
+  keepDecided: boolean;
+  /** 与组内「保留项」的相似度百分比；保留项自身为 100，无法计算时为 null */
   similarity: number | null;
   onToggle: (photo: Photo) => void;
+  onKeep: (photo: Photo) => void;
   onQuickLook: (photo: Photo) => void;
 }) {
   const folderPath = getFolderPath(photo.path || '');
@@ -65,7 +73,7 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
       className={`group relative rounded-lg overflow-hidden border-2 cursor-pointer outline-hidden transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] ${
         marked
           ? 'border-[var(--accent-pink)]'
-          : photo.isRecommended
+          : keep
             ? 'border-[var(--accent-green)]'
             : 'border-[var(--border-subtle)] hover:border-[var(--border-hover)]'
       }`}
@@ -103,21 +111,44 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
           </svg>
         </span>
 
-        {photo.isRecommended && !marked && (
-          <div className="absolute top-1.5 right-1.5 bg-[var(--accent-green)] text-[var(--accent-contrast)] text-xs font-medium px-1.5 py-0.5 rounded-full shadow-xs">
-            原图 · 建议保留
+        {(keep || photo.isRecommended) && !marked && (
+          <div
+            className={`absolute top-1.5 right-1.5 text-xs font-medium px-1.5 py-0.5 rounded-full shadow-xs ${
+              keepDecided
+                ? 'bg-[var(--accent-green)] text-[var(--accent-contrast)]'
+                : 'bg-[var(--accent-green)] text-[var(--accent-contrast)]'
+            }`}
+            title={keepDecided ? '你选择保留的方案' : '按拍摄 / 创建时间推荐保留的原图'}
+          >
+            {keepDecided ? '保留' : '原图 · 建议保留'}
           </div>
         )}
 
         {/* 100% 就是哈希完全一致：说「完全相同」比说 100% 更有信息量，
             也只有 <100% 时百分比才值得占一个角标 */}
-        {!photo.isRecommended && similarity !== null && (
+        {!keep && !marked && similarity !== null && (
           <div
             className="absolute top-1.5 right-1.5 bg-[rgba(0,0,0,0.55)] text-white text-xs font-medium px-1.5 py-0.5 rounded-full shadow-xs backdrop-blur-xs"
-            title={similarity === 100 ? '与保留项哈希完全一致' : '与「建议保留」项的感知哈希相似度'}
+            title={similarity === 100 ? '与保留项哈希完全一致' : '与保留项的感知哈希相似度'}
           >
             {similarity === 100 ? '完全相同' : `相似 ${similarity}%`}
           </div>
+        )}
+
+        {/* 保留单选：进组之后最常做的决定是「留哪张」，因此给一个明确的、与「标记待删」分开的动作。
+            不放在卡片主体点击流里 —— 单击仍然是「标记待删除」，避免两个语义抢同一次点击。 */}
+        {!keep && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onKeep(photo);
+            }}
+            onKeyDown={(e) => e.stopPropagation()}
+            className="absolute left-1.5 bottom-1.5 px-2 py-1 rounded-lg text-xs font-medium bg-[rgba(0,0,0,0.55)] text-white backdrop-blur-xs opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 hover:bg-[var(--accent-green)] hover:text-[var(--accent-contrast)]"
+            title="保留这张，其余标记为待删除"
+          >
+            保留这张
+          </button>
         )}
 
         {marked && (
@@ -136,17 +167,9 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
             「修改时间」几乎不参与决策，收进卡片悬浮说明里，不再占一行。 */}
         <div className="mt-1 space-y-0.5">
           {photo.dateTaken ? (
-            <TimeRow
-              label="拍摄"
-              value={formatDateTime(photo.dateTaken)}
-              strong={photo.isRecommended}
-            />
+            <TimeRow label="拍摄" value={formatDateTime(photo.dateTaken)} strong={keep} />
           ) : null}
-          <TimeRow
-            label="创建"
-            value={formatDateTime(photo.dateCreated)}
-            strong={photo.isRecommended}
-          />
+          <TimeRow label="创建" value={formatDateTime(photo.dateCreated)} strong={keep} />
         </div>
 
         <div className="flex items-center justify-between gap-1 mt-1">

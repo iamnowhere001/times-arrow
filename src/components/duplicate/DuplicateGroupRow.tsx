@@ -1,12 +1,18 @@
-import { Photo } from '@/types';
+import { Photo, type DuplicateGroup } from '@/types';
 import { photoOriginalTime } from '@/utils';
 import { groupDisplayNameOf } from '@/lib/duplicate/groupTitle';
 import DuplicatePhotoCard from './DuplicatePhotoCard';
 import { ChevronIcon } from './duplicateIcons';
-import { type GroupMeta, formatDateTime, groupKeyOf } from './duplicateModel';
+import {
+  type GroupMeta,
+  formatDateTime,
+  groupConfidenceOf,
+  groupKeyOf,
+  groupKindLabel,
+} from './duplicateModel';
 
 interface DuplicateGroupRowProps {
-  group: Photo[];
+  group: DuplicateGroup;
   index: number;
   totalGroups: number;
   expanded: boolean;
@@ -14,17 +20,29 @@ interface DuplicateGroupRowProps {
   renderCards: boolean;
   markedIds: Set<string>;
   markedCount: number;
+  /** 本组当前的保留项 id（用户显式选择优先，其次默认推荐项） */
+  keepId: string;
+  /** 保留项是否来自用户显式选择 */
+  keepDecided: boolean;
   meta?: GroupMeta;
   onToggleGroup: (key: string) => void;
-  onKeepOriginal: (group: Photo[]) => void;
+  onKeepOriginal: (group: DuplicateGroup) => void;
+  onKeepGroup: (group: DuplicateGroup) => void;
+  onKeepPhoto: (group: DuplicateGroup, photo: Photo) => void;
+  onCompare: (group: DuplicateGroup) => void;
   onSelectAll: (photos: Photo[], mark: boolean) => void;
-  onIgnore: (group: Photo[]) => void;
+  onIgnore: (photos: Photo[]) => void;
   onTogglePhoto: (photo: Photo) => void;
   onQuickLook: (photo: Photo) => void;
 }
 
 /**
  * 一组相似照片：可折叠的组头 + 仅在展开过之后才挂载的卡片网格。
+ *
+ * 组头三件事必须同源、可信（v0.8.0 / K9）：
+ *   - 组类型（内容指纹一致 / 哈希一致 / 阈值相似）；
+ *   - 组内**最低**相似度 —— 不再是「相对保留项的平均值」，那会把 A–C 不达标的组说成达标；
+ *   - 推荐保留项的理由可点开并排对比核实。
  */
 export default function DuplicateGroupRow({
   group,
@@ -34,21 +52,26 @@ export default function DuplicateGroupRow({
   renderCards,
   markedIds,
   markedCount,
+  keepId,
+  keepDecided,
   meta,
   onToggleGroup,
   onKeepOriginal,
+  onKeepGroup,
+  onKeepPhoto,
+  onCompare,
   onSelectAll,
   onIgnore,
   onTogglePhoto,
   onQuickLook,
 }: DuplicateGroupRowProps) {
   const groupKey = groupKeyOf(group);
-  const allMarked = markedCount === group.length;
+  const allMarked = markedCount === group.photos.length;
   // 组内已按时间升序排列，第一张即最早的原始照片
-  const original = meta?.original ?? group[0];
-  const groupAvgSim = meta?.avgSim ?? null;
-  // 组头用原图文件名做身份：位置编号会随删除与重分组漂移，文件名不会
-  const groupName = groupDisplayNameOf(group);
+  const original = meta?.original ?? group.photos[0];
+  const groupName = groupDisplayNameOf(group.photos);
+  const confidence = groupConfidenceOf(group);
+  const isSimilar = group.kind === 'similar';
 
   return (
     // content-visibility：上百组常驻 DOM 时，跳过屏外组的布局与绘制，滚动更跟手。
@@ -64,7 +87,7 @@ export default function DuplicateGroupRow({
           aria-expanded={expanded}
           aria-controls={`duplicate-group-panel-${index}`}
           title={expanded ? '收起本组' : '展开本组'}
-          aria-label={`第 ${index + 1} 组，共 ${totalGroups} 组：${groupName} 等 ${group.length} 张，${expanded ? '收起' : '展开'}`}
+          aria-label={`第 ${index + 1} 组，共 ${totalGroups} 组：${groupName} 等 ${group.photos.length} 张，${confidence}，${expanded ? '收起' : '展开'}`}
           className="flex items-center gap-2.5 min-w-0 flex-1 text-left select-none"
         >
           {/* 箭头专属热区：折叠时弱化、悬停 / 展开时提亮 */}
@@ -83,22 +106,24 @@ export default function DuplicateGroupRow({
           >
             {groupName}
           </span>
-          {/* 完全相同时并进同一颗胶囊，避免两个中性 chip 并排；只有 <100% 才另起一颗 */}
           <span
             className="text-xs text-[var(--text-tertiary)] bg-[var(--bg-glass-hover)] px-2 py-0.5 rounded-full shrink-0 tabular-nums"
-            title={groupAvgSim === 100 ? '哈希完全一致：这些是同一张图的完全副本' : undefined}
+            title="组内一张是保留项，其余是同源拷贝"
           >
-            1 原图 · {group.length - 1} 张拷贝
-            {groupAvgSim === 100 ? ' · 完全相同' : ''}
+            1 保留 · {group.photos.length - 1} 张拷贝
           </span>
-          {groupAvgSim !== null && groupAvgSim !== 100 && (
-            <span
-              className="text-xs text-[var(--accent-cyan)] bg-[rgba(var(--accent-cyan-rgb),0.12)] px-2 py-0.5 rounded-full shrink-0 tabular-nums"
-              title="各拷贝相对保留项的平均相似度"
-            >
-              平均相似 {groupAvgSim}%
-            </span>
-          )}
+          {/* 组类型 + 最低相似度：三种类型各有说法，绝不把「几乎相同」说成「完全相同」 */}
+          <span
+            className={`text-xs px-2 py-0.5 rounded-full shrink-0 tabular-nums ${
+              isSimilar
+                ? 'text-[var(--accent-cyan)] bg-[rgba(var(--accent-cyan-rgb),0.12)]'
+                : 'text-[var(--accent-green)] bg-[rgba(var(--accent-green-rgb),0.12)]'
+            }`}
+            title={confidence}
+          >
+            {groupKindLabel(group.kind)}
+            {isSimilar ? ` · 最低 ${group.minSimilarity}%` : ''}
+          </span>
           {markedCount > 0 && (
             <span
               className={`text-xs px-2 py-0.5 rounded-full shrink-0 tabular-nums ${
@@ -107,15 +132,14 @@ export default function DuplicateGroupRow({
                   : 'bg-[rgba(var(--accent-blue-rgb),0.15)] text-[var(--accent-blue)]'
               }`}
             >
-              {allMarked ? '整组移入回收站' : `已选 ${markedCount} 张`}
+              {allMarked ? '整组移入回收站' : `待删 ${markedCount} 张`}
             </span>
           )}
           <span className="hidden md:inline text-xs text-[var(--text-tertiary)] shrink-0 truncate tabular-nums">
             原图 {formatDateTime(photoOriginalTime(original))}
           </span>
         </button>
-        {/* 行内操作：折叠时只在悬停 / 键盘聚焦时浮现，展开时才补上「全选本组」，
-            避免 14 行 × 2 个文字按钮在同屏里堆成一片 */}
+        {/* 行内操作：折叠时只在悬停 / 键盘聚焦时浮现；已标记时把「全选」让位给「整组保留」 */}
         <div
           className={`flex items-center gap-2 shrink-0 transition-opacity duration-200 ${
             expanded
@@ -128,19 +152,34 @@ export default function DuplicateGroupRow({
             className="text-xs text-[var(--accent-green)] hover:opacity-80 transition-opacity px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)]"
             title="保留本组最早的原图，其余拷贝标记为待删除"
           >
-            只留最早
+            保留最早
           </button>
-          {expanded && (
+          <button
+            onClick={() => onCompare(group)}
+            className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)]"
+            title="并排对比这一组，核实推荐理由"
+          >
+            并排对比
+          </button>
+          {markedCount > 0 ? (
             <button
-              onClick={() => onSelectAll(group, !allMarked)}
+              onClick={() => onKeepGroup(group)}
               className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)]"
-              title="连原图一起选中本组全部照片"
+              title="取消本组的待删标记，整组都保留"
+            >
+              整组保留
+            </button>
+          ) : expanded ? (
+            <button
+              onClick={() => onSelectAll(group.photos, !allMarked)}
+              className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)]"
+              title="连保留项一起选中本组全部照片"
             >
               {allMarked ? '取消全选' : '全选本组'}
             </button>
-          )}
+          ) : null}
           <button
-            onClick={() => onIgnore(group)}
+            onClick={() => onIgnore(group.photos)}
             className="text-xs text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)]"
             title="标记为不是重复，按内容指纹记住；组成员变化后会重新出现"
           >
@@ -160,16 +199,25 @@ export default function DuplicateGroupRow({
         <div className="overflow-hidden min-h-0">
           {renderCards && (
             <div className="border-t border-[var(--border-subtle)] p-3">
-              {/* 自适应列宽：卡片永远不小于 150px，避免「1 原图 + 1 拷贝」的小组里
+              {/* 自适应列宽：卡片永远不小于 150px，避免「1 保留 + 1 拷贝」的小组里
                   日期被截断 —— 而时间恰好是判断哪张是原图的关键信息 */}
               <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5">
-                {group.map((photo) => (
+                {group.photos.map((photo) => (
                   <DuplicatePhotoCard
                     key={photo.id}
                     photo={photo}
                     marked={markedIds.has(photo.id)}
-                    similarity={photo.id === original.id ? 100 : (meta?.sims.get(photo.id) ?? null)}
+                    keep={photo.id === keepId}
+                    keepDecided={keepDecided}
+                    similarity={
+                      photo.id === keepId
+                        ? 100
+                        : (meta?.sims.get(photo.id) ??
+                          // 完全相同 / 几乎相同的组没有哈希也照样是 100%，不该因此丢掉角标
+                          (group.kind === 'similar' ? null : 100))
+                    }
                     onToggle={onTogglePhoto}
+                    onKeep={(target) => onKeepPhoto(group, target)}
                     onQuickLook={onQuickLook}
                   />
                 ))}
