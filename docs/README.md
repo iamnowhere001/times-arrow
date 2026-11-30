@@ -20,7 +20,7 @@
 | 8 | [`ROADMAP.md`](../ROADMAP.md) | 为什么做、优先级、版本退出标准 |
 | 9 | [`README.md`](../README.md) | 用户可感知的行为与边界 |
 | 10 | [`CHANGELOG.md`](../CHANGELOG.md) | 每个版本交付了什么 |
-| 11 | [`CODE_REVIEW.md`](../CODE_REVIEW.md) | 技术结论与修复证据（历史快照） |
+| 11 | [`archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md) | 技术结论与修复证据（历史快照，只读） |
 
 **只做一件事时**：改代码前读 1–6；改产品方向读 7–8；写提交说明读 10。
 
@@ -37,7 +37,7 @@
 | 任务状态 | [`TODO.md`](../TODO.md) | ROADMAP 的版本节只写退出标准；CHANGELOG 只写已交付 |
 | 产品方向 / 优先级 | [`ROADMAP.md`](../ROADMAP.md) | TODO 不得自行改变优先级 |
 | 已交付事实 | [`CHANGELOG.md`](../CHANGELOG.md) | 历史日期与数字是快照，不回改 |
-| 技术审查结论 | [`CODE_REVIEW.md`](../CODE_REVIEW.md) | 正文保留当时判断，状态看 §0.1 |
+| 技术审查结论 | [`docs/archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md) | 历史快照，正文保留当时判断；当前任务状态看 `TODO.md` |
 | 架构、分层、依赖方向 | [`docs/architecture.md`](./architecture.md) + `layering.test.cjs` | 口头约定不算数，测试才算 |
 | 领域类型与字段 | `src/types/index.ts` | 文档只解释「为什么」，不复制字段表 |
 | 落盘文件与迁移规则 | [`docs/data-model.md`](./data-model.md) + `migrations.cjs` | 文档解释职责与失败语义 |
@@ -71,7 +71,7 @@
 | `ROADMAP.md` | 为什么做、先做什么、算完成的标准 | 具体任务状态（→ TODO） | 定位、优先级、版本主题变化 |
 | `TODO.md` | 具体任务、编号、状态、验收 | 已交付事实（→ CHANGELOG） | 任务开始 / 完成 / 拆分 / 延期 |
 | `CHANGELOG.md` | 每个版本交付了什么 | 未交付计划（→ ROADMAP） | 每次发布 |
-| `CODE_REVIEW.md` | 技术审查结论与修复证据 | 当前状态索引（→ 本文 §2） | 架构 / 安全 / 重构批次 |
+| `archive/CODE_REVIEW.md` | 技术审查结论与修复证据（历史快照） | 当前任务状态（→ `TODO.md`） | 已归档，只读不改 |
 | `archive/` | 历史记录 | — | 只追加，不修改 |
 
 ---
@@ -127,7 +127,8 @@ docs/
 ├── quality.md           # 验证基线、测试分层、DoD、棘轮
 ├── decisions.md         # ADR：关键决策与守卫
 └── archive/
+    ├── CODE_REVIEW.md     # 代码审查历史快照（只读）
     └── todo-completed.md  # TODO 完成存档（只追加）
 ```
 
-TODO 完成存档见 [`docs/archive/todo-completed.md`](./archive/todo-completed.md)。
+归档件：[`docs/archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md)（审查结论与修复证据）、[`docs/archive/todo-completed.md`](./archive/todo-completed.md)（TODO 完成存档）。

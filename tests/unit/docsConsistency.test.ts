@@ -22,14 +22,7 @@ const pkg = JSON.parse(read('package.json')) as {
   scripts: Record<string, string>;
 };
 
-const ROOT_DOCS = [
-  'README.md',
-  'AGENTS.md',
-  'ROADMAP.md',
-  'TODO.md',
-  'CHANGELOG.md',
-  'CODE_REVIEW.md',
-];
+const ROOT_DOCS = ['README.md', 'AGENTS.md', 'ROADMAP.md', 'TODO.md', 'CHANGELOG.md'];
 
 function walkMarkdown(dir: string, acc: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

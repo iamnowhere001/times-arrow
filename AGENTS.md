@@ -1,7 +1,7 @@
 # AGENTS.md
 
 > 在本仓库工作的 AI 编码代理（以及新加入的人类）的操作手册。
-> **先读这份，再动代码。** 它与 `README.md`（功能事实）、`ROADMAP.md`（产品方向）、`TODO.md`（执行清单）、`CODE_REVIEW.md`（技术审查）分工不同，不要用其中一份替代另一份。
+> **先读这份，再动代码。** 它与 `README.md`（功能事实）、`ROADMAP.md`（产品方向）、`TODO.md`（执行清单）、`docs/archive/CODE_REVIEW.md`（技术审查）分工不同，不要用其中一份替代另一份。
 >
 > 文档地图与单一事实源见 [`docs/README.md`](./docs/README.md)；分层 / 依赖方向 / 扩展手册见 [`docs/architecture.md`](./docs/architecture.md)；验证基线与 DoD 见 [`docs/quality.md`](./docs/quality.md)；关键取舍见 [`docs/decisions.md`](./docs/decisions.md)。
 
@@ -21,7 +21,7 @@
 | 当前版本 | `0.6.6`（2026-11-22 已发布，tag `v0.6.6`：左栏「人像」本地人脸识别） |
 | 质量基线 | `npm run verify` 全绿（typecheck / lint / format / test）；测试数量以命令输出为准，不写死 |
 
-**产品判断与优先级以 `ROADMAP.md` 为准；任务级状态以 `TODO.md` 为准；行为描述以 `README.md` 为准；历史技术结论以 `CODE_REVIEW.md` 为准。**
+**产品判断与优先级以 `ROADMAP.md` 为准；任务级状态以 `TODO.md` 为准；行为描述以 `README.md` 为准；历史技术结论以 `docs/archive/CODE_REVIEW.md` 为准。**
 
 ---
 
@@ -130,7 +130,7 @@ npm run verify         # 提交前唯一必跑：typecheck + lint + format:check
 
 1. 读相关文档与代码，确认“唯一入口”在哪里。
 2. 用 `grep` / `glob` 找现有测试与同类实现，不要另起一套。
-3. 明确这次改动是否触及：路径授权、数据模型 / 迁移、文件写盘、IPC 契约、安全边界。触及任一项，先看 `CODE_REVIEW.md` 对应附录。
+3. 明确这次改动是否触及：路径授权、数据模型 / 迁移、文件写盘、IPC 契约、安全边界。触及任一项，先看 `docs/archive/CODE_REVIEW.md` 对应附录。
 
 ### 改动中
 
@@ -222,7 +222,7 @@ npm run verify         # 提交前唯一必跑：typecheck + lint + format:check
 | 打包 / 体积 | `package.json` 的 `build` 字段、`build/afterPack.js`、`build/recompressDmg.js` |
 | 应用菜单能触发什么 | `electron/main/menu.cjs`（发送端）+ `src/hooks/useAppMenuEvents.ts`（订阅端），两处对照 |
 | 加一个弹窗 / 改整页视图 | 开关加在 `src/hooks/useAppModals.ts`；渲染加在 `src/components/layout/AppOverlays.tsx`（全部弹层）或 `AppViews.tsx`（五个整页视图） |
-| 安全边界 | `electron/main/authorization.cjs`、`electron/lib/csp.cjs`、`CODE_REVIEW.md` 附录 A / B |
+| 安全边界 | `electron/main/authorization.cjs`、`electron/lib/csp.cjs`、`docs/archive/CODE_REVIEW.md` 附录 A / B |
 
 **新增一类东西**（整页视图 / hook / IPC 通道 / 持久化字段 / 纯逻辑与测试 / 主进程测试 / 文件操作 / 主题）的分步清单，见 [`docs/architecture.md`](./docs/architecture.md) §6。
 

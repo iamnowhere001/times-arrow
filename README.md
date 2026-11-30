@@ -11,7 +11,7 @@
 | 当前版本 | **v0.6.6**（2026-11-22 已发布，tag `v0.6.6`；左栏新增「人像」本地人脸识别）· 已交付事实见 [`CHANGELOG.md`](./CHANGELOG.md) |
 | 产品路线 | 定位、优先级与版本退出标准见 [`ROADMAP.md`](./ROADMAP.md)；任务清单见 [`TODO.md`](./TODO.md) |
 | 质量护栏 | `npm run verify` 全绿（typecheck / lint / format / test）；测试数量以命令输出为准 · 验证基线见 [`docs/quality.md`](./docs/quality.md) |
-| 审查报告 | 代码审查结论与 P0 / P1 / P2 修复记录见 [`CODE_REVIEW.md`](./CODE_REVIEW.md)；2026-11-05 批次见附录 F |
+| 审查报告 | 代码审查结论与 P0 / P1 / P2 修复记录见 [`CODE_REVIEW.md`](./docs/archive/CODE_REVIEW.md)；2026-11-05 批次见附录 F |
 | 协作手册 | AI 代理与新贡献者的操作约束见 [`AGENTS.md`](./AGENTS.md)；文档地图见 [`docs/README.md`](./docs/README.md)，架构与扩展手册见 [`docs/architecture.md`](./docs/architecture.md) |
 
 ---
@@ -281,7 +281,7 @@ DMG 约 88MB（安装后约 276MB），其中 Electron Framework 本体占 190MB
 **实现约束（不影响使用，但改代码时须知）**
 
 - 开发环境、lint 分层、沙箱限制与验证命令统一见 [`docs/quality.md`](./docs/quality.md)，不在本文件复述。
-- 已知技术债（批量删除仍串行、部分同形图标未合并、`strictNullChecks` 未开等）见 [`docs/architecture.md`](./docs/architecture.md) §7 与 [`CODE_REVIEW.md`](./CODE_REVIEW.md) §3。
+- 已知技术债（批量删除仍串行、部分同形图标未合并、`strictNullChecks` 未开等）见 [`docs/architecture.md`](./docs/architecture.md) §7 与 [`CODE_REVIEW.md`](./docs/archive/CODE_REVIEW.md) §3。
 
 ---
 
