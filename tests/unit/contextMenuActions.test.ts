@@ -30,7 +30,6 @@ function makeDeps(overrides: Partial<ContextMenuActionsDeps> = {}): ContextMenuA
     onClearList: vi.fn(),
     onOpenQuickLook: vi.fn(),
     onToggleFavorite: vi.fn(),
-    onSetHidden: vi.fn(),
     onCopyImage: vi.fn(),
     onShowInFolder: vi.fn(),
     onCopyPath: vi.fn(),

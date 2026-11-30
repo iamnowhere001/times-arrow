@@ -28,14 +28,9 @@ describe('侧栏高亮：两个维度独立', () => {
     expect(navItemActive(nav('all', 'all'), 'favorites', 'video')).toBe(false);
   });
 
-  it('「已隐藏 + 截屏」同样两项高亮', () => {
-    expect(navItemActive(nav('hidden', 'all'), 'hidden', 'screenshot')).toBe(true);
-  });
-
   it('单独选媒体类型时只有该项高亮', () => {
     expect(navItemActive(nav('all', 'image'), 'all', 'image')).toBe(true);
     expect(navItemActive(nav('all', 'all'), 'all', 'image')).toBe(false);
-    expect(navItemActive(nav('hidden', 'all'), 'all', 'image')).toBe(false);
   });
 
   it('单独选收藏夹时只有收藏夹高亮', () => {

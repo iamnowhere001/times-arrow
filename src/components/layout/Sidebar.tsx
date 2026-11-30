@@ -13,7 +13,6 @@ import {
   FileIcon,
   FolderIcon,
   HeartIcon,
-  HiddenIcon,
   InfoIcon,
   KeyboardIcon,
   LivePhotoIcon,
@@ -41,8 +40,6 @@ interface SidebarProps {
     images: number;
     videos: number;
     favorites: number;
-    /** 已隐藏项数量 */
-    hidden: number;
     /** 智能分类计数（本地启发式，见 mediaTypes.ts） */
     selfies: number;
     livePhotos: number;
@@ -353,7 +350,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     icon: React.ReactNode;
   };
 
-  // 「图库」：分类入口（所有照片 / 图片 / 收藏夹 / 已隐藏）
+  // 「图库」：分类入口（所有照片 / 图片 / 收藏夹）
   const libraryItems: NavItem[] = [
     {
       id: 'all',
@@ -378,14 +375,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       filter: 'all',
       count: counts.favorites,
       icon: <HeartIcon filled={activeCategory === 'favorites'} />,
-    },
-    {
-      id: 'hidden',
-      label: '已隐藏',
-      category: 'hidden',
-      filter: 'all',
-      count: counts.hidden,
-      icon: <HiddenIcon />,
     },
   ];
 
@@ -467,7 +456,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             {/* 分组卡 · 浏览：图库与媒体类型同卡承载，以极细暖调分割线区隔 */}
             <section aria-label="浏览" className={GROUP_CARD}>
               <div>
-                <SectionLabel title="按全部 / 收藏 / 隐藏浏览照片">图库</SectionLabel>
+                <SectionLabel title="按全部 / 收藏浏览照片">图库</SectionLabel>
                 <ul className="space-y-0.5">
                   {libraryItems.map((item) => (
                     <li key={item.id}>

@@ -75,11 +75,7 @@ export function deriveLibraryViewState(input: LibraryViewStateInput): LibraryVie
   const isFilterEmpty =
     !isEmptyLibrary && !isSearchEmpty && hasAdvancedFilters && visibleCount === 0;
   const isFavoritesEmpty =
-    !isEmptyLibrary &&
-    !isSearchEmpty &&
-    !isFilterEmpty &&
-    favoritesOnly &&
-    visibleCount === 0;
+    !isEmptyLibrary && !isSearchEmpty && !isFilterEmpty && favoritesOnly && visibleCount === 0;
   const isMediaFilterEmpty =
     !isEmptyLibrary &&
     !isSearchEmpty &&

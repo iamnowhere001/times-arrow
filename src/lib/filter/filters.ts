@@ -158,9 +158,7 @@ export const hasAdvancedFilters = (filters: PhotoFilters): boolean =>
 
 /** 是否存在任何会改变结果集的筛选（不含关键词搜索） */
 export const isFilterActive = (filters: PhotoFilters): boolean =>
-  filters.favoritesOnly ||
-  filters.mediaFilter !== 'all' ||
-  hasAdvancedFilters(filters);
+  filters.favoritesOnly || filters.mediaFilter !== 'all' || hasAdvancedFilters(filters);
 
 /** 从当前库提取全部用户标签，供筛选面板与自动补全使用 */
 export const buildTagOptions = (photos: Photo[]): string[] => {

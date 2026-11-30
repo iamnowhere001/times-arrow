@@ -274,7 +274,7 @@ declare global {
       /** 从拖放的 File 对象解析磁盘路径 */
       getFilePath: (file: File) => string;
 
-      /** 读取用户配置（收藏 / 隐藏 / 标签 / 拍摄时间修正 / 智能相簿） */
+      /** 读取用户配置（收藏 / 标签 / 拍摄时间修正 / 智能相簿） */
       loadConfig: () => Promise<IpcResult<import('@/types').PersistedConfig>>;
       /** 合并写入配置片段 */
       saveConfig: (

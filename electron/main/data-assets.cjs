@@ -31,6 +31,17 @@ const LOG_FILE = 'operation-log.jsonl';
 const LOG_LIMIT = 2000;
 const MAX_BACKUP_DEPTH = 12;
 
+/** 「已隐藏」功能已移除：导出 / 导入 / 路径重连时统一剔除旧配置里的遗留字段 */
+function stripHiddenData(config) {
+  const out = { ...(config ?? {}) };
+  delete out.hidden;
+  if (out.orphans) {
+    out.orphans = { ...out.orphans };
+    delete out.orphans.hidden;
+  }
+  return out;
+}
+
 function orphanEntries(orphans, rekey) {
   const items = [];
   for (const [field, value] of Object.entries(orphans ?? {})) {
@@ -202,7 +213,7 @@ function createDataAssets({
       app: 'PhotoMinder',
       exportedAt: new Date().toISOString(),
       version: CONFIG_VERSION,
-      config,
+      config: stripHiddenData(config),
       aiCache,
       note: '不含 AI 设置里的 API Key；导入后需重新填写。',
     };
@@ -246,10 +257,12 @@ function createDataAssets({
     if (answer.response !== 1) return ok(null);
 
     const src = payload.config;
+    const clean = stripHiddenData(src);
     await mergeStore(STORE_CONFIG, {
       version: CONFIG_VERSION,
       favorites: src.favorites ?? [],
-      hidden: src.hidden ?? [],
+      // 旧字段不再使用；写入 undefined 后 JSON 序列化会彻底抹掉它
+      hidden: undefined,
       tags: src.tags ?? {},
       dateOverrides: src.dateOverrides ?? {},
       videoMeta: src.videoMeta ?? {},
@@ -257,7 +270,7 @@ function createDataAssets({
       sources: src.sources ?? [],
       preferences: src.preferences ?? {},
       duplicate: src.duplicate ?? {},
-      orphans: src.orphans ?? {},
+      orphans: clean.orphans ?? {},
     });
     if (payload.aiCache) {
       await mergeStore(STORE_AI_CACHE, {
@@ -311,20 +324,18 @@ function createDataAssets({
     const rekey = (p) =>
       p === oldRoot || p.startsWith(oldRoot + path.sep) ? newRoot + p.slice(oldRoot.length) : null;
 
-    const orphans = JSON.parse(JSON.stringify(config.orphans ?? {}));
+    const orphans = stripHiddenData(config).orphans ?? {};
     const items = orphanEntries(orphans, rekey);
     const ids = await computeFileFingerprints(
       items.map((x) => x.next),
       8
     );
 
-    const patch = { version: CONFIG_VERSION, sources };
+    const patch = { version: CONFIG_VERSION, sources, hidden: undefined };
     const ensure = (field) => {
       if (patch[field]) return;
       patch[field] =
-        field === 'favorites' || field === 'hidden'
-          ? [...(config[field] ?? [])]
-          : { ...(config[field] ?? {}) };
+        field === 'favorites' ? [...(config[field] ?? [])] : { ...(config[field] ?? {}) };
     };
     const adopted = { count: 0, conflicts: 0, unresolved: 0 };
 

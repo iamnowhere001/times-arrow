@@ -223,12 +223,12 @@ export function useDuplicateDetection(
       const runSimilarity = override?.similarity ?? duplicateSimilarity;
       const runScope = override?.scope ?? duplicateScope;
 
-      // 「只检测选中项」与另外两种范围共用同一个控件：先收敛到选中集，再排除视频 / 隐藏项。
+      // 「只检测选中项」与另外两种范围共用同一个控件：先收敛到选中集，再排除视频。
       // 不足 2 张时明确说明，不切页、也不把空结果说成「没有相似项」。
       const scopePhotos =
         runScope === 'selected' ? photos.filter((p) => selectedIdsRef.current.has(p.id)) : photos;
-      // 视频逐帧比对既慢又无意义；隐藏是跨视图语义，不该因为进了检测页就重新可见（还能被删掉）
-      const imagePhotos = scopePhotos.filter((p) => !isVideoPhoto(p) && !p.isHidden);
+      // 视频逐帧比对既慢又无意义
+      const imagePhotos = scopePhotos.filter((p) => !isVideoPhoto(p));
       if (imagePhotos.length < 2) {
         showToast(
           runScope === 'selected'

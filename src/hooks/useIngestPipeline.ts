@@ -32,7 +32,6 @@ export interface UseIngestPipelineParams {
   /** 拍摄时间修正：入库与元数据补齐时优先于 EXIF */
   dateOverridesRef: RefObject<Map<string, number>>;
   favoritesRef: RefObject<Set<string>>;
-  hiddenRef: RefObject<Set<string>>;
   tagsRef: RefObject<Map<string, string[]>>;
   aiCacheRef: RefObject<Map<string, AiCacheEntry>>;
   /** 已导入路径集合：入库去重的依据 */
@@ -80,7 +79,6 @@ export function useIngestPipeline({
   showToast,
   dateOverridesRef,
   favoritesRef,
-  hiddenRef,
   tagsRef,
   aiCacheRef,
   importedPathsRef,
@@ -296,7 +294,6 @@ export function useIngestPipeline({
             batch.push({
               ...photo,
               isFavorite: favoritesRef.current.has(key),
-              isHidden: hiddenRef.current.has(key) || undefined,
               tags: tagsRef.current.get(key),
               ...(override !== undefined ? { dateTaken: override, dateAdjusted: true } : null),
               ...(video
@@ -327,16 +324,7 @@ export function useIngestPipeline({
 
       return created.length;
     },
-    [
-      aiCacheRef,
-      dateOverridesRef,
-      favoritesRef,
-      hiddenRef,
-      importedPathsRef,
-      loadMetadata,
-      setPhotos,
-      tagsRef,
-    ]
+    [aiCacheRef, dateOverridesRef, favoritesRef, importedPathsRef, loadMetadata, setPhotos, tagsRef]
   );
 
   return {

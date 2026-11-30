@@ -250,7 +250,6 @@ export function useAppConfig({
           return {
             ...photo,
             isFavorite: favoritesRef.current.has(key),
-            isHidden: hiddenRef.current.has(key) || undefined,
             tags: tagsRef.current.get(key),
             ...(override !== undefined ? { dateTaken: override, dateAdjusted: true } : null),
             ...(video
@@ -275,7 +274,6 @@ export function useAppConfig({
     aiCacheRef,
     dateOverridesRef,
     favoritesRef,
-    hiddenRef,
     photosRef,
     refreshSourceAvailability,
     setAlbums,

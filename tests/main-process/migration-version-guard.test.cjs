@@ -4,7 +4,7 @@
  * 发现的缺陷：migrateAllStores 原先要求「config 与 ai-cache **都** >= v2」才 no-op。
  * ai-cache.json 缺失（readStore 返回 {}）或损坏被改名备份时，version 为 undefined，
  * 于是每次启动都会把已经是 v2 的 config 再迁一遍 —— 32 位内容指纹被当成 v1 路径，
- * 收藏 / 隐藏 / 标签 / 时间修正全部被清空并塞进 orphans。orphans 里存的是 hex 字符串，
+ * 收藏 / 标签 / 时间修正全部被清空并塞进 orphans。orphans 里存的是 hex 字符串，
  * 路径重连按目录前缀匹配永远找不回来，属不可逆的数据丢失。
  *
  * 这里直接测 migrateAllStores（依赖注入，不启动 Electron），因此可以在同一进程里
@@ -30,7 +30,6 @@ const FINGERPRINT = 'a'.repeat(32);
 const v2Config = () => ({
   version: 2,
   favorites: [FINGERPRINT],
-  hidden: [FINGERPRINT],
   tags: { [FINGERPRINT]: ['旅行'] },
   dateOverrides: { [FINGERPRINT]: 1700000000000 },
   videoMeta: {},
@@ -73,7 +72,6 @@ const run = (stores) => migrateAllStores({ ...stores, logger: null });
     check('判定为 no-op', r.changed === false);
     check('一次盘都没写', s.writes.length === 0, s.writes.join(','));
     check('收藏仍是内容指纹', s.data['config.json'].favorites[0] === FINGERPRINT);
-    check('隐藏项仍是内容指纹', s.data['config.json'].hidden[0] === FINGERPRINT);
     check('标签没被清空', s.data['config.json'].tags[FINGERPRINT][0] === '旅行');
     check('时间修正没被清空', s.data['config.json'].dateOverrides[FINGERPRINT] === 1700000000000);
     check('没有产生 hex 形态的 orphans', !s.data['config.json'].orphans);

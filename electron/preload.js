@@ -83,7 +83,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return () => ipcRenderer.removeListener('directory-watch-error', listener);
   },
 
-  // 用户配置（收藏 / 隐藏 / 标签 / 拍摄时间修正 / 智能相簿）
+  // 用户配置（收藏 / 标签 / 拍摄时间修正 / 智能相簿）
   loadConfig: () => ipcRenderer.invoke('load-config'),
   /** 合并写入配置片段 */
   saveConfig: (patch) => ipcRenderer.invoke('save-config', patch),

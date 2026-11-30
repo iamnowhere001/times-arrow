@@ -14,7 +14,7 @@ const copyFile = promisify(fs.copyFile);
 function createStore({ userDataDir, logger }) {
   // ---------------------------------------------------------------------------
   // 本地 JSON 存储
-  // - config.json：收藏 / 隐藏 / 标签 / 时间修正 / 智能相簿 / 视图偏好 / 窗口尺寸
+  // - config.json：收藏 / 标签 / 时间修正 / 智能相簿 / 视图偏好 / 窗口尺寸
   // - ai-cache.json：AI 分析结果（体量较大，单独成文件便于限量与清理）
   // - ai-config.json：AI 服务配置（API Key / Base URL / 模型），由应用内「AI 设置」写入
   // 都先写临时文件再 rename（原子替换），避免写入中途被打断而损坏整个文件。

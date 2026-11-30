@@ -76,7 +76,7 @@ npm run verify         # 提交前唯一必跑：typecheck + lint + format:check
 以上四条由 `tests/unit/branding.test.ts` 静态断言守住。
 - `Photo.fileId` = **内容指纹**（`sha256(size + 头尾各 64KB)` 截 128 bit），是跨会话、跨重命名 / 移动的稳定身份。
 - `Photo.id` 只是会话内唯一 id，**不要**拿它做持久化键。
-- 收藏 / 隐藏 / 标签 / 时间修正 / 智能相簿 / AI 结果都按 `fileId` 记录。不要重新引入按路径记录、`rekeyPathData` / `dropPathData` 那条补丁链。
+- 收藏 / 标签 / 时间修正 / 智能相簿 / AI 结果都按 `fileId` 记录。不要重新引入按路径记录、`rekeyPathData` / `dropPathData` 那条补丁链。
 - 配置写盘：临时文件 + rename 原子替换；写前轮转 `config.json.bak` / `.bak.1`；解析失败备份为 `config.json.corrupt-<timestamp>` 并 Toast 告知。
 - 迁移器产生的 `orphans` 是给“路径重连”用的，不要静默丢弃。
 

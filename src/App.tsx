@@ -123,11 +123,10 @@ const App: React.FC = () => {
   const makeUndoAction = useMemo(() => createUndoActionFactory(undoDeps), [undoDeps]);
   const undoLast = useCallback(() => undoLastOperation(undoDeps), [undoDeps]);
 
-  // 按路径持久化的图库数据：收藏 / 隐藏 / 标签 / 时间修正 / AI 缓存 / 已导入路径，
+  // 按内容指纹持久化的图库数据：收藏 / 标签 / 时间修正 / AI 缓存 / 已导入路径，
   // 以及路径迁移与清理的收口（见 hooks/usePersistedLibraryData）
   const {
     favoritesRef,
-    hiddenRef,
     tagsRef,
     dateOverridesRef,
     aiCacheRef,
@@ -135,11 +134,10 @@ const App: React.FC = () => {
     forgetImportedPaths,
     setFavorite,
     toggleFavorite,
-    setHidden,
     rekeyImportedPaths,
     handleUpdatePhoto,
     applyDateAdjustments,
-  } = usePersistedLibraryData({ setPhotos, photosRef, showToast, setFilters });
+  } = usePersistedLibraryData({ setPhotos, photosRef });
 
   // 落盘失败统一提示 / 启动配置加载 / 视频元数据 / 偏好落盘 见 hooks/useAppConfig
 
@@ -226,7 +224,6 @@ const App: React.FC = () => {
     showToast,
     dateOverridesRef,
     favoritesRef,
-    hiddenRef,
     tagsRef,
     aiCacheRef,
     importedPathsRef,
@@ -416,7 +413,6 @@ const App: React.FC = () => {
     updateFilters,
     refreshSourceAvailability,
     favoritesRef,
-    hiddenRef,
     tagsRef,
     dateOverridesRef,
     aiCacheRef,
@@ -448,9 +444,7 @@ const App: React.FC = () => {
 
   // 选中项（selectedPhotos）已迁至 hooks/useSelection
 
-  // ---------------- 收藏 / 隐藏 / 标签 / 拍摄时间修正 / 智能相簿（见对应 hooks） ----------------
-
-  // setHidden（批量隐藏 / 取消隐藏）已迁至 hooks/usePersistedLibraryData
+  // ---------------- 收藏 / 标签 / 拍摄时间修正 / 智能相簿（见对应 hooks） ----------------
 
   // 标注资产按内容指纹持久化，改名 / 移动无需迁移；会话去重集合的同步见 hooks/usePersistedLibraryData
 
@@ -668,7 +662,6 @@ const App: React.FC = () => {
         onToggleFavorite: toggleFavorite,
         // 多选时让「收藏」真正作用于整组，而不是只改右键那一张（K13）
         onToggleFavoriteMany: setFavorite,
-        onSetHidden: setHidden,
         onCopyImage: copyImage,
         onShowInFolder: showInFolder,
         onCopyPath: copyPath,
@@ -687,7 +680,6 @@ const App: React.FC = () => {
       selectedIds,
       toggleFavorite,
       setFavorite,
-      setHidden,
       copyImage,
       showInFolder,
       copyPath,
@@ -970,8 +962,6 @@ const App: React.FC = () => {
                 onFilterOpenChange={handleFilterOpenChange}
               />
             </ErrorBoundary>
-            {/* 「已隐藏」视图里分子是隐藏项数，分母必须也用隐藏总数，
-            否则会显示成「5 / 100 项」这种两个互斥集合相除的假比例 */}
             <ActiveFiltersBar
               filters={filters}
               searchQuery={searchQuery}
@@ -982,7 +972,7 @@ const App: React.FC = () => {
               onResetAll={resetViewContext}
               onSaveAsAlbum={modals.saveAlbum.open}
               resultCount={visiblePhotos.length}
-              totalCount={filters.hiddenOnly ? counts.hidden : counts.all}
+              totalCount={counts.all}
             />
             <ErrorBoundary
               label="图库"
@@ -1033,15 +1023,13 @@ const App: React.FC = () => {
                 emptyDescription={emptyCopy.description}
                 onImport={emptyCopy.action === 'import' ? handleImport : undefined}
                 onShowAll={
-                  emptyCopy.action === 'showHidden'
-                    ? () => handleSelectNav('hidden', 'all')
-                    : emptyCopy.action === 'clearFilters'
-                      ? resetFilters
-                      : emptyCopy.action === 'showAll'
-                        ? () => handleSelectNav('all', 'all')
-                        : emptyCopy.action === 'showAllMedia'
-                          ? () => updateFilters({ mediaFilter: 'all' })
-                          : undefined
+                  emptyCopy.action === 'clearFilters'
+                    ? resetFilters
+                    : emptyCopy.action === 'showAll'
+                      ? () => handleSelectNav('all', 'all')
+                      : emptyCopy.action === 'showAllMedia'
+                        ? () => updateFilters({ mediaFilter: 'all' })
+                        : undefined
                 }
                 showAllLabel={emptyCopy.actionLabel}
                 onClearSearch={

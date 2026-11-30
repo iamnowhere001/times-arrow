@@ -3,7 +3,7 @@
 /**
  * config.json / ai-cache.json 的结构迁移。
  *
- * v1：收藏 / 隐藏 / 标签 / 时间修正 / 视频元数据 / AI 结果都以**磁盘路径**为键。
+ * v1：收藏 / 标签 / 时间修正 / 视频元数据 / AI 结果都以**磁盘路径**为键。
  *     文件一挪，标注就失联（rekeyPathData 只能救应用内的重命名 / 移动）。
  * v2：统一以**内容指纹 fileId**为键。启动时把仍能访问到的路径换算成 id，
  *     访问不到的路径连同原值存进 `orphans`，交给「路径重连」续接，绝不静默丢弃。
@@ -25,7 +25,6 @@ function collectPaths(config, aiCache) {
   };
   const cfg = config ?? {};
   (Array.isArray(cfg.favorites) ? cfg.favorites : []).forEach(add);
-  (Array.isArray(cfg.hidden) ? cfg.hidden : []).forEach(add);
   Object.keys(cfg.tags ?? {}).forEach(add);
   Object.keys(cfg.dateOverrides ?? {}).forEach(add);
   Object.keys(cfg.videoMeta ?? {}).forEach(add);
@@ -99,7 +98,6 @@ async function migrateAllStores({ readStore, mergeStore, logger }) {
 
   const configOrphans = {
     favorites: [],
-    hidden: [],
     tags: {},
     dateOverrides: {},
     videoMeta: {},
@@ -107,9 +105,6 @@ async function migrateAllStores({ readStore, mergeStore, logger }) {
   const favorites = configNeeds
     ? remapArray(config?.favorites, idByPath, configOrphans.favorites)
     : (config?.favorites ?? []);
-  const hidden = configNeeds
-    ? remapArray(config?.hidden, idByPath, configOrphans.hidden)
-    : (config?.hidden ?? []);
   const tags = configNeeds
     ? remapRecord(config?.tags, idByPath, configOrphans.tags)
     : (config?.tags ?? {});
@@ -129,7 +124,8 @@ async function migrateAllStores({ readStore, mergeStore, logger }) {
     await mergeStore(STORE_CONFIG, {
       version: CONFIG_VERSION,
       favorites,
-      hidden,
+      // 旧字段不再使用；Object.assign 写入 undefined 后 JSON 序列化会彻底抹掉它
+      hidden: undefined,
       tags,
       dateOverrides,
       videoMeta,
@@ -149,7 +145,6 @@ async function migrateAllStores({ readStore, mergeStore, logger }) {
     matched: Object.keys(idByPath).length,
     orphans:
       configOrphans.favorites.length +
-      configOrphans.hidden.length +
       Object.keys(configOrphans.tags).length +
       Object.keys(configOrphans.dateOverrides).length +
       Object.keys(configOrphans.videoMeta).length +

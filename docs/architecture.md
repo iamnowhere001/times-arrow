@@ -203,7 +203,7 @@ docs/ build/                  分层文档 / 打包资源与钩子
 ### 4.3 持久化
 
 ```text
-收藏 / 隐藏 / 标签 / 时间修正 / 智能相簿 / AI 结果
+收藏 / 标签 / 时间修正 / 智能相簿 / AI 结果
   → 键 = Photo.fileId（内容指纹），不是路径、不是会话 id
   → config.json（临时文件 + rename 原子替换）
   → 写前轮转 config.json.bak / .bak.1

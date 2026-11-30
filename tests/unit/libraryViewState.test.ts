@@ -32,13 +32,6 @@ describe('deriveEmptyStateCopy', () => {
     expect(copy.hint).toContain('1204');
   });
 
-  it('「全部已隐藏」引导去已隐藏视图，且不显示旁注', () => {
-    const copy = copyOf('allHidden');
-    expect(copy.action).toBe('showHidden');
-    expect(copy.actionLabel).toBe('查看「已隐藏」');
-    expect(copy.hint).toBeUndefined();
-  });
-
   it('筛选无结果时动作为清除筛选', () => {
     const copy = copyOf('filter');
     expect(copy.action).toBe('clearFilters');
@@ -56,10 +49,6 @@ describe('deriveEmptyStateCopy', () => {
     const copy = copyOf('favorites');
     expect(copy.action).toBe('showAll');
     expect(copy.actionLabel).toBe('前往「所有照片」');
-  });
-
-  it('已隐藏视图为空时没有主按钮', () => {
-    expect(copyOf('hiddenEmpty').action).toBe('none');
   });
 });
 
@@ -79,7 +68,6 @@ describe('libraryViewName（左栏收起时顶栏的方位提示）', () => {
   it('分类与媒体类型可以叠加，用 · 连接', () => {
     expect(name('favorites', 'all')).toBe('收藏夹');
     expect(name('favorites', 'screenshot')).toBe('收藏夹 · 截屏');
-    expect(name('hidden', 'live')).toBe('已隐藏 · 实况照片');
   });
 
   it('相簿视图用相簿名，压过分类与媒体类型', () => {

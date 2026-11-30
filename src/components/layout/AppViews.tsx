@@ -40,7 +40,7 @@ export interface AppViewsProps {
   isLeftPaneOpen: boolean;
 
   duplicates: Omit<DuplicatesProps, 'isLeftPaneOpen'>;
-  /** 时光画廊与地图同源：非隐藏的全部照片（带 GPS 的落成光点） */
+  /** 时光画廊与地图同源：全部照片（带 GPS 的落成光点） */
   timelinePhotos: Photo[];
   onTimelineQuickLook: ComponentProps<typeof TimelineGallery>['onQuickLook'];
   onMapQuickLook: ComponentProps<typeof LocationMap>['onQuickLook'];

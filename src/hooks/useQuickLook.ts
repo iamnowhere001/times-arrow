@@ -14,7 +14,7 @@ import { isVideoPhoto } from '@/utils';
 export interface UseQuickLookParams {
   /** 图库当前可见列表（筛选 + 搜索后） */
   visiblePhotos: Photo[];
-  /** 时光画廊的时间序列表（非隐藏的全部照片） */
+  /** 时光画廊的时间序列表（全部照片） */
   timelinePhotos: Photo[];
   /** 重复检测页是否在前台 */
   isDuplicateDetectorOpen: boolean;

@@ -40,7 +40,6 @@ export interface ContextMenuActionsDeps {
    * 不注入时保持单张行为，并把文案标成「仅此张」，绝不谎报数量。
    */
   onToggleFavoriteMany?: (ids: string[], value: boolean) => void;
-  onSetHidden: (ids: string[], value: boolean) => void;
   onCopyImage: (photo: Photo) => void;
   onShowInFolder: (photo: Photo) => void;
   onCopyPath: (photo: Photo) => void;
@@ -66,7 +65,6 @@ export function buildContextMenuActions(deps: ContextMenuActionsDeps): ContextMe
     onOpenQuickLook,
     onToggleFavorite,
     onToggleFavoriteMany,
-    onSetHidden,
     onCopyImage,
     onShowInFolder,
     onCopyPath,
@@ -125,14 +123,6 @@ export function buildContextMenuActions(deps: ContextMenuActionsDeps): ContextMe
   const videoCount = targetPhotos.length - imageCount;
   const singleOnly = isMulti ? ' · 仅此张' : '';
 
-  const allHidden = targetIds.every((id) => getPhotoById(id)?.isHidden);
-  const hideLabel =
-    targetIds.length > 1
-      ? `${allHidden ? '取消隐藏' : '隐藏'} ${targetIds.length} 项`
-      : allHidden
-        ? '取消隐藏'
-        : '隐藏';
-
   // 多选时只有注入了批量能力才敢标「N 项」；否则说清只改右键这一张
   const favoriteAll = isMulti && Boolean(onToggleFavoriteMany);
   const allFavorite = targetPhotos.length > 0 && targetPhotos.every((p) => p.isFavorite);
@@ -156,10 +146,6 @@ export function buildContextMenuActions(deps: ContextMenuActionsDeps): ContextMe
           onToggleFavorite(photo.id);
         }
       },
-    },
-    {
-      label: hideLabel,
-      onClick: () => onSetHidden(targetIds, !allHidden),
     },
     { separator: true },
     // 视频无法写入图片剪贴板，整组都是视频时这一项也不会落空

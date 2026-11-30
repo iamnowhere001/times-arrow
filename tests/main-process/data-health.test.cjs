@@ -19,7 +19,6 @@ const userData = tempDir('pm-health-');
 const config = {
   version: 2,
   favorites: ['fid-1'],
-  hidden: [],
   tags: { 'fid-2': ['旅行'] },
   dateOverrides: {},
   videoMeta: {},

@@ -149,7 +149,7 @@ describe('countAdvancedFilters / isFilterActive', () => {
     expect(countAdvancedFilters(f)).toBe(3);
   });
 
-  it('favoritesOnly / hiddenOnly / mediaFilter 不计入「高级」但会让整体活跃', () => {
+  it('favoritesOnly / mediaFilter 不计入「高级」但会让整体活跃', () => {
     const f = { ...createEmptyFilters(), favoritesOnly: true };
     expect(countAdvancedFilters(f)).toBe(0);
     expect(isFilterActive(f)).toBe(true);
@@ -250,19 +250,8 @@ describe('matchesSearch（含索引缓存）', () => {
 
 describe('matchesFilters', () => {
   const visible = makePhoto({ id: 'v', size: 3 * MB, name: 'v.jpg' });
-  const hidden = makePhoto({ id: 'h', isHidden: true });
   const favorite = makePhoto({ id: 'f', isFavorite: true });
   const video = makePhoto({ id: 'vid', name: 'v.mp4', type: 'video/mp4', duration: 30 });
-
-  it('隐藏项默认排除，仅「已隐藏」视图可见', () => {
-    expect(matchesFilters(hidden, createEmptyFilters(), noLive)).toBe(false);
-    expect(matchesFilters(hidden, { ...createEmptyFilters(), hiddenOnly: true }, noLive)).toBe(
-      true
-    );
-    expect(matchesFilters(visible, { ...createEmptyFilters(), hiddenOnly: true }, noLive)).toBe(
-      false
-    );
-  });
 
   it('仅收藏', () => {
     const f = { ...createEmptyFilters(), favoritesOnly: true };

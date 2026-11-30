@@ -32,7 +32,7 @@ fs.writeFileSync(a1, CONTENT_A);
 fs.writeFileSync(a2, CONTENT_A);
 fs.writeFileSync(b1, CONTENT_B);
 
-// v1：收藏 / 隐藏 / 标签 / 时间修正 / AI 结果全部按路径存
+// v1：收藏 / 标签 / 时间修正 / AI 结果全部按路径存（另带一个已废弃的 hidden 字段）
 const v1Config = {
   version: 1,
   favorites: [a1, a2, missing],
@@ -75,7 +75,7 @@ const settleStartup = () => new Promise((resolve) => setTimeout(resolve, 250));
   );
   check('同内容的两份收藏合并成一条', cfg.favorites.length === 1, JSON.stringify(cfg.favorites));
   check('收藏指纹与内容一致', cfg.favorites[0] === idA1);
-  check('隐藏项也换成指纹', cfg.hidden.length === 1 && cfg.hidden[0] === idB1);
+  check('已移除的隐藏字段从配置中清除', cfg.hidden === undefined);
   check('标签换成指纹键', !!cfg.tags[idA1] && cfg.tags[idA1][0] === '旅行');
   check('时间修正换成指纹键', cfg.dateOverrides[idA1] === 1700000000000);
   check(
@@ -162,7 +162,6 @@ const settleStartup = () => new Promise((resolve) => setTimeout(resolve, 250));
     sources: [{ path: oldRoot, kind: 'directory', addedAt: Date.now() }],
     orphans: {
       favorites: [path.join(oldRoot, 'photo.jpg')],
-      hidden: [],
       tags: { [path.join(oldRoot, 'photo.jpg')]: ['旧标签'] },
       dateOverrides: {},
       videoMeta: {},
