@@ -1,6 +1,6 @@
 # 数据模型与持久化
 
-> **最后更新**：2026-11-21 · **适用版本**：0.6.8
+> **最后更新**：2026-11-30 · **适用版本**：0.6.9
 > **事实源**：`src/types/index.ts`（领域类型）、`electron/lib/fingerprint.cjs`（指纹算法）、`electron/main/store.cjs`（写盘）、`electron/main/migrations.cjs`（迁移）
 
 ## 本文负责什么
@@ -38,7 +38,7 @@
 
 | 文件 / 目录 | 负责什么 | 写入者 | 失败或损坏时 |
 | --- | --- | --- | --- |
-| `config.json` | 标注数据 + 来源 + 视图偏好 + 更新偏好 | 主进程 `store.cjs` | 解析失败备份为 `config.json.corrupt-<时间戳>`，启动时 Toast 告知位置 |
+| `config.json` | 标注数据 + 来源 + 视图偏好 + 更新偏好 + 上次去重结果快照 | 主进程 `store.cjs` | 解析失败备份为 `config.json.corrupt-<时间戳>`，启动时 Toast 告知位置 |
 | `config.json.bak` / `.bak.1` | 上两版配置 | 写盘前轮转 | 手工回退用 |
 | `operation-log.jsonl` | 重命名 / 删除 / 移动 / 导出日志 | `data-assets.cjs`，追加式 | 有上限，超出滚动丢弃最旧 |
 | `ai-cache.json` | AI 分析结果缓存 | `ai.cjs` | 有上限，超出淘汰最早 |
@@ -55,6 +55,14 @@
 - 「读 - 改 - 写」必须在同一把锁内（`withStoreLock`），否则并发写会互相覆盖。人脸扫描是逐张串行的，写索引集中在批次结束时发生。
 - 任何写盘失败都要有用户可见反馈，不得静默吞错。
 - 人脸特征也是按 `fileId` 记录的：照片重命名 / 移动不会丢失人物归属；内容变了（`fileId` 变）就当作新照片重扫。
+
+### 去重结果快照（`duplicateScan`）
+
+存在 `config.json` 顶层，只包含：完成时间、参数（阈值 / 范围 / 是否只找完全重复）、参与张数，以及每组的
+`{ kind, minSimilarity, fileIds[] }`。组数与成员引用各有上限，超出时写 `truncated: true` —— 界面必须据此说明「不是全部」。
+
+为什么只存 `fileId`：快照要跨重启活下来，而路径会在整理后失效、会话内 `id` 重启即变。读取时按 `fileId` 接回当前图库，
+成员不足两张的组直接丢弃并计入「已不在图库」。坏字段整份作废，不做「猜一半」（`normalizeScanSnapshot`）。
 
 字段级 schema 不在这里维护：加字段时看 `src/types/index.ts` 与 `store.cjs` 的默认值。
 
