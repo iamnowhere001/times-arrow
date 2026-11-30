@@ -34,4 +34,5 @@ release
 # 编辑器 / 代理工具的临时计划与草稿，不属于项目文档
 # 项目文档只认 docs/ 与根目录的 README / ROADMAP / TODO / CHANGELOG / CODE_REVIEW / AGENTS
 .trae/
+.trae-html-share-packages/
 .codebuddy/
