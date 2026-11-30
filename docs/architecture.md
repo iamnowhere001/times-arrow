@@ -1,6 +1,6 @@
 # 架构说明
 
-> **最后更新**：2026-11-30 · **适用版本**：0.6.9
+> **最后更新**：2026-11-30 · **适用版本**：0.7.0
 > **事实源**：`electron/main.js`、`electron/main/`、`electron/lib/`、`src/`（分层与依赖方向由 `tests/main-process/layering.test.cjs` 断言）
 >
 > 这是「系统怎么分层、依赖往哪走、改一处要动哪些地方」的唯一技术地图。
@@ -387,6 +387,8 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 存储恢复 | `tests/main-process/storage-recovery.test.cjs` | 损坏备份 + 不阻塞 + 告知用户 |
 | 迁移版本 | `tests/main-process/migration-version-guard.test.cjs` | v2 不被重复迁移、不清空标注 |
 | 重命名预演 | `tests/main-process/rename-probe.test.cjs` | 预览名 === 落盘名；只读 |
+| 重命名计划 | `tests/unit/renamePlan.test.ts` | 同一份计划既渲染预览又驱动落盘；冲突三策略在同一处判定 |
+| 整批撤销 | `tests/main-process/rename-batch-undo.test.cjs` | `batchId` 聚组、逆序回滚、链式改名与仅大小写都能回退 |
 | AI 密钥边界 | `tests/main-process/ai-config-privacy.test.cjs` | 读取不回明文 |
 | 更新检查 | `tests/main-process/updater.test.cjs` | 版本比较、资产白名单、下载校验、取消、安装守卫 |
 | 自动安装 | `tests/main-process/update-helper.test.cjs` | shell 转义、备份回滚、错误落盘、延迟退出 |

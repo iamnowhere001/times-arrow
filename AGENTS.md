@@ -18,7 +18,7 @@
 | 主进程 | Node.js / CommonJS（`electron/**/*.cjs`、`electron/main.js`、`electron/preload.js`） |
 | 渲染进程 | React + TypeScript ESM（`src/`） |
 | 数据目录 | macOS：`~/Library/Application Support/PhotoMinder/` |
-| 当前版本 | `0.6.9`（2026-11-30 已发布，tag `v0.6.9`：去重版——组内一致 · 并排对比 · 后台续跑 · 完全重复快速通道） |
+| 当前版本 | `0.7.0`（2026-11-30 已发布，tag `v0.7.0`：重命名版——模板 · 预设 · 冲突处理 · 整批撤销） |
 | 质量基线 | `npm run verify` 全绿（typecheck / lint / format / test）；测试数量以命令输出为准，不写死 |
 
 **产品判断与优先级以 `ROADMAP.md` §4 为准；任务级状态以 `ROADMAP.md` §10 为准；行为描述以 `README.md` 为准；历史技术结论以 `docs/archive/CODE_REVIEW.md` 为准。**
@@ -83,7 +83,10 @@ npm run verify         # 提交前唯一必跑：typecheck + lint + format:check
 
 ### 4.4 文件操作
 
-- 文件名校验与规范化**唯一入口**：`src/lib/fs/pathUtils.ts`（`validateFilename` / `sanitizeFilename`）。不变式：校验通过 ⟹ 规范化后原样不变（有测试守）。
+- 文件名校验与规范化**唯一入口**：`src/lib/fs/pathUtils.ts`（`validateFilename` / `sanitizeFilename` / `validateRenameTarget`）。不变式：校验通过 ⟹ 规范化后原样不变（有测试守）。单张重命名必须**先校验再落盘**，不要静默规范化用户的输入。
+- 重命名**只有一个命名来源**：`src/lib/fs/renamePlan.ts` 的 `buildRenamePlan()`。弹窗预览与执行链消费同一份 `RenamePlan`；磁盘同名由 `applyRenameProbeToPlan()` 写回同一份计划。不要在组件或 hook 里再写一套「名字怎么生成」。
+- 冲突符号不要合并：批内重名用 `_1`、磁盘同名用 `-1`（`reserveUniquePath` 的序列），两套语义在文案上必须分得清。
+- 一次批量重命名共用一个 `batchId`（`rename-file` 第三参数），日志据此聚组；撤销走 `undo-rename-batch`，按逆序回滚。
 - 写入占位用 `reserveUniquePath()`（`open(path, 'wx')`），不要“先 exists 再写”。
 - **绝不覆盖**同名文件：目标已存在且不是自身时追加 `-1`、`-2`…，并把最终文件名回传 UI。
 - 删除走系统回收站（`shell.trashItem`）；撤销取回要按“文件名 + 体积 + mtime”三重校验，失败必须明确报错。

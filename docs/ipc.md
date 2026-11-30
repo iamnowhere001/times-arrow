@@ -1,6 +1,6 @@
 # 跨进程契约（IPC）
 
-> **最后更新**：2026-11-30 · **适用版本**：0.6.9
+> **最后更新**：2026-11-30 · **适用版本**：0.7.0
 > **事实源**：`electron/preload.js`（暴露面）、`src/types/global.d.ts`（类型）、主进程 `handle()` 注册、`tests/main-process/ipc-contract.test.cjs` 的 `CHANNELS` 冻结清单
 
 ## 本文负责什么
@@ -76,6 +76,11 @@
 5. 调用点接入。
 
 **文件类通道额外要求**：入口 `isPathAuthorized()`；失败返回带可读 `error`；取消返回 `ok:true, data:null`。
+
+重命名相关通道的特殊约定：
+
+- `rename-file(oldPath, newPath, batchId?)`：`batchId` 由渲染层在一次批量里生成，写入操作日志的 `batch` 字段；单张改名可省略。仅大小写变化（同一 inode 且路径只差大小写）会真的执行 `rename`，不走 `reserveUniquePath`。
+- `undo-rename-batch(batchId)`：按批次逆序改回，返回 `{ restored, failed }`。部分失败必须如实回传，界面不得显示为全部成功。
 
 ---
 
