@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { ABOUT_CONTENT, LATEST_RELEASE } from '@/lib/about/aboutContent';
 
 /**
- * 「关于与更新」页的内容护栏（v0.6.5）。
+ * 「关于与更新」页的内容护栏（v0.6.7）。
  *
  * 内容是以静态 TS 打包进 dist 的摘要（md 不在 build.files 白名单里，运行时读不到），
  * 所以最容易出的事故是「发了新版但忘了补更新记录」——这里用 package.json 的版本号守住。

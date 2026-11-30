@@ -1,5 +1,5 @@
 /**
- * 「关于与更新」页的静态内容（v0.6.6）。
+ * 「关于与更新」页的静态内容（v0.6.7）。
  *
  * 为什么不运行时读 `CHANGELOG.md` / `ROADMAP.md`：package.json 的 build.files
  * 已排除全部 md 文件，装进 DMG 后渲染层读不到。
@@ -143,7 +143,7 @@ export const ABOUT_CONTENT: AboutContent = {
       version: 'v0.6.7',
       theme: '收口版',
       summary: '把已交付未发版的批量标签、身份层与崩溃记录发出去，不加新功能。',
-      status: '进行中',
+      status: '已完成',
     },
     {
       version: 'v0.7.0',
@@ -171,6 +171,15 @@ export const ABOUT_CONTENT: AboutContent = {
     },
   ],
   releases: [
+    {
+      version: '0.6.7',
+      date: '2026-11-30',
+      highlights: [
+        '批量标签：多选照片可整组添加 / 移除标签，带进度与撤销；侧栏按使用频次列出常用标签。',
+        '相似照片检测分两段显示进度，键盘操作、弹层焦点与地图快捷键一并精修。',
+        '崩溃后下次启动会提示并给出日志出口；数据资产面板新增健康检查分页。',
+      ],
+    },
     {
       version: '0.6.6',
       date: '2026-11-21',
