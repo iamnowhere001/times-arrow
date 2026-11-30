@@ -66,8 +66,9 @@ describe('关于页更新流程护栏', () => {
     expect(read('src/components/about/AboutView.tsx')).toContain('onToggleAutoCheck');
   });
 
-  it('关于页在前台时抑制重复 Toast', () => {
+  it('关于页或设置模块在前台时抑制重复 Toast', () => {
     const app = read('src/App.tsx');
-    expect(app).toContain("isAboutActive: mainView === 'about'");
+    // 设置模块内含「关于」子页，更新检查在那里同样就地可见
+    expect(app).toContain("isAboutActive: mainView === 'about' || mainView === 'settings'");
   });
 });

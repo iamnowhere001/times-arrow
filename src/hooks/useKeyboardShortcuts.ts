@@ -51,6 +51,8 @@ export interface UseKeyboardShortcutsParams {
   isPeopleOpen: boolean;
   /** 「关于与更新」页在前台（更新弹窗打开时由调用方置 false，让 Esc 先关弹窗） */
   isAboutOpen: boolean;
+  /** 设置模块在前台：Esc 返回图库，其余按键让行 */
+  isSettingsOpen: boolean;
   /** 返回图库（整页视图的 Esc） */
   onExitToLibrary: () => void;
   handleExitDuplicates: () => void;
@@ -88,6 +90,7 @@ export function useKeyboardShortcuts({
   isMapOpen,
   isPeopleOpen,
   isAboutOpen,
+  isSettingsOpen,
   onExitToLibrary,
   handleExitDuplicates,
   searchInputRef,
@@ -227,6 +230,14 @@ export function useKeyboardShortcuts({
         }
         return;
       }
+      // 设置模块：同上。内部子页切换用鼠标 / Tab，Esc 统一退出整个模块
+      if (isSettingsOpen) {
+        if (e.key === 'Escape' && !quickLookPhoto) {
+          e.preventDefault();
+          onExitToLibrary();
+        }
+        return;
+      }
       const target = e.target as HTMLElement | null;
       const isTextInput =
         target &&
@@ -325,6 +336,7 @@ export function useKeyboardShortcuts({
     isMapOpen,
     isPeopleOpen,
     isAboutOpen,
+    isSettingsOpen,
     isExportModalOpen,
     isShortcutsOpen,
     isAiSettingsOpen,

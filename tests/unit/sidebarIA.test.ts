@@ -14,8 +14,9 @@ const source = readFileSync(resolve(process.cwd(), 'src/components/layout/Sideba
 describe('侧栏信息架构（静态断言）', () => {
   const groups = [...source.matchAll(/<section aria-label="([^"]+)"/g)].map((m) => m[1]);
 
-  it('四组按用户任务命名，且按使用频率排序', () => {
-    expect(groups).toEqual(['浏览', '回顾', '整理', '帮助']);
+  it('三组按用户任务命名，且按使用频率排序', () => {
+    // 2026-11-30：快捷键 / 关于与更新收进「设置」模块，主侧栏不再有「帮助」组
+    expect(groups).toEqual(['浏览', '回顾', '整理']);
   });
 
   it('不再使用按实现模块命名的旧组名', () => {
@@ -28,24 +29,23 @@ describe('侧栏信息架构（静态断言）', () => {
     expect(source).toContain('title="按全部 / 收藏浏览照片"');
     expect(source).toContain('title="按时间线、地图、人物或相似度重新查看照片"');
     expect(source).toContain('title="按自己的规则把照片归组"');
-    expect(source).toContain('title="快捷键、功能介绍与版本更新"');
   });
 
-  it('「帮助」组收拢快捷键与关于入口（2026-11-21 从底栏上收）', () => {
-    const help = source.slice(source.indexOf('aria-label="帮助"'));
-    expect(help).toContain('快捷键');
-    expect(help).toContain('onOpenShortcuts');
-    expect(help).toContain('onOpenAbout');
+  it('应用级入口收到底栏「设置」（2026-11-30 从「帮助」组迁出）', () => {
+    const footer = source.slice(source.lastIndexOf('</nav>'));
+    expect(footer).toContain('onOpenSettings');
+    expect(footer).toContain('SettingsIcon');
+    // 快捷键 / 关于 / 外观都在设置模块里，主侧栏不再直接持有
+    expect(footer).not.toContain('onOpenShortcuts');
+    expect(footer).not.toContain('onOpenAbout');
+    expect(source).not.toContain('aria-label="帮助"');
   });
 
   it('「清空列表」是带文字的入口，落在「整理」组而不是底栏图标', () => {
-    const organize = source.slice(
-      source.indexOf('aria-label="整理"'),
-      source.indexOf('aria-label="帮助"')
-    );
+    const organize = source.slice(source.indexOf('aria-label="整理"'), source.indexOf('</nav>'));
     expect(organize).toContain('onRequestReset');
     expect(organize).toContain('清空列表');
-    // 底栏（</nav> 之后）只剩外观切换：这两个能力不应再出现在那里
+    // 底栏（</nav> 之后）只剩设置入口：破坏性操作不该出现在拇指区
     const footer = source.slice(source.lastIndexOf('</nav>'));
     expect(footer).not.toContain('onRequestReset');
     expect(footer).not.toContain('onOpenShortcuts');
@@ -56,7 +56,7 @@ describe('侧栏信息架构（静态断言）', () => {
       'onSelectTimeline',
       'onSelectMap',
       'onCheckDuplicates',
-      'onOpenAbout',
+      'onOpenSettings',
       'onSelectNav',
       'onSelectTag',
     ]) {

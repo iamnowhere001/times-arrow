@@ -1,0 +1,837 @@
+import React, { useCallback, useMemo, useState } from 'react';
+import type { ComponentProps } from 'react';
+import { ChevronLeftIcon, RefreshIcon } from '@/components/icons';
+import ShortcutsContent from '@/components/common/ShortcutsContent';
+import AboutView from '@/components/about/AboutView';
+import {
+  InfoIcon,
+  KeyboardIcon,
+  MonitorIcon,
+  MoonIcon,
+  SunIcon,
+} from '@/components/layout/sidebarIcons';
+
+/**
+ * 设置模块（v0.7.0，2026-11-30 重做呈现层）。
+ *
+ * 心智模型与 macOS 系统设置一致：左侧是「应用 / 信息」入口与搜索，
+ * 右侧是带大标题的分组列表。设置项之间用行内分隔线而不是三张孤立卡片，
+ * 扫读时先看标题、再看说明、最后才是右侧动作 —— 视线有唯一一条纵向动线。
+ *
+ * 视觉延续暗房色板：选中行是安全灯琥珀，图标是行首标尺，照片才是唯一的彩色来源。
+ * 「关于」直接复用 AboutView 的 embedded 模式，更新全流程仍在原组件里，
+ * 这里只负责路由与外框，不复制任何更新逻辑。
+ */
+
+type Theme = 'dark' | 'light' | 'system';
+type AboutProps = ComponentProps<typeof AboutView>;
+type SettingsTab = 'general' | 'appearance' | 'shortcuts' | 'about';
+
+interface SettingsViewProps {
+  /** 关于页所需的全部状态与回调（由 useUpdateChecker 提供） */
+  about: Omit<AboutProps, 'onBack' | 'embedded'>;
+  themeMode: Theme;
+  onThemeModeChange: (mode: Theme) => void;
+  /** 打开数据资产弹窗（配置导入导出 / 备份 / 操作日志） */
+  onOpenDataAssets: () => void;
+  /** 打开 AI 设置弹窗 */
+  onOpenAiSettings: () => void;
+  onBack: () => void;
+  /** 有新版本可用（顶栏按钮高亮） */
+  hasUpdate: boolean;
+  /** 更新包已下载且校验通过（顶栏按钮变为「安装并重启」） */
+  canInstall: boolean;
+  /** 顶栏「更新」按钮：无更新时检查，有更新时跳到关于页 */
+  onUpdateClick: () => void;
+  /** 顶栏「安装并重启」 */
+  onInstall: () => void;
+}
+
+/* ------------------------------------------------------------------ */
+/* 外观片段：与设置页共用的小控件                                       */
+/* ------------------------------------------------------------------ */
+
+const CARD = 'overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)]';
+
+const PAGE = 'mx-auto w-full max-w-[760px] px-8 py-8';
+
+/** 行内动作按钮：比弹窗按钮收一档，悬停才给琥珀，避免整页彩色按钮争夺注意力 */
+const ROW_ACTION =
+  'inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-all duration-150 outline-hidden hover:border-[rgba(var(--accent-blue-rgb),0.35)] hover:bg-[rgba(var(--accent-blue-rgb),0.1)] hover:text-[var(--accent-blue)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
+
+const BADGE_ACCENT =
+  'inline-flex items-center rounded-full border border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.12)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--accent-blue)]';
+const BADGE_MUTED =
+  'inline-flex items-center rounded-full border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10.5px] font-numeric tabular-nums font-medium text-[var(--text-tertiary)]';
+
+const Glyph: React.FC<{ size?: number; strokeWidth?: number; children: React.ReactNode }> = ({
+  size = 16,
+  strokeWidth = 1.9,
+  children,
+}) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={strokeWidth}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    {children}
+  </svg>
+);
+
+const SearchIcon = () => (
+  <Glyph size={14} strokeWidth={2}>
+    <circle cx="11" cy="11" r="7"></circle>
+    <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+  </Glyph>
+);
+
+const DatabaseIcon = () => (
+  <Glyph size={17}>
+    <ellipse cx="12" cy="5.5" rx="7.5" ry="3"></ellipse>
+    <path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"></path>
+    <path d="M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"></path>
+  </Glyph>
+);
+
+const SparklesIcon = () => (
+  <Glyph size={17}>
+    <path d="M12 3.5l1.6 4.4L18 9.5l-4.4 1.6L12 15.5l-1.6-4.4L6 9.5l4.4-1.6L12 3.5z"></path>
+    <path d="M18.5 15.5l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7.7-1.9z"></path>
+  </Glyph>
+);
+
+const CheckIcon = () => (
+  <Glyph size={11} strokeWidth={2.6}>
+    <polyline points="4 12.5 9.5 18 20 6"></polyline>
+  </Glyph>
+);
+
+const ShieldIcon = () => (
+  <Glyph size={16}>
+    <path d="M12 3l7 3v5.5c0 4.3-2.9 7.6-7 9.5-4.1-1.9-7-5.2-7-9.5V6l7-3z"></path>
+    <polyline points="8.8 12.2 11 14.4 15.4 9.8"></polyline>
+  </Glyph>
+);
+
+/* ------------------------------------------------------------------ */
+/* 导航与搜索索引                                                      */
+/* ------------------------------------------------------------------ */
+
+const TABS: { id: SettingsTab; label: string; hint: string; icon: React.ReactNode }[] = [
+  { id: 'general', label: '通用', hint: '数据备份、AI 与更新入口', icon: <InfoIcon /> },
+  { id: 'appearance', label: '外观', hint: '浅色 / 深色 / 跟随系统', icon: <MonitorIcon /> },
+  { id: 'shortcuts', label: '快捷键', hint: '全部键盘操作说明', icon: <KeyboardIcon /> },
+  { id: 'about', label: '关于', hint: '版本信息与更新', icon: <InfoIcon /> },
+];
+
+const TAB_LABEL: Record<SettingsTab, string> = {
+  general: '通用',
+  appearance: '外观',
+  shortcuts: '快捷键',
+  about: '关于',
+};
+
+interface SearchEntry {
+  tab: SettingsTab;
+  label: string;
+  meta: string;
+  keywords: string;
+}
+
+/** 扁平检索表：让「搜索设置」能直接命中某一项，而不是只匹配四个分栏名 */
+const SEARCH_ENTRIES: SearchEntry[] = [
+  {
+    tab: 'general',
+    label: '数据与备份',
+    meta: '导入导出 · 备份 · 重连 · 日志',
+    keywords: '数据 备份 导入 导出 配置 路径 重连 操作日志 撤销 数据资产',
+  },
+  {
+    tab: 'general',
+    label: 'AI 分析',
+    meta: 'DeepSeek API Key',
+    keywords: 'ai 分析 密钥 key deepseek 接口 联网 描述 标签',
+  },
+  {
+    tab: 'general',
+    label: '关于与更新',
+    meta: '版本 · 检查更新',
+    keywords: '关于 版本 更新 升级 检查 下载 安装 release',
+  },
+  {
+    tab: 'appearance',
+    label: '主题模式',
+    meta: '浅色 · 深色 · 跟随系统',
+    keywords: '外观 主题 浅色 深色 暗黑 明亮 跟随系统 颜色',
+  },
+  {
+    tab: 'shortcuts',
+    label: '快捷键',
+    meta: '主视图 · 预览 · 播放',
+    keywords: '快捷键 键盘 按键 组合键 操作 shift esc space',
+  },
+  {
+    tab: 'about',
+    label: '版本与更新',
+    meta: '检查 · 下载 · 安装',
+    keywords: '版本 更新 下载 安装 重启 发布 github',
+  },
+  {
+    tab: 'about',
+    label: '功能与迭代记录',
+    meta: '主要功能 · 更新记录',
+    keywords: '功能 特色 迭代 计划 更新记录 关于',
+  },
+];
+
+const THEME_OPTIONS = [
+  { id: 'system', label: '跟随系统', icon: <MonitorIcon />, desc: '随 macOS 的深浅色偏好自动切换' },
+  { id: 'light', label: '明亮', icon: <SunIcon />, desc: '始终使用相纸白主题' },
+  { id: 'dark', label: '暗黑', icon: <MoonIcon />, desc: '始终使用暖石墨暗房主题' },
+] as const;
+
+/* ------------------------------------------------------------------ */
+/* 主题预览：把「选哪个主题」变成能直接看懂的画面                        */
+/* ------------------------------------------------------------------ */
+
+const ThemePreview: React.FC<{ tone: Theme }> = ({ tone }) => {
+  if (tone === 'system') {
+    return (
+      <div
+        aria-hidden="true"
+        className="flex h-[86px] overflow-hidden rounded-lg border border-[var(--border-subtle)]"
+      >
+        <div className="w-1/2 border-r border-[var(--border-subtle)]">
+          <MiniPreview tone="light" />
+        </div>
+        <div className="w-1/2">
+          <MiniPreview tone="dark" />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div
+      aria-hidden="true"
+      className="h-[86px] overflow-hidden rounded-lg border border-[var(--border-subtle)]"
+    >
+      <MiniPreview tone={tone} />
+    </div>
+  );
+};
+
+/** 缩小的应用窗口：侧栏 + 内容区，用真实色板而不是灰阶假图 */
+const MiniPreview: React.FC<{ tone: 'light' | 'dark' }> = ({ tone }) => {
+  const light = tone === 'light';
+  const line = light ? 'bg-[rgba(26,22,17,0.18)]' : 'bg-[rgba(250,247,242,0.24)]';
+  const lineSoft = light ? 'bg-[rgba(26,22,17,0.1)]' : 'bg-[rgba(250,247,242,0.14)]';
+  const tile = light
+    ? 'bg-[rgba(26,22,17,0.07)] border border-[rgba(26,22,17,0.06)]'
+    : 'bg-[rgba(255,246,232,0.07)] border border-[rgba(255,246,232,0.06)]';
+  const accent = light ? 'bg-[rgba(166,99,21,0.55)]' : 'bg-[rgba(232,163,61,0.65)]';
+
+  return (
+    <div
+      className={`flex h-full w-full ${
+        light ? 'bg-[var(--color-paper)]' : 'bg-[var(--color-ink-900)]'
+      }`}
+    >
+      <div
+        className={`flex w-[27%] flex-col gap-1.5 border-r p-2 ${
+          light
+            ? 'border-[rgba(26,22,17,0.08)] bg-[rgba(26,22,17,0.04)]'
+            : 'border-[rgba(255,246,232,0.07)] bg-[var(--color-ink-800)]'
+        }`}
+      >
+        <div className={`h-1 w-3/4 rounded-full ${accent}`} />
+        <div className={`h-1 w-full rounded-full ${lineSoft}`} />
+        <div className={`h-1 w-2/3 rounded-full ${lineSoft}`} />
+      </div>
+      <div className="flex-1 space-y-2 p-2.5">
+        <div className={`h-1.5 w-2/5 rounded-full ${line}`} />
+        <div className="grid grid-cols-3 gap-1.5">
+          {[0, 1, 2].map((index) => (
+            <div key={index} className={`aspect-square rounded-[4px] ${tile}`} />
+          ))}
+        </div>
+        <div className={`h-1 w-3/4 rounded-full ${lineSoft}`} />
+      </div>
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/* 分栏内容                                                            */
+/* ------------------------------------------------------------------ */
+
+const PageHeading: React.FC<{ title: string; desc: React.ReactNode }> = ({ title, desc }) => (
+  <div className="mb-6">
+    <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+      {title}
+    </h2>
+    <p className="mt-1.5 max-w-[58ch] text-[13px] leading-relaxed text-[var(--text-secondary)]">
+      {desc}
+    </p>
+  </div>
+);
+
+interface SettingRowProps {
+  icon: React.ReactNode;
+  title: string;
+  desc: string;
+  badge?: React.ReactNode;
+  action: React.ReactNode;
+}
+
+const SettingRow: React.FC<SettingRowProps> = ({ icon, title, desc, badge, action }) => (
+  <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3 px-5 py-4 transition-colors duration-150 hover:bg-[var(--bg-glass)]">
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[rgba(var(--accent-blue-rgb),0.18)] bg-[rgba(var(--accent-blue-rgb),0.1)] text-[var(--accent-blue)]">
+      {icon}
+    </span>
+    <div className="min-w-0 flex-1 basis-[240px]">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[13.5px] font-semibold text-[var(--text-primary)]">{title}</span>
+        {badge}
+      </div>
+      <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-tertiary)]">{desc}</p>
+    </div>
+    {action}
+  </div>
+);
+
+interface GeneralPanelProps {
+  version: string;
+  hasUpdate: boolean;
+  onOpenDataAssets: () => void;
+  onOpenAiSettings: () => void;
+  onGoAbout: () => void;
+}
+
+const GeneralPanel: React.FC<GeneralPanelProps> = ({
+  version,
+  hasUpdate,
+  onOpenDataAssets,
+  onOpenAiSettings,
+  onGoAbout,
+}) => (
+  <div className={PAGE}>
+    <PageHeading
+      title="通用"
+      desc="应用级的数据、AI 与更新入口。所有整理结果默认只写入本机磁盘。"
+    />
+
+    <div className={`${CARD} divide-y divide-[var(--border-subtle)]`}>
+      <SettingRow
+        icon={<DatabaseIcon />}
+        title="数据与备份"
+        desc="导入导出配置、路径重连、操作日志与本地增量备份。"
+        action={
+          <button type="button" onClick={onOpenDataAssets} className={ROW_ACTION}>
+            打开数据资产
+          </button>
+        }
+      />
+      <SettingRow
+        icon={<SparklesIcon />}
+        title="AI 分析"
+        badge={<span className={BADGE_MUTED}>可选联网</span>}
+        desc="配置 DeepSeek 接口与 API Key。密钥只保存在本机，仅在你主动分析图片时联网。"
+        action={
+          <button type="button" onClick={onOpenAiSettings} className={ROW_ACTION}>
+            AI 设置
+          </button>
+        }
+      />
+      <SettingRow
+        icon={<InfoIcon />}
+        title="关于与更新"
+        badge={
+          hasUpdate ? (
+            <span className={BADGE_ACCENT}>有新版本</span>
+          ) : version ? (
+            <span className={BADGE_MUTED}>v{version}</span>
+          ) : undefined
+        }
+        desc="版本信息、主要功能与更新检查；下载与安装都在「关于」里完成。"
+        action={
+          <button type="button" onClick={onGoAbout} className={ROW_ACTION}>
+            前往关于
+          </button>
+        }
+      />
+    </div>
+
+    <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-glass)] px-4 py-3">
+      <span className="mt-0.5 shrink-0 text-[var(--accent-cyan)]">
+        <ShieldIcon />
+      </span>
+      <p className="text-xs leading-relaxed text-[var(--text-tertiary)]">
+        照片、标签与人脸特征只留在本机。除你主动触发的 AI
+        分析和可关闭的更新检查外，应用不发起任何网络请求。
+      </p>
+    </div>
+  </div>
+);
+
+interface AppearancePanelProps {
+  themeMode: Theme;
+  onThemeModeChange: (mode: Theme) => void;
+}
+
+const AppearancePanel: React.FC<AppearancePanelProps> = ({ themeMode, onThemeModeChange }) => {
+  // 单选组的方向键：与原生 radio 一致，移动即选中；焦点跟着落到新选项上
+  const handleThemeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const current = THEME_OPTIONS.findIndex((option) => option.id === themeMode);
+    const delta = event.key === 'ArrowRight' ? 1 : -1;
+    const next = THEME_OPTIONS[(current + delta + THEME_OPTIONS.length) % THEME_OPTIONS.length];
+    onThemeModeChange(next.id);
+    requestAnimationFrame(() =>
+      document.getElementById(`theme-option-${next.id}`)?.focus({ preventScroll: true })
+    );
+  };
+
+  return (
+    <div className={PAGE}>
+      <PageHeading
+        title="外观"
+        desc="界面语言是相纸与暗房：浅色偏相纸白，深色是暖石墨。照片之外的区域尽量安静。"
+      />
+
+      <section className={`${CARD} p-5`}>
+        <div className="mb-4 flex items-baseline justify-between gap-3">
+          <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">主题模式</h3>
+          <span className="text-[11px] text-[var(--text-quaternary)]">方向键切换</span>
+        </div>
+        <div
+          role="radiogroup"
+          aria-label="主题模式"
+          onKeyDown={handleThemeKeyDown}
+          className="grid gap-3 sm:grid-cols-3"
+        >
+          {THEME_OPTIONS.map((option) => {
+            const active = themeMode === option.id;
+            return (
+              <button
+                key={option.id}
+                id={`theme-option-${option.id}`}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                tabIndex={active ? 0 : -1}
+                onClick={() => {
+                  if (!active) onThemeModeChange(option.id);
+                }}
+                className={`rounded-xl border p-3 text-left transition-all duration-200 outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] ${
+                  active
+                    ? 'border-[rgba(var(--accent-blue-rgb),0.45)] bg-[rgba(var(--accent-blue-rgb),0.07)] shadow-[0_10px_28px_-20px_rgba(var(--accent-blue-rgb),0.9)]'
+                    : 'border-[var(--border-subtle)] hover:border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)]'
+                }`}
+              >
+                <ThemePreview tone={option.id} />
+                <span className="mt-3 flex items-center gap-2">
+                  <span
+                    className={
+                      active
+                        ? 'text-[var(--accent-blue)]'
+                        : 'text-[var(--text-tertiary)] transition-colors duration-150'
+                    }
+                  >
+                    {option.icon}
+                  </span>
+                  <span
+                    className={`text-[13px] font-medium ${
+                      active ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {option.label}
+                  </span>
+                  <span
+                    className={`ml-auto flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ${
+                      active
+                        ? 'border-transparent bg-[var(--accent-blue)] text-[var(--accent-contrast)]'
+                        : 'border-[var(--border-default)] text-transparent'
+                    }`}
+                  >
+                    <CheckIcon />
+                  </span>
+                </span>
+                <span className="mt-1 block text-[11.5px] leading-relaxed text-[var(--text-tertiary)]">
+                  {option.desc}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    </div>
+  );
+};
+
+const ShortcutsPanel: React.FC = () => {
+  const [query, setQuery] = useState('');
+  return (
+    <div className="mx-auto w-full max-w-[880px] px-8 py-8">
+      <PageHeading
+        title="快捷键"
+        desc={
+          <>
+            随时按 <kbd className="kbd">⇧/</kbd> 唤出总览，<kbd className="kbd">Esc</kbd>{' '}
+            关闭。也可以在下方直接筛选。
+          </>
+        }
+      />
+
+      <section className={`${CARD} px-5 py-4`}>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">全部操作</h3>
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            placeholder="筛选快捷键"
+            ariaLabel="筛选快捷键"
+            className="w-[200px]"
+          />
+        </div>
+        <ShortcutsContent query={query} />
+      </section>
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/* 搜索框：侧栏与快捷键页共用                                           */
+/* ------------------------------------------------------------------ */
+
+interface SearchFieldProps {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  ariaLabel: string;
+  className?: string;
+  autoFocus?: boolean;
+}
+
+const SearchField: React.FC<SearchFieldProps> = ({
+  value,
+  onChange,
+  placeholder,
+  ariaLabel,
+  className = '',
+  autoFocus,
+}) => (
+  <label className={`relative block ${className}`}>
+    <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]">
+      <SearchIcon />
+    </span>
+    <input
+      type="text"
+      value={value}
+      autoFocus={autoFocus}
+      onChange={(event) => onChange(event.target.value)}
+      onKeyDown={(event) => {
+        // Esc 只清空搜索，不冒泡到全局「Esc 返回图库」
+        if (event.key === 'Escape' && value) {
+          event.stopPropagation();
+          onChange('');
+        }
+      }}
+      placeholder={placeholder}
+      aria-label={ariaLabel}
+      className="h-8 w-full rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-glass)] pl-8 pr-7 text-[12.5px] text-[var(--text-primary)] outline-hidden transition-colors duration-150 placeholder:text-[var(--text-quaternary)] hover:border-[var(--border-default)] focus:border-[rgba(var(--accent-blue-rgb),0.45)] focus:bg-[var(--bg-input)]"
+    />
+    {value && (
+      <button
+        type="button"
+        onClick={() => onChange('')}
+        aria-label="清空搜索"
+        className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-md text-sm text-[var(--text-quaternary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
+      >
+        ×
+      </button>
+    )}
+  </label>
+);
+
+/* ------------------------------------------------------------------ */
+/* 设置主视图                                                          */
+/* ------------------------------------------------------------------ */
+
+export default function SettingsView({
+  about,
+  themeMode,
+  onThemeModeChange,
+  onOpenDataAssets,
+  onOpenAiSettings,
+  onBack,
+  hasUpdate,
+  canInstall,
+  onUpdateClick,
+  onInstall,
+}: SettingsViewProps) {
+  const [tab, setTab] = useState<SettingsTab>('general');
+  const [query, setQuery] = useState('');
+  const handleOpenAbout = useCallback(() => setTab('about'), []);
+
+  // 「更新」按钮：有包就跳到关于页就地查看/安装，没有就立即检查一次
+  const handleUpdateButton = useCallback(() => {
+    if (hasUpdate || about.error) {
+      setTab('about');
+      return;
+    }
+    onUpdateClick();
+  }, [hasUpdate, about.error, onUpdateClick]);
+
+  const trimmedQuery = query.trim().toLowerCase();
+  const results = useMemo(() => {
+    if (!trimmedQuery) return [];
+    return SEARCH_ENTRIES.filter((entry) =>
+      `${entry.label} ${entry.meta} ${entry.keywords}`.toLowerCase().includes(trimmedQuery)
+    );
+  }, [trimmedQuery]);
+
+  const goToTab = useCallback((next: SettingsTab) => {
+    setTab(next);
+    setQuery('');
+    requestAnimationFrame(() =>
+      document.getElementById(`settings-tab-${next}`)?.focus({ preventScroll: true })
+    );
+  }, []);
+
+  // 左侧导航的键盘走法：上下移动、Home/End 跳到首尾，与 macOS 的列表一致
+  const handleNavKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLElement>) => {
+      if (trimmedQuery) return;
+      if (
+        event.key !== 'ArrowDown' &&
+        event.key !== 'ArrowUp' &&
+        event.key !== 'Home' &&
+        event.key !== 'End'
+      ) {
+        return;
+      }
+      event.preventDefault();
+      const current = TABS.findIndex((item) => item.id === tab);
+      const nextIndex =
+        event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? TABS.length - 1
+            : (current + (event.key === 'ArrowDown' ? 1 : -1) + TABS.length) % TABS.length;
+      goToTab(TABS[nextIndex].id);
+    },
+    [goToTab, tab, trimmedQuery]
+  );
+
+  const version = about.currentVersion;
+  const isDownloading = about.download.state === 'downloading';
+  const updateLabel = canInstall
+    ? '重启更新'
+    : isDownloading
+      ? `下载中 ${about.download.percent}%`
+      : hasUpdate
+        ? '查看更新'
+        : about.isChecking
+          ? '检查中…'
+          : '检查更新';
+
+  return (
+    <div className="flex h-full min-h-0">
+      {/* 设置模块内导航 */}
+      <aside
+        className="flex w-[248px] shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-secondary)]"
+        aria-label="设置导航"
+      >
+        <div className="app-drag shrink-0 px-5 pb-3 pt-6">
+          <h1 className="text-[17px] font-semibold tracking-tight text-[var(--text-primary)]">
+            设置
+          </h1>
+          <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--text-tertiary)]">
+            时光画框
+            {version && (
+              <span className="font-numeric tabular-nums text-[var(--text-quaternary)]">
+                v{version}
+              </span>
+            )}
+          </p>
+        </div>
+
+        <div className="shrink-0 px-3 pb-2">
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            placeholder="搜索设置"
+            ariaLabel="搜索设置"
+          />
+        </div>
+
+        <nav className="min-h-0 flex-1 overflow-y-auto custom-scrollbar px-2.5 py-1.5">
+          {trimmedQuery ? (
+            <div aria-label="搜索结果">
+              <p className="px-2 pb-1.5 text-[11px] font-medium tracking-[0.06em] text-[var(--text-group-heading)]">
+                搜索结果
+              </p>
+              {results.length === 0 ? (
+                <p className="px-2 py-8 text-center text-xs leading-relaxed text-[var(--text-quaternary)]">
+                  没有匹配「{query.trim()}」的设置项
+                </p>
+              ) : (
+                <ul className="space-y-0.5">
+                  {results.map((entry) => (
+                    <li key={`${entry.tab}-${entry.label}`}>
+                      <button
+                        type="button"
+                        onClick={() => goToTab(entry.tab)}
+                        className="group flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left transition-colors duration-150 outline-hidden hover:bg-[var(--bg-sidebar-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13px] font-medium text-[var(--text-primary)]">
+                            {entry.label}
+                          </span>
+                          <span className="mt-0.5 block truncate text-[11px] text-[var(--text-tertiary)]">
+                            {entry.meta}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-[10.5px] text-[var(--text-quaternary)]">
+                          {TAB_LABEL[entry.tab]}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : (
+            <div role="tablist" aria-label="设置分栏" aria-orientation="vertical">
+              {TABS.map((item) => {
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    id={`settings-tab-${item.id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    tabIndex={active ? 0 : -1}
+                    title={item.hint}
+                    onClick={() => setTab(item.id)}
+                    onKeyDown={handleNavKeyDown}
+                    className={`group mb-0.5 flex w-full items-center gap-2.5 rounded-[9px] px-2 py-1.5 text-[13px] font-medium transition-all duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] ${
+                      active
+                        ? 'bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-deep))] text-[var(--accent-contrast)] shadow-[0_4px_14px_-4px_rgba(var(--accent-blue-rgb),0.45)] ring-1 ring-inset ring-[rgba(255,255,255,0.14)]'
+                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] transition-colors duration-150 ${
+                        active
+                          ? 'bg-[var(--accent-contrast-soft)] text-[var(--accent-contrast)]'
+                          : 'bg-[var(--bg-glass)] text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]'
+                      }`}
+                    >
+                      {item.icon}
+                    </span>
+                    {item.label}
+                    {item.id === 'about' && hasUpdate && (
+                      <span
+                        className={`ml-auto h-1.5 w-1.5 rounded-full ${
+                          active ? 'bg-[var(--accent-contrast)]' : 'bg-[var(--accent-blue)]'
+                        }`}
+                        title="有新版本"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </nav>
+
+        <div className="shrink-0 border-t border-[var(--border-subtle)] px-2.5 py-2.5">
+          <button
+            type="button"
+            onClick={onBack}
+            title="返回图库（Esc）"
+            className="flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] font-medium text-[var(--text-secondary)] transition-all duration-150 outline-hidden hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
+          >
+            <ChevronLeftIcon />
+            返回图库
+            <kbd className="kbd ml-auto">Esc</kbd>
+          </button>
+        </div>
+      </aside>
+
+      {/* 右侧内容区 */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="app-drag flex h-[54px] shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-6 pr-4 backdrop-blur-xl">
+          <div className="app-no-drag flex min-w-0 items-center gap-2 text-[13px]">
+            <span className="text-[var(--text-tertiary)]">设置</span>
+            <span className="text-[var(--text-quaternary)]">/</span>
+            <span className="truncate font-medium text-[var(--text-primary)]">
+              {TAB_LABEL[tab]}
+            </span>
+          </div>
+          <div className="app-no-drag flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={canInstall ? onInstall : handleUpdateButton}
+              disabled={about.isChecking}
+              title={
+                canInstall
+                  ? '安装已下载的更新并重启'
+                  : hasUpdate
+                    ? '查看新版本详情'
+                    : '从 GitHub Releases 检查新版本'
+              }
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-150 outline-hidden disabled:cursor-default disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] ${
+                canInstall
+                  ? 'bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-deep))] text-[var(--accent-contrast)] shadow-[0_6px_18px_-10px_rgba(var(--accent-blue-rgb),0.9)] hover:opacity-90'
+                  : hasUpdate
+                    ? 'border border-[rgba(var(--accent-blue-rgb),0.35)] bg-[rgba(var(--accent-blue-rgb),0.12)] text-[var(--accent-blue)] hover:bg-[rgba(var(--accent-blue-rgb),0.18)]'
+                    : 'border border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {about.isChecking ? (
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              ) : (
+                <RefreshIcon size={13} strokeWidth={2} />
+              )}
+              {updateLabel}
+            </button>
+          </div>
+        </header>
+
+        <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
+          <div
+            key={tab}
+            role="tabpanel"
+            aria-labelledby={`settings-tab-${tab}`}
+            className={`animate-fadeInUp ${tab === 'about' ? 'h-full' : ''}`}
+          >
+            {tab === 'general' && (
+              <GeneralPanel
+                version={version}
+                hasUpdate={hasUpdate}
+                onOpenDataAssets={onOpenDataAssets}
+                onOpenAiSettings={onOpenAiSettings}
+                onGoAbout={handleOpenAbout}
+              />
+            )}
+            {tab === 'appearance' && (
+              <AppearancePanel themeMode={themeMode} onThemeModeChange={onThemeModeChange} />
+            )}
+            {tab === 'shortcuts' && <ShortcutsPanel />}
+            {tab === 'about' && <AboutView {...about} embedded onBack={onBack} />}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -7,6 +7,7 @@ import TimelineGallery from '@/components/timeline/TimelineGallery';
 import LocationMap from '@/components/map/LocationMap';
 import PeopleView from '@/components/people/PeopleView';
 import AboutView from '@/components/about/AboutView';
+import SettingsView from '@/components/settings/SettingsView';
 
 /**
  * 整页视图路由：重复检测 / 时光画廊 / 按地点浏览 / 人像 / 关于更新。
@@ -29,8 +30,9 @@ import AboutView from '@/components/about/AboutView';
 
 type DuplicatesProps = ComponentProps<typeof DuplicateDetector>;
 type AboutProps = ComponentProps<typeof AboutView>;
+type SettingsProps = ComponentProps<typeof SettingsView>;
 
-export type FullPageView = 'duplicates' | 'timeline' | 'map' | 'people' | 'about';
+export type FullPageView = 'duplicates' | 'timeline' | 'map' | 'people' | 'about' | 'settings';
 
 export interface AppViewsProps {
   view: FullPageView;
@@ -49,6 +51,8 @@ export interface AppViewsProps {
 
   about: Omit<AboutProps, 'onBack'>;
   onExitAbout: () => void;
+  settings: Omit<SettingsProps, 'onBack'>;
+  onExitSettings: () => void;
 }
 
 export default function AppViews({
@@ -63,6 +67,8 @@ export default function AppViews({
   onBackFromPeople,
   about,
   onExitAbout,
+  settings,
+  onExitSettings,
 }: AppViewsProps) {
   if (view === 'duplicates') {
     return (
@@ -138,6 +144,23 @@ export default function AppViews({
         }
       >
         <PeopleView {...people} onBack={onBackFromPeople} isLeftPaneOpen={isLeftPaneOpen} />
+      </ErrorBoundary>
+    );
+  }
+
+  if (view === 'settings') {
+    return (
+      <ErrorBoundary
+        label="设置"
+        fallback={
+          <ViewErrorFallback
+            title="设置渲染出错"
+            description="图库内容仍然完好，可返回图库继续整理。"
+            onAction={onBackToLibrary}
+          />
+        }
+      >
+        <SettingsView {...settings} onBack={onExitSettings} />
       </ErrorBoundary>
     );
   }

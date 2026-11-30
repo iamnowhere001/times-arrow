@@ -106,7 +106,7 @@ const App: React.FC = () => {
   // 关于页在前台时把标志传进去：结果就地可见，避免再叠一层「查看更新」Toast
   const updateChecker = useUpdateChecker({
     showToast,
-    isAboutActive: mainView === 'about',
+    isAboutActive: mainView === 'about' || mainView === 'settings',
   });
 
   // v0.6.2 批次 2：现场撤销（成功 Toast 按钮与「编辑 → 撤销上次文件操作」共用同一条链路）。
@@ -254,6 +254,8 @@ const App: React.FC = () => {
   const isPeopleOpen = mainView === 'people';
   /** 「关于与更新」是否在前台（更新弹窗打开时让位，避免 Esc 同时关弹窗又退出页面） */
   const isAboutOpen = mainView === 'about';
+  /** 设置模块是否在前台：Esc 返回图库，其余按键让行 */
+  const isSettingsOpen = mainView === 'settings';
   /**
    * 左栏（侧边栏）是否真正占据左侧空间。
    *
@@ -705,14 +707,13 @@ const App: React.FC = () => {
   const handleSelectTimeline = useCallback(() => goTo('timeline'), [goTo]);
   const handleSelectMap = useCallback(() => goTo('map'), [goTo]);
   const handleSelectPeople = useCallback(() => goTo('people'), [goTo]);
-  const handleOpenAbout = useCallback(() => goTo('about'), [goTo]);
+  const handleOpenSettings = useCallback(() => goTo('settings'), [goTo]);
   /** 地图照片条 → QuickLook：翻页范围限定在该地点的照片内 */
   const handleMapQuickLook = useCallback((photo: Photo, scope: Photo[]) => {
     setQuickLookScope(scope);
     setQuickLookPhoto(photo);
     // oxlint-disable-next-line react-hooks/exhaustive-deps — 只调用两个稳定 setter，空依赖可保持回调身份稳定
   }, []);
-  const handleOpenShortcuts = modals.shortcuts.open;
   const handleOpenAiSettings = modals.aiSettings.open;
   const handleCheckDuplicatesClick = useCallback(() => {
     void handleCheckDuplicates();
@@ -755,6 +756,7 @@ const App: React.FC = () => {
     isMapOpen,
     isPeopleOpen,
     isAboutOpen: isAboutOpen && !updateChecker.isOpen,
+    isSettingsOpen: isSettingsOpen && !updateChecker.isOpen,
     onExitToLibrary: backToLibrary,
     handleExitDuplicates,
     searchInputRef,
@@ -849,11 +851,8 @@ const App: React.FC = () => {
           onSelectTag={handleSelectTag}
           onRequestReset={handleRequestClearList}
           hasPhotos={photos.length > 0}
-          onOpenShortcuts={handleOpenShortcuts}
-          onOpenAbout={handleOpenAbout}
+          onOpenSettings={handleOpenSettings}
           isOpen={isLeftPaneOpen}
-          themeMode={theme}
-          onThemeModeChange={setTheme}
         />
       )}
       {/* Loading Overlay for Large File Operations */}
@@ -929,6 +928,35 @@ const App: React.FC = () => {
               onRevealDownload: updateChecker.revealDownloaded,
             }}
             onExitAbout={backToLibrary}
+            settings={{
+              about: {
+                currentVersion: updateChecker.currentVersion,
+                autoCheck: updateChecker.autoCheck,
+                isChecking: updateChecker.isChecking,
+                checkResult: updateChecker.checkResult,
+                error: updateChecker.error,
+                download: updateChecker.download,
+                onCheckUpdate: updateChecker.checkNow,
+                onToggleAutoCheck: updateChecker.setAutoCheck,
+                onOpenRelease: updateChecker.openReleasePage,
+                onStartDownload: updateChecker.startDownload,
+                onCancelDownload: updateChecker.cancelDownload,
+                onInstall: updateChecker.install,
+                onOpenDownload: updateChecker.openDownloaded,
+                onRevealDownload: updateChecker.revealDownloaded,
+              },
+              themeMode: theme,
+              onThemeModeChange: setTheme,
+              onOpenDataAssets: handleOpenDataAssets,
+              onOpenAiSettings: handleOpenAiSettings,
+              hasUpdate: updateChecker.checkResult?.status === 'available',
+              canInstall:
+                updateChecker.download.state === 'done' &&
+                (updateChecker.download.kind ?? updateChecker.checkResult?.asset?.kind) === 'zip',
+              onUpdateClick: updateChecker.checkNow,
+              onInstall: updateChecker.install,
+            }}
+            onExitSettings={backToLibrary}
           />
         ) : (
           <>

@@ -13,26 +13,20 @@ import {
   FileIcon,
   FolderIcon,
   HeartIcon,
-  InfoIcon,
-  KeyboardIcon,
   LivePhotoIcon,
-  MonitorIcon,
-  MoonIcon,
   PeopleIcon,
   PhotoIcon,
   PhotosIcon,
   RemoveSourceIcon,
+  SettingsIcon,
   ScreenshotIcon,
   SelfieIcon,
-  SunIcon,
   TagIcon,
   TimelineIcon,
   TrashIcon,
   VideoIcon,
   WarningIcon,
 } from './sidebarIcons';
-
-type Theme = 'dark' | 'light' | 'system';
 
 interface SidebarProps {
   counts: {
@@ -95,15 +89,9 @@ interface SidebarProps {
   onRequestReset: () => void;
   /** 库中是否有内容：决定「相似照片 / 清空照片列表」是否可用 */
   hasPhotos: boolean;
-  /** 打开快捷键总览层：归在「帮助」组，与「关于与更新」并列，不作用于当前视图 */
-  onOpenShortcuts: () => void;
-  /** 打开「关于与更新」整页视图：功能介绍 / 技巧 / 迭代计划 / 更新记录 */
-  onOpenAbout: () => void;
+  /** 打开设置模块（通用 / 外观 / 快捷键 / 关于），从底栏进入 */
+  onOpenSettings: () => void;
   isOpen: boolean;
-  /** 当前外观模式 */
-  themeMode: Theme;
-  /** 选择外观模式（明亮 / 暗黑 / 跟随系统） */
-  onThemeModeChange: (mode: Theme) => void;
 }
 
 /**
@@ -259,11 +247,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   onCheckDuplicates,
   onRequestReset,
   hasPhotos,
-  onOpenShortcuts,
-  onOpenAbout,
+  onOpenSettings,
   isOpen,
-  themeMode,
-  onThemeModeChange,
 }) => {
   /** 相簿内联重命名（v0.6.2 · K26）：编辑态只在侧栏，查重与落盘交给 hook */
   const [editingAlbumId, setEditingAlbumId] = useState<string | null>(null);
@@ -872,31 +857,6 @@ const Sidebar: React.FC<SidebarProps> = ({
                 </button>
               </div>
             </section>
-            {/*
-            分组卡 · 帮助：应用自身的信息入口，与照片内容无关。
-            快捷键总览从底部图标带收进这里 —— 「怎么用这个应用」和
-            「这个应用是什么」本就该在同一组里，而不是一个在底栏一个在帮助。
-            常用的放在前面：快捷键比版本更新更常被打开。
-          */}
-            <section aria-label="帮助" className={GROUP_CARD}>
-              <SectionLabel title="快捷键、功能介绍与版本更新">帮助</SectionLabel>
-              <div className="space-y-0.5">
-                <NavRow
-                  icon={<KeyboardIcon />}
-                  label="快捷键"
-                  onClick={onOpenShortcuts}
-                  chevron
-                  title="查看全部快捷键分组；也可以随时按 ? 唤出"
-                />
-                <NavRow
-                  icon={<InfoIcon />}
-                  label="关于与更新"
-                  onClick={onOpenAbout}
-                  chevron
-                  title="主要功能、特色、操作技巧、迭代计划、更新记录与版本检查"
-                />
-              </div>
-            </section>
           </nav>
 
           {/* 滚动渐隐：只让「被切开的边缘」柔化，不拦截指针、不遮挡内容 */}
@@ -915,65 +875,22 @@ const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/*
-          底部只剩外观切换。
-          快捷键归「帮助」，清空列表归「整理 · 文件夹」—— 底栏不再承载任何操作，
-          只留一个不作用于当前视图的显示偏好：这是唯一放在拇指区也不会出错的东西。
-          三段拉满整宽，成为一条分段控件；不再配文字标签 —— 太阳 / 月亮 / 显示器
-          三个图形本身就是这套语言里最不需要解释的一组。
+          底栏只留一个「设置」入口。
+          原先这里放外观三段控件，「帮助」组放快捷键与关于 —— 三者都是应用级配置，
+          现在统一收进设置模块（通用 / 外观 / 快捷键 / 关于），主侧栏回归「只看照片」。
         */}
         <div className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 backdrop-blur-sm">
-          <div
-            role="radiogroup"
-            aria-label="外观模式"
-            className="relative flex items-center gap-0.5 p-0.5 rounded-[10px] bg-[var(--bg-input)] border border-[var(--border-subtle)]"
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            title="通用、外观、快捷键与关于"
+            className="flex w-full items-center gap-2.5 rounded-[9px] px-3 py-2 text-[13px] font-medium text-[var(--text-secondary)] transition-all duration-150 hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] active:scale-[0.99] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
           >
-            {/* 与顶栏视图切换同一套滑轨：三个档位始终只有一个琥珀底，切换是「滑过去」而不是两次淡入 */}
-            <span
-              aria-hidden="true"
-              className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-8px)/3)] rounded-lg bg-[rgba(var(--accent-blue-rgb),0.15)] ring-1 ring-inset ring-[rgba(var(--accent-blue-rgb),0.32)] transition-transform duration-300 ease-spring ${
-                themeMode === 'dark'
-                  ? 'translate-x-[calc(200%+4px)]'
-                  : themeMode === 'light'
-                    ? 'translate-x-[calc(100%+2px)]'
-                    : 'translate-x-0'
-              }`}
-            />
-            {(
-              [
-                { id: 'system', fullLabel: '跟随系统', icon: <MonitorIcon /> },
-                { id: 'light', fullLabel: '明亮', icon: <SunIcon /> },
-                { id: 'dark', fullLabel: '暗黑', icon: <MoonIcon /> },
-              ] as const
-            ).map((option) => {
-              const active = themeMode === option.id;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  aria-label={`外观：${option.fullLabel}`}
-                  title={
-                    active
-                      ? `当前为${option.fullLabel}模式`
-                      : option.id === 'system'
-                        ? '跟随系统深色 / 浅色偏好'
-                        : `切换到${option.fullLabel}模式`
-                  }
-                  onClick={() => {
-                    if (!active) onThemeModeChange(option.id);
-                  }}
-                  className={`relative z-10 flex flex-1 items-center justify-center h-7 rounded-lg border border-transparent transition-[color,background-color,transform] duration-150 active:scale-[0.96] ${
-                    active
-                      ? 'text-[var(--accent-blue)]'
-                      : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] active:bg-[var(--bg-glass-active)]'
-                  }`}
-                >
-                  {option.icon}
-                </button>
-              );
-            })}
-          </div>
+            <span className="shrink-0 text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]">
+              <SettingsIcon />
+            </span>
+            设置
+          </button>
         </div>
       </div>
     </aside>
