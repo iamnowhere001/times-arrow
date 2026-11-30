@@ -9,7 +9,7 @@
 | 隐私 | 全部本地处理；AI 分析、可关闭的更新检查与人脸模型首次下载是仅有的联网功能。AI 密钥由主进程读取并代理请求、在本机明文存储（界面只读到尾号掩码）；更新检查只请求 GitHub Releases；人脸模型优先走 GitHub 加速镜像、回落官方 Release，并强制 SHA256 校验；均不上报任何使用数据 |
 | 技术栈 | Electron 44 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4 |
 | 当前版本 | **v0.6.6**（2026-11-22 已发布，tag `v0.6.6`；左栏新增「人像」本地人脸识别）· 已交付事实见 [`CHANGELOG.md`](./CHANGELOG.md) |
-| 产品路线 | 定位、优先级与版本退出标准见 [`ROADMAP.md`](./ROADMAP.md)；任务清单见 [`TODO.md`](./TODO.md) |
+| 产品路线 | 定位、优先级与版本退出标准见 [`ROADMAP.md`](./ROADMAP.md) §4；任务清单见同文件 §10 |
 | 质量护栏 | `npm run verify` 全绿（typecheck / lint / format / test）；测试数量以命令输出为准 · 验证基线见 [`docs/quality.md`](./docs/quality.md) |
 | 审查报告 | 代码审查结论与 P0 / P1 / P2 修复记录见 [`CODE_REVIEW.md`](./docs/archive/CODE_REVIEW.md)；2026-11-05 批次见附录 F |
 | 协作手册 | AI 代理与新贡献者的操作约束见 [`AGENTS.md`](./AGENTS.md)；文档地图见 [`docs/README.md`](./docs/README.md)，架构与扩展手册见 [`docs/architecture.md`](./docs/architecture.md) |

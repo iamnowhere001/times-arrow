@@ -16,13 +16,12 @@
 | 4 | [`docs/ipc.md`](./ipc.md) | 跨进程契约怎么改、授权规则 |
 | 5 | [`docs/external.md`](./external.md) | 允许碰哪些外部服务、依赖边界 |
 | 6 | [`docs/quality.md`](./quality.md) | 验证基线、测试分层、DoD、棘轮 |
-| 7 | [`TODO.md`](../TODO.md) | 现在做什么、哪些已完成、哪些明确不做 |
-| 8 | [`ROADMAP.md`](../ROADMAP.md) | 为什么做、优先级、版本退出标准 |
-| 9 | [`README.md`](../README.md) | 用户可感知的行为与边界 |
-| 10 | [`CHANGELOG.md`](../CHANGELOG.md) | 每个版本交付了什么 |
-| 11 | [`archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md) | 技术结论与修复证据（历史快照，只读） |
+| 7 | [`ROADMAP.md`](../ROADMAP.md) | 为什么做、优先级、版本退出标准（§4）与任务清单（§10） |
+| 8 | [`README.md`](../README.md) | 用户可感知的行为与边界 |
+| 9 | [`CHANGELOG.md`](../CHANGELOG.md) | 每个版本交付了什么 |
+| 10 | [`archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md) | 技术结论与修复证据（历史快照，只读） |
 
-**只做一件事时**：改代码前读 1–6；改产品方向读 7–8；写提交说明读 10。
+**只做一件事时**：改代码前读 1–6；改产品方向或查任务读 7；写提交说明读 9。
 
 ---
 
@@ -34,10 +33,10 @@
 | --- | --- | --- |
 | 版本号 | `package.json` 的 `version` | README / AGENTS / ROADMAP / CHANGELOG 只引用，由 `docsConsistency.test.ts` 校验一致 |
 | 现在能做什么 | 代码 + [`README.md`](../README.md) | ROADMAP 只谈方向，不重复功能清单 |
-| 任务状态 | [`TODO.md`](../TODO.md) | ROADMAP 的版本节只写退出标准；CHANGELOG 只写已交付 |
-| 产品方向 / 优先级 | [`ROADMAP.md`](../ROADMAP.md) | TODO 不得自行改变优先级 |
+| 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §10 | §4 的版本节只写退出标准；CHANGELOG 只写已交付 |
+| 产品方向 / 优先级 | [`ROADMAP.md`](../ROADMAP.md) §4 | §10 的任务不得自行改变 §4 的优先级 |
 | 已交付事实 | [`CHANGELOG.md`](../CHANGELOG.md) | 历史日期与数字是快照，不回改 |
-| 技术审查结论 | [`docs/archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md) | 历史快照，正文保留当时判断；当前任务状态看 `TODO.md` |
+| 技术审查结论 | [`docs/archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md) | 历史快照，正文保留当时判断；当前任务状态看 `ROADMAP.md` §10 |
 | 架构、分层、依赖方向 | [`docs/architecture.md`](./architecture.md) + `layering.test.cjs` | 口头约定不算数，测试才算 |
 | 领域类型与字段 | `src/types/index.ts` | 文档只解释「为什么」，不复制字段表 |
 | 落盘文件与迁移规则 | [`docs/data-model.md`](./data-model.md) + `migrations.cjs` | 文档解释职责与失败语义 |
@@ -48,8 +47,8 @@
 
 ### 冲突处理
 
-1. 方向冲突 → `ROADMAP.md`。
-2. 任务状态冲突 → `TODO.md`。
+1. 方向与优先级冲突 → `ROADMAP.md` §4。
+2. 任务状态冲突 → `ROADMAP.md` §10。
 3. 行为冲突 → 代码 + `README.md`，并立即修正文档。
 4. 数字冲突 → 以命令输出为准；文档里的历史数字标注「当时口径」。
 5. 不要靠「以后再同步」留下互相矛盾的文档。
@@ -68,10 +67,9 @@
 | `quality.md` | 怎么证明没改坏 | 具体测试用例（→ `tests/`） | 命令、测试分层、DoD、棘轮规则变化 |
 | `decisions.md` | 为什么是现在这样 | 实现细节 | 关键取舍变化 |
 | `README.md` | 用户能做什么、怎么用、边界在哪 | 技术实现（→ docs/） | 功能 / 快捷键 / 配置 / 已知限制变化 |
-| `ROADMAP.md` | 为什么做、先做什么、算完成的标准 | 具体任务状态（→ TODO） | 定位、优先级、版本主题变化 |
-| `TODO.md` | 具体任务、编号、状态、验收 | 已交付事实（→ CHANGELOG） | 任务开始 / 完成 / 拆分 / 延期 |
+| `ROADMAP.md` | 为什么做（§4）、具体任务与状态（§10） | 已交付事实（→ CHANGELOG） | 定位、优先级、版本主题、任务状态变化 |
 | `CHANGELOG.md` | 每个版本交付了什么 | 未交付计划（→ ROADMAP） | 每次发布 |
-| `archive/CODE_REVIEW.md` | 技术审查结论与修复证据（历史快照） | 当前任务状态（→ `TODO.md`） | 已归档，只读不改 |
+| `archive/CODE_REVIEW.md` | 技术审查结论与修复证据（历史快照） | 当前任务状态（→ `ROADMAP.md` §10） | 已归档，只读不改 |
 | `archive/` | 历史记录 | — | 只追加，不修改 |
 
 ---
@@ -103,8 +101,8 @@
 | 你改了 | 必须同步 |
 | --- | --- |
 | 用户能感知的行为 | `README.md` + `CHANGELOG.md` |
-| 任务状态 | `TODO.md`（完成后移入 `archive/`） |
-| 方向 / 优先级 | `ROADMAP.md` |
+| 任务状态 | `ROADMAP.md` §10（完成后移入 `archive/`） |
+| 方向 / 优先级 | `ROADMAP.md` §4 |
 | 分层 / 目录 / 依赖方向 | `architecture.md` |
 | 身份语义 / 落盘 / 迁移 | `data-model.md` |
 | 契约规则 / 授权规则 | `ipc.md` |

@@ -161,7 +161,7 @@ CSP 唯一定义在 `electron/lib/csp.cjs`，响应头与构建期 `<meta>` 共�
 ## ADR-009 · 文档单一事实源
 
 **决策**：同一事实只允许一个地方说「算数」：
-版本号认 `package.json`，任务状态认 `TODO.md`，方向认 `ROADMAP.md`，已交付认 `CHANGELOG.md`，技术结论认 `docs/archive/CODE_REVIEW.md`，架构认 `docs/architecture.md`。
+版本号认 `package.json`，任务状态认 `ROADMAP.md` §10，方向认 `ROADMAP.md` §4，已交付认 `CHANGELOG.md`，技术结论认 `docs/archive/CODE_REVIEW.md`，架构认 `docs/architecture.md`。
 测试数量、文件行数等易漂移数字不写进文档正文，以命令输出为准。
 
 **理由**：agent coding 最怕「四份文档互相矛盾」，模型会随机选一份执行。

@@ -4,7 +4,7 @@
 > **事实源**：`electron/main.js`、`electron/main/`、`electron/lib/`、`src/`（分层与依赖方向由 `tests/main-process/layering.test.cjs` 断言）
 >
 > 这是「系统怎么分层、依赖往哪走、改一处要动哪些地方」的唯一技术地图。
-> 产品方向看 [`ROADMAP.md`](../ROADMAP.md)，任务状态看 [`TODO.md`](../TODO.md)，用户行为看 [`README.md`](../README.md)。
+> 产品方向与任务状态看 [`ROADMAP.md`](../ROADMAP.md)（§4 方向与退出标准、§10 任务清单），用户行为看 [`README.md`](../README.md)。
 > **标了「守卫」的条目都有可执行测试，不是建议。**
 
 ---
