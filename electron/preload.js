@@ -16,7 +16,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   chooseDirectory: (options) => ipcRenderer.invoke('choose-directory', options),
 
   // 文件系统操作
-  renameFile: (oldPath, newPath) => ipcRenderer.invoke('rename-file', oldPath, newPath),
+  /** batchId：同一次批量重命名共用，日志据此聚组，供「撤销本次改名」使用 */
+  renameFile: (oldPath, newPath, batchId) =>
+    ipcRenderer.invoke('rename-file', oldPath, newPath, batchId),
   /**
    * K11：只读预演一组重命名的最终文件名（不写盘、不创建占位文件）。
    * 源 / 目标路径都必须在会话白名单内；结果条数与入参一一对应。
@@ -113,6 +115,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   relinkSource: (oldRoot, newRoot) => ipcRenderer.invoke('relink-source', oldRoot, newRoot),
   getOperationLog: (query) => ipcRenderer.invoke('get-operation-log', query),
   undoOperation: (id) => ipcRenderer.invoke('undo-operation', id),
+  /** 撤销一批重命名（按 batchId 逆序改回）；返回逐条成功 / 失败明细 */
+  undoRenameBatch: (batchId) => ipcRenderer.invoke('undo-rename-batch', batchId),
   startBackup: (targetDir) => ipcRenderer.invoke('start-backup', targetDir),
   cancelBackup: () => ipcRenderer.invoke('cancel-backup'),
   /** 菜单「数据资产…」与备份进度广播；返回取消订阅函数 */

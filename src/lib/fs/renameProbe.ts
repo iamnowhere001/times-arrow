@@ -8,7 +8,7 @@
  * 绝不因为一次探测失败就阻塞重命名。
  */
 
-import type { RenameProbeResult } from '@/lib/fs/renamePreview';
+import type { RenameProbeResult } from '@/lib/fs/renamePlan';
 
 export interface RenameProbeEntry {
   oldPath: string;

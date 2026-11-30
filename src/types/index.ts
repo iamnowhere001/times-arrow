@@ -464,9 +464,51 @@ export interface PersistedConfig {
   windowMaximized?: boolean;
   /** 更新检查偏好；缺省视为开启自动检查 */
   updatePrefs?: UpdatePreferences;
+  /**
+   * 自定义重命名预设（v0.7.0 / F30）。内置预设由代码提供，不落盘；
+   * 这里只存用户自己保存的规则，条数由 UI 侧限制。
+   */
+  renamePresets?: RenamePreset[];
 }
 
-export type RenameMode = 'sequence' | 'replace' | 'date' | 'repair';
+/**
+ * 重命名模式。
+ *
+ * `template` 是 v0.7.0（重命名版）引入的通用模式：一条模板可以表达
+ * 「日期 + 相机 + 序号」这类组合规则，是预设的载体。
+ * 其余四种保留原语义 —— 它们是一步就能完成的简单路径，不需要模板语法。
+ */
+export type RenameMode = 'template' | 'sequence' | 'replace' | 'date' | 'repair';
+
+/** 模板里日期取哪个时间：拍摄 / 创建 / 修改；缺失时按各自回退链补齐 */
+export type RenameDateSource = 'taken' | 'created' | 'modified';
+
+/** 序号排序依据：当前选择顺序 / 文件名 / 拍摄时间 / 体积 */
+export type RenameSeqOrder = 'selection' | 'name' | 'taken' | 'size';
+
+/**
+ * 冲突处理策略（F31）。
+ * - `suffix`：自动加序号（默认，绝不覆盖）
+ * - `skip`：跳过冲突项，其余照常改名
+ * - `cancel`：只要存在冲突就整批不动（确认按钮置灰并说明原因）
+ */
+export type RenameConflictStrategy = 'suffix' | 'skip' | 'cancel';
+
+/** 模板模式的可选项（F29） */
+export interface RenameTemplateOptions {
+  /** 形如 `{date}_{camera}_{seq}`；未知占位符会在预览阶段报错 */
+  template: string;
+  dateSource: RenameDateSource;
+  seqOrder: RenameSeqOrder;
+  seqStart: number;
+  seqPadding: number;
+  /** 结果末尾追加原文件名（模板里已含 `{name}` 时不重复追加） */
+  keepOriginalName: boolean;
+  /** 扩展名统一小写 */
+  lowerExtension: boolean;
+  /** 空格处理：保留 / 换成下划线 / 换成连字符 */
+  spaceReplacement: 'keep' | '_' | '-';
+}
 
 /** 「乱码修复」模式的子选项 */
 export interface RepairNameOptions {
@@ -496,6 +538,26 @@ export interface RenameOptions {
   datePrefix?: string;
   /** 「乱码修复」模式的子选项 */
   repair?: RepairNameOptions;
+  /** 模板模式的可选项（mode === 'template' 时生效） */
+  template?: RenameTemplateOptions;
+  /** 冲突处理策略，缺省按 `suffix`（自动加序号） */
+  conflict?: RenameConflictStrategy;
+}
+
+/**
+ * 重命名预设（F30）。
+ *
+ * 只保存**规则**，不保存某一次的选择集 —— 应用预设后仍然必须预览。
+ * `builtin` 的内置预设在代码里定义，不写进 config.json；自定义预设才落盘。
+ */
+export interface RenamePreset {
+  id: string;
+  name: string;
+  /** 预设携带的模板与选项（只取模板相关字段，其余模式字段按默认补齐） */
+  template: RenameTemplateOptions;
+  conflict: RenameConflictStrategy;
+  /** 是否内置；内置预设不可改名 / 删除 */
+  builtin?: boolean;
 }
 
 /**

@@ -156,6 +156,62 @@ function createDataAssets({
     return fail('回收站里未找到匹配的文件（可能已被清空或改名），请手动取回');
   }
 
+  /**
+   * 撤销**一批**重命名（v0.7.0 / F33）。
+   *
+   * 与 `undoOperation` 的区别只在粒度：这里把同一次批量重命名（共享 `batch` 标识）
+   * 的全部 rename 记录按**逆序**改回。逆序不是洁癖 —— 批内可能存在
+   * 「A 改成 B 的旧名」这类链式改名，正序回滚会撞上还没腾空的路径。
+   *
+   * 单条失败不影响其余条目：能改回多少改回多少，并把失败原因逐条回报，
+   * 由界面明确告知「N 项未能改回」，不做「全部成功」的假象。
+   */
+  async function undoRenameBatch(batchId) {
+    if (!batchId || typeof batchId !== 'string') return fail('无效的批次标识');
+
+    const { entries } = await listOperations({ offset: 0, limit: LOG_LIMIT, type: 'rename' });
+    // listOperations 已按最新在前排序，正是需要的逆序
+    const batch = entries.filter((entry) => entry.batch === batchId && !entry.undone);
+    if (batch.length === 0) return fail('这批重命名已撤销，或日志中已不存在');
+
+    const restored = [];
+    const failed = [];
+
+    for (const op of batch) {
+      if (!op.from || !op.to) {
+        failed.push({ from: op.from, to: op.to, reason: '日志缺少路径' });
+        continue;
+      }
+      if (!isPathAuthorized(op.from) || !isPathAuthorized(op.to)) {
+        failed.push({ from: op.from, to: op.to, reason: '路径不在当前会话的授权范围' });
+        continue;
+      }
+      if (!fs.existsSync(op.to)) {
+        failed.push({ from: op.from, to: op.to, reason: '改名后的文件已不在原处' });
+        continue;
+      }
+      // 仅大小写变化时，原路径在当前文件系统上「存在」—— 它和 op.to 是同一份文件，
+      // 不能按「已被占用」拒绝
+      const caseOnly = op.from.toLowerCase() === op.to.toLowerCase();
+      if (!caseOnly && fs.existsSync(op.from)) {
+        failed.push({ from: op.from, to: op.to, reason: '原文件名已被占用' });
+        continue;
+      }
+      try {
+        await fs.promises.rename(op.to, op.from);
+        await appendOperation({ type: 'undo', target: op.id, result: 'renamed-back' });
+        restored.push({ from: op.from, to: op.to });
+      } catch (error) {
+        failed.push({ from: op.from, to: op.to, reason: error.message });
+      }
+    }
+
+    logger?.debug?.(
+      `[operations] 撤销批次 ${batchId}: ${restored.length} 成功 / ${failed.length} 失败`
+    );
+    return ok({ restored, failed });
+  }
+
   async function undoOperation(id) {
     const { entries } = await listOperations({ offset: 0, limit: LOG_LIMIT, type: 'all' });
     const op = entries.find((e) => e.id === id);
@@ -365,6 +421,7 @@ function createDataAssets({
 
   handle('get-operation-log', async (event, query) => ok(await listOperations(query ?? {})));
   handle('undo-operation', async (event, id) => undoOperation(id));
+  handle('undo-rename-batch', async (event, batchId) => undoRenameBatch(batchId));
 
   // -------------------------------------------------------------------------
   // F10 按原目录结构增量备份

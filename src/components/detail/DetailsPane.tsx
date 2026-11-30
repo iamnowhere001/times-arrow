@@ -10,6 +10,7 @@ import {
   isVideoPlaybackUncertain,
 } from '@/utils';
 import { reportVideoMetaFromElement, videoMetaKeyOf } from '@/lib/media/videoMeta';
+import { validateRenameTarget } from '@/lib/fs/pathUtils';
 import { analyzeImage, analyzeImageFromBase64 } from '@/services/aiService';
 import { logger } from '@/lib/logger';
 import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
@@ -103,6 +104,8 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
 
   const [isEditingName, setIsEditingName] = useState(false);
   const [tempName, setTempName] = useState('');
+  /** 行内校验错误：非法字符 / 保留名 / 超长等，就地说明而不是静默改名字 */
+  const [nameError, setNameError] = useState<string | null>(null);
   const [tagInput, setTagInput] = useState('');
   /** 视频解码状态：元数据读取成功 / 失败（失败时给出外部播放器兜底） */
   const [videoStatus, setVideoStatus] = useState<'idle' | 'ready' | 'error'>('idle');
@@ -141,16 +144,33 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
   const startEditing = () => {
     if (isMulti) return;
     setTempName(photo.name);
+    setNameError(null);
     setIsEditingName(true);
   };
 
-  const handleRenameSubmit = () => {
-    if (!tempName.trim() || tempName === photo.name) {
+  /**
+   * 提交前先校验（F32）。
+   *
+   * 与落盘侧共用 `validateRenameTarget`：补全扩展名、拦截非法字符 / 保留名 / 只有扩展名。
+   * 失败时就地给出原因、保持编辑态 —— 改造前是「静默 sanitize 后改名」，
+   * 用户既不知道名字被改过，也没有机会改主意。
+   */
+  const handleRenameSubmit = (keepFocus = true) => {
+    if (tempName === photo.name) {
+      setNameError(null);
       setIsEditingName(false);
       return;
     }
+    const verdict = validateRenameTarget(tempName, photo.name);
+    if (!verdict.ok) {
+      setNameError(verdict.reason);
+      // 回车提交时把焦点留在输入框，方便直接改；失焦提交（点了别处）不再抢回焦点
+      if (keepFocus) nameInputRef.current?.focus();
+      return;
+    }
+    setNameError(null);
     if (onRenamePhoto) {
-      onRenamePhoto(photo.id, tempName.trim());
+      onRenamePhoto(photo.id, verdict.name);
     }
     setIsEditingName(false);
   };
@@ -161,6 +181,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
     } else if (e.key === 'Escape') {
       setIsEditingName(false);
       setTempName(photo.name);
+      setNameError(null);
     }
   };
 
@@ -460,15 +481,28 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                     鼠标没悬停上去之前，完全看不出这行字是可以改的 */}
               <div className="w-full px-2 mt-3.5">
                 {isEditingName ? (
-                  <input
-                    ref={nameInputRef}
-                    type="text"
-                    value={tempName}
-                    onChange={(e) => setTempName(e.target.value)}
-                    onBlur={handleRenameSubmit}
-                    onKeyDown={handleNameKeyDown}
-                    className="w-full text-center font-medium text-[var(--text-primary)] bg-[var(--bg-input)] border border-[var(--accent-blue)] rounded-full px-3 py-1.5 focus:outline-hidden focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.4)]"
-                  />
+                  <div className="w-full">
+                    <input
+                      ref={nameInputRef}
+                      type="text"
+                      value={tempName}
+                      onChange={(e) => {
+                        setTempName(e.target.value);
+                        if (nameError) setNameError(null);
+                      }}
+                      onBlur={() => handleRenameSubmit(false)}
+                      onKeyDown={handleNameKeyDown}
+                      aria-invalid={Boolean(nameError)}
+                      className={`w-full text-center font-medium text-[var(--text-primary)] bg-[var(--bg-input)] border rounded-full px-3 py-1.5 focus:outline-hidden focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.4)] ${
+                        nameError ? 'border-[var(--accent-pink)]' : 'border-[var(--accent-blue)]'
+                      }`}
+                    />
+                    {nameError && (
+                      <p className="mt-1 text-center text-xs text-[var(--accent-pink)]">
+                        {nameError}
+                      </p>
+                    )}
+                  </div>
                 ) : (
                   <button
                     type="button"

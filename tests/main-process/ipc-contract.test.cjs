@@ -138,6 +138,7 @@ const CHANNELS = [
   'stat-files',
   'storage-notices',
   'undo-operation',
+  'undo-rename-batch',
   'unwatch-directory',
   'update-cancel-download',
   'update-check',

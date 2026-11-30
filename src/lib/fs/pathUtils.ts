@@ -122,6 +122,40 @@ export const sanitizeFilename = (filename: string): string => {
   return name;
 };
 
+/**
+ * 把用户输入的「新名字」变成最终文件名并校验（单张重命名用）。
+ *
+ * 与 `validateFilename` 的分工：这里负责**补全扩展名**并拦截「只有扩展名」「与原名相同」
+ * 这类语义问题；字符规则仍然完全交给 `validateFilename`，不另写一套。
+ *
+ * 改造前单张重命名是「先 sanitize 再落盘」：用户输入 `报告:终稿` 会被静默改成
+ * `报告-终稿`，界面上看不出发生过什么。现在改为**先校验、失败就把原因说清楚**，
+ * 用户自己决定要不要改 —— 静默改名字比拒绝更让人困惑。
+ */
+export function validateRenameTarget(
+  input: string,
+  originalName: string
+): { ok: true; name: string } | { ok: false; reason: string } {
+  const trimmed = String(input ?? '').trim();
+  if (!trimmed) return { ok: false, reason: '文件名不能为空' };
+
+  // 只有扩展名（`.jpg`）会变成隐藏文件，且用户多半是漏了主名
+  if (/^\.[^.]*$/.test(trimmed)) return { ok: false, reason: '文件名不能只有扩展名' };
+
+  const hasExt = trimmed.lastIndexOf('.') > 0;
+  const name = hasExt ? trimmed : `${trimmed}${extWithDotOf(originalName)}`;
+
+  const verdict = validateFilename(name);
+  if (!verdict.ok) return { ok: false, reason: verdict.reason };
+  return { ok: true, name };
+}
+
+/** 扩展名（含点）；无扩展名返回空串 */
+const extWithDotOf = (name: string): string => {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(dot) : '';
+};
+
 /** 判定路径是否为 Windows 形式：有盘符，或含反斜杠而不含正斜杠 */
 const looksWindows = (p: string): boolean =>
   /^[a-zA-Z]:/.test(p) || (p.includes('\\') && !p.includes('/'));

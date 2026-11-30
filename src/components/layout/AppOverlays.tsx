@@ -175,6 +175,7 @@ export default function AppOverlays({
           onConfirm={onRenameConfirm}
           photos={photos.filter((p) => selectedIds.has(p.id))}
           count={selectedIds.size}
+          selectionOrder={Array.from(selectedIds)}
           isBusy={isFileOpBusy}
         />
       )}

@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { joinPath, sanitizeFilename, validateFilename, isReservedName } from '@/lib/fs/pathUtils';
+import {
+  joinPath,
+  sanitizeFilename,
+  validateFilename,
+  isReservedName,
+  validateRenameTarget,
+} from '@/lib/fs/pathUtils';
 
 /**
  * P1-9 / P1-10 的验收测试。
@@ -183,5 +189,36 @@ describe('joinPath（对齐 node:path.join 语义）', () => {
   it('POSIX 下反斜杠是合法文件名字符，不能被当成 Windows 路径', () => {
     // 旧实现用 dirPath.includes('\\') 猜平台，会把这个目录误判成 Windows
     expect(joinPath('/Users/me/a\\b', 'c.jpg')).toBe('/Users/me/a\\b/c.jpg');
+  });
+});
+
+describe('validateRenameTarget（单张重命名提交前校验）', () => {
+  it('没写扩展名时补回原扩展名', () => {
+    expect(validateRenameTarget('旅行第一天', 'IMG_0001.JPG')).toEqual({
+      ok: true,
+      name: '旅行第一天.JPG',
+    });
+  });
+
+  it('自己写了扩展名就按写的来，不再叠加', () => {
+    expect(validateRenameTarget('a.png', 'IMG_0001.JPG')).toEqual({ ok: true, name: 'a.png' });
+  });
+
+  it('去掉首尾空白', () => {
+    expect(validateRenameTarget('  名字  ', 'a.jpg')).toEqual({ ok: true, name: '名字.jpg' });
+  });
+
+  it('空名 / 只有扩展名 / 非法字符 / 保留名 / 超长都被拦下', () => {
+    expect(validateRenameTarget('   ', 'a.jpg').ok).toBe(false);
+    expect(validateRenameTarget('.jpg', 'a.jpg')).toMatchObject({ ok: false });
+    expect(validateRenameTarget('a:b', 'a.jpg')).toMatchObject({ ok: false });
+    expect(validateRenameTarget('CON', 'a.txt')).toMatchObject({ ok: false });
+    expect(validateRenameTarget('长'.repeat(120), 'a.jpg')).toMatchObject({ ok: false });
+  });
+
+  it('校验通过的名字后续不需要再被规范化（与 sanitizeFilename 同一不变式）', () => {
+    const verdict = validateRenameTarget('旅行-第一天', 'a.jpg');
+    expect(verdict.ok).toBe(true);
+    if (verdict.ok) expect(sanitizeFilename(verdict.name)).toBe(verdict.name);
   });
 });

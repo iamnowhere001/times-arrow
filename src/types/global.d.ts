@@ -46,6 +46,8 @@ declare global {
     to?: string;
     size?: number;
     mtime?: number;
+    /** 同一次批量重命名共用的标识（v0.7.0）；单张重命名可能缺省 */
+    batch?: string;
     undone?: boolean;
   }
   interface BackupProgress {
@@ -188,10 +190,14 @@ declare global {
       chooseDirectory: (options?: { allowCreate?: boolean }) => Promise<IpcResult<string | null>>;
       /** 读取文件为 base64（HEIC 自动转为 JPEG）；data 即 base64 字符串 */
       readFile: (path: string) => Promise<IpcResult<string>>;
-      /** 重命名文件；目标已存在时自动追加序号（conflicted=true），data.path 是最终路径 */
+      /**
+       * 重命名文件；目标已存在时自动追加序号（conflicted=true），data.path 是最终路径。
+       * batchId 让同一次批量重命名的多条记录聚成一组，供整批撤销使用（单张可省略）。
+       */
       renameFile: (
         oldPath: string,
-        newPath: string
+        newPath: string,
+        batchId?: string
       ) => Promise<IpcResult<{ path: string; conflicted: boolean }>>;
       /**
        * K11：只读预演重命名结果，按主进程 reserveUniquePath 的同一套规则算出最终文件名。
@@ -329,6 +335,16 @@ declare global {
         type?: string;
       }) => Promise<IpcResult<{ entries: OperationEntry[]; total: number }>>;
       undoOperation: (id: string) => Promise<IpcResult<{ path: string }>>;
+      /**
+       * 撤销一批重命名（F33）：按 batchId 找到这次批量的全部 rename 记录并**逆序**改回。
+       * 逐条返回结果 —— 部分失败时 restored / failed 同时非空，界面必须如实说明。
+       */
+      undoRenameBatch: (batchId: string) => Promise<
+        IpcResult<{
+          restored: Array<{ from: string; to: string }>;
+          failed: Array<{ from?: string; to?: string; reason: string }>;
+        }>
+      >;
       /** F10 按原目录增量备份 */
       startBackup: (targetDir: string) => Promise<IpcResult<BackupSummary>>;
       cancelBackup: () => Promise<IpcResult<boolean>>;

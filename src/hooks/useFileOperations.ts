@@ -10,8 +10,8 @@
  */
 
 import { type Dispatch, type RefObject, type SetStateAction } from 'react';
-import { Photo, RenameOptions } from '@/types';
-import { formatDateForNaming, folderOfPath, pmFileUrl, repairFileName } from '@/utils';
+import { Photo } from '@/types';
+import { pmFileUrl } from '@/utils';
 import { logger } from '@/lib/logger';
 import {
   humanizeFsError,
@@ -19,8 +19,13 @@ import {
   movePhotosToTrash,
   type TrashResult,
 } from '@/lib/fs/fileOperations';
-import { joinPath, sanitizeFilename } from '@/lib/fs/pathUtils';
-import { photoTakenTime } from '@/lib/media/photoTime';
+import { folderOfPath, joinPath, validateRenameTarget } from '@/lib/fs/pathUtils';
+import {
+  planFromEntries,
+  renameTargetsOf,
+  type RenamePlan,
+  type RenamePlanEntry,
+} from '@/lib/fs/renamePlan';
 import type { FsErrorReporter } from '@/lib/fs/ipcGuard';
 import { ToastAction, type ToastType } from '@/types/toast';
 
@@ -66,10 +71,10 @@ export interface UseFileOperationsParams {
 }
 
 export interface FileOperationsResult {
-  /** 单个重命名（详情面板 / 右键菜单） */
+  /** 单个重命名（详情面板 / 右键菜单）；名称不合法时只报错、不改名 */
   handleRenamePhoto: (id: string, newName: string) => Promise<void>;
-  /** 批量重命名（RenameModal 的提交） */
-  handleBatchRename: (options: RenameOptions) => Promise<void>;
+  /** 批量重命名：执行弹窗产出的计划（预览里看到的就是这里执行的） */
+  handleBatchRename: (plan: RenamePlan) => Promise<void>;
   /** 删除确认框的提交（移至回收站） */
   handleConfirmDelete: () => Promise<void>;
   /** 批量移动入口：先选目标文件夹（macOS 面板里可直接新建文件夹），再执行移动 */
@@ -123,14 +128,15 @@ export function useFileOperations({
         return;
       }
 
-      // Sanitize filename to remove invalid characters
-      const sanitizedName = sanitizeFilename(newName);
-
-      // Get original file extension to preserve it
-      const originalExt = photo.name.includes('.')
-        ? photo.name.substring(photo.name.lastIndexOf('.'))
-        : '';
-      const finalName = sanitizedName.includes('.') ? sanitizedName : sanitizedName + originalExt;
+      // 先校验再落盘：非法字符 / 保留名 / 超长 / 只有扩展名一律拒绝并说明原因。
+      // 改造前这里是「静默 sanitize」—— 用户输入 `报告:终稿` 会变成 `报告-终稿`，
+      // 界面上完全看不出发生过什么（F32）。
+      const verdict = validateRenameTarget(newName, photo.name);
+      if (!verdict.ok) {
+        showToast(`无法重命名：${verdict.reason}`, 'error');
+        return;
+      }
+      const finalName = verdict.name;
 
       // Rename the file using Electron API
       const oldPath = photo.path;
@@ -219,244 +225,226 @@ export function useFileOperations({
     }
   };
 
-  // 日期格式化统一由 utils.formatDateForNaming 提供（与 RenameModal 预览共用同一实现）
+  /** 批量标识：日志据此把一次批量重命名聚成一组，撤销时按组回滚 */
+  const newBatchId = (): string =>
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `b-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
-  // Handle batch rename
-  const handleBatchRename = async (options: RenameOptions) => {
-    if (fileOpLockRef.current) return;
-    fileOpLockRef.current = true;
+  /** 把「撤销本次改名」的结果写回列表：路径、文件名与 pm:// 地址一起换回 */
+  const applyRenameUndo = (restored: Array<{ from: string; to: string }>) => {
+    if (restored.length === 0) return;
+    const backByPath = new Map(restored.map((item) => [item.to, item.from]));
+    setPhotos((prev) =>
+      prev.map((p) => {
+        const back = p.path ? backByPath.get(p.path) : undefined;
+        if (!back) return p;
+        return {
+          ...p,
+          path: back,
+          name: back.split(/[\\/]/).pop() || p.name,
+          url: pmFileUrl(back),
+          thumbnail: undefined,
+        };
+      })
+    );
+    for (const item of restored) rekeyImportedPaths(item.to, item.from);
+  };
+
+  /**
+   * 撤销一批重命名（F33）。
+   *
+   * 与「撤销最近一次」的差别是粒度：这里的单位是**这一批**。日志里每条 rename 都带
+   * batch 标识，主进程按逆序改回；原位置被占用时明确报错，不覆盖。
+   */
+  const undoRenameBatch = async (batchId: string) => {
+    const api = window.electronAPI;
+    if (!api?.undoRenameBatch) {
+      showToast('当前版本不支持整批撤销，可在数据资产中逐条撤销', 'warning');
+      return;
+    }
+    let result: Awaited<ReturnType<typeof api.undoRenameBatch>>;
     try {
-      // Check if we're in Electron environment
-      if (!window.electronAPI) {
-        logger.error('Electron API not available');
-        showToast('电子API不可用，无法执行重命名操作', 'error');
-        return;
-      }
+      result = await api.undoRenameBatch(batchId);
+    } catch (error) {
+      showToast(`撤销失败：${(error as Error).message}`, 'error');
+      return;
+    }
+    if (!result.ok) {
+      showToast(`撤销失败：${result.error}`, 'error');
+      return;
+    }
+    const { restored, failed } = result.data;
+    applyRenameUndo(restored);
+    if (failed.length === 0) {
+      showToast(`已撤销本次重命名（${restored.length} 项）`, 'success');
+    } else {
+      showToast(
+        `已撤销 ${restored.length} 项，${failed.length} 项未能改回（${failed[0].reason}）`,
+        'warning'
+      );
+    }
+  };
 
-      const selectedPhotos = Array.from(selectedIds)
-        .map((id) => photos.find((p) => p.id === id))
-        .filter(Boolean);
-      if (selectedPhotos.length === 0) {
-        showToast('没有选择要重命名的照片', 'info');
-        return;
-      }
+  /**
+   * 按计划执行重命名。
+   *
+   * 逐条串行：前一条落盘后它的旧路径才腾空，序号与预览一致靠的就是这个顺序。
+   * 失败项留在 `failed` 里，由 Toast 的「重试」只重跑它们 —— 不重跑已经成功的。
+   */
+  const runRenameEntries = async (entries: RenamePlanEntry[], plan: RenamePlan) => {
+    const api = window.electronAPI;
+    if (!api) {
+      showToast('电子API不可用，无法执行重命名操作', 'error');
+      return;
+    }
 
-      // Sort photos by date to maintain consistent numbering
-      const sortedPhotos = [...selectedPhotos].sort((a, b) => {
-        // 与 RenameModal 的预览排序共用同一个时间语义，保证「预览即所得」
-        return photoTakenTime(a!) - photoTakenTime(b!);
-      });
+    const batchId = newBatchId();
+    const updates: Array<{ id: string; oldPath: string; newPath: string; name: string }> = [];
+    const gonePhotos: Photo[] = [];
+    const failed: RenamePlanEntry[] = [];
+    let conflictCount = 0;
+    let firstError: string | null = null;
 
-      const updates: Array<{ id: string; oldPath: string; newName: string; newPath: string }> = [];
-      // 只有同一个目录内才需要担心重名，不同文件夹下的同名文件互不影响
-      const usedNames = new Set<string>();
-      let renamedCount = 0;
-      let unchangedCount = 0; // 名称本来就符合规则、无需改动
-      let failedCount = 0;
-      let conflictCount = 0; // 因重名被主进程自动追加序号的数量
-      // 文件已被外部删除 / 移动的条目：剔除出列表，不算普通失败、不进失败汇总
-      const gonePhotos: Photo[] = [];
-      // 循环内不逐条弹 Toast（队列上限 4 条，会把汇总顶掉、还看不到是哪些失败），
-      // 只留首个失败原因，结束后给一条统一汇总
-      let firstError: string | null = null;
-
-      // K19：批量重命名较慢时给出进度，避免看起来像卡死
-      beginFileOp('正在重命名', '个项目', sortedPhotos.length);
-
-      for (let i = 0; i < sortedPhotos.length; i++) {
-        const photo = sortedPhotos[i];
-        if (!photo) continue;
-        reportFileOp(i, photo.name);
-
-        // Check if photo has a valid path
-        if (!photo.path || photo.path === '') {
-          logger.error('Cannot rename photo without path:', photo.name);
-          continue; // Skip photos without path (e.g., dragged files)
-        }
-
-        const fileExt = photo.name.split('.').pop();
-        if (!fileExt) {
-          logger.error('Cannot rename photo without file extension:', photo.name);
-          failedCount++;
-          firstError ??= `「${photo.name}」缺少文件扩展名`;
-          continue;
-        }
-
-        let newName = '';
-
-        if (options.mode === 'sequence') {
-          // Generate sequential name with prefix and number
-          const padding =
-            options.numberPadding && options.numberPadding > 0 ? options.numberPadding : 3;
-          newName = `${options.prefix}${(options.startNumber + i).toString().padStart(padding, '0')}.${fileExt}`;
-        } else if (options.mode === 'replace') {
-          // Replace text in filename
-          // 用 lastIndexOf 剥离扩展名，而非 `new RegExp('\.' + ext + '$')`：
-          // 后者在模板字符串里 `\.` 会退化成 `.`（匹配任意字符），
-          // 对「无点号」的文件名会把整个名字吃掉。
-          const extDot = photo.name.lastIndexOf('.');
-          let baseName = extDot > 0 ? photo.name.slice(0, extDot) : photo.name;
-
-          if (options.useRegex) {
-            try {
-              const regex = new RegExp(options.findText, 'g');
-              baseName = baseName.replace(regex, options.replaceText);
-            } catch (e) {
-              logger.error('Invalid regex:', e);
-              showToast('无效的正则表达式', 'error');
-              return;
-            }
-          } else {
-            baseName = baseName.split(options.findText).join(options.replaceText);
-          }
-
-          newName = `${baseName}.${fileExt}`;
-        } else if (options.mode === 'date') {
-          // Get the photo's creation date
-          const photoDate = new Date(photoTakenTime(photo) || Date.now());
-
-          // Format the date according to the specified format
-          const dateStr = formatDateForNaming(photoDate, options.dateFormat || 'yyyy-MM-dd_HHmmss');
-
-          // Generate base name with date（前缀可由用户自定义，默认 photo_）
-          newName = `${options.datePrefix ?? 'photo_'}${dateStr}.${fileExt}`;
-        } else if (options.mode === 'repair') {
-          // 清理乱码 / 无意义名称：与弹窗预览共用同一实现，保证「预览即所得」
-          const repairOptions = options.repair ?? {
-            fixMojibake: true,
-            stripJunkPrefix: true,
-            stripCopyMarks: true,
-            fallbackToDate: true,
-            dateFormat: options.dateFormat,
-            datePrefix: options.datePrefix,
-          };
-          newName = repairFileName(photo.name, repairOptions, photoTakenTime(photo)).name;
-        }
-
-        // 批内重名统一处理：在扩展名前追加 _1、_2…（磁盘上同名由主进程兜底）
-        const dirKey = folderOfPath(photo.path);
-        {
-          const dotIndex = newName.lastIndexOf('.');
-          const stem = dotIndex > 0 ? newName.slice(0, dotIndex) : newName;
-          const ext = dotIndex > 0 ? newName.slice(dotIndex) : '';
-          let counter = 1;
-          while (usedNames.has(`${dirKey}\u0000${newName}`)) {
-            newName = `${stem}_${counter}${ext}`;
-            counter++;
-          }
-        }
-
-        // Sanitize filename to remove invalid characters
-        newName = sanitizeFilename(newName);
-
-        // Add to used names set
-        usedNames.add(`${dirKey}\u0000${newName}`);
-
-        // Rename the file using Electron API
-        const oldPath = photo.path;
-        logger.debug(`Attempting to rename: ${oldPath} to ${newName}`);
-
-        const dirPath = folderOfPath(oldPath);
-        const newPath = joinPath(dirPath, newName);
-        logger.debug(`Generated new path: ${newPath}`);
-
-        // Skip if new name is the same as old name
-        if (newPath === oldPath) {
-          logger.debug(`Skipping rename for ${oldPath} - same name`);
-          unchangedCount++;
-          continue;
-        }
+    beginFileOp('正在重命名', '个项目', entries.length);
+    try {
+      for (let i = 0; i < entries.length; i += 1) {
+        const entry = entries[i];
+        reportFileOp(i, entry.from);
+        if (!entry.oldPath || !entry.desiredPath) continue;
 
         // 回环防护：登记本次改名的新旧路径
-        markPathsTouched([oldPath, newPath]);
+        markPathsTouched([entry.oldPath, entry.desiredPath]);
 
         try {
-          const result = await window.electronAPI.renameFile(oldPath, newPath);
-          logger.debug(`Rename result:`, result);
-
+          const result = await api.renameFile(entry.oldPath, entry.desiredPath, batchId);
           if (!result.ok) {
-            logger.error('Failed to rename file:', result.error);
             if (isFileGoneError(result.error)) {
-              gonePhotos.push(photo);
+              const photo = photos.find((p) => p.id === entry.photoId);
+              if (photo) gonePhotos.push(photo);
             } else {
-              failedCount++;
-              firstError ??= `「${photo.name}」${humanizeFsError(result.error)}`;
+              failed.push(entry);
+              firstError ??= `「${entry.from}」${humanizeFsError(result.error)}`;
             }
-            // Continue with other photos instead of failing all
             continue;
           }
-
-          // 重名时主进程会自动追加序号，以返回的最终路径为准
-          const finalPath = result.data.path || newPath;
+          const finalPath = result.data.path || entry.desiredPath;
           markPathsTouched([finalPath]);
-          const actualName = finalPath.split(/[\\/]/).pop() || newName;
-          if (result.data.conflicted) conflictCount++;
-
-          updates.push({ id: photo.id, oldPath, newName: actualName, newPath: finalPath });
-          renamedCount++;
-        } catch (electronError) {
-          logger.error('Electron rename error:', electronError);
-          if (isFileGoneError((electronError as Error).message)) {
-            gonePhotos.push(photo);
+          if (result.data.conflicted) conflictCount += 1;
+          updates.push({
+            id: entry.photoId,
+            oldPath: entry.oldPath,
+            newPath: finalPath,
+            name: finalPath.split(/[\\/]/).pop() || entry.to,
+          });
+        } catch (error) {
+          const message = (error as Error).message;
+          if (isFileGoneError(message)) {
+            const photo = photos.find((p) => p.id === entry.photoId);
+            if (photo) gonePhotos.push(photo);
           } else {
-            failedCount++;
-            firstError ??= `「${photo.name}」${humanizeFsError((electronError as Error).message)}`;
+            failed.push(entry);
+            firstError ??= `「${entry.from}」${humanizeFsError(message)}`;
           }
-          continue;
         }
       }
+    } finally {
+      endFileOp();
+    }
 
-      // Update all renamed photos in state
-      if (updates.length > 0) {
-        setPhotos((prev) =>
-          prev.map((p) => {
-            const update = updates.find((u) => u.id === p.id);
-            if (update) {
-              return {
-                ...p,
-                name: update.newName,
-                path: update.newPath,
-                url: pmFileUrl(update.newPath),
-                thumbnail: undefined,
-              };
-            }
-            return p;
-          })
-        );
+    if (updates.length > 0) {
+      setPhotos((prev) =>
+        prev.map((p) => {
+          const update = updates.find((u) => u.id === p.id);
+          if (!update) return p;
+          return {
+            ...p,
+            name: update.name,
+            path: update.newPath,
+            url: pmFileUrl(update.newPath),
+            thumbnail: undefined,
+          };
+        })
+      );
+      // 标注资产按内容指纹关联，改名后自动跟随；只需同步会话级去重集合
+      for (const update of updates) rekeyImportedPaths(update.oldPath, update.newPath);
+    }
 
-        // 标注资产按内容指纹关联，改名后自动跟随；只需同步会话级去重集合
-        for (const update of updates) {
-          rekeyImportedPaths(update.oldPath, update.newPath);
-        }
+    // 文件已不在原位的条目：统一剔除（塌陷动画 + 收敛选中 + 收藏标签保留）
+    if (gonePhotos.length > 0) fsGuard.reportGone(gonePhotos);
+
+    const notes: string[] = [];
+    if (plan.counts.skipped > 0) notes.push(`${plan.counts.skipped} 项按冲突策略跳过`);
+    if (plan.counts.unchanged > 0) notes.push(`${plan.counts.unchanged} 项无需修改`);
+    if (conflictCount > 0) notes.push(`${conflictCount} 项因磁盘同名追加了序号`);
+    if (firstError) notes.push(`失败原因：${firstError}`);
+    const noteText = notes.length > 0 ? `（${notes.join('，')}）` : '';
+
+    if (failed.length > 0) {
+      // 重试只重跑失败项：用它们重新组一个计划，计数与文案才不会沿用上一轮的「已跳过」数字
+      showToast(`已重命名 ${updates.length} 项，${failed.length} 项失败${noteText}`, 'warning', {
+        label: '重试',
+        onClick: () => {
+          const retryPlan = planFromEntries(failed, plan.strategy);
+          void runRenameEntries(renameTargetsOf(retryPlan), retryPlan);
+        },
+      });
+    } else if (updates.length === 0) {
+      // reportGone 已经说明了「文件不见了」，不再补一条误导性的「没有需要修改的名称」
+      if (gonePhotos.length === 0) {
+        showToast(notes.length > 0 ? notes.join('，') : '没有需要修改的名称', 'info');
       }
+    } else {
+      showToast(`已重命名 ${updates.length} 项${noteText}`, 'success', {
+        label: '撤销本次改名',
+        onClick: () => {
+          void undoRenameBatch(batchId);
+        },
+      });
+    }
+  };
 
-      // 文件已不在原位的条目：统一剔除（塌陷动画 + 收敛选中 + 收藏标签保留）
-      if (gonePhotos.length > 0) fsGuard.reportGone(gonePhotos);
+  /**
+   * 批量重命名的提交入口。
+   *
+   * 参数是弹窗算好的**计划**（已经过磁盘探测校准）：不再在这里第二次生成名字 ——
+   * 那正是「预览 照片_001 / 实际 照片_001-1」的根因。
+   */
+  const handleBatchRename = async (plan: RenamePlan) => {
+    if (fileOpLockRef.current) return;
+    if (plan.error) {
+      showToast(plan.error, 'error');
+      return;
+    }
+    if (plan.blocked) {
+      showToast('存在同名冲突，按「取消整批」未改动任何文件', 'warning');
+      return;
+    }
+    if (!window.electronAPI) {
+      logger.error('Electron API not available');
+      showToast('电子API不可用，无法执行重命名操作', 'error');
+      return;
+    }
 
-      const summaryParts: string[] = [];
-      if (renamedCount > 0) summaryParts.push(`已重命名 ${renamedCount} 项`);
-      if (unchangedCount > 0) summaryParts.push(`${unchangedCount} 项无需修改`);
-      if (conflictCount > 0) summaryParts.push(`${conflictCount} 项因重名追加了序号`);
-      // 失败项带上首个原因，让用户知道是「文件不见了」还是「没权限」
-      if (failedCount > 0) {
-        summaryParts.push(`${failedCount} 项失败${firstError ? `（如 ${firstError}）` : ''}`);
-      }
+    const targets = renameTargetsOf(plan);
+    if (targets.length === 0) {
+      showToast(
+        plan.counts.invalid > 0 ? '所有名称都需要先修正，未执行重命名' : '没有需要修改的名称',
+        'info'
+      );
+      return;
+    }
 
-      if (failedCount > 0) {
-        showToast(summaryParts.join('，'), 'warning');
-      } else if (summaryParts.length === 0) {
-        // 全部条目因文件消失被剔除：reportGone 的提示已经说明，不再补一条误导性的「无需修改」
-        if (gonePhotos.length === 0) showToast('没有需要修改的名称', 'info');
-      } else {
-        showToast(summaryParts.join('，'), 'success', makeUndoAction('撤销 1 项'));
-      }
+    fileOpLockRef.current = true;
+    try {
+      await runRenameEntries(targets, plan);
       setIsRenameModalOpen(false);
     } catch (err) {
       logger.error('Error batch renaming photos:', err);
-      showToast(`批量重命名照片失败：${(err as Error).message}`, 'error');
+      showToast(`批量重命名失败：${(err as Error).message}`, 'error');
     } finally {
-      endFileOp();
       fileOpLockRef.current = false;
+      // 操作期间抵达的外部变动事件此刻才应用（重命名的新路径已被去重，天然幂等）
       flushPendingWatcherEvents();
     }
   };

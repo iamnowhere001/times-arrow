@@ -56,7 +56,8 @@ function createFileIpc({
   readHeicAsJpeg,
 }) {
   // 重命名：目标不存在直接改；目标已存在（且不是自身）时自动追加序号，绝不覆盖
-  handle('rename-file', async (event, oldPath, newPath) => {
+  // batchId 由渲染层在一次批量重命名里生成，日志据此把多条 rename 聚成一组（撤销的依据）
+  handle('rename-file', async (event, oldPath, newPath, batchId) => {
     if (!oldPath || !newPath || typeof oldPath !== 'string' || typeof newPath !== 'string') {
       return fail('无效的文件路径');
     }
@@ -65,8 +66,30 @@ function createFileIpc({
     if (!isPathAuthorized(oldPath) || !isPathAuthorized(newPath)) {
       return fail(UNAUTHORIZED_ERROR);
     }
+    const batch = typeof batchId === 'string' && batchId ? batchId : undefined;
 
-    // 目标就是源自身（仅大小写变化等）：无需任何落盘操作
+    // 完全相同的路径：无需任何落盘操作
+    if (oldPath === newPath) {
+      return ok({ path: newPath, conflicted: false });
+    }
+
+    /**
+     * 仅大小写变化（`IMG_001.JPG` → `img_001.jpg`）。
+     *
+     * 新旧路径指向同一个 inode，不能走 reserveUniquePath —— 那会把「自己」判成占用，
+     * 于是返回 `img_001-1.jpg`，用户看到的是一个莫名其妙的序号。
+     * 但也不能像旧实现那样直接返回：`isSameFile` 只说明「同一份文件」，
+     * 不代表磁盘上的名字已经改了 —— 直接返回会让界面显示小写、磁盘仍是大写，
+     * 重启后名字变回去。APFS 支持一次 rename 完成仅大小写变更，照做即可。
+     */
+    if (isSameFile(oldPath, newPath) && oldPath.toLowerCase() === newPath.toLowerCase()) {
+      await rename(oldPath, newPath);
+      logger.debug(`Renamed file (case only): ${oldPath} -> ${newPath}`);
+      await recordOperation({ type: 'rename', batch, from: oldPath, to: newPath });
+      return ok({ path: newPath, conflicted: false });
+    }
+
+    // 同一份文件的其他别名（符号链接 / 硬链接）：不改名，避免把链接拆散
     if (isSameFile(oldPath, newPath)) {
       return ok({ path: newPath, conflicted: false });
     }
@@ -90,7 +113,7 @@ function createFileIpc({
       logger.debug(`Rename conflict: ${newPath} exists, using ${reservedPath}`);
     }
     logger.debug(`Renamed file: ${oldPath} -> ${reservedPath}`);
-    await recordOperation({ type: 'rename', from: oldPath, to: reservedPath });
+    await recordOperation({ type: 'rename', batch, from: oldPath, to: reservedPath });
     return ok({ path: reservedPath, conflicted });
   });
 
