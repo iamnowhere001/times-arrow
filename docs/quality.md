@@ -15,15 +15,9 @@
 | `npm run verify` | `typecheck` + `lint` + `format:check` + `test` | 每次提交前（默认） |
 | `npm run verify:full` | `verify` + `build` | 改构建 / 打包 / 入口时 |
 | `npm run verify:release` | `verify:full` + `test:smoke`（真沙箱） | 发版前；受限环境改用 `test:smoke:no-sandbox` |
-| `npm run typecheck` | 三个 TS project：渲染 / node / tests | 改类型或导入时 |
-| `npm run lint` | ESLint（JS/CJS）+ oxlint（TS/TSX，type-aware） | 改任何代码 |
-| `npm run format:check` | Prettier 全量检查 | 提交前 |
-| `npm run test` | `test:main` + `test:unit` | 改逻辑 / 主进程 |
-| `npm run test:unit` | Vitest 纯函数单测 | 改 `src/lib` / `src/types` |
-| `npm run test:main` | 打桩 electron 的主进程集成测试（自动发现） | 改 `electron/**` / IPC / 持久化 / 安全 |
-| `npm run test:main -- updater` | 只跑文件名匹配的测试 | 调试单个主进程测试 |
-| `npm run test:smoke` | 真启动 Electron 的端到端冒烟 | 改窗口 / 协议 / CSP / 启动路径 |
-| `npm run test:smoke:no-sandbox` | 同上，关闭沙箱（受限环境） | 本机无法初始化 Chromium 沙箱时 |
+| `npm run test:main -- <关键字>` | 只跑文件名匹配的主进程测试 | 调试单个测试 |
+
+其余脚本（`typecheck` / `lint` / `format:check` / `test:unit` / `test:main` / `test:smoke` / `build` / `electron:build`）见 `package.json` 的 `scripts` —— 那里是唯一源，本文不复制。
 
 ### 为什么 lint 分两层
 
@@ -110,19 +104,12 @@ ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（t
 
 ## 6. 基线数字怎么查
 
-不要在文档里写死测试数量。需要时直接看命令输出：
-
-```bash
-npm run test:unit   # Test Files / Tests
-npm run test:main   # 每个文件的通过项与总计
-```
-
-历史文档里的数字（`CHANGELOG` / `CODE_REVIEW` / `TODO` 完成存档）是**当时快照**，保留不回改；
-当前基线只认 `npm run verify` 的退出码与输出。
+不要在文档里写死测试数量：直接看 `npm run test:unit` / `npm run test:main` 的输出。
+历史文档里的数字是**当时快照**，保留不回改；当前基线只认 `npm run verify` 的退出码与输出。
 
 ---
 
 ## 7. 为什么没有 CI
 
-产品定位是个人自用、仅 macOS 本地运行，且本机 `npm install` 与 Electron 沙箱有环境限制。
-当前策略是「一条命令可复现」而不是托管 CI。若将来改变定位，先补 CI 再谈对外分发。
+定位是个人自用、仅 macOS 本地运行，且本机 `npm install` 与 Electron 沙箱有环境限制。
+策略是「一条命令可复现」而不是托管 CI；若将来改变定位，先补 CI 再谈对外分发。

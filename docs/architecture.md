@@ -124,100 +124,50 @@ electron/main.js ──→ electron/main/*.cjs ──→ electron/lib/*.cjs
 
 ## 3. 目录地图
 
+> 只记**每个目录/模块负责什么**。逐文件清单会随重构漂移，以 `ls` 与 `docs/architecture.md` 的分层规则为准；
+> 新增 `src/lib/<domain>` 或主进程模块时必须回来补一行（`docsConsistency.test.ts` 会检查覆盖）。
+
 ```text
 electron/
-├── main.js                 # 组合根：装配依赖 + 生命周期 + 崩溃上报（只装配，不放业务）
-├── preload.js              # contextBridge → window.electronAPI
-├── main/                   # 领域服务（CommonJS）
-│   ├── window.cjs          #   主窗口创建 / 尺寸记忆 / 多屏保护 / send
-│   ├── menu.cjs            #   应用菜单（只把点击翻译成窗口事件）
-│   ├── protocol.cjs        #   pm:// 协议（流式 + HTTP Range + 每次请求的授权校验）
-│   ├── security.cjs        #   CSP 安装（响应头那一半；meta 那一半在构建期）
-│   ├── watch.cjs           #   目录监听（扩展名过滤 + 防抖聚合）
-│   ├── fs-ops.cjs          #   落盘工具：不覆盖 / 原子占位 / 跨卷移动
-│   ├── memory-watchdog.cjs #   内存看门狗（两级回收 + 广播冷却）
-│   ├── ai.cjs              #   DeepSeek 代理、AI 配置读写、密钥掩码
-│   ├── authorization.cjs   #   会话级路径白名单
-│   ├── crash-report.cjs    #   主进程异常落盘与下次启动提示
-│   ├── data-assets.cjs     #   指纹 / 配置导入导出 / 重连 / 日志 / 备份
-│   ├── health.cjs          #   数据健康检查与迁移报告
-│   ├── media-pipeline.cjs  #   扫描 / 缩略图 / HEIC / dHash 编排
-│   ├── media/              #   EXIF / 图片尺寸解析（纯 Buffer 逻辑）
-│   │   └── exif.cjs        #     parseExifBuffer / readImageSize
-│   ├── migrations.cjs      #   config / ai-cache 的 v1→v2 迁移
-│   ├── store.cjs           #   JSON 存储、原子写、损坏备份
-│   ├── updater.cjs         #   GitHub Release 检查 / DMG 下载 / 安装引导
-│   ├── face/               #   人像域：模型 / 检测 / 对齐 / 特征 / 聚类 / 索引
-│   │   ├── model-store.cjs #     模型下载、SHA256 校验、原子解压
-│   │   ├── scrfd.cjs       #     SCRFD 输入张量、解码、NMS
-│   │   ├── arcface.cjs     #     五点对齐、112×112 张量、L2 归一化
-│   │   ├── cluster.cjs     #     余弦相似度聚类
-│   │   └── service.cjs     #     faces.json 索引、扫描、封面、IPC
-│   └── ipc/                #   IPC 通道注册（按域拆分）
-│       ├── registry.cjs    #     ok / fail / handle：全进程唯一实例
-│       ├── files.cjs       #     重命名 / 删除 / 移动 / 导出 / 系统开放
-│       └── dialog.cjs      #     导入 / 选择目录 / 授权 / stat / read-file
-└── lib/
-    ├── csp.cjs             #   CSP 唯一定义（响应头与构建期 meta 共用）
-    ├── dhash.cjs           #   dHash 唯一实现（主进程与渲染层共用）
-    ├── dhash.d.cts         #   上者的类型声明
-    ├── fingerprint.cjs     #   内容指纹（size + 头尾各 64KB 的 sha256）
-    └── logger.cjs          #   主进程日志器
-
+├── main.js / preload.js      组合根（只装配）+ contextBridge → window.electronAPI
+├── main/                     领域服务（CommonJS）
+│   ├── window.cjs            主窗口 / 尺寸记忆 / 多屏保护
+│   ├── menu.cjs              应用菜单（只把点击翻译成窗口事件）
+│   ├── protocol.cjs          pm:// 协议（流式 + Range + 每次请求授权校验）
+│   ├── security.cjs          CSP 安装（响应头那一半）
+│   ├── watch.cjs             目录监听（扩展名过滤 + 防抖聚合）
+│   ├── fs-ops.cjs            落盘：不覆盖 / 原子占位 / 跨卷移动
+│   ├── memory-watchdog.cjs   内存看门狗（两级回收 + 广播冷却）
+│   ├── ai.cjs                DeepSeek 代理 / AI 配置 / 密钥掩码
+│   ├── authorization.cjs     会话级路径白名单
+│   ├── crash-report.cjs      异常落盘与下次启动提示
+│   ├── data-assets.cjs       指纹 / 导入导出 / 重连 / 日志 / 备份
+│   ├── health.cjs            数据健康检查与迁移报告
+│   ├── media-pipeline.cjs    扫描 / 缩略图 / HEIC / dHash 编排
+│   ├── migrations.cjs        config / ai-cache 的版本迁移
+│   ├── store.cjs             JSON 存储、原子写、损坏备份
+│   ├── updater.cjs           GitHub Release 检查 / DMG 下载
+│   ├── media/exif.cjs        EXIF 与图片尺寸解析（纯 Buffer）
+│   ├── face/                 model-store.cjs（下载+校验）· scrfd.cjs（检测）·
+│   │                         arcface.cjs（对齐+特征）· cluster.cjs（聚类）·
+│   │                         service.cjs（索引 / 扫描 / 封面 / IPC）
+│   └── ipc/                  registry.cjs（ok / fail / handle）+ files.cjs + dialog.cjs
+└── lib/                      csp.cjs · dhash.cjs（+ d.cts）· fingerprint.cjs · logger.cjs
 src/
-├── App.tsx                 # 组合根：状态装配 + 布局骨架（图库视图内联；筛选 / 导出 / 清空编排在 hooks）
-├── main.tsx                # 挂载入口
-├── components/             # 按域分组的 UI
-│   ├── layout/             #   Sidebar（+ sidebarIcons）/ Toolbar / ActiveFiltersBar /
-│   │                       #   ToastStack / AppViews（整页视图路由）/ AppOverlays（全部弹层与浮层）
-│   ├── grid/               #   ImageGrid（工具栏与组合）/ VirtualGrid / VirtualList / ImageCard /
-│   │                       #   ThumbnailImage / EmptyStates
-│   ├── timeline/           #   TimelineGallery（编排）+ TimelineCard / FilmStrip /
-│   │                       #   MonthBlock / YearSection / YearRail / timelineModel
-│   ├── map/                #   LocationMap（编排）+ LocationMapHeader / MapZoomControls /
-│   │                       #   HoverCard / SiteStrip / LocationMapEmpty / mapCanvas /
-│   │                       #   mapModel / mapIcons
-│   ├── detail/             #   DetailsPane / QuickLook / VideoPlayer / BatchTagsPanel
-│   ├── duplicate/          #   DuplicateDetector（编排）+ DuplicateDetectorHeader / ContextBar /
-│   │                       #   GroupRow / PhotoCard / ScanProgressView / IntroState / CleanState /
-│   │                       #   SettingsPanel / duplicateModel / duplicateIcons / DuplicateReportPanel
-│   ├── about/              #   AboutView
-│   ├── people/             #   PeopleView（人像网格 / 人物详情 / 模型下载引导）
-│   ├── filter/             #   FilterPanel
-│   ├── modal/              #   业务弹窗（设置 / 导出 / 数据资产 / 关于更新 / 确认…）
-│   ├── common/             #   Toast / ErrorBoundary / ModalShell / ImmersiveView / Stat…
-│   └── icons/              #   跨文件复用的通用图标（唯一入口）
-├── hooks/                  # 功能域状态编排（导入 / 选择 / 文件操作 / 筛选 / 更新…）
-├── services/               # aiService（经 IPC 走主进程）
-├── lib/                    # 领域与基础设施
-│   ├── about/              #   关于页静态内容与更新文案
-│   ├── album/              #   相簿命名
-│   ├── cache/              #   cacheManager / thumbCache / dragThumbnail
-│   ├── dataAssets/         #   健康检查展示逻辑
-│   ├── duplicate/          #   重复检测 / 忽略组 / 常量
-│   ├── filter/             #   filters / libraryViewState / viewContext
-│   ├── format/             #   展示格式化
-│   ├── fs/                 #   fileOperations / pathUtils / ipcGuard / rename…
-│   ├── geo/                #   mapMath / landMask / places / placeIndex
-│   ├── grid/               #   justifiedLayout
-│   ├── media/              #   photoTime / photoIdentity / mediaTypes / videoMeta…
-│   ├── persistence/        #   persistence / aiCache / sources
-│   ├── platform/           #   runtime
-│   ├── tags/               #   tagOperations
-│   ├── concurrency.ts
-│   ├── contextMenuActions.ts
-│   └── logger.ts
-├── types/                  # index.ts（领域类型）+ global.d.ts（IPC 契约）
-├── utils/index.ts          # 纯再导出 barrel（不得加实现）
-└── styles/styles.css       # 主题令牌与基础样式（Tailwind v4 CSS-first）
-
-tests/
-├── unit/                   # Vitest 纯函数单测
-├── main-process/           # 打桩 electron 的集成测试 + run.cjs + harness.cjs
-└── smoke/                  # 真启动 Electron 的端到端冒烟
-
-docs/                       # 架构 / 质量 / 决策 / 文档地图 / 历史存档
-build/                      # electron-builder 资源与打包钩子
+├── App.tsx / main.tsx        组合根（状态装配 + 布局骨架）/ 挂载入口
+├── components/               layout（侧栏 / 工具栏 / 视图路由 / 浮层）· grid（网格 / 列表 / 卡片 /
+│                             缩略图 / 空态）· timeline · map · detail（详情 / QuickLook / 播放器）·
+│                             duplicate · people · about · filter · modal · common · icons
+├── hooks/                    功能域状态编排（导入 / 选择 / 文件操作 / 筛选 / 更新 / 人脸…）
+├── services/                 aiService（经 IPC 走主进程）
+├── lib/                      领域与基础设施：about/ album/ cache/ dataAssets/ duplicate/ filter/
+│                             format/ fs/ geo/ grid/ media/ persistence/ platform/ tags/
+│                             + concurrency.ts / contextMenuActions.ts / logger.ts
+├── types/                    index.ts（领域类型）+ global.d.ts（IPC 契约）
+├── utils/index.ts            纯再导出 barrel（不得加实现）
+└── styles/styles.css         主题令牌与基础样式（Tailwind v4 CSS-first）
+tests/                        unit（纯函数）· main-process（打桩 electron）· smoke（真启动）
+docs/ build/                  分层文档 / 打包资源与钩子
 ```
 
 ---
@@ -411,9 +361,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 
 | 优先级 | 债务 | 现状 | 目标 | 风险 | 验收 |
 | --- | --- | --- | --- | --- | --- |
-| ~~P1~~ | ~~`electron/main.js` 组合根过大~~ | ✅ **已完成（2026-11-20）**：拆出 `window` / `menu` / `protocol` / `security` / `watch` / `fs-ops` / `memory-watchdog` 与 `ipc/`（registry / files / dialog）；`main.js` 只剩装配与生命周期 | — | 已用 `test:main` 与 `verify` 全绿验证；行为零变化 | `ipc-contract` 全绿；`main.js` 不含业务逻辑 |
-| ~~P2~~ | ~~`ImageGrid.tsx` 同时含网格与列表两套虚拟化~~ | ✅ **已完成（2026-11-20）**：拆为 `VirtualGrid` / `VirtualList` / `ImageCard`，`ImageGrid` 只留工具栏与组合；滚动位置记忆随各自组件下沉，清空时由 `reset*ScrollMemory()` 统一丢弃 | — | 已用 `verify` + 构建 + 真实冒烟验证（`#root` 内容长度与拆分前一致） | 滚动 / 键盘 / 选择行为未改动；`gridLayout.test.ts` 的静态断言改为扫描整个 `grid/` 目录 |
-| ~~P3~~ | ~~`App.tsx` 仍承担较多跨域连线~~ | ✅ **已完成（2026-11-20）**：抽出 `AppViews`（四个整页视图路由）、`AppOverlays`（右键菜单 / Toast / 业务弹窗 / 全屏预览）、`useAppMenuEvents`（四个菜单事件订阅） | — | 已用 `verify` + 构建 + 真实冒烟验证（`#root` 长度不变） | **图库视图刻意未抽**：它与 App 状态有六十余处直接耦合，抽出去只是一次同规模的 props 转发；真正减负要靠「状态下沉」，属结构性改动 |
+| ~~P1–P3~~ | ~~组合根 / `ImageGrid` / `App.tsx` 过大~~ | ✅ **已完成（2026-11-20）**：`main.js` 只剩装配与生命周期，业务进 `main/*.cjs` 与 `ipc/`；`ImageGrid` 拆为 `VirtualGrid` / `VirtualList` / `ImageCard`；`App.tsx` 抽出 `AppViews` / `AppOverlays` / `useAppMenuEvents` | — | 行为零变化，`verify` + 构建 + 真实冒烟验证 | **图库视图刻意未抽**：与 App 状态六十余处耦合，抽出去只是同规模 props 转发，真正减负要靠「状态下沉」 |
 | P4 | `services/` 只有 AI 一个用例 | 组件直接调 IPC 的额度见 `layering.test.cjs` 的 `BASELINE` | 按域补 service，逐步下调棘轮基线 | 低 | 每次只迁一个域；基线只降不升 |
 | P5 | `strictNullChecks` 未开 | `noImplicitAny` 已 0 新增错误 | 分目录开启并修 | 中 | 每个 project 单独通过 |
 | P6 | 无 CI | 本地手工跑 | 个人自用定位下暂不做；保持 `npm run verify` 一条命令 | 低 | 换机器一条命令可复现 |

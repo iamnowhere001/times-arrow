@@ -55,7 +55,7 @@
 |---|---|---|---|
 | §1.2 架构 | A1 | `App.tsx` 3707 行巨型组件 | ✅ 1322 行 + 16 个 hook（§2.3 / §4） |
 | | A2 | `utils/index.ts` 1019 行混装 6 个领域 | ✅ 86 行 barrel + 9 个模块 |
-| | A3 | 虚拟化与滚动位置记忆复制到 3 处 | ⏳ 未动 |
+| | A3 | 虚拟化与滚动位置记忆复制到 3 处 | ✅ 收进 `useVirtualViewport`（§2.13） |
 | | A4 | 无分层错误隔离 | ✅ 四个整页视图 + 详情面板各有兜底 |
 | §2.1 安全 | S1 | 沙箱被完全关闭 | ✅ 默认开启 + 开发逃生口 |
 | | S2 | `pm://file` 无路径白名单 | ✅ 会话级授权 + 403 |
@@ -92,7 +92,7 @@
 | | G2 | `placeIndex` 超限 `clear()` | ✅ 同 U5 |
 | | G3 | 标签避让线性扫描 | ⏳ 未动（48×48 可接受） |
 | §11 组件层 | N1 | 网格与列表两套虚拟化 | ⏳ 未动 |
-| | N2 | 模块级 `savedScrollTop` 污染 | ⏳ 未动 |
+| | N2 | 模块级 `savedScrollTop` 污染 | 🔶 随组件拆分下沉，清空时统一丢弃；仍是模块级 |
 | | N3 | 布局常量分散 | ⏳ 未动 |
 | | N4 | 情境条 / 选择条 JSX 重复 | ⏳ 未动 |
 | | N5 | `getFolderPath` 只取末两级 | ⏳ 未动（刻意取舍，缺注释） |
@@ -105,7 +105,7 @@
 | | N12 | `drawLandMask` 每帧重建 `Path2D` | ⏳ 未动 |
 | | N13 | 图标组件重复定义 | 🔶 已抽公共图标库，收敛 5 组 |
 | | N14 | 失效的 `eslint-disable` | ✅ 全部清理 |
-| | N15 | Modal 基座重复 | ⏳ 未动（9 个 modal） |
+| | N15 | Modal 基座重复 | ✅ `ModalShell` 统一 9 个弹窗（§2.13） |
 | §12 构建 | B1 | `default.profraw` 入库 | ✅ 退出跟踪 + `.gitignore` |
 | | B2 | 无 ESLint / Prettier | ✅ 已落地（TS 侧走 oxlint） |
 | | B3 | 零测试 | ✅ 三层验证 |
@@ -116,266 +116,118 @@
 
 ## 1. 原始发现（2026-09-15）
 
-> 本节保留审查当时的判断。每条只写「是什么、为什么是问题」，处置与验证见 §2。
-> 已完成的条目仍保留，因为它们是后续改动的背景。
+> 审查当时的判断，**处置与当前状态见 §0.1 / §2**。逐条明细已收进下表：保留编号（后续引用靠它）与一句话问题，
+> 详细推理不再复述 —— 它在 git 历史与 §2 的修复记录里。
 
-### 1.1 分层结构（评价：良好）
+| 域 | 编号 | 当时的问题 |
+| --- | --- | --- |
+| 分层 | A1–A4 | `App.tsx` 3707 行承载全部编排（~40 个 state）；`utils/index.ts` 1019 行混装 6 个领域；虚拟化与滚动记忆复制到 3 处；无顶层错误隔离 |
+| 主进程安全 | S1–S6 | 沙箱完全关闭；`pm://file` 解码即读盘、无白名单、`bypassCSP`；全部 IPC 只校验类型不校验范围；无 CSP；读取无体积上限；dev server 监听 `0.0.0.0` |
+| Preload / IPC | I1–I3 | 暴露 ~35 个方法；返回协议不统一（`{success}` / 抛错 / 裸值并存）；`analyzeImage` 无大小校验 |
+| 渲染层 | R1–R3 | 巨型组件（同 A1）；四条写盘管线各自实现进度与错误处理；快捷键与右键菜单两套分发 |
+| 工具与算法 | U1–U5 | dHash 双实现；`matchesSearch` 每次 5 次 `toLowerCase()`；重复注释；阈值是散落魔数；`placeIndex` 超限 `cache.clear()` |
+| 缓存与持久化 | K1–K2 / P1–P2 | `dragThumbnail` 与 LRU 注册表隐式耦合；缓存占用无入口；配置损坏缺告知；`sources` 上限静默截断 |
+| 文件操作 | F1–F4 | `sanitizeFilename` 与 `RenameModal` 两套规则；`joinPath` 手写拼接；错误翻译未复用；删除串行 |
+| 组件层 | N1–N15 | 两套虚拟化、模块级滚动变量、布局常量分散、情境条 JSX 重复、`VideoPlayer` 状态爆炸、导出大图三份内存、静默吞错、Modal 基座重复 |
+| 构建 | B1–B4 | `default.profraw` 入库；无 ESLint / Prettier；零测试；`react` 放在 `devDependencies` |
 
-```
-electron/main.js      窗口 / 菜单 / 协议 / 部分 IPC
-electron/main/*.cjs   领域模块：ai / authorization / media-pipeline / migrations / store / data-assets
-electron/preload.js   contextBridge 白名单
-src/App.tsx           组合与视图路由
-src/hooks/*           20 个功能域 hook
-src/lib/*             纯逻辑领域层（fs / cache / persistence / media / filter / geo / duplicate / grid / album）
-src/components/*      UI 层（grid / detail / duplicate / timeline / map / layout / modal / common / icons）
-```
-
-领域逻辑与 UI 分离干净，`lib/` 基本是纯函数或薄封装，可测试性本来就好。
-`ipcGuard` 把「文件已消失」这一高频语义收敛成统一出口，是个好设计。
-
-| 编号 | 问题 | 严重度 |
-|---|---|---|
-| A1 | `App.tsx` 3707 行单组件承载全部编排：导入、重命名、删除、移动、拖放、快捷键、右键菜单、~40 个 state。任何 state 变化都让整棵子树 reconcile，且无法对单一功能写测试 | 高 |
-| A2 | `utils/index.ts` 1019 行混装 6 个互不相关领域 | 中 |
-| A3 | 虚拟化与滚动位置记忆复制到 3 个组件，模块级可变变量各自维护 | 中 |
-| A4 | 无顶层错误隔离：单个面板抛错整页白屏 | 低 |
-
-### 1.2 主进程安全（当时最高优先级）
-
-| 编号 | 问题 | 严重度 |
-|---|---|---|
-| **S1** | `no-sandbox` + `disable-setuid-sandbox` + `disable-gpu-sandbox` + `webPreferences.sandbox: false`，Chromium 沙箱完全关闭 | 高 |
-| **S2** | `pm://file/<base64url>` 解码后直接读盘，无任何白名单；协议还带 `bypassCSP` 与 `ACAO: *` | 高 |
-| **S3** | 全部 IPC handler 只校验类型不校验范围：`read-file` / `delete-file` / `rename-file` / `move-files` / `write-file-unique` / `open-path` / `show-in-folder` | 高 |
-| **S4** | 无 CSP：无 meta、无响应头，`pm` 协议 `bypassCSP: true` | 中（引入远程内容即高） |
-| **S5** | `read-file` / `ai-analyze` 无体积上限（100MB 文件 → ~133MB 字符串常驻） | 中高 |
-| **S6** | dev server `host: '0.0.0.0'`，同局域网可访问 | 中 |
-
-**当时的判断**：这不是「理论风险」，这条链上没有任何一环在拦。修复成本却很低 —— 五项动作都落在同一个文件、以数十行计。
-
-### 1.3 Preload / IPC 契约
-
-| 编号 | 问题 | 严重度 |
-|---|---|---|
-| I1 | 暴露约 35 个方法，接口面偏大（低优先） | 低 |
-| I2 | 返回协议不统一：有的 `{success}`、有的抛错、有的返回裸值 | 中 |
-| I3 | `analyzeImage` 无大小校验 | 中 |
-
-### 1.4 渲染层编排
-
-| 编号 | 问题 | 严重度 |
-|---|---|---|
-| R1 | 同 A1 | 高 |
-| R2 | 四条写盘管线（重命名 / 删除 / 移动 / 导出）各自实现进度与错误处理 | 中 |
-| R3 | 快捷键与右键菜单两套分发，作用域规则靠人工同步 | 中 |
-
-### 1.5 工具与算法层
-
-| 编号 | 问题 | 严重度 |
-|---|---|---|
-| U1 | dHash 双实现（主进程一份、渲染层一份），阈值与算法会漂移 | 中 |
-| U2 | `matchesSearch` 每次 5 次 `toLowerCase()` | 中 |
-| U3 | 重复注释 | 低 |
-| U4 | 阈值与上限是散落的魔数 | 低 |
-| U5 | `placeIndex` 超限直接 `cache.clear()` | 低 |
-
-### 1.6 缓存与持久化
-
-| 编号 | 问题 | 严重度 |
-|---|---|---|
-| K1 | `dragThumbnail` 与 LRU 注册表隐式耦合 | 低 |
-| K2 | 缓存占用 / 清理入口未暴露 | 低 |
-| P1 | 配置损坏未备份原文件（**后经核对：备份逻辑已存在，缺的是告知**） | 中 |
-| P2 | `sources` 上限 200 静默截断 | 低 |
-
-### 1.7 文件操作
-
-| 编号 | 问题 | 严重度 |
-|---|---|---|
-| F1 | `sanitizeFilename` 与 `RenameModal` 两套规则，预览与结果会漂移 | 中 |
-| F2 | `joinPath` 手写拼接，与 `node:path` 语义不一致 | 中 |
-| F3 | 错误翻译未被所有路径复用 | 低 |
-| F4 | `movePhotosToTrash` 串行（同 C3） | 低 |
-
-### 1.8 组件层
-
-`ImageGrid` 1685 行、`DuplicateDetector` 1064、`QuickLook` 901、`VideoPlayer` 1025、`TimelineGallery` 1314、`LocationMap` 1008、`Sidebar` 770。
-问题集中在：两套虚拟化（N1）、模块级滚动变量（N2）、布局常量分散（N3）、选择条 JSX 重复（N4）、
-`VideoPlayer` 状态爆炸（N7）、导出大图三份内存（N8）、静默吞错（N9）、Modal 基座重复（N15）。
-
-### 1.9 构建与工程化
-
-| 编号 | 问题 | 严重度 |
-|---|---|---|
-| B1 | `default.profraw` 被 git 跟踪 | 低 |
-| B2 | 无 ESLint / Prettier | 中 |
-| B3 | 零测试 | 高 |
-| B4 | `react` 放在 `devDependencies` | 低 |
+**当时的判断**：安全链上没有任何一环在拦，等于本机任意文件的读写删；但修复成本很低 —— 五项动作都落在同一个文件、以数十行计。
 
 ---
 
 ## 2. 修复记录
 
-> 每批只记「范围 / 关键做法 / 验证 / 边界」。原附录里的代码片段与逐行推理已删除 ——
-> 那些信息在代码注释与 git 历史里，文档只保留决策与证据。
+> 每批只记「范围 / 关键做法 / 教训 / 边界」。代码片段与逐行推理不在这里 —— 它们在代码注释与 git 历史里。
+> 修复项的状态总览见 §0.1，本文只补「为什么这么做」。
 
 ### 2.1 P0 · 安全边界（2026-09-15，5/5）
 
-**范围**：S1 沙箱、S2 `pm://` 白名单、S3 IPC 路径校验、S5 体积闸门、B1 构建残留。
+沙箱默认开启（仅未打包且显式 `PHOTOMINDER_DISABLE_SANDBOX=1` 才关）；会话级 `authorizedRoots` / `authorizedFiles`，只有 6 个入口能产生授权；`pm://` 白名单；读取前体积闸门（`read-file` 64MB、`ai-analyze` 20MB）；顺带修掉 `write-file-unique` 用 `../` 越权写盘。
 
-- 沙箱默认开启；仅未打包且显式 `PHOTOMINDER_DISABLE_SANDBOX=1` 才关，打包产物永远强制开启。
-- 会话级 `authorizedRoots` / `authorizedFiles`：只有 6 个入口能产生授权（导入对话框、选择目录、扫描目录、监听目录、路径探测、拖放）。`canonicalize()` 对**尚不存在**的目标向上找最深已存在祖先做 realpath 再拼回尾部 —— 否则 macOS 上 `/var` → `/private/var` 会让临时目录下的合法重命名被整体判为未授权。
-- 路径比较用 `path.relative` 而非字符串前缀，避免 `/a/bc` 被当成 `/a/b` 之下。
-- 体积闸门放在读取之前：`read-file` 64MB、`ai-analyze` 20MB。
-- 顺带修掉 `write-file-unique` 用 `../` 越权写盘的真实漏洞。
+**两处易错点**：`canonicalize()` 必须对**尚不存在**的目标向上找最深已存在祖先做 realpath 再拼回尾部（否则 macOS 的 `/var` → `/private/var` 会把合法重命名判成未授权）；路径比较用 `path.relative` 而非字符串前缀（否则 `/a/bc` 被当成 `/a/b` 之下）。
 
-**验证**：15 项路径边界用例（前缀穿透 / `..` / 绝对路径 / 空值）、主进程 37 项（当时口径）、真启动冒烟。
-
-**边界**：当时未加 CSP、未改 `0.0.0.0`、未修 TOCTOU —— 都进了 P1。
+**教训**：P0 只测了「拒绝未授权」的负向用例，正向路径漏测，导致符号链接场景的缺陷留到 P1 才发现。**负向用例不能替代正向用例。**
 
 ### 2.2 P1 · 契约与护栏（2026-09-16，10/10）
 
-- **CSP 唯一定义**在 `electron/lib/csp.cjs`，主进程 `onHeadersReceived` 与 Vite 构建期注入的 `<meta>` 共用同一份字符串。生产 `script-src` 不含 `unsafe-inline`；开发必须含（React Refresh 内联前导脚本）。
-- `buildUniquePath` → `reserveUniquePath()`：`open(path, 'wx')` 原子占位，消除 TOCTOU。
-- 全部 handler 统一 `IpcResult<T>` 并强制走 `handle()`（异常兜底 / 通道日志 / 重复注册检测）。「用户取消」是 `ok(true) + data:null`。
-- `sanitizeFilename` / `validateFilename` 成为文件名唯一入口；不变式「校验通过 ⟹ 规范化后原样不变」由测试守住。
-- ESLint + Prettier 落地；TS 侧因 TypeScript 7 与 `typescript-eslint` peer 范围不兼容，改用 oxlint（type-aware）。
-- 三层测试建成：`test:unit` / `test:main`（打桩 electron）/ `test:smoke`（真启动）。
-
-**过程中发现的真实缺陷（重要教训）**：P0 的 `canonicalize` 对不存在路径退化为 `path.resolve`，导致符号链接场景下正向用例失败。**P0 只测了「拒绝未授权」的负向用例，正向路径漏测**。已修并补回归。
-
-**边界**：CI 未接；全量 Prettier 格式化当时未执行（已于 2026-11-05 独立完成，F17）。
+- CSP 唯一定义在 `electron/lib/csp.cjs`，主进程 `onHeadersReceived` 与 Vite 注入的 `<meta>` 共用同一份字符串；生产不含 `unsafe-inline`，开发必须含（React Refresh 内联前导脚本）。
+- `reserveUniquePath()` 用 `open(path,'wx')` 原子占位，消除「先 exists 再写」的 TOCTOU。
+- 全部 handler 走 `handle()` 并统一 `IpcResult<T>`；「用户取消」是 `ok(true) + data:null`。
+- `sanitizeFilename` / `validateFilename` 成为文件名唯一入口，不变式「校验通过 ⟹ 规范化后原样不变」由测试守住。
+- ESLint + Prettier 落地；TS 侧因 TypeScript 7 与 `typescript-eslint` peer 不兼容，改用 type-aware 的 oxlint。三层测试（单测 / 主进程 / 真启动冒烟）建成。
 
 ### 2.3 P2 · 收敛与拆分（2026-09-16 起）
 
-**收敛类（已完成）**
+**收敛**：dHash 单一实现（`electron/lib/dhash.cjs`，不写镜像副本）；照片时间语义收进 `photoTime.ts`（2 级展示链 / 3 级原图链 / 本地日界 / 显式排 NaN）；搜索索引用 `WeakMap` 预小写且相机标识整体入索引（拆开会让 `canon eos` 匹配不到）；缓存一律 `createLruCache`，区分「跨天失效」与「容量淘汰」；存储损坏改名备份后入队 `storageNotices`，只有改名成功才入队；`utils` 1024 → 86 行 barrel + 9 个领域模块。
 
-| 项 | 做法 |
-|---|---|
-| dHash 单一实现 | 放 `electron/lib/dhash.cjs` + 同名 `.d.cts`；Vite 能直接 import `.cjs`，两边共用，不写镜像副本 |
-| 照片时间语义 | `photoTime.ts`：`photoTakenTime`（2 级，展示）/ `photoOriginalTime`（3 级，原图判定）/ `calendarDayKey`（本地日界）/ `hasUsableTime`（显式排 NaN）；调用点内联回退链清零，静态断言守着 |
-| 搜索索引 | `WeakMap` 预小写；相机标识整体入索引（拆成厂商/机型会让 `canon eos` 匹配不到） |
-| 缓存 | 一律 `createLruCache`（命中刷新 + 逐项淘汰 + volatile/sticky）；区分「跨天失效」（该 clear）与「容量淘汰」（该 LRU） |
-| 存储损坏 | `readStore` 改名备份后入队 `storageNotices`，渲染层取一次并 Toast；只有改名成功才入队 |
-| `utils` 拆分 | 1024 → 86 行 barrel + 9 个领域模块；`tests/unit/utilsBarrel.test.ts` 禁止往 barrel 加实现 |
+**拆分**：`App.tsx` 3707 → 约 1300 行，拆出功能域 hook；`places.data.json` 外置动态 `import()`；四个整页视图各挂 `ErrorBoundary` + 共用 `ViewErrorFallback`。
 
-**拆分类（已完成）**
-
-- `App.tsx` 3707 → 1279 行，拆出 15 个功能域 hook；本轮进一步抽掉空状态文案与单条目动作（§4），现 1322 行。
-- `places.data.json` 外置 + 动态 `import()`，独立 chunk 约 59KB。
-- 四个整页视图各挂 `ErrorBoundary` + 共用 `ViewErrorFallback`，详情面板内联降级。
-
-**仍未做**：ActionDescriptor、布局常量、受控并发、播放器状态机、导出分块、`useBatchOperation`、地图离屏缓存 —— 见 §3.1。（Modal 基座与虚拟化 hook 已于 2026-11-20 完成，见 §2.13。）
+**未做**：ActionDescriptor、布局常量、受控并发、播放器状态机、导出分块、`useBatchOperation`、地图离屏缓存（Modal 基座与虚拟化 hook 已于 §2.13 完成）。
 
 ### 2.4 冗余清理（2026-09-16）
 
-- 抽公共图标库 `src/components/icons/`，收敛 5 组重复（返回箭头 3→1、刷新/重置、漏斗、加号各 2→1），尺寸与线宽在调用点参数化。
-- 清理失效 `eslint-disable`；修掉 `useFileOperations` 重命名 replace 分支里模板字符串吞掉 `\.` 的瑕疵（改 `lastIndexOf + slice`）。
-- **记录一条防误删结论**：`EmptyStates.tsx` / `Stat.tsx` / `DotField.tsx` / `ImmersiveView.tsx` **不是死代码**，是已实现但尚未完全接线的设计资产。
+抽公共图标库收敛 5 组重复图标，尺寸线宽在调用点参数化；清理失效 `eslint-disable`；修掉重命名分支里模板字符串吞掉 `\.` 的瑕疵（改 `lastIndexOf + slice`）。
+**防误删结论**：`EmptyStates.tsx` / `Stat.tsx` / `DotField.tsx` / `ImmersiveView.tsx` **不是死代码**，是已实现但尚未完全接线的设计资产。
 
 ### 2.5 主进程拆分与 AI 密钥边界（2026-11-05）
 
-- `main.js` 2,746 → 1,292 行，拆出 `main/` 6 个 .cjs（ai / authorization / data-assets / media-pipeline / migrations / store）；40 个 invoke 通道与 preload 双向差集为空。
-- **修正一处文档声明与实现不符**：`ai-config-get` 原会把明文 API Key 回传给渲染层，与「渲染进程不接触密钥」矛盾。现只回 `hasApiKey` + 尾号掩码；设置弹窗改为「留空 = 保持现有值，清除需显式勾选」。
-- 定位确认为**个人自用**，据此不引入签名 / 公证 / 自动更新 / CI；`safeStorage`（X1）维持暂缓，但声明改为如实描述本机明文存储。
+`main.js` 2,746 → 1,292 行，拆出 `main/` 6 个域模块，40 个通道与 preload 双向差集为空。
+**修正一处文档与实现不符**：`ai-config-get` 原会把明文密钥回传渲染层，与「渲染进程不接触密钥」矛盾；现只回 `hasApiKey` + 尾号掩码，设置弹窗改为「留空 = 保持现有值，清除需显式勾选」。
+定位确认个人自用后，不引入签名 / 公证 / 自动更新 / CI；`safeStorage` 暂缓但声明改为如实描述本机明文存储。
 
 ### 2.6 数据资产专项（2026-11-05）
 
-**改的是数据模型，不只是代码**：标注资产的键从「磁盘路径」换成「内容指纹」。
-
-- `Photo.fileId` = `sha256(size + 头尾各 64KB)` 截 128 bit，跨会话 / 跨重命名 / 跨移动稳定；`Photo.id` 只是会话内 id，不得用于持久化。
-- 删除 `rekeyPathData` / `dropPathData` / `persistPathData` 整条补丁链；改名 / 移动 / 删后重导入自动续上标注。
-- 启动迁移器把 v1 路径键换算成指纹，不可达记录进 `orphans` 供重连续接。
-- 写盘前轮转 `config.json.bak` / `.bak.1`；「数据资产」面板（⌘⇧D）提供配置导出导入（不含密钥）、路径重连、操作日志与撤销、按原目录增量备份（F10）。
-- 删除撤销在 macOS 上按「文件名 + 体积 + mtime」三重校验从 `~/.Trash` 取回，失败明确报错。
+**改的是数据模型，不只是代码**：标注资产的键从磁盘路径换成内容指纹 `Photo.fileId`（`sha256(size + 头尾各 64KB)` 截 128 bit），删除 `rekeyPathData` / `dropPathData` / `persistPathData` 整条补丁链；启动迁移器把 v1 路径键换算成指纹，不可达记录进 `orphans`；写盘前轮转 `.bak` / `.bak.1`；删除撤销按「文件名 + 体积 + mtime」三重校验从 `~/.Trash` 取回。
 
 ### 2.7 v0.6.1 发布收尾与迁移器守卫（2026-11-06）
 
-**恢复演练发现的阻断缺陷**：`migrateAllStores` 曾要求 config 与 ai-cache **同时** >= v2 才 no-op。
-ai-cache 缺失 / 损坏时 `readStore` 返回 `{}`，导致已是 v2 的 config 被重迁，内容指纹被当成路径清空标注 ——
-而 `orphans` 是 hex 键，无法用路径重连找回。
-
-**修法**：两个 store 各自判断版本（缺失视为 v0），只写需要迁的那份。补 30 项回归测试。
-
-**边界**：恢复演练必须隔离 —— `restoreFromTrash()` 用 `os.homedir()` 拼 `~/.Trash`，把 `HOME` 指到临时目录 + 造假回收站即可完全隔离；读真实 `~/.Trash` 在 TCC 下是 EPERM。
+恢复演练发现的阻断缺陷：`migrateAllStores` 曾要求 config 与 ai-cache **同时** >= v2 才 no-op；ai-cache 缺失 / 损坏时 `readStore` 返回 `{}`，已是 v2 的 config 被重迁，指纹被当路径清空标注，而 `orphans` 是 hex 键、无法用路径重连找回。**修法**：两个 store 各自判断版本（缺失视为 v0），只写需要迁的那份，补 30 项回归。
+**演练必须隔离**：把 `HOME` 指到临时目录 + 造假回收站；读真实 `~/.Trash` 在 TCC 下是 EPERM。
 
 ### 2.8 v0.6.2 批次 1 · 作用域与品牌（2026-11-06）
 
-- K13 右键菜单作用域、K16 选中态保留排序 / 缩放、K26 相簿重名与重命名、窗口 960×640 下限、`<main>` landmark。
-- **品牌边界（拍板）**：界面显示名「时光画框」、副标题「本地照片整理工作台」；`package.json` 的 `productName` / `appId` 与导出文件的 `payload.app` **一律保留 `PhotoMinder`**。前者决定 `userData` 目录（改了丢数据），后者是旧备份的格式标识（改了备份无法导入）。由 `tests/unit/branding.test.ts` 静态断言守住。
-- 测试基础设施：静态断言会遍历整个 `src` 逐文件读源码，12 worker 并行时 CPU 竞争会推过默认 5s；只放宽超时，不改断言口径。
+K13 / K16 / K26、窗口 960×640 下限、`<main>` landmark。
+**品牌边界**：显示名「时光画框」、副标题「本地照片整理工作台」；`productName` / `appId` / `payload.app` 保留 `PhotoMinder` —— 前者决定 `userData` 目录（改了丢数据），后者是旧备份的格式标识（改了备份无法导入），由 `branding.test.ts` 静态断言守住。
 
 ### 2.9 v0.6.2 批次 2 · 撤销前置（2026-11-06）
 
-- 成功 Toast 带「撤销」；菜单「编辑 → 撤销上次文件操作」（⌥⌘Z）；失败给原因 + 「在数据资产中查看」出口。
-- **只撤「最近一条」**：文件操作逐文件 `recordOperation` 埋点，IPC 不回传 operation id；按批撤销要改契约并给日志分组，与「可信版」收益不匹配。已在按钮文案里写明作用域（批量场景「撤销 1 项」）。
-- **⌘Z 归 Chromium 原生**：编辑菜单 `role:'undo'` 会消费 ⌘Z，替换它会破坏输入框内文本撤销。用独立菜单项 + 不冲突的快捷键，不做 `before-input-event` 拦截。
-- 纯逻辑收在 `src/lib/fs/lastOperation.ts`（注入 api / showToast，便于测试），17 项单测 + 1 项事件契约断言。
+成功 Toast 带「撤销」；菜单「编辑 → 撤销上次文件操作」（⌥⌘Z）；失败给原因与「在数据资产中查看」出口。
+**只撤最近一条**：文件操作逐文件埋点、IPC 不回传 operation id，按批撤销要改契约并给日志分组，收益不匹配，按钮文案里写明作用域。
+**⌘Z 归原生**：`role:'undo'` 会消费 ⌘Z，替换会破坏输入框文本撤销；用独立菜单项 + 不冲突快捷键，不做 `before-input-event` 拦截。
+纯逻辑收在 `lib/fs/lastOperation.ts`（注入 api / showToast），17 项单测 + 1 项事件契约断言。
 
 ### 2.10 v0.6.2 批次 3 · 重复检测收口（2026-11-11）
 
-**范围**：P0-3 / F8 前半 —— 忽略此组、只检测选中项、清理报告、删除后撤销（撤销沿用批次 2）。
-
-- **组身份只认内容**：`stableIdentityOf` 取 `fileId` → 磁盘路径；`groupIdentityKey` 把成员标识排序拼接后用两轮 FNV-1a 压成 16 hex。排序让组内重排 / 改名 / 移动不改变身份，**成员变化则失效**是明确接受并记录在 UI 的取舍，不做模糊续接（否则「不是重复」会被套到另一组照片上）。
-- **持久化位置是硬约束**：忽略集写 `config.json` **顶层** `ignoredDuplicateGroups`，不进 `duplicate` 偏好对象 —— 后者每次调阈值都被整体替换。已用静态单测钉住这条。
-- **不留静默失败**：拖放降级、既无 `fileId` 也无路径的组不能跨重启识别，直接说明「无法跨重启记住」；重复点忽略与真正缺少指纹是两条不同提示。
-- **报告单一来源**：`releasableSizeOf` / `buildScanReport` 同时供顶栏情境条与右栏报告使用，杜绝「顶栏 14 组、报告 12 组」。`DuplicateReportPanel` 从 1,100 行的 `DuplicateDetector` 中拆出，顺带降低该组件继续膨胀的速度。
-- **`selected` 不跨启动恢复**：它是一次性的会话意图；`useAppConfig` 读取时忽略，回落 `all`。
-- **验证**：新增 15 项单测；全套 typecheck / lint 0 / format:check / build / 单测 343 / 主进程 231 / Electron 冒烟全绿。
-
-**边界**：忽略集上限 500 条（超出淘汰最旧）；`normalizeIgnoredGroups` 对坏配置逐条容错。恢复忽略后走 `repartition` 轻量重分组，列表为空时退化为全量扫描并显示进度。
+- **组身份只认内容**：`fileId` → 磁盘路径排序拼接后两轮 FNV-1a 压成 16 hex；组内重排 / 改名 / 移动不改变身份，**成员变化则失效**是明确接受并写进 UI 的取舍（模糊续接会把「不是重复」套到另一组照片上）。
+- **持久化位置是硬约束**：忽略集写 `config.json` **顶层** `ignoredDuplicateGroups`，不进每次调阈值都被整体替换的 `duplicate` 偏好对象，静态单测钉住。
+- **不留静默失败**：拖放降级、无指纹的组直接说明「无法跨重启记住」；重复点忽略与真正缺指纹是两条不同提示。
+- **报告单一来源**：`releasableSizeOf` / `buildScanReport` 同时供顶栏与右栏，杜绝「顶栏 14 组、报告 12 组」。
+- `selected` 不跨启动恢复 —— 它是一次性的会话意图。
 
 ### 2.11 v0.6.2 回补与发版（2026-11-11）
 
-- **K11**：新增受限 IPC `probe-rename-targets`（只读、路径白名单、不返回目录内容），主进程把
-  `uniqueNameCandidates` 抽成单一函数，让「只读预演」与 `reserveUniquePath` 原子占位同源。
-  预览逻辑从 640 行的 RenameModal 抽到 `lib/fs/renamePreview.ts`，组件提交与预览共用同一份
-  `RenameOptions`。主进程测试直接断言「预演名 === 真实落盘名」；`freed` 集合模拟批量改名的
-  顺序语义，避免链式改名预演出多余的 -1。IPC 调用按分层守卫下沉到 `lib/fs/renameProbe.ts`。
-- **K20**：统一为「所有入口保留搜索词 + 条件条显式展示上下文」。`lib/filter/viewContext.ts`
-  汇总搜索词 / 当前相簿 / 全部筛选，侧栏高亮按分类与媒体类型两个独立维度判定。
-  相簿仍覆盖筛选条件（这是它的定义），差异由条件条呈现，不是两套规则。
-- **批次 4 / 5**：10px 清零、信息性 11px 升 12px；顶层错误页给出连续重试次数与可展开详情；
-  `styles.css` 的暗色基础色收敛到 `@theme`，hex 与 rgb 通道一致性由静态断言守住
-  （已验证 Tailwind v4 会把非 `--color-*` 的通道 token 原样输出进产物 CSS）；
-  `useModalA11y` 统一 9 个弹层的焦点陷阱 / 初始焦点 / Esc / 焦点归还，ExportModal 保留
-  「导出中 Esc = 取消」这份额外语义。
-- **验证**：typecheck / lint 0 / format:check / build / 单测 370 / 主进程 251 / 冒烟全绿；
-  发布恢复演练 6 项验证新增 `ignoredDuplicateGroups` 顶层字段不因写偏好被抹掉。
-
-**边界**：预览的磁盘探测有时效，预览到确认之间文件变动仍以主进程原子占位为准，UI 已明说；
-可用性脚本需维护者本人执行，本次发布未做真人测试。
+**K11**：新增只读 IPC `probe-rename-targets`（路径白名单、不返回目录内容），主进程把 `uniqueNameCandidates` 抽成单一函数，让「只读预演」与「原子占位」同源；预览逻辑从 640 行的 `RenameModal` 抽到 `lib/fs/renamePreview.ts`，`freed` 集合模拟批量改名的顺序语义，避免链式改名预演出多余的 `-1`。
+**K20**：统一为「所有入口保留搜索词 + 条件条显式展示上下文」，侧栏高亮按分类与媒体类型两个独立维度判定；相簿覆盖筛选是它的定义，差异由条件条呈现，不是两套规则。
+**批次 4 / 5**：10px 清零、信息性 11px 升 12px；顶层错误页给出连续重试次数与可展开详情；暗色基础色收敛到 `@theme`，hex 与 rgb 通道一致性由静态断言守住；`useModalA11y` 统一 9 个弹层，ExportModal 保留「导出中 Esc = 取消」。
+**边界**：预览探测有时效，预览到确认之间文件变动仍以主进程原子占位为准。
 
 ### 2.12 v0.7.0 第一批 · 批量标签（2026-11-11，未发版）
 
-- **刻意不复用 `handleUpdatePhoto`**：那个入口每张照片写一次 config，100 张就是 100 次 IPC。
-  新 hook 整批只更新一次 `setPhotos` + 一次 `savePersistedConfig`，分片之间 `yieldToMain()` 让出主线程。
-  写盘用真实的 `tagsRef`（而不是从当前 photos 重建），否则会丢掉「配置里有、但本次未导入」的标签。
-- **撤销用 before 快照**：只还原本次真正变化的条目，不做「从所有照片删掉该标签」这种粗暴回退。
-  快照只在 Toast 生命周期内有效，与 v0.6.2 文件操作日志的口径分开，文档已写明。
-- **数字同源**：详情面板的覆盖统计、输入建议与侧栏标签列表共用 `rankTags`，不各算一套。
-- **验证**：9 项单测；全套 typecheck / lint 0 / format / build / 单测 379 / 主进程 251 / 冒烟全绿。
-
-**边界**：标签重命名 / 合并 / 删除、失败项重试（纯内存操作暂无失败路径，写盘失败沿用 persistence Toast）留待后续批次。
+**刻意不复用 `handleUpdatePhoto`**：那个入口每张写一次 config，100 张就是 100 次 IPC；新 hook 整批只 `setPhotos` 一次 + 写盘一次，分片之间 `yieldToMain()`。
+**撤销用 before 快照**，只还原本次真正变化的条目，不做「从所有照片删掉该标签」的粗暴回退；快照只在 Toast 生命周期内有效。
+**数字同源**：详情面板覆盖统计、输入建议与侧栏标签列表共用 `rankTags`。
 
 ### 2.13 组件层收敛 · 虚拟化 hook 与 Modal 基座（2026-11-20）
 
-- **虚拟化 hook**：`ImageGrid.tsx` 里 VirtualGrid / VirtualList 各自手写的「ResizeObserver 视口测量 + rAF 节流 scrollTop + 卸载清理」收进 `src/hooks/useVirtualViewport.ts`。网格开 `contentWidth`（扣横向 padding 铺行），列表只取高度；滚动位置记忆经 `onScroll` 回调留在各自组件。统一为「帧内最新值」语义（原网格取首个事件值），差异在一帧以内。时光画廊是 DOM 实测模式，不并入。
-- **Modal 基座**：新增 `src/components/common/ModalShell.tsx`，收敛 9 个弹窗逐字重复的遮罩 + `role="dialog"` 面板 + `useModalA11y` 接线。**只统一结构与行为，长相零变化**：面板样式整串经 `panelClassName` 传入，z-index 三档（60/70/80）用字面量映射（Tailwind 不扫动态拼接类名）；「点遮罩关闭」仅 RestoreLibraryModal 开启，其余维持不关。各弹窗的 Enter 确认 / 主按钮聚焦 effect 保留原位（子组件 effect 先于父级，焦点落点顺序不变）。
-- **静态断言随入口迁移**：`gridLayout.test.ts` 的 padding 扣减断言改盯 `useVirtualViewport.ts` + 网格 `contentWidth: true`；`designTokens.test.ts` 的 D17 断言改为「9 个 Modal 都含 `<ModalShell`，基座含 a11y 接线与 dialog 语义」。
-- **验证**：typecheck / lint 0 / format / build（三档 z-index 类确认生成）/ 单测 380 / 主进程全过 / 冒烟 0 违规 0 错误；另用临时 Electron 探针实测 RestoreLibrary / DataAssets / AiSettings 三个弹窗的 dialog 语义、焦点入 trap、Esc 关闭，全过（探针跑完即删）。
+- **虚拟化 hook**：`VirtualGrid` / `VirtualList` 各自手写的「ResizeObserver + rAF 节流 + 卸载清理」收进 `useVirtualViewport`；网格开 `contentWidth`，列表只取高度，滚动位置记忆留在各自组件。统一为「帧内最新值」语义（差异在一帧以内）；时光画廊是 DOM 实测模式，不并入。
+- **Modal 基座**：`ModalShell` 收敛 9 个弹窗逐字重复的遮罩 + `role="dialog"` + `useModalA11y`。**只统一结构与行为，长相零变化**：面板样式整串经 `panelClassName` 传入，z-index 三档用字面量映射（Tailwind 不扫动态拼接类名）；「点遮罩关闭」仅 RestoreLibraryModal 开启。
 
----
+### 2.14 v0.6.3 · 更新检查与应用内下载（2026-11-20）
 
-### 2.14 v0.6.3 · 更新检查与应用内下载（2026-11-20，未发版）
-
-- **为什么不用 electron-updater**：macOS 的 Squirrel.Mac 要求应用带有效代码签名；本项目 `identity: null`、不公证，接入后更新会在安装阶段失败。因此采用「GitHub API 检查 → 主进程下载 DMG → 打开磁盘映像 → 用户拖入应用程序」，失败可重来，不静默覆盖 `/Applications`。
-- **网络边界**：新增 `electron/main/updater.cjs` 作为与 `ai.cjs` 并列的唯一出网模块。只请求 `repos/iamnowhere001/times-arrow/releases/latest`；资产下载 URL 必须来自 API 且 host 在 `github.com` / `objects.githubusercontent.com` / `release-assets.githubusercontent.com` 白名单内，重定向后再校验最终地址。
-- **IPC 边界**：新增 7 个 `update-*` 通道与 2 个事件。所有通道**不接收渲染层路径**：下载目录取 `app.getPath('downloads')`，文件名取 `path.basename` 并强制 `.dmg`；打开 / 显示只使用模块内部记录的路径，因此不需要 `isPathAuthorized`。
-- **数据完整性**：写 `<file>.download` 临时文件，按 `content-length` 校验后 rename；取消 / 失败 / 大小不符都删除临时文件。已存在同大小 DMG 时直接复用，不重复消耗流量。
-- **渲染层**：`useUpdateChecker` 负责启动 5s 静默检查、Toast 与面板状态；`UpdateModal` 复用 `ModalShell`，Release 说明按纯文本渲染。自动检查偏好写入 `config.updatePrefs.autoCheck`（缺省开启，不改 `CONFIG_VERSION`）。
-- **验证**：`tests/main-process/updater.test.cjs` 35 项（版本比较 / 资产筛选 / 404 / 白名单 / 下载 / 复用 / 取消 / 大小校验 / 打开守卫 / 发布页）；typecheck / lint 0 / format / 单测 380 / 主进程 286。
+**不用 electron-updater**：Squirrel.Mac 要求有效代码签名，本项目 `identity: null`，接入后会在安装阶段失败。
+**网络边界**：`electron/main/updater.cjs` 是唯一出网模块，只请求 `releases/latest`；下载 URL 必须来自 API 且 host 在白名单内，重定向后再校验最终地址。
+**IPC 边界**：7 个 `update-*` 通道与 2 个事件**不接收渲染层路径** —— 下载目录取 `app.getPath('downloads')`，文件名取 `basename` 并强制 `.dmg`，因此不需要 `isPathAuthorized`。
+**完整性**：写 `<file>.download`，按 `content-length` 校验后 rename；取消 / 失败 / 大小不符都删临时文件；已存在同大小 DMG 直接复用。
 
 ---
 

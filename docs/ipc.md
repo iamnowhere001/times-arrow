@@ -52,9 +52,7 @@
 
 `update-*` 类通道是例外：它们**不接收**渲染层路径，下载目录与文件名由主进程决定，因此不走授权链。不要为了「方便」给它们加 path 参数。
 
-`face-scan-start` 接收的是一批候选（`{ path, fileId }`），执行时会对**每个**路径逐个 `isPathAuthorized()`：未授权的单张记为失败并计入 `failed`，同时写日志，不静默跳过；不要改成「只校验第一项」或「扫描时假装成功」。`face-model-*` 不接收渲染层路径，模型目录由主进程决定。
-
-`pm://local/face/<basename>` 与 `pm://local/thumb/<basename>` 同类：只有 basename，解析后必须落在 `userData/faces/covers` 内，不接受任意路径。
+`face-scan-start` 接收一批候选（`{ path, fileId }`），执行时对**每个**路径逐个 `isPathAuthorized()`：未授权的单张记为失败并计入 `failed` 并写日志，不要改成「只校验第一项」；`face-model-*` 不接收渲染层路径。`pm://local/face/<basename>` 与 `pm://local/thumb/<basename>` 同类：只有 basename，解析后必须落在 `userData/faces/covers` 内。
 
 ---
 

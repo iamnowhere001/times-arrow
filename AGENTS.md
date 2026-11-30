@@ -28,14 +28,10 @@
 ## 2. 常用命令
 
 ```bash
-# 环境：Node.js 20.19+ 或 22.12+
-npm install
-
+npm install            # Node.js 20.19+ 或 22.12+
 npm run dev            # 仅 Web，http://127.0.0.1:3000
 npm run electron:dev   # Electron 桌面应用
 npm run verify         # 提交前唯一必跑：typecheck + lint + format:check + test
-npm run verify:full    # 改构建 / 入口 / 打包时
-npm run electron:build # macOS arm64 DMG
 ```
 
 其余命令、测试分层、lint 为什么分两层、本机沙箱限制、棘轮规则，统一见 [`docs/quality.md`](./docs/quality.md)。不要在本文件维护第二份命令表。
@@ -44,15 +40,10 @@ npm run electron:build # macOS arm64 DMG
 
 ## 3. 代码地图
 
-```text
-electron/   # 主进程：main.js 组合根 + main/ 领域模块 + main/ipc/ 通道注册 + lib/ 基础设施
-src/        # 渲染进程：App.tsx 组合 + components / hooks / services / lib / types
-tests/      # 三层验证：unit / main-process / smoke
-docs/       # 分层文档：架构 / 数据模型 / IPC / 外部依赖 / 质量 / 决策
-build/      # electron-builder 资源与打包钩子
-```
+`electron/`（主进程：组合根 + 领域模块 + IPC 注册 + 基础设施）· `src/`（渲染进程）· `tests/`（unit / main-process / smoke）· `docs/` · `build/`。
 
-逐文件职责、分层边界、允许的依赖方向见 [`docs/architecture.md`](./docs/architecture.md) §2 / §3。依赖方向违规由 `tests/main-process/layering.test.cjs` 拦，不要靠约定。
+逐目录职责、分层边界、允许的依赖方向见 [`docs/architecture.md`](./docs/architecture.md) §2 / §3 —— 本文件不再维护第二份代码地图。
+依赖方向违规由 `tests/main-process/layering.test.cjs` 拦，不要靠约定。
 
 ---
 
@@ -226,8 +217,7 @@ build/      # electron-builder 资源与打包钩子
 | QuickLook / 视频 | `src/components/detail/QuickLook.tsx`、`VideoPlayer.tsx`、`src/hooks/useQuickLook.ts` |
 | 时光画廊 / 地图 / 人像 | `src/components/timeline/TimelineGallery.tsx`、`src/components/map/LocationMap.tsx`、`src/components/people/PeopleView.tsx`、`src/lib/geo/`、`electron/main/face/` |
 | 重复检测 | `src/components/duplicate/DuplicateDetector.tsx`、`src/lib/duplicate/duplicateDetection.ts`、`electron/lib/dhash.cjs` |
-| AI | `electron/main/ai.cjs`、`src/services/aiService.ts`、`src/components/modal/AiSettingsModal.tsx` |
-| 检查更新 / 下载 DMG | `electron/main/updater.cjs`、`src/hooks/useUpdateChecker.ts`、`src/components/modal/UpdateModal.tsx` |
+| AI / 检查更新 | `electron/main/ai.cjs`、`updater.cjs`、`src/services/aiService.ts`、`src/hooks/useUpdateChecker.ts`、`src/components/modal/AiSettingsModal.tsx` / `UpdateModal.tsx` |
 | 主题 / 视觉 | `src/styles/styles.css`、`src/components/common/`、`src/components/icons/` |
 | 打包 / 体积 | `package.json` 的 `build` 字段、`build/afterPack.js`、`build/recompressDmg.js` |
 | 应用菜单能触发什么 | `electron/main/menu.cjs`（发送端）+ `src/hooks/useAppMenuEvents.ts`（订阅端），两处对照 |

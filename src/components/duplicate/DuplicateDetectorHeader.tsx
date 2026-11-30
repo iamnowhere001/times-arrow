@@ -51,13 +51,6 @@ export default function DuplicateDetectorHeader({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {/* 操作提示：xl 才显示会让 1024–1279 的窗口完全没有提示，
-              而这页的单击语义与图库不同（标记删除），必须更早可见 */}
-          <div className="hidden md:flex items-center gap-1.5 text-[var(--text-tertiary)] mr-1 text-xs">
-            <span className="kbd">单击</span>标记
-            <span className="w-px h-3 bg-[var(--border-subtle)] mx-1" />
-            <span className="kbd">双击</span>预览
-          </div>
           <button
             onClick={onRecheck}
             disabled={busy}
