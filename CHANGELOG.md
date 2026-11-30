@@ -75,6 +75,7 @@
 - 产物 `Info.plist`：`CFBundleDisplayName`「显影」、`CFBundleName` `PhotoMinder`、版本 `0.7.0`、`CFBundleIdentifier` `com.photominder.app`；ad-hoc 签名由 `afterPack` 重新执行。
 - 资产：DMG `PhotoMinder-0.7.0-arm64.dmg` **89.3MB**（93,685,730 字节，重压前 119.5MB，-25.2%），SHA256 `28fa0c28…b8ee9a685`；zip `PhotoMinder-0.7.0-arm64.zip` 115.5MB（121,062,325 字节），SHA256 `5069ffe6…15bcf3`；`SHA256SUMS.txt` 已生成，随 Release 上传。
 - DMG 体积与上一版（0.6.9，89.3MB）持平，无异常增长。
+- Release：id `463551557`，`/releases/latest` 已指向 `v0.7.0`；GitHub 记录的 asset digest 与上述 SHA256 一致，v0.6.9 → v0.7.0 的一键安装链路因此可用。
 - 冒烟（`PHOTOMINDER_DISABLE_SANDBOX=1`，本机无法初始化 Chromium 沙箱）：CSP 违规 0、控制台错误 0，`electronAPI` 可用，首屏渲染完成（#root 约 70KB）。真沙箱模式仍受本机环境限制，见 [`docs/quality.md`](./docs/quality.md) §5。
 
 ---
