@@ -18,7 +18,7 @@
 | 主进程 | Node.js / CommonJS（`electron/**/*.cjs`、`electron/main.js`、`electron/preload.js`） |
 | 渲染进程 | React + TypeScript ESM（`src/`） |
 | 数据目录 | macOS：`~/Library/Application Support/PhotoMinder/` |
-| 当前版本 | `0.6.7`（2026-11-30 已发布，tag `v0.6.7`：批量标签 / 身份层 / 崩溃记录收口版） |
+| 当前版本 | `0.6.8`（2026-11-30 已发布，tag `v0.6.8`：更名「显影」· 一键安装更新 · 统一设置 · 顶栏情境条） |
 | 质量基线 | `npm run verify` 全绿（typecheck / lint / format / test）；测试数量以命令输出为准，不写死 |
 
 **产品判断与优先级以 `ROADMAP.md` §4 为准；任务级状态以 `ROADMAP.md` §10 为准；行为描述以 `README.md` 为准；历史技术结论以 `docs/archive/CODE_REVIEW.md` 为准。**

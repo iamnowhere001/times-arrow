@@ -1,6 +1,6 @@
 # 外部依赖与网络边界
 
-> **最后更新**：2026-11-30 · **适用版本**：0.6.7
+> **最后更新**：2026-11-30 · **适用版本**：0.6.8
 > **事实源**：`package.json`（依赖清单）、`electron/main/ai.cjs`、`electron/main/updater.cjs`、`electron/main/face/model-store.cjs`、`electron/lib/csp.cjs`
 
 ## 本文负责什么
