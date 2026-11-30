@@ -1,28 +1,31 @@
 'use strict';
 
 /**
- * 更新检查与更新包下载（v0.6.3）。
+ * 更新检查、更新包下载与自动安装（v0.7.0）。
  *
  * 为什么不用 electron-updater：macOS 上的 Squirrel.Mac 要求应用带有效代码签名，
  * 而本项目打包配置是 `identity: null`（个人自用、不签名 / 不公证）。
- * 强行接入会在安装阶段失败，且失败现场难以恢复。因此这里实现
- * 「检查 GitHub Release → 应用内下载 DMG → 打开磁盘映像引导安装」：
- * 更新过程可取消、可重来，最后一步仍由用户确认，不静默覆盖 /Applications。
+ * 因此这里实现「检查 GitHub Release → 应用内下载 .app.zip → 校验 SHA256 →
+ * 由外部 helper 在应用退出后替换 .app 并重启」。DMG 仍保留为手动安装降级路径。
  *
  * 网络只从这里发出（与 ai.cjs 并列），渲染层不直连：
  *  - GitHub API：GET /repos/{owner}/{repo}/releases/latest
  *  - 下载：只接受 API 返回且 host 在白名单内的 https 资产地址
- * 本模块的 IPC **不接收任何渲染层路径**，下载目录与文件名都由主进程决定，
+ * 本模块的 IPC **不接收任何渲染层路径**，下载目录、安装路径、备份位置都由主进程决定，
  * 因此不需要 isPathAuthorized；后续不要为了「方便」加 path 参数。
  */
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { createInstaller } = require('./update-helper.cjs');
 
 /** 更新来源：与仓库保持一致（仓库名是 times-arrow，产物名沿用 PhotoMinder） */
 const GITHUB_REPO = 'iamnowhere001/times-arrow';
 const LATEST_RELEASE_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 const RELEASES_PAGE_URL = `https://github.com/${GITHUB_REPO}/releases`;
+/** 发布时随 Release 一起上传的校验和清单文件名 */
+const CHECKSUMS_NAME = 'SHA256SUMS.txt';
 
 /** 检查接口超时：只是一个 JSON 请求，15s 已经足够宽松 */
 const CHECK_TIMEOUT = 15_000;
@@ -71,41 +74,75 @@ function isAllowedUrl(raw, hosts) {
   }
 }
 
-/** 从 release assets 里挑 mac arm64 的 DMG；优先精确命名，其次任意 arm64 */
-function pickDmgAsset(assets, version) {
+/** GitHub asset 的 digest 形如 `sha256:<hex>`；只接受规范形式 */
+function sha256FromDigest(digest) {
+  if (typeof digest !== 'string') return null;
+  const match = /^sha256:([a-fA-F0-9]{64})$/.exec(digest.trim());
+  return match ? match[1].toLowerCase() : null;
+}
+
+/** 解析 SHA256SUMS.txt：`hash  filename` 或 `hash *filename` */
+function parseChecksums(text) {
+  const result = new Map();
+  if (typeof text !== 'string') return result;
+  for (const line of text.split(/\r?\n/)) {
+    const match = /^\s*([a-fA-F0-9]{64})\s+[*]?(.+?)\s*$/.exec(line);
+    if (!match) continue;
+    const name = path.basename(match[2].trim());
+    result.set(name, match[1].toLowerCase());
+  }
+  return result;
+}
+
+/**
+ * 从 release assets 里挑 arm64 更新包：优先可自动安装的 .app.zip，其次 DMG。
+ * 返回的 sha256 来自 GitHub 的 asset.digest；缺失时由 checkForUpdates 从
+ * SHA256SUMS.txt 补齐。没有校验和的 zip 不允许自动安装（见 installUpdate）。
+ */
+function pickUpdateAsset(assets, version) {
   if (!Array.isArray(assets)) return null;
   const candidates = assets.filter(
     (asset) =>
       asset &&
       typeof asset.name === 'string' &&
-      /\.dmg$/i.test(asset.name) &&
+      /\.(zip|dmg)$/i.test(asset.name) &&
       isAllowedUrl(asset.browser_download_url, ALLOWED_DOWNLOAD_HOSTS)
   );
   if (candidates.length === 0) return null;
 
-  const expected = `PhotoMinder-${version}-arm64.dmg`.toLowerCase();
   const normalized = (version || '').replace(/^v/i, '');
-  const expectedWithoutV = `PhotoMinder-${normalized}-arm64.dmg`.toLowerCase();
-  const exact = candidates.find(
-    (asset) =>
-      asset.name.toLowerCase() === expected || asset.name.toLowerCase() === expectedWithoutV
-  );
-  const arm = candidates.find((asset) => /arm64|aarch64/i.test(asset.name));
-  const picked = exact || arm || candidates[0];
+  const expectedZip = `PhotoMinder-${normalized}-arm64.zip`.toLowerCase();
+  const expectedDmg = `PhotoMinder-${normalized}-arm64.dmg`.toLowerCase();
+  const arm = (asset) => /arm64|aarch64/i.test(asset.name);
+  const zip = candidates.filter((asset) => /\.zip$/i.test(asset.name) && arm(asset));
+  const dmg = candidates.filter((asset) => /\.dmg$/i.test(asset.name) && arm(asset));
+  const zipAny = candidates.filter((asset) => /\.zip$/i.test(asset.name));
+  const dmgAny = candidates.filter((asset) => /\.dmg$/i.test(asset.name));
+
+  const picked =
+    zip.find((asset) => asset.name.toLowerCase() === expectedZip) ||
+    zip[0] ||
+    dmg.find((asset) => asset.name.toLowerCase() === expectedDmg) ||
+    dmg[0] ||
+    zipAny[0] ||
+    dmgAny[0];
+  if (!picked) return null;
 
   const size = Number.isFinite(Number(picked.size)) ? Number(picked.size) : 0;
   return {
     name: picked.name,
     size,
     url: picked.browser_download_url,
+    kind: /\.zip$/i.test(picked.name) ? 'zip' : 'dmg',
+    sha256: sha256FromDigest(picked.digest),
   };
 }
 
-/** 资产名只取 basename，并强制是 .dmg；带路径分隔符的名字一律拒绝 */
+/** 资产名只取 basename，并强制是 .zip / .dmg；带路径分隔符的名字一律拒绝 */
 function sanitizeAssetName(name) {
   if (typeof name !== 'string' || !name) throw new Error('更新包文件名无效');
   const base = path.basename(name);
-  if (!base || base !== name || /[\\/]/.test(name) || !/\.dmg$/i.test(base)) {
+  if (!base || base !== name || /[\\/]/.test(name) || !/\.(zip|dmg)$/i.test(base)) {
     throw new Error('更新包文件名无效');
   }
   return base;
@@ -117,19 +154,47 @@ function truncateNotes(body) {
   return text.length > MAX_NOTES_LENGTH ? `${text.slice(0, MAX_NOTES_LENGTH)}…` : text;
 }
 
-function createUpdater({ app, shell, logger, send = () => {}, fetchImpl = globalThis.fetch }) {
+/** 流式读取文件哈希：复用已下载文件时也要复核，不能只比大小 */
+function sha256File(filePath) {
+  return new Promise((resolve, reject) => {
+    const hash = crypto.createHash('sha256');
+    const stream = fs.createReadStream(filePath);
+    stream.on('data', (chunk) => hash.update(chunk));
+    stream.on('error', reject);
+    stream.on('end', () => resolve(hash.digest('hex')));
+  });
+}
+
+function createUpdater({
+  app,
+  shell,
+  logger,
+  send = () => {},
+  fetchImpl = globalThis.fetch,
+  installer = null,
+  userDataDir = null,
+}) {
   if (typeof fetchImpl !== 'function') {
     throw new Error('当前运行环境不支持 fetch，无法检查更新');
   }
 
+  const activeInstaller =
+    installer ||
+    createInstaller({
+      userDataDir: userDataDir || app.getPath('userData'),
+      quitImpl: () => app.quit(),
+    });
+
   /** 最近一次检查结果：下载只允许针对它，避免渲染层伪造下载地址 */
   let lastCheck = null;
-  /** 下载中的任务：{ version, filePath, tmpPath, controller, task } */
+  /** 下载中的任务：{ version, kind, sha256, filePath, tmpPath, controller, task } */
   let active = null;
-  /** 已完成的下载：{ version, filePath } */
+  /** 已完成的下载：{ version, kind, sha256, filePath } */
   let downloaded = null;
   /** 最近一次下载失败的原因（供面板重开时展示） */
   let lastError = null;
+  /** 上次自动安装的失败原因（helper 写入，下次启动读取） */
+  let installError = activeInstaller.readInstallError();
   /** 已写入字节数，用于 update-status 的快照 */
   let received = 0;
   let total = 0;
@@ -173,6 +238,33 @@ function createUpdater({ app, shell, logger, send = () => {}, fetchImpl = global
       throw error;
     } finally {
       clearTimeout(timer);
+    }
+  }
+
+  /**
+   * asset.digest 缺失时，从 Release 里的 SHA256SUMS.txt 补齐校验和。
+   * 校验和文件拿不到不是致命错误：zip 会因此失去自动安装资格，但仍可手动安装。
+   */
+  async function resolveChecksumFromManifest(assets, name) {
+    if (!Array.isArray(assets)) return null;
+    const manifest = assets.find(
+      (asset) =>
+        asset &&
+        typeof asset.name === 'string' &&
+        asset.name.toLowerCase() === CHECKSUMS_NAME.toLowerCase() &&
+        isAllowedUrl(asset.browser_download_url, ALLOWED_DOWNLOAD_HOSTS)
+    );
+    if (!manifest) return null;
+    try {
+      const response = await fetchImpl(manifest.browser_download_url, {
+        headers: { 'User-Agent': 'PhotoMinder-Updater' },
+      });
+      if (!response.ok) return null;
+      const text = await response.text();
+      return parseChecksums(text).get(path.basename(name)) || null;
+    } catch (error) {
+      logger.warn('[updater] 读取校验和清单失败:', error.message);
+      return null;
     }
   }
 
@@ -221,6 +313,11 @@ function createUpdater({ app, shell, logger, send = () => {}, fetchImpl = global
       lastError = null;
     }
 
+    const asset = pickUpdateAsset(release.assets, tagName);
+    if (asset && !asset.sha256) {
+      asset.sha256 = await resolveChecksumFromManifest(release.assets, asset.name);
+    }
+
     lastCheck = {
       status: 'available',
       currentVersion,
@@ -229,7 +326,7 @@ function createUpdater({ app, shell, logger, send = () => {}, fetchImpl = global
       releaseNotes: truncateNotes(release.body),
       releaseUrl,
       publishedAt: typeof release.published_at === 'string' ? release.published_at : undefined,
-      asset: pickDmgAsset(release.assets, tagName),
+      asset,
     };
     return lastCheck;
   }
@@ -240,6 +337,7 @@ function createUpdater({ app, shell, logger, send = () => {}, fetchImpl = global
     return {
       state,
       version: active?.version ?? downloaded?.version ?? lastCheck?.latestVersion ?? null,
+      kind: active?.kind ?? downloaded?.kind ?? null,
       percent,
       received,
       total,
@@ -253,15 +351,28 @@ function createUpdater({ app, shell, logger, send = () => {}, fetchImpl = global
       currentVersion: app.getVersion(),
       latest: lastCheck,
       download: getDownloadState(),
+      installError: installError ?? undefined,
     };
   }
 
-  async function writeStreamToFile(response, tmpPath, version, expectedSize) {
+  /** 下载完成时清除上次的安装失败记录：那次失败已被新下载覆盖 */
+  function clearInstallErrorQuietly() {
+    if (!installError) return;
+    try {
+      activeInstaller.clearInstallError();
+      installError = null;
+    } catch (error) {
+      logger.warn('[updater] 清除安装失败记录失败:', error.message);
+    }
+  }
+
+  async function writeStreamToFile(response, tmpPath, version, expectedSize, expectedSha256) {
     const handle = await fs.promises.open(tmpPath, 'w');
     try {
       const body = response.body;
       if (!body) throw new Error('更新包下载失败：响应没有内容');
 
+      const hash = crypto.createHash('sha256');
       const contentLength = Number(response.headers?.get?.('content-length'));
       total = Number.isFinite(contentLength) && contentLength > 0 ? contentLength : expectedSize;
       received = 0;
@@ -276,6 +387,7 @@ function createUpdater({ app, shell, logger, send = () => {}, fetchImpl = global
           const { done, value } = await reader.read();
           if (done) break;
           if (value) {
+            hash.update(value);
             // eslint-disable-next-line no-await-in-loop
             await handle.write(value);
             received += value.byteLength;
@@ -290,6 +402,12 @@ function createUpdater({ app, shell, logger, send = () => {}, fetchImpl = global
       if (total > 0 && received !== total) {
         throw new Error(`更新包不完整（已下载 ${received} 字节，应为 ${total} 字节）`);
       }
+      if (expectedSha256) {
+        const actual = hash.digest('hex');
+        if (actual !== expectedSha256) {
+          throw new Error('更新包校验和不匹配，已丢弃该文件');
+        }
+      }
       return received;
     } finally {
       await handle.close();
@@ -297,27 +415,35 @@ function createUpdater({ app, shell, logger, send = () => {}, fetchImpl = global
   }
 
   async function runDownload(entry, target) {
-    const { version, filePath, tmpPath, controller } = entry;
+    const { version, kind, sha256, filePath, tmpPath, controller } = entry;
 
-    // 上次已经下过同版本、大小一致的包：直接复用，避免重复消耗流量
+    // 上次已经下过同版本、大小一致的包：复核哈希后复用，避免重复消耗流量
     if (target.size > 0) {
       try {
         const info = await fs.promises.stat(filePath);
         if (info.isFile() && info.size === target.size) {
-          downloaded = { version, filePath };
-          lastError = null;
-          emit({
-            phase: 'done',
-            version,
-            percent: 100,
-            received: target.size,
-            total: target.size,
-            filePath,
-          });
-          if (active === entry) active = null;
-          return { version, filePath, reused: true };
+          const actual = sha256 ? await sha256File(filePath) : null;
+          if (!sha256 || actual === sha256) {
+            downloaded = { version, kind, sha256, filePath };
+            lastError = null;
+            clearInstallErrorQuietly();
+            emit({
+              phase: 'done',
+              version,
+              kind,
+              percent: 100,
+              received: target.size,
+              total: target.size,
+              filePath,
+            });
+            if (active === entry) active = null;
+            return { version, filePath, reused: true };
+          }
+          // 大小相同但内容变了：删掉重下，不能把可疑文件当成「已下载」
+          await fs.promises.unlink(filePath);
         }
-      } catch {
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
         // 不存在就正常下载
       }
     }
@@ -336,11 +462,12 @@ function createUpdater({ app, shell, logger, send = () => {}, fetchImpl = global
         throw new Error('更新包地址不在允许的下载来源内');
       }
 
-      await writeStreamToFile(response, tmpPath, version, target.size);
+      await writeStreamToFile(response, tmpPath, version, target.size, sha256);
       await fs.promises.rename(tmpPath, filePath);
-      downloaded = { version, filePath };
+      downloaded = { version, kind, sha256, filePath };
       lastError = null;
-      emit({ phase: 'done', version, percent: 100, received, total, filePath });
+      clearInstallErrorQuietly();
+      emit({ phase: 'done', version, kind, percent: 100, received, total, filePath });
       logger.info(`[updater] 更新包已下载: ${filePath}`);
       return { version, filePath, reused: false };
     } catch (error) {
@@ -357,7 +484,7 @@ function createUpdater({ app, shell, logger, send = () => {}, fetchImpl = global
       }
       lastError = error.message || '下载更新包失败';
       emit({ phase: 'error', version, percent: 0, received, total, message: lastError });
-      logger.warn('[updater] 下载更新包失败:', error.message);
+      logger.warn('[updater] 下载更新包失败:', lastError);
       throw error;
     } finally {
       if (active === entry) active = null;
@@ -374,7 +501,7 @@ function createUpdater({ app, shell, logger, send = () => {}, fetchImpl = global
       throw new Error('没有可下载的更新，请先检查更新');
     }
     if (!lastCheck.asset) {
-      throw new Error('该版本没有提供 DMG 安装包，请前往发布页下载');
+      throw new Error('该版本没有提供更新包，请前往发布页下载');
     }
 
     lastError = null;
@@ -387,6 +514,8 @@ function createUpdater({ app, shell, logger, send = () => {}, fetchImpl = global
     // 先登记 active 再启动任务：这样随后的取消 / 状态查询都能拿到同一个任务
     const entry = {
       version,
+      kind: lastCheck.asset.kind,
+      sha256: lastCheck.asset.sha256,
       filePath,
       tmpPath: `${filePath}.download`,
       controller: new AbortController(),
@@ -417,6 +546,27 @@ function createUpdater({ app, shell, logger, send = () => {}, fetchImpl = global
     active.controller.abort();
     await waitForDownload();
     return { cancelled: true };
+  }
+
+  /**
+   * 安装更新：校验下载状态后交给 helper 落地。
+   * 只有带有效校验和的 zip 能自动安装；DMG 或无校验和的包仍走手动路径。
+   */
+  function installUpdate() {
+    if (active) throw new Error('更新包正在下载中，请等待完成');
+    if (!downloaded) throw new Error('尚未下载更新包');
+    if (downloaded.kind !== 'zip') {
+      throw new Error('当前更新包不支持自动安装，请手动安装');
+    }
+    if (!downloaded.sha256) {
+      throw new Error('更新包缺少校验和，为安全起见不允许自动安装');
+    }
+    const result = activeInstaller.install({
+      zipPath: downloaded.filePath,
+      version: downloaded.version,
+    });
+    logger.info(`[updater] 已启动自动安装: ${downloaded.filePath}`);
+    return result;
   }
 
   async function openDownloaded() {
@@ -456,6 +606,7 @@ function createUpdater({ app, shell, logger, send = () => {}, fetchImpl = global
     handle('update-status', async () => ok(getStatus()));
     handle('update-download', async () => ok(startDownload()));
     handle('update-cancel-download', async () => ok(await cancelDownload()));
+    handle('update-install', async () => ok(installUpdate()));
     handle('update-open-download', async () => ok(await openDownloaded()));
     handle('update-reveal-download', async () => ok(revealDownloaded()));
     handle('update-open-release', async () => ok(await openReleasePage()));
@@ -469,6 +620,7 @@ function createUpdater({ app, shell, logger, send = () => {}, fetchImpl = global
     waitForDownload,
     getStatus,
     getDownloadState,
+    installUpdate,
     openDownloaded,
     revealDownloaded,
     openReleasePage,
@@ -477,9 +629,12 @@ function createUpdater({ app, shell, logger, send = () => {}, fetchImpl = global
 }
 
 module.exports = {
+  CHECKSUMS_NAME,
   createUpdater,
   compareVersions,
   parseVersion,
-  pickDmgAsset,
+  parseChecksums,
+  sha256FromDigest,
+  pickUpdateAsset,
   sanitizeAssetName,
 };

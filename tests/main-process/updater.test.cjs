@@ -11,8 +11,12 @@ const path = require('path');
 const {
   createUpdater,
   compareVersions,
+  parseChecksums,
+  pickUpdateAsset,
   sanitizeAssetName,
+  sha256FromDigest,
 } = require('../../electron/main/updater.cjs');
+const crypto = require('crypto');
 const { createChecker, tempDir } = require('./harness.cjs');
 
 const { check, section, summary } = createChecker();
@@ -21,6 +25,7 @@ const RELEASE_URL = 'https://github.com/iamnowhere001/times-arrow/releases/tag/v
 const ASSET_URL =
   'https://github.com/iamnowhere001/times-arrow/releases/download/v0.6.3/PhotoMinder-0.6.3-arm64.dmg';
 const ASSET_BYTES = Buffer.from('dmg-bytes');
+const ASSET_SHA256 = crypto.createHash('sha256').update(ASSET_BYTES).digest('hex');
 
 function jsonResponse(payload, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -43,20 +48,35 @@ function makeRelease(overrides = {}) {
         name: 'PhotoMinder-0.6.3-arm64.dmg',
         size: ASSET_BYTES.length,
         browser_download_url: ASSET_URL,
+        digest: `sha256:${ASSET_SHA256}`,
       },
     ],
     ...overrides,
   };
 }
 
-function makeHarness({ fetchImpl, version = '0.6.2' }) {
+function makeHarness({ fetchImpl, version = '0.6.2', installer = null }) {
   const downloads = tempDir('pm-updates-');
   const events = [];
   const opened = [];
+  const installCalls = [];
+  const activeInstaller = installer || {
+    readInstallError: () => null,
+    clearInstallError() {},
+    install: (params) => {
+      installCalls.push(params);
+      return {
+        started: true,
+        appPath: '/Applications/PhotoMinder.app',
+        helperPath: '/tmp/install.sh',
+      };
+    },
+  };
   const updater = createUpdater({
     app: {
       getVersion: () => version,
       getPath: () => downloads,
+      quit() {},
     },
     shell: {
       openPath: async (p) => {
@@ -73,8 +93,9 @@ function makeHarness({ fetchImpl, version = '0.6.2' }) {
     logger: { info() {}, warn() {} },
     send: (channel, payload) => events.push({ channel, payload }),
     fetchImpl,
+    installer: activeInstaller,
   });
-  return { updater, downloads, events, opened };
+  return { updater, downloads, events, opened, installCalls };
 }
 
 async function main() {
@@ -296,6 +317,267 @@ async function main() {
     await updater.checkForUpdates();
     await updater.openReleasePage();
     check('打开的是 release 页面', opened.includes(RELEASE_URL), JSON.stringify(opened));
+  }
+
+  section('9. 校验和解析');
+  {
+    const otherHash = 'b'.repeat(64);
+    const map = parseChecksums(
+      `${ASSET_SHA256}  PhotoMinder-0.6.3-arm64.zip\n` +
+        `${otherHash} *PhotoMinder-0.6.3-arm64.dmg\n` +
+        `not-a-hash  ignored.zip\n` +
+        `\n`
+    );
+    check('标准两空格格式', map.get('PhotoMinder-0.6.3-arm64.zip') === ASSET_SHA256);
+    check('星号前缀格式', map.get('PhotoMinder-0.6.3-arm64.dmg') === otherHash);
+    check('非法行被忽略', !map.has('ignored.zip'));
+    check('digest 只接受规范 sha256', sha256FromDigest(`sha256:${ASSET_SHA256}`) === ASSET_SHA256);
+    check('digest 拒绝非 hex', sha256FromDigest('sha256:xyz') === null);
+    check('digest 拒绝别的算法', sha256FromDigest('md5:abc') === null);
+  }
+
+  section('10. zip 优先与降级');
+  {
+    const assets = [
+      {
+        name: 'PhotoMinder-0.6.3-arm64.dmg',
+        size: 10,
+        browser_download_url: ASSET_URL,
+        digest: `sha256:${ASSET_SHA256}`,
+      },
+      {
+        name: 'PhotoMinder-0.6.3-arm64.zip',
+        size: 20,
+        browser_download_url: ASSET_URL.replace('.dmg', '.zip'),
+      },
+    ];
+    const picked = pickUpdateAsset(assets, 'v0.6.3');
+    check(
+      'zip 优先于 dmg',
+      picked.kind === 'zip' && picked.name.endsWith('.zip'),
+      JSON.stringify(picked)
+    );
+    check('无 digest 时 sha256 为 null', picked.sha256 === null);
+    const onlyDmg = pickUpdateAsset([assets[0]], 'v0.6.3');
+    check('只有 dmg 时降级', onlyDmg.kind === 'dmg');
+    check(
+      '非 arm64 资产不被优先',
+      pickUpdateAsset(
+        [
+          { name: 'PhotoMinder-0.6.3-x64.zip', size: 1, browser_download_url: ASSET_URL },
+          assets[0],
+        ],
+        'v0.6.3'
+      ).kind === 'dmg'
+    );
+  }
+
+  section('11. 校验和清单补齐');
+  {
+    const manifestUrl =
+      'https://github.com/iamnowhere001/times-arrow/releases/download/v0.6.3/SHA256SUMS.txt';
+    const release = makeRelease({
+      assets: [
+        {
+          name: 'PhotoMinder-0.6.3-arm64.zip',
+          size: ASSET_BYTES.length,
+          browser_download_url: ASSET_URL.replace('.dmg', '.zip'),
+        },
+        { name: 'SHA256SUMS.txt', size: 100, browser_download_url: manifestUrl },
+      ],
+    });
+    const { updater } = makeHarness({
+      fetchImpl: async (url) => {
+        if (url === manifestUrl) {
+          return new Response(`${ASSET_SHA256}  PhotoMinder-0.6.3-arm64.zip\n`, {
+            status: 200,
+          });
+        }
+        return jsonResponse(release);
+      },
+    });
+    const result = await updater.checkForUpdates();
+    check('从清单补齐 sha256', result.asset.sha256 === ASSET_SHA256, JSON.stringify(result.asset));
+  }
+  {
+    const { updater } = makeHarness({
+      fetchImpl: async () => jsonResponse(makeRelease()),
+    });
+    const result = await updater.checkForUpdates();
+    check('清单缺失不阻断检查', result.status === 'available' && result.asset.kind === 'dmg');
+  }
+
+  section('12. 下载时校验哈希');
+  {
+    const zipName = 'PhotoMinder-0.6.3-arm64.zip';
+    const zipUrl = ASSET_URL.replace('.dmg', '.zip');
+    const release = makeRelease({
+      assets: [
+        {
+          name: zipName,
+          size: ASSET_BYTES.length,
+          browser_download_url: zipUrl,
+          digest: `sha256:${ASSET_SHA256}`,
+        },
+      ],
+    });
+    const { updater, downloads, events } = makeHarness({
+      fetchImpl: async (url) => {
+        if (url === zipUrl) {
+          return new Response(ASSET_BYTES, {
+            status: 200,
+            headers: { 'content-length': String(ASSET_BYTES.length) },
+          });
+        }
+        return jsonResponse(release);
+      },
+    });
+    await updater.checkForUpdates();
+    updater.startDownload();
+    await updater.waitForDownload();
+    const filePath = path.join(downloads, zipName);
+    check('哈希匹配时落盘', fs.existsSync(filePath));
+    check('状态为 done', updater.getDownloadState().state === 'done');
+    check('下载状态带 kind', updater.getDownloadState().kind === 'zip');
+    check(
+      'done 事件带 kind',
+      events.some((e) => e.payload.phase === 'done' && e.payload.kind === 'zip')
+    );
+
+    const installResult = updater.installUpdate();
+    check('可安装 zip 交给 helper', installResult.started === true);
+  }
+  {
+    // 内容被换掉但大小不变：只有哈希能发现
+    const zipName = 'PhotoMinder-0.6.3-arm64.zip';
+    const zipUrl = ASSET_URL.replace('.dmg', '.zip');
+    const wrongDigest = crypto.createHash('sha256').update('tampered').digest('hex');
+    const release = makeRelease({
+      assets: [
+        {
+          name: zipName,
+          size: ASSET_BYTES.length,
+          browser_download_url: zipUrl,
+          digest: `sha256:${wrongDigest}`,
+        },
+      ],
+    });
+    const { updater, downloads, events } = makeHarness({
+      fetchImpl: async (url) => {
+        if (url === zipUrl) {
+          return new Response(ASSET_BYTES, {
+            status: 200,
+            headers: { 'content-length': String(ASSET_BYTES.length) },
+          });
+        }
+        return jsonResponse(release);
+      },
+    });
+    await updater.checkForUpdates();
+    updater.startDownload();
+    await updater.waitForDownload();
+    check('哈希不符不落盘', !fs.existsSync(path.join(downloads, zipName)));
+    check(
+      '报出校验和错误',
+      events.some((e) => e.payload.phase === 'error' && e.payload.message.includes('校验和')),
+      JSON.stringify(events.map((e) => e.payload))
+    );
+    let rejected = false;
+    try {
+      updater.installUpdate();
+    } catch {
+      rejected = true;
+    }
+    check('未下载成功时不能安装', rejected);
+  }
+
+  section('13. 安装守卫');
+  {
+    const { updater, installCalls } = makeHarness({
+      fetchImpl: async () => jsonResponse(makeRelease()),
+    });
+    let rejected = false;
+    try {
+      updater.installUpdate();
+    } catch {
+      rejected = true;
+    }
+    check('未下载时拒绝安装', rejected && installCalls.length === 0);
+  }
+  {
+    const { updater, installCalls } = makeHarness({
+      fetchImpl: async (url) => {
+        if (url === ASSET_URL) {
+          return new Response(ASSET_BYTES, {
+            status: 200,
+            headers: { 'content-length': String(ASSET_BYTES.length) },
+          });
+        }
+        return jsonResponse(makeRelease());
+      },
+    });
+    await updater.checkForUpdates();
+    updater.startDownload();
+    await updater.waitForDownload();
+    let rejected = false;
+    try {
+      updater.installUpdate();
+    } catch {
+      rejected = true;
+    }
+    check('dmg 不允许自动安装', rejected && installCalls.length === 0);
+  }
+  {
+    // zip 但没有校验和：仍可下载供手动打开，但不允许自动安装
+    const zipName = 'PhotoMinder-0.6.3-arm64.zip';
+    const zipUrl = ASSET_URL.replace('.dmg', '.zip');
+    const release = makeRelease({
+      assets: [
+        {
+          name: zipName,
+          size: ASSET_BYTES.length,
+          browser_download_url: zipUrl,
+        },
+      ],
+    });
+    const { updater, installCalls } = makeHarness({
+      fetchImpl: async (url) => {
+        if (url === zipUrl) {
+          return new Response(ASSET_BYTES, {
+            status: 200,
+            headers: { 'content-length': String(ASSET_BYTES.length) },
+          });
+        }
+        return jsonResponse(release);
+      },
+    });
+    await updater.checkForUpdates();
+    updater.startDownload();
+    await updater.waitForDownload();
+    check('无校验和时仍可下载', updater.getDownloadState().state === 'done');
+    let rejected = false;
+    try {
+      updater.installUpdate();
+    } catch {
+      rejected = true;
+    }
+    check('无校验和时拒绝自动安装', rejected && installCalls.length === 0);
+  }
+
+  section('14. 安装失败在下次启动可见');
+  {
+    const errorText = '替换应用失败，已尝试回滚';
+    const installer = {
+      readInstallError: () => errorText,
+      clearInstallError() {},
+      install: () => ({ started: true }),
+    };
+    const { updater } = makeHarness({
+      fetchImpl: async () => jsonResponse(makeRelease()),
+      installer,
+    });
+    const status = updater.getStatus();
+    check('状态里带回安装错误', status.installError === errorText, JSON.stringify(status));
   }
 
   process.exitCode = summary();

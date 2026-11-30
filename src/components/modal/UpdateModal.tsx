@@ -1,7 +1,7 @@
 /**
  * 「检查更新」面板。
  *
- * 只做展示与转发：真正的检查、下载、打开 DMG 都在主进程完成。
+ * 只做展示与转发：真正的检查、下载、安装都在主进程完成。
  * Release 说明按纯文本渲染（不使用 dangerouslySetInnerHTML），
  * 因为 Release 正文来自网络，不能当作 HTML 信任。
  */
@@ -21,6 +21,7 @@ interface UpdateModalProps {
   onCheck: () => void;
   onDownload: () => void;
   onCancelDownload: () => void;
+  onInstall: () => void;
   onOpenDownload: () => void;
   onRevealDownload: () => void;
   onOpenRelease: () => void;
@@ -43,6 +44,7 @@ export function UpdateModal({
   onCheck,
   onDownload,
   onCancelDownload,
+  onInstall,
   onOpenDownload,
   onRevealDownload,
   onOpenRelease,
@@ -50,6 +52,7 @@ export function UpdateModal({
   const isDownloading = download.state === 'downloading';
   const isDownloaded = download.state === 'done';
   const hasUpdate = checkResult?.status === 'available';
+  const canInstall = isDownloaded && (download.kind ?? checkResult?.asset?.kind) === 'zip';
   const assetSize = formatBytes(checkResult?.asset?.size ?? 0);
 
   return (
@@ -64,7 +67,7 @@ export function UpdateModal({
       <div className="px-6 py-5 border-b border-[var(--border-subtle)]">
         <h3 className="text-lg font-semibold text-[var(--text-primary)]">检查更新</h3>
         <p className="text-sm text-[var(--text-tertiary)] mt-1">
-          从 GitHub Releases 获取新版本，下载后手动拖入「应用程序」完成安装。
+          从 GitHub Releases 获取新版本，下载校验后可一键安装并自动重启。
         </p>
       </div>
 
@@ -115,8 +118,9 @@ export function UpdateModal({
         {!isDownloading && isDownloaded && (
           <div className="rounded-xl border border-[rgba(var(--accent-green-rgb),0.3)] bg-[rgba(var(--accent-green-rgb),0.1)] px-4 py-3 space-y-2">
             <p className="text-xs leading-relaxed text-[var(--accent-green)]">
-              更新包已下载完成。打开磁盘映像后，把「时光画框」拖入「应用程序」覆盖旧版本，
-              然后退出并重新打开即可。
+              {canInstall
+                ? '更新包已下载并通过校验。点击「安装并重启」后应用会退出，自动替换完成后重新打开。'
+                : '更新包已下载完成。请打开安装包，把「时光画框」拖入「应用程序」覆盖旧版本，然后退出并重新打开。'}
             </p>
             <p className="text-[11px] leading-relaxed text-[var(--text-tertiary)]">
               更新包未做代码签名：首次启动如被系统拦截，请在「应用程序」中右键应用选择「打开」。
@@ -153,7 +157,7 @@ export function UpdateModal({
             )}
             {!checkResult?.asset && (
               <p className="text-xs leading-relaxed text-[var(--accent-pink)]">
-                该版本没有提供 DMG 安装包，请前往发布页手动下载。
+                该版本没有提供安装包，请前往发布页手动下载。
               </p>
             )}
           </div>
@@ -193,9 +197,15 @@ export function UpdateModal({
               <button type="button" onClick={onRevealDownload} className={secondaryButtonClass}>
                 在访达中显示
               </button>
-              <button type="button" onClick={onOpenDownload} className={primaryButtonClass}>
-                打开磁盘映像
-              </button>
+              {canInstall ? (
+                <button type="button" onClick={onInstall} className={primaryButtonClass}>
+                  安装并重启
+                </button>
+              ) : (
+                <button type="button" onClick={onOpenDownload} className={primaryButtonClass}>
+                  打开安装包
+                </button>
+              )}
             </>
           ) : hasUpdate && checkResult?.asset ? (
             <button type="button" onClick={onDownload} className={primaryButtonClass}>

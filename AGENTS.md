@@ -12,7 +12,7 @@
 | 项 | 内容 |
 | --- | --- |
 | 产品 | 界面显示名「时光画框」（副标题「本地照片整理工作台」）；仓库 / 英文名 / `appId` / 数据目录保留 PhotoMinder：macOS 优先的**本地**照片整理工作台 |
-| 定位 | **个人自用**，不对外分发；不做签名 / 公证 / 自动更新；不做云同步、账号、遥测 |
+| 定位 | **个人自用**，不对外分发；不做签名 / 公证 / 静默自动更新（用户显式确认后可一键安装）；不做云同步、账号、遥测 |
 | 核心承诺 | 文件操作直接作用于磁盘；除可选的 DeepSeek AI 分析外，全程不联网 |
 | 技术栈 | Electron 44 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4 |
 | 主进程 | Node.js / CommonJS（`electron/**/*.cjs`、`electron/main.js`、`electron/preload.js`） |
@@ -52,7 +52,8 @@ npm run verify         # 提交前唯一必跑：typecheck + lint + format:check
 ### 4.1 本地与隐私
 
 - 除显式触发的 AI 分析、可关闭的更新检查、人像页首次使用的模型下载外，**不引入任何网络请求**：不上报、不拉配置、不接第三方 SDK、不做遥测 / 崩溃收集 / 云同步。
-- 更新检查只由主进程请求 GitHub Releases（`electron/main/updater.cjs`）；下载地址必须来自 API 且 host 在 `github.com` / `objects.githubusercontent.com` / `release-assets.githubusercontent.com` 白名单内；只下载 DMG、由用户确认安装，不静默覆盖 `/Applications`；渲染层不得直连 GitHub。
+- 更新检查只由主进程请求 GitHub Releases（`electron/main/updater.cjs`）；下载地址必须来自 API 且 host 在 `github.com` / `objects.githubusercontent.com` / `release-assets.githubusercontent.com` 白名单内；只下载 `.app.zip` / DMG，zip 必须 SHA256 校验通过且**用户显式点「安装并重启」**才替换，不静默覆盖 `/Applications`；渲染层不得直连 GitHub。
+- 替换运行中的应用由 `electron/main/update-helper.cjs` 生成脱离父进程的 shell helper 完成：等主进程退出 → 备份旧 app → 放入新 app → 重启；失败回滚并把原因写进 `userData/update-helper-error.txt`，下次启动在界面反馈。helper 的所有路径由主进程推导，**不接收渲染层路径**；写入 shell 脚本前必须经 `shellQuote()` 转义。macOS 不允许替换运行中的 bundle，「退出 → 替换 → 重启」不可省，只能自动化。
 - 人脸模型只由主进程下载：优先走 GitHub 加速镜像、最后回落 InsightFace 官方 Release，**任何线路都必须通过写死的 SHA256 校验**才解压到 `userData/models/`；模型、特征向量与封面都只留在本机，不上传照片或人脸特征，渲染层只拿人物摘要与 `fileId`。
 - AI 密钥只允许主进程读取。`ai-config-get` 只返回 `hasApiKey` + 尾号掩码，**不得**把明文回传给渲染层；不得把密钥写进日志、错误信息或导出的配置。
 - 导出的配置**不包含 AI 密钥**。
@@ -65,7 +66,7 @@ npm run verify         # 提交前唯一必跑：typecheck + lint + format:check
 - IPC 注册必须走 `handle()`（统一异常兜底 + 重复注册检测），**不要**直接 `ipcMain.handle`。
 - 返回统一为 `IpcResult<T>`：`{ ok: true, data }` / `{ ok: false, error, code? }`。“用户取消”是 `{ ok: true, data: null }`，不是失败。
 - 改 IPC 时五处必须同步（preload / `global.d.ts` / 注册 / 冻结清单 / 调用点），完整步骤与历史教训见 [`docs/ipc.md`](./docs/ipc.md) §1。
-- 更新类 IPC（`update-*`）**不接收渲染层路径**：下载目录与文件名由主进程决定，打开 / 显示也只使用主进程内部记录的路径。不要为了“方便”新增 path 参数。
+- 更新类 IPC（`update-*`）**不接收渲染层路径**：下载目录与文件名由主进程决定，打开 / 显示 / 安装替换也只使用主进程内部记录的路径。不要为了“方便”新增 path 参数。
 
 ### 4.3 身份与持久化
 

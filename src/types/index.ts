@@ -314,6 +314,10 @@ export interface UpdateAsset {
   name: string;
   size: number;
   url: string;
+  /** zip 可自动安装；dmg 只能手动拖入「应用程序」 */
+  kind: 'zip' | 'dmg';
+  /** 来自 GitHub asset.digest 或 SHA256SUMS.txt；缺失时禁止自动安装 */
+  sha256?: string | null;
 }
 
 export type UpdateCheckStatus = 'available' | 'up-to-date' | 'no-release';
@@ -336,6 +340,7 @@ export interface UpdateCheckResult {
 export interface UpdateDownloadState {
   state: 'idle' | 'downloading' | 'done' | 'error';
   version: string | null;
+  kind?: 'zip' | 'dmg' | null;
   percent: number;
   received: number;
   total: number;
@@ -347,6 +352,7 @@ export interface UpdateDownloadState {
 export interface UpdateProgress {
   phase: 'downloading' | 'done' | 'cancelled' | 'error';
   version: string;
+  kind?: 'zip' | 'dmg' | null;
   percent: number;
   received: number;
   total: number;
@@ -358,6 +364,15 @@ export interface UpdateStatus {
   currentVersion: string;
   latest: UpdateCheckResult | null;
   download: UpdateDownloadState;
+  /** 上次自动安装的失败原因（helper 写入，下次启动读取） */
+  installError?: string;
+}
+
+/** update-install 的返回：helper 已脱离主进程启动，应用随后退出 */
+export interface UpdateInstallResult {
+  started: boolean;
+  appPath: string;
+  helperPath: string;
 }
 
 /** 持久化到 `userData/config.json` 的数据（全部为可 JSON 序列化的原始类型） */

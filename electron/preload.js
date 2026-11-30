@@ -154,7 +154,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   /** 开始后台下载更新包；进度通过 onUpdateDownloadProgress 推送 */
   updateDownload: () => ipcRenderer.invoke('update-download'),
   updateCancelDownload: () => ipcRenderer.invoke('update-cancel-download'),
-  /** 打开已下载的 DMG（路径由主进程决定，渲染层不传参） */
+  /** 安装已校验的更新包：主进程退出并由 helper 替换应用（渲染层不传参） */
+  updateInstall: () => ipcRenderer.invoke('update-install'),
+  /** 打开已下载的更新包（路径由主进程决定，渲染层不传参） */
   updateOpenDownload: () => ipcRenderer.invoke('update-open-download'),
   updateRevealDownload: () => ipcRenderer.invoke('update-reveal-download'),
   /** 用系统浏览器打开发布页（仅允许 GitHub 域名） */

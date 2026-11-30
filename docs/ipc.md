@@ -50,7 +50,7 @@
 
 只有 6 个入口能产生授权（这六项的列举由 [`AGENTS.md`](../AGENTS.md) §4.2 作为规则本体维护，此处不重复展开）。新增「隐式信任」的入口等于在安全边界上开洞——具体面见 [`architecture.md`](./architecture.md) §4.6 与 [`decisions.md`](./decisions.md) ADR-004。
 
-`update-*` 类通道是例外：它们**不接收**渲染层路径，下载目录与文件名由主进程决定，因此不走授权链。不要为了「方便」给它们加 path 参数。
+`update-*` 类通道是例外：它们**不接收**渲染层路径，下载目录、安装路径与备份位置都由主进程决定，因此不走授权链。不要为了「方便」给它们加 path 参数。`update-install` 只返回 helper 已启动的事实；替换动作由 `electron/main/update-helper.cjs` 生成的脚本在应用退出后执行。
 
 `face-scan-start` 接收一批候选（`{ path, fileId }`），执行时对**每个**路径逐个 `isPathAuthorized()`：未授权的单张记为失败并计入 `failed` 并写日志，不要改成「只校验第一项」；`face-model-*` 不接收渲染层路径。`pm://local/face/<basename>` 与 `pm://local/thumb/<basename>` 同类：只有 basename，解析后必须落在 `userData/faces/covers` 内。
 

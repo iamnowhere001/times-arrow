@@ -924,6 +924,7 @@ const App: React.FC = () => {
               onOpenRelease: updateChecker.openReleasePage,
               onStartDownload: updateChecker.startDownload,
               onCancelDownload: updateChecker.cancelDownload,
+              onInstall: updateChecker.install,
               onOpenDownload: updateChecker.openDownloaded,
               onRevealDownload: updateChecker.revealDownloaded,
             }}

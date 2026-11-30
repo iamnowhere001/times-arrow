@@ -1,10 +1,11 @@
 /**
- * 更新检查与应用内下载（v0.6.3）。
+ * 更新检查、下载与自动安装（v0.7.0）。
  *
  * 职责边界：
- *  - 检查 / 下载 / 打开 DMG 全部由主进程执行，这里只维护界面状态；
+ *  - 检查 / 下载 / 安装 / 打开安装包全部由主进程执行，这里只维护界面状态；
  *  - 启动后 5s 静默检查一次（可在面板关闭），有新版本才提示；
- *  - 下载进度通过主进程事件推送，面板关掉再打开也能从 update-status 恢复。
+ *  - 下载进度通过主进程事件推送，面板关掉再打开也能从 update-status 恢复；
+ *  - 带有校验和的 zip 可一键安装（主进程退出后由 helper 替换并重启）。
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -47,6 +48,7 @@ export interface UseUpdateCheckerResult {
   checkNow: () => void;
   startDownload: () => void;
   cancelDownload: () => void;
+  install: () => void;
   openDownloaded: () => void;
   revealDownloaded: () => void;
   openReleasePage: () => void;
@@ -144,6 +146,11 @@ export function useUpdateChecker({
         if (status.data.download.state === 'error' && status.data.download.error) {
           setError(status.data.download.error);
         }
+        // 上次安装如果回滚了，要在下次启动时告诉用户，不能静默吞掉
+        if (status.data.installError) {
+          setError(`上次更新未成功：${status.data.installError}`);
+          showToast(`上次更新未成功：${status.data.installError}`, 'error');
+        }
       }
 
       const config = await loadPersistedConfig();
@@ -161,7 +168,7 @@ export function useUpdateChecker({
       cancelled = true;
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [runCheck]);
+  }, [runCheck, showToast]);
 
   // 主进程 → 渲染层：菜单入口与下载进度
   useEffect(() => {
@@ -189,20 +196,25 @@ export function useUpdateChecker({
         setDownload({
           state: 'done',
           version: progress.version,
+          kind: progress.kind,
           percent: 100,
           received: progress.received,
           total: progress.total,
           filePath: progress.filePath,
         });
         setError(null);
-        showToast('更新包已下载，可打开磁盘映像完成安装', 'success', {
-          label: '打开磁盘映像',
-          onClick: () => {
-            void api.updateOpenDownload?.().then((res) => {
-              if (res && !res.ok) showToast(res.error, 'error');
-            });
-          },
-        });
+        if (progress.kind === 'zip') {
+          showToast('更新包已下载并校验，可一键安装', 'success');
+        } else {
+          showToast('更新包已下载，请手动完成安装', 'success', {
+            label: '打开安装包',
+            onClick: () => {
+              void api.updateOpenDownload?.().then((res) => {
+                if (res && !res.ok) showToast(res.error, 'error');
+              });
+            },
+          });
+        }
         return;
       }
 
@@ -271,6 +283,25 @@ export function useUpdateChecker({
     })();
   }, [showToast]);
 
+  const install = useCallback(() => {
+    void (async () => {
+      const api = window.electronAPI;
+      if (!api?.updateInstall) {
+        showToast('当前环境不支持自动安装', 'error');
+        return;
+      }
+      setError(null);
+      const response = await api.updateInstall();
+      // 成功时应用会在 100ms 后退出，这条 Toast 是最后的反馈
+      if (!response.ok) {
+        setError(response.error);
+        showToast(response.error, 'error');
+      } else {
+        showToast('正在安装更新，应用即将退出…', 'info');
+      }
+    })();
+  }, [showToast]);
+
   const openDownloaded = useCallback(() => {
     void (async () => {
       const response = await window.electronAPI?.updateOpenDownload?.();
@@ -310,6 +341,7 @@ export function useUpdateChecker({
     checkNow,
     startDownload,
     cancelDownload,
+    install,
     openDownloaded,
     revealDownloaded,
     openReleasePage,

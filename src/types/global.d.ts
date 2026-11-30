@@ -361,7 +361,9 @@ declare global {
       /** 开始后台下载更新包；进度通过 onUpdateDownloadProgress 推送 */
       updateDownload: () => Promise<IpcResult<{ started: boolean }>>;
       updateCancelDownload: () => Promise<IpcResult<{ cancelled: boolean }>>;
-      /** 打开已下载的 DMG（路径由主进程决定，渲染层不传参） */
+      /** 安装已校验的更新包：应用退出后由 helper 替换并重启（渲染层不传参） */
+      updateInstall: () => Promise<IpcResult<import('@/types').UpdateInstallResult>>;
+      /** 打开已下载的更新包（路径由主进程决定，渲染层不传参） */
       updateOpenDownload: () => Promise<IpcResult<{ opened: boolean }>>;
       updateRevealDownload: () => Promise<IpcResult<boolean>>;
       /** 用系统浏览器打开发布页（仅允许 GitHub 域名） */

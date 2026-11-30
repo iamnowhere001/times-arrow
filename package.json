@@ -27,8 +27,8 @@
     "test:smoke:no-sandbox": "PHOTOMINDER_DISABLE_SANDBOX=1 electron tests/smoke/electron-smoke.cjs",
     "test:unit": "vitest run",
     "electron:dev": "ELECTRON_START_URL=http://127.0.0.1:3000 electron .",
-    "electron:build": "npm run build && electron-builder && node build/recompressDmg.js",
-    "dist:mac": "npm run build && electron-builder --mac --arm64 && node build/recompressDmg.js",
+    "electron:build": "npm run build && electron-builder && node build/recompressDmg.js && node build/makeUpdateChecksums.js",
+    "dist:mac": "npm run build && electron-builder --mac --arm64 && node build/recompressDmg.js && node build/makeUpdateChecksums.js",
     "icon:build": "node build/make-icon.cjs"
   },
   "dependencies": {
@@ -101,8 +101,15 @@
           "arch": [
             "arm64"
           ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64"
+          ]
         }
       ],
+      "artifactName": "${productName}-${version}-${arch}.${ext}",
       "darkModeSupport": true,
       "identity": null,
       "hardenedRuntime": false,

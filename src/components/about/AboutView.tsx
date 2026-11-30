@@ -30,6 +30,7 @@ interface AboutViewProps {
   onOpenRelease: () => void;
   onStartDownload: () => void;
   onCancelDownload: () => void;
+  onInstall: () => void;
   onOpenDownload: () => void;
   onRevealDownload: () => void;
 }
@@ -77,6 +78,7 @@ const AboutView: React.FC<AboutViewProps> = ({
   onOpenRelease,
   onStartDownload,
   onCancelDownload,
+  onInstall,
   onOpenDownload,
   onRevealDownload,
 }) => {
@@ -84,6 +86,7 @@ const AboutView: React.FC<AboutViewProps> = ({
   const isDownloading = download.state === 'downloading';
   const isDownloaded = download.state === 'done';
   const hasUpdate = checkResult?.status === 'available';
+  const canInstall = isDownloaded && (download.kind ?? checkResult?.asset?.kind) === 'zip';
   const assetSize = formatBytes(checkResult?.asset?.size ?? 0);
 
   return (
@@ -270,9 +273,11 @@ const AboutView: React.FC<AboutViewProps> = ({
                     {isChecking
                       ? '正在从 GitHub Releases 获取版本信息…'
                       : hasUpdate
-                        ? '阅读更新说明后可直接下载，安装仍由你手动完成。'
+                        ? '阅读更新说明后可直接下载，校验通过即可一键安装。'
                         : isDownloaded
-                          ? '打开磁盘映像，把应用拖入「应用程序」即可完成安装。'
+                          ? canInstall
+                            ? '点击「安装并重启」，应用会自动完成替换。'
+                            : '打开安装包，把应用拖入「应用程序」即可完成安装。'
                           : '只读取 GitHub Releases，不上报任何使用信息。'}
                   </p>
                 </div>
@@ -345,8 +350,9 @@ const AboutView: React.FC<AboutViewProps> = ({
               {!isDownloading && isDownloaded && (
                 <div className="space-y-2 rounded-xl border border-[rgba(var(--accent-green-rgb),0.3)] bg-[rgba(var(--accent-green-rgb),0.1)] px-4 py-3">
                   <p className="text-xs leading-relaxed text-[var(--accent-green)]">
-                    更新包已下载完成。打开磁盘映像后，把「时光画框」拖入「应用程序」覆盖旧版本，
-                    然后退出并重新打开即可。
+                    {canInstall
+                      ? '更新包已下载并通过校验。点击「安装并重启」后应用会退出，自动替换完成后重新打开。'
+                      : '更新包已下载完成。请打开安装包，把「时光画框」拖入「应用程序」覆盖旧版本，然后退出并重新打开。'}
                   </p>
                   {download.filePath && (
                     <p className="break-all font-mono text-xs leading-relaxed text-[var(--text-quaternary)]">
@@ -354,9 +360,15 @@ const AboutView: React.FC<AboutViewProps> = ({
                     </p>
                   )}
                   <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={onOpenDownload} className={ACTION_PRIMARY}>
-                      打开磁盘映像
-                    </button>
+                    {canInstall ? (
+                      <button type="button" onClick={onInstall} className={ACTION_PRIMARY}>
+                        安装并重启
+                      </button>
+                    ) : (
+                      <button type="button" onClick={onOpenDownload} className={ACTION_PRIMARY}>
+                        打开安装包
+                      </button>
+                    )}
                     <button type="button" onClick={onRevealDownload} className={ACTION_SECONDARY}>
                       在访达中显示
                     </button>
@@ -394,7 +406,7 @@ const AboutView: React.FC<AboutViewProps> = ({
                     </button>
                   ) : (
                     <p className="text-xs leading-relaxed text-[var(--accent-pink)]">
-                      该版本没有提供 DMG 安装包，请通过「打开发布页」手动下载。
+                      该版本没有提供安装包，请通过「打开发布页」手动下载。
                     </p>
                   )}
                 </div>
@@ -413,8 +425,8 @@ const AboutView: React.FC<AboutViewProps> = ({
               )}
 
               <p className="text-xs leading-relaxed text-[var(--text-quaternary)]">
-                更新包未签名、未公证：下载后需打开磁盘映像并把应用拖入「应用程序」，首次启动如被
-                Gatekeeper 拦截，请在应用上右键选择「打开」。
+                更新包未签名、未公证：zip 包下载后会校验 SHA256 再自动替换，首次启动如被 Gatekeeper
+                拦截，请在应用上右键选择「打开」。
               </p>
             </div>
           </Section>

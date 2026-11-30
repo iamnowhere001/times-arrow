@@ -216,7 +216,7 @@ export default function AppOverlays({
         onNotify={onNotify}
       />
 
-      {/* 检查更新：GitHub Releases 检查 / 下载 DMG / 引导安装（见 hooks/useUpdateChecker） */}
+      {/* 检查更新：GitHub Releases 检查 / 下载校验 / 一键安装（见 hooks/useUpdateChecker） */}
       <UpdateModal
         isOpen={updateChecker.isOpen}
         onClose={updateChecker.closePanel}
@@ -228,6 +228,7 @@ export default function AppOverlays({
         onCheck={updateChecker.checkNow}
         onDownload={updateChecker.startDownload}
         onCancelDownload={updateChecker.cancelDownload}
+        onInstall={updateChecker.install}
         onOpenDownload={updateChecker.openDownloaded}
         onRevealDownload={updateChecker.revealDownloaded}
         onOpenRelease={updateChecker.openReleasePage}

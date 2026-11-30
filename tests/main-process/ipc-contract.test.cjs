@@ -142,6 +142,7 @@ const CHANNELS = [
   'update-cancel-download',
   'update-check',
   'update-download',
+  'update-install',
   'update-open-download',
   'update-open-release',
   'update-reveal-download',

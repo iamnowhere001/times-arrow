@@ -193,10 +193,21 @@ CSP 唯一定义在 `electron/lib/csp.cjs`，响应头与构建期 `<meta>` 共�
 | 事项 | 理由 |
 | --- | --- |
 | CI | 个人自用 + 本机环境限制；用 `npm run verify` 一条命令替代 |
-| 签名 / 公证 / 静默自动安装 | 不对外分发；更新只做检查 + 下载 + 用户确认安装 |
+| 签名 / 公证 | 不对外分发；ad-hoc 签名只为让瘦身后的包能被系统加载，不做 Developer ID 与公证 |
+| 静默自动安装 | 更新可自动下载 + 校验，但**替换必须用户显式点「安装并重启」**；不后台偷偷替换正在运行的应用 |
 | 云同步 / 账号 / 协作 | 与纯本地定位冲突 |
 | 遥测 / 崩溃上报 | 隐私承诺；崩溃日志只留本机 |
 | 视频转码 / 图片编辑 | 系统工具已够用，依赖与体积不划算 |
+
+**更新的落地方式（2026-11-30 补充）**：Release 同时发布 DMG 与 `.app.zip`；主进程下载 zip 后校验
+SHA256（来自 GitHub `asset.digest` 或随包上传的 `SHA256SUMS.txt`），校验通过后由用户点「安装并重启」。
+真正的替换由一个脱离父进程的 shell helper 完成：等主进程退出 → 备份旧 app → 放入新 app → 重新打开；
+失败回滚并把原因写进 `userData/update-helper-error.txt`，下次启动在界面上反馈。
+
+不选 `electron-updater`：它在 macOS 走 Squirrel.Mac，要求 Developer ID 签名，与 `identity: null` 冲突。
+不选 Sparkle：要引入 framework 与 appcast，工程量和产物体积都不划算。自研 helper 不联网、不签名、
+不增加运行时依赖，且复用已有的 GitHub Release 检查链路。macOS 不允许替换运行中的应用 bundle，
+所以「退出 → 替换 → 重启」这一步无法省掉，只能自动化到用户无感。
 
 ---
 
