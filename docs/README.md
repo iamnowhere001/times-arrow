@@ -1,6 +1,6 @@
 # 文档地图
 
-> **最后更新**：2026-11-21 · **适用版本**：0.6.6
+> **最后更新**：2026-11-30 · **适用版本**：0.6.6
 > 这份索引回答三件事：**遇到问题该看哪份文档、哪份文档说了算、改完代码要同步哪里。**
 > 面向 AI 代理与新贡献者。先读 [`AGENTS.md`](../AGENTS.md)，再按本文的阅读顺序进入。
 
@@ -11,17 +11,18 @@
 | 顺序 | 文档 | 读它是为了 |
 | --- | --- | --- |
 | 1 | [`AGENTS.md`](../AGENTS.md) | 不可破坏的不变式、命令、陷阱、禁区 |
-| 2 | [`docs/architecture.md`](./architecture.md) | 分层、依赖方向、数据流、扩展手册、结构性债务 |
-| 3 | [`docs/data-model.md`](./data-model.md) | 身份语义、落盘文件、迁移规则 |
-| 4 | [`docs/ipc.md`](./ipc.md) | 跨进程契约怎么改、授权规则 |
-| 5 | [`docs/external.md`](./external.md) | 允许碰哪些外部服务、依赖边界 |
-| 6 | [`docs/quality.md`](./quality.md) | 验证基线、测试分层、DoD、棘轮 |
-| 7 | [`ROADMAP.md`](../ROADMAP.md) | 为什么做、优先级、版本退出标准（§4）与任务清单（§10） |
-| 8 | [`README.md`](../README.md) | 用户可感知的行为与边界 |
-| 9 | [`CHANGELOG.md`](../CHANGELOG.md) | 每个版本交付了什么 |
-| 10 | [`archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md) | 技术结论与修复证据（历史快照，只读） |
+| 2 | [`decisions.md`](./decisions.md) | ADR：为什么是现在这样、哪些取舍不可推翻 |
+| 3 | [`docs/architecture.md`](./architecture.md) | 分层、依赖方向、数据流、扩展手册、结构性债务 |
+| 4 | [`docs/data-model.md`](./data-model.md) | 身份语义、落盘文件、迁移规则 |
+| 5 | [`docs/ipc.md`](./ipc.md) | 跨进程契约怎么改、授权规则 |
+| 6 | [`docs/external.md`](./external.md) | 允许碰哪些外部服务、依赖边界 |
+| 7 | [`docs/quality.md`](./quality.md) | 验证基线、测试分层、DoD、棘轮 |
+| 8 | [`ROADMAP.md`](../ROADMAP.md) | 为什么做、优先级、版本退出标准（§4）与任务清单（§10） |
+| 9 | [`README.md`](../README.md) | 用户可感知的行为与边界 |
+| 10 | [`CHANGELOG.md`](../CHANGELOG.md) | 每个版本交付了什么 |
+| 11 | [`archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md) | 技术结论与修复证据（历史快照，只读） |
 
-**只做一件事时**：改代码前读 1–6；改产品方向或查任务读 7；写提交说明读 9。
+**只做一件事时**：改代码前读 1–7；改产品方向或查任务读 8；写提交说明读 10。
 
 ---
 
@@ -90,7 +91,7 @@
 > **事实源**：<代码路径>
 ```
 
-`docsConsistency.test.ts` 会校验 `docs/` 下每篇都有这一行。
+`docsConsistency.test.ts` 会校验 `docs/` 下每篇**分层文档**都有这一行（归档件除外）。
 
 ---
 

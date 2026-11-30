@@ -169,6 +169,27 @@ describe('文档一致性', () => {
     );
   });
 
+  /**
+   * TODO.md 已于 2026-11-30 并入 ROADMAP §10 并删除。
+   * 仍写「TODO X1 / TODO F4」这类编号引用会让读者扑空——编号现在都在 ROADMAP §10。
+   * CHANGELOG 的版本节与 archive/ 是历史快照，保留当时措辞，不在此检查。
+   */
+  it('当前文档不引用已删除的 TODO 编号', () => {
+    const current = [
+      ...ROOT_DOCS.filter((doc) => doc !== 'CHANGELOG.md'),
+      ...walkMarkdown(resolve(ROOT, 'docs'))
+        .filter((doc) => !doc.includes('/archive/'))
+        .map((doc) => doc.slice(ROOT.length + 1)),
+    ];
+    const stale: string[] = [];
+    for (const doc of current) {
+      for (const [index, line] of read(doc).split('\n').entries()) {
+        if (/TODO\s+[XFKN]\d+/.test(line)) stale.push(`${doc}:${index + 1}: ${line.trim()}`);
+      }
+    }
+    expect(stale, `指向已删除 TODO.md 的编号引用：\n${stale.join('\n')}`).toEqual([]);
+  });
+
   /** 新增 `src/lib/<domain>` 目录却没进架构文档，是 agent 最容易踩的导航空洞。 */
   it('架构文档覆盖 src/lib 的领域目录', () => {
     const architecture = read('docs/architecture.md');

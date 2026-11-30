@@ -1,6 +1,6 @@
 # 质量基线
 
-> **最后更新**：2026-11-21 · **适用版本**：0.6.6
+> **最后更新**：2026-11-30 · **适用版本**：0.6.6
 > **事实源**：`package.json` 的 `scripts`、`tests/`、`vitest.config.mts`
 >
 > **一条命令证明没改坏：`npm run verify`。**
@@ -84,7 +84,7 @@ ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（t
 - [ ] 新增纯逻辑有单测；新增 IPC / 权限 / 迁移有主进程测试
 - [ ] 新增 / 修改文档链接可解析（`docsConsistency.test.ts`）
 - [ ] 手动验证相关路径：导入、选择、操作、失败、重启恢复
-- [ ] 同步文档：行为 → `README.md`；任务 → `ROADMAP.md` §10；用户可感知 → `CHANGELOG.md`；方向 → `ROADMAP.md` §4；技术结论 → `docs/archive/CODE_REVIEW.md`；架构 → `docs/architecture.md`
+- [ ] 同步文档：行为 → `README.md`；任务 → `ROADMAP.md` §10；用户可感知 → `CHANGELOG.md`；方向 → `ROADMAP.md` §4；关键取舍 → `docs/decisions.md`（先加 ADR 再改代码）；架构 → `docs/architecture.md`。`docs/archive/CODE_REVIEW.md` 是只读归档，不放新结论
 
 > 提交前最省事的顺序：`npm run verify` → 手动验证 → `npm run verify:full`（如涉及构建）。
 

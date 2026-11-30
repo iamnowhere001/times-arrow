@@ -1,6 +1,6 @@
 # 架构说明
 
-> **最后更新**：2026-11-28 · **适用版本**：0.6.6
+> **最后更新**：2026-11-30 · **适用版本**：0.6.6
 > **事实源**：`electron/main.js`、`electron/main/`、`electron/lib/`、`src/`（分层与依赖方向由 `tests/main-process/layering.test.cjs` 断言）
 >
 > 这是「系统怎么分层、依赖往哪走、改一处要动哪些地方」的唯一技术地图。
@@ -287,7 +287,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 主题令牌 | `src/styles/styles.css` 的 `@theme` + `:root` / `.light-theme` | `tests/unit/designTokens.test.ts` | 两处声明必须同步；组件里不写十六进制色值 |
 | 通用图标 | `src/components/icons/index.tsx` | 代码审查 | 只收「图形相同且被两处以上使用」的图标；尺寸 / 线宽由调用点传参，不在图标库里写死 |
 | 日期胶囊文案 | `formatDayCapsule`（`src/components/grid/VirtualGrid.tsx`） | 代码审查 | 调用方与胶囊内部共用，避免「今天 / 昨天」出现两套判定 |
-| `@/utils` | 纯再导出 barrel | `tests/unit/utilsBarrel.test.ts` | 不得加实现；新代码直接 import 具体模块 | 不得加实现；新代码直接 import 具体模块 |
+| `@/utils` | 纯再导出 barrel | `tests/unit/utilsBarrel.test.ts` | 不得加实现；新代码直接 import 具体模块 |
 | 日志器 | `src/lib/logger.ts`（渲染）/ `electron/lib/logger.cjs`（主进程） | 代码审查 | 两端**同构两份**实现，不是重复代码：进程隔离无法共享。接口固定 `debug` / `info` / `warn` / `error`，`debug` 与 `info` 仅开发构建输出。禁止出现第三份 |
 | 人脸检测 / 特征 / 聚类 | `electron/main/face/`（`scrfd.cjs` / `arcface.cjs` / `cluster.cjs`） | `tests/main-process/face-algorithms.test.cjs` | 前后处理只在主进程实现一份；渲染层不复制算法、不接收特征向量 |
 
