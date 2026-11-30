@@ -2,8 +2,8 @@
 
 本文件记录**用户可感知的变化**（功能、行为、修复、安全），格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
-> **发布状态**：**v0.6.8 已于 2026-11-30 正式发布** —— `package.json` `0.6.8`、git tag `v0.6.8`、
-> GitHub Release `PhotoMinder-0.6.8-arm64.dmg`（体积与校验值见下方发布验证）。v0.6.7 / v0.6.6 / v0.6.5 / v0.6.4 / v0.6.3 / v0.6.2 / v0.6.1 均已发布并打 tag，逐版资产与体积见各版本节。
+> **发布状态**：**v0.6.9 已于 2026-11-30 正式发布** —— `package.json` `0.6.9`、git tag `v0.6.9`、
+> GitHub Release `PhotoMinder-0.6.9-arm64.dmg`（体积与校验值见下方发布验证）。v0.6.8 / v0.6.7 / v0.6.6 / v0.6.5 / v0.6.4 / v0.6.3 / v0.6.2 / v0.6.1 均已发布并打 tag，逐版资产与体积见各版本节。
 > 本文件由 2026-11-06 的文档整理批次根据 git 历史、`TODO.md` 完成存档与 `CODE_REVIEW.md` 修复记录回溯建立；日期为开发完成日期，不一定等于发布日。
 
 ### 版本速览
@@ -67,6 +67,17 @@
 ### Security
 
 - 新增配置字段只存内容指纹与统计数字，不含路径、照片内容或任何密钥；快照组数与成员引用总量都有上限，超出时界面明确说明「不是全部」。
+
+---
+
+### 发布验证（2026-11-30）
+
+- `npm run verify` 全绿：typecheck、lint、format:check、主进程 15 文件 60 项、单测 31 文件 465 项；`npm run build` 通过。
+- 产物 `Info.plist`：`CFBundleDisplayName`「显影」、`CFBundleName` `PhotoMinder`、版本 `0.6.9`、`CFBundleIdentifier` `com.photominder.app`；ad-hoc 签名校验通过（`flags=0x2(adhoc)`）。
+- 更新链路结构核对：`PhotoMinder-0.6.9-arm64.zip` 顶层即 `PhotoMinder.app`（helper 替换依赖此结构）；`app.asar.unpacked` 仍只含 `darwin/arm64` 的 onnxruntime 运行库。
+- 资产：DMG `PhotoMinder-0.6.9-arm64.dmg` **89.3MB**（93,665,754 字节，重压前 119.4MB，-25.2%），SHA256 `434e4605…fda524be`；zip `PhotoMinder-0.6.9-arm64.zip` 115.5MB（121,055,426 字节），SHA256 `b319e942…d2e9050e`；`SHA256SUMS.txt` 随 Release 上传。
+- Release：id `463514311`，`/releases/latest` 已指向 `v0.6.9`；GitHub 记录的 asset digest 与上述 SHA256 一致，0.6.8 的一键安装链路因此可用。
+- 冒烟测试未执行：本机环境注入 `ELECTRON_RUN_AS_NODE`，Electron 以 node 模式启动，脚本判定无法加载主进程 API（既有环境限制，见 `docs/quality.md` §5）。
 
 ---
 
