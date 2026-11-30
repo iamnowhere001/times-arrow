@@ -3,7 +3,7 @@
  *
  * 三件事围绕同一份 config.json：
  *   1) 启动加载：读取配置并把「导入可能早于配置读取完成」的条目对齐到配置
- *      （收藏 / 隐藏 / 标签 / 时间修正 / 视频元数据 / AI 结果 / 相簿 / 视图偏好），
+ *      （收藏 / 标签 / 时间修正 / 视频元数据 / AI 结果 / 相簿 / 视图偏好），
  *      同时消费「存储损坏已备份」通知并提示用户；
  *   2) 视频元数据回写：播放器上报时长 / 分辨率后写回条目，延迟合并落盘；
  *   3) 视图偏好落盘：主题 / 排序 / 缩放 / 面板开合等变更延迟合并写盘。
@@ -52,7 +52,6 @@ export interface UseAppConfigParams {
   refreshSourceAvailability: (list: LibrarySource[]) => Promise<void>;
   // 按路径持久化的数据 refs
   favoritesRef: RefObject<Set<string>>;
-  hiddenRef: RefObject<Set<string>>;
   tagsRef: RefObject<Map<string, string[]>>;
   dateOverridesRef: RefObject<Map<string, number>>;
   aiCacheRef: RefObject<Map<string, AiCacheEntry>>;
@@ -91,7 +90,6 @@ export function useAppConfig({
   updateFilters,
   refreshSourceAvailability,
   favoritesRef,
-  hiddenRef,
   tagsRef,
   dateOverridesRef,
   aiCacheRef,
@@ -170,7 +168,6 @@ export function useAppConfig({
 
       // v2 起这些 key 是内容指纹（不再是磁盘路径），变量名沿用只为少改一行
       (config.favorites ?? []).forEach((path) => favoritesRef.current.add(path));
-      (config.hidden ?? []).forEach((path) => hiddenRef.current.add(path));
       Object.entries(config.tags ?? {}).forEach(([path, tags]) => {
         if (Array.isArray(tags) && tags.length > 0) tagsRef.current.set(path, tags);
       });

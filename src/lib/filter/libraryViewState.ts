@@ -1,7 +1,7 @@
 /**
  * 图库空状态与标题派生（从 App 抽出的纯逻辑）。
  *
- * 图库需要区分多种「空」：完全为空 / 全部已隐藏 / 收藏夹为空 / 搜索无结果 /
+ * 图库需要区分多种「空」：完全为空 / 收藏夹为空 / 搜索无结果 /
  * 筛选无结果 / 媒体筛选为空。这些判断彼此有优先级依赖，集中在一处便于阅读与核对，
  * 输出结果供 App 的空状态文案与网格标题直接使用。
  */
@@ -13,15 +13,13 @@ import { MEDIA_FILTER_LABELS } from '@/lib/filter/filters';
  * 空状态的种类。
  *
  * 定义在这里而不是组件里：判定优先级是本文件的事，组件只负责按种类挑图形与语气。
- * `library` 走单独设计的首屏，其余五种共用克制模板。
+ * `library` 走单独设计的首屏，其余四种共用克制模板。
  */
 export type EmptyKind =
   | 'library' // 图库完全为空
   | 'search' // 有关键词但无匹配
   | 'filter' // 高级筛选条件下无匹配
   | 'media' // 当前媒体类型没有内容
-  | 'allHidden' // 全部项目都被隐藏了
-  | 'hiddenEmpty' // 「已隐藏」视图自身为空
   | 'favorites'; // 收藏夹为空
 
 export interface LibraryViewState {
@@ -32,34 +30,26 @@ export interface LibraryViewState {
   emptyKind: EmptyKind;
   /** 图库完全没有内容 */
   isEmptyLibrary: boolean;
-  /** 当前处于「已隐藏」视图 */
-  isHiddenView: boolean;
   /** 有关键词但无匹配 */
   isSearchEmpty: boolean;
-  /** 非「已隐藏」视图下，所有项目都被隐藏了 */
-  isAllHidden: boolean;
-  /** 「已隐藏」视图自身为空 */
-  isHiddenEmpty: boolean;
   /** 高级筛选条件下无匹配 */
   isFilterEmpty: boolean;
   /** 收藏夹为空 */
   isFavoritesEmpty: boolean;
   /** 媒体类型筛选下为空 */
   isMediaFilterEmpty: boolean;
-  /** 网格视图标题（已隐藏 / 收藏夹 / 所有媒体 / 具体媒体类型） */
+  /** 网格视图标题（收藏夹 / 所有媒体 / 具体媒体类型） */
   gridViewTitle: string;
 }
 
 export interface LibraryViewStateInput {
   /** 图库条目总数（photos.length） */
   photoCount: number;
-  /** 已隐藏条目数（counts.hidden） */
-  hiddenCount: number;
   /** 当前可见条目数（visiblePhotos.length） */
   visibleCount: number;
   /** 搜索关键词 */
   searchQuery: string;
-  /** 侧栏分类：all / favorites / hidden */
+  /** 侧栏分类：all / favorites */
   activeCategory: string;
   /** 媒体类型筛选 */
   mediaFilter: MediaFilter;
@@ -72,7 +62,6 @@ export interface LibraryViewStateInput {
 export function deriveLibraryViewState(input: LibraryViewStateInput): LibraryViewState {
   const {
     photoCount,
-    hiddenCount,
     visibleCount,
     searchQuery,
     activeCategory,
@@ -82,31 +71,13 @@ export function deriveLibraryViewState(input: LibraryViewStateInput): LibraryVie
   } = input;
 
   const isEmptyLibrary = photoCount === 0;
-  const isHiddenView = activeCategory === 'hidden';
   const isSearchEmpty = !isEmptyLibrary && !!searchQuery.trim() && visibleCount === 0;
-  /** 非「已隐藏」视图下，所有项目都被隐藏了 */
-  const isAllHidden =
-    !isEmptyLibrary &&
-    !isHiddenView &&
-    hiddenCount === photoCount &&
-    !searchQuery.trim() &&
-    !hasAdvancedFilters &&
-    !favoritesOnly &&
-    mediaFilter === 'all';
-  /** 「已隐藏」视图自身为空 */
-  const isHiddenEmpty = !isEmptyLibrary && isHiddenView && !isSearchEmpty && visibleCount === 0;
   const isFilterEmpty =
-    !isEmptyLibrary &&
-    !isSearchEmpty &&
-    !isAllHidden &&
-    !isHiddenEmpty &&
-    hasAdvancedFilters &&
-    visibleCount === 0;
+    !isEmptyLibrary && !isSearchEmpty && hasAdvancedFilters && visibleCount === 0;
   const isFavoritesEmpty =
     !isEmptyLibrary &&
     !isSearchEmpty &&
     !isFilterEmpty &&
-    !isHiddenEmpty &&
     favoritesOnly &&
     visibleCount === 0;
   const isMediaFilterEmpty =
@@ -114,18 +85,14 @@ export function deriveLibraryViewState(input: LibraryViewStateInput): LibraryVie
     !isSearchEmpty &&
     !isFilterEmpty &&
     !isFavoritesEmpty &&
-    !isHiddenEmpty &&
-    !isAllHidden &&
     mediaFilter !== 'all' &&
     visibleCount === 0;
   const gridViewTitle =
-    activeCategory === 'hidden'
-      ? '已隐藏'
-      : activeCategory === 'favorites'
-        ? '收藏夹'
-        : mediaFilter === 'all'
-          ? '所有媒体'
-          : MEDIA_FILTER_LABELS[mediaFilter];
+    activeCategory === 'favorites'
+      ? '收藏夹'
+      : mediaFilter === 'all'
+        ? '所有媒体'
+        : MEDIA_FILTER_LABELS[mediaFilter];
 
   // 空状态种类：与上面各判定的优先级一致，集中排一次序，
   // 避免 App 与空状态组件各排一遍、将来改一处忘另一处。
@@ -133,27 +100,19 @@ export function deriveLibraryViewState(input: LibraryViewStateInput): LibraryVie
     ? 'library'
     : isSearchEmpty
       ? 'search'
-      : isAllHidden
-        ? 'allHidden'
-        : isHiddenEmpty
-          ? 'hiddenEmpty'
-          : isFilterEmpty
-            ? 'filter'
-            : isFavoritesEmpty
-              ? 'favorites'
-              : isMediaFilterEmpty
-                ? 'media'
-                : // 兜底：列表为空但不属于以上任何一类（例如只剩隐藏项），
-                  // 按「没找到」处理，语气与搜索一致。
-                  'search';
+      : isFilterEmpty
+        ? 'filter'
+        : isFavoritesEmpty
+          ? 'favorites'
+          : isMediaFilterEmpty
+            ? 'media'
+            : // 兜底：列表为空但不属于以上任何一类，按「没找到」处理，语气与搜索一致。
+              'search';
 
   return {
     emptyKind,
     isEmptyLibrary,
-    isHiddenView,
     isSearchEmpty,
-    isAllHidden,
-    isHiddenEmpty,
     isFilterEmpty,
     isFavoritesEmpty,
     isMediaFilterEmpty,
@@ -162,7 +121,7 @@ export function deriveLibraryViewState(input: LibraryViewStateInput): LibraryVie
 }
 
 export interface LibraryViewNameInput {
-  /** 侧栏分类：all / favorites / hidden */
+  /** 侧栏分类：all / favorites */
   category: string;
   /** 当前媒体类型筛选 */
   mediaFilter: MediaFilter;
@@ -182,8 +141,7 @@ export const libraryViewName = (input: LibraryViewNameInput): string => {
   if (albumName) return albumName;
 
   const media = input.mediaFilter === 'all' ? '' : MEDIA_FILTER_LABELS[input.mediaFilter];
-  const category =
-    input.category === 'hidden' ? '已隐藏' : input.category === 'favorites' ? '收藏夹' : '';
+  const category = input.category === 'favorites' ? '收藏夹' : '';
 
   if (category && media) return `${category} · ${media}`;
   if (category) return category;
@@ -194,7 +152,7 @@ export const libraryViewName = (input: LibraryViewNameInput): string => {
 
 /** 空状态主按钮要做的事；具体回调由调用方按动作分发（纯函数不持有 setState） */
 export type EmptyStateAction =
-  'import' | 'clearSearch' | 'clearFilters' | 'showHidden' | 'showAll' | 'showAllMedia' | 'none';
+  'import' | 'clearSearch' | 'clearFilters' | 'showAll' | 'showAllMedia' | 'none';
 
 export interface EmptyStateCopy {
   title: string;
@@ -242,19 +200,6 @@ export function deriveEmptyStateCopy({
           description: `找不到与「${searchQuery}」匹配的内容。试着换个关键词，或清除搜索。`,
           action: 'clearSearch',
         };
-      case 'allHidden':
-        return {
-          title: '所有项目都已隐藏',
-          description: '当前图库里的项目都被隐藏了，它们收在「已隐藏」里，可在那里取消隐藏。',
-          action: 'showHidden',
-          actionLabel: '查看「已隐藏」',
-        };
-      case 'hiddenEmpty':
-        return {
-          title: '没有已隐藏的项目',
-          description: '在照片上点右键选择「隐藏」，被隐藏的项目就会收在这里，不打扰日常浏览。',
-          action: 'none',
-        };
       case 'filter':
         return {
           title: '没有符合筛选条件的结果',
@@ -279,11 +224,8 @@ export function deriveEmptyStateCopy({
     }
   })();
 
-  // 首屏与「全部隐藏」不显示旁注：前者还没有库，后者的总数就在描述里
-  const hint =
-    kind === 'library' || kind === 'allHidden'
-      ? undefined
-      : `库中 ${totalCount} 项，当前条件下没有匹配`;
+  // 首屏还没有库，不显示旁注
+  const hint = kind === 'library' ? undefined : `库中 ${totalCount} 项，当前条件下没有匹配`;
 
   return hint ? { ...copy, hint } : copy;
 }

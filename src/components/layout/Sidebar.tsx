@@ -894,7 +894,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               <div className="space-y-0.5">
                 <NavRow
                   icon={<KeyboardIcon />}
-                  label="键盘快捷键"
+                  label="快捷键"
                   onClick={onOpenShortcuts}
                   chevron
                   title="查看全部快捷键分组；也可以随时按 ? 唤出"

@@ -88,7 +88,7 @@ const ShortcutsOverlay: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="键盘快捷键总览"
+      aria-label="快捷键总览"
     >
       <div
         className="w-full max-w-2xl max-h-[80vh] overflow-y-auto custom-scrollbar bg-[var(--bg-modal)] backdrop-blur-xl rounded-2xl shadow-2xl border border-[var(--border-default)] p-7 animate-scaleIn"
@@ -97,7 +97,7 @@ const ShortcutsOverlay: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <div className="flex items-center justify-between mb-2">
           <div>
             <h2 className="text-lg font-semibold text-[var(--text-primary)] tracking-tight">
-              键盘快捷键
+              快捷键
             </h2>
             <p className="text-xs text-[var(--text-tertiary)] mt-0.5">
               按 <kbd className="kbd">⇧/</kbd> 随时唤出，<kbd className="kbd">Esc</kbd> 关闭

@@ -15,7 +15,6 @@ import { photoTakenTime } from '@/lib/media/photoTime';
 /** 空筛选（默认视图：全部媒体、不限定任何条件） */
 export const EMPTY_FILTERS: PhotoFilters = {
   favoritesOnly: false,
-  hiddenOnly: false,
   mediaFilter: 'all',
   tags: [],
   dateFrom: null,
@@ -47,7 +46,6 @@ export const normalizeFilters = (input?: Partial<PhotoFilters> | null): PhotoFil
 
   return {
     favoritesOnly: input.favoritesOnly ?? base.favoritesOnly,
-    hiddenOnly: input.hiddenOnly ?? base.hiddenOnly,
     mediaFilter: input.mediaFilter ?? base.mediaFilter,
     tags: Array.isArray(input.tags) ? [...input.tags] : [],
     dateFrom: input.dateFrom ?? null,
@@ -68,7 +66,6 @@ const sameList = (a: string[], b: string[]): boolean => {
 /** 两组筛选是否等价：用于判断「当前视图是否就是某个智能相簿」 */
 export const filtersEqual = (a: PhotoFilters, b: PhotoFilters): boolean =>
   a.favoritesOnly === b.favoritesOnly &&
-  a.hiddenOnly === b.hiddenOnly &&
   a.mediaFilter === b.mediaFilter &&
   a.dateFrom === b.dateFrom &&
   a.dateTo === b.dateTo &&
@@ -162,7 +159,6 @@ export const hasAdvancedFilters = (filters: PhotoFilters): boolean =>
 /** 是否存在任何会改变结果集的筛选（不含关键词搜索） */
 export const isFilterActive = (filters: PhotoFilters): boolean =>
   filters.favoritesOnly ||
-  filters.hiddenOnly ||
   filters.mediaFilter !== 'all' ||
   hasAdvancedFilters(filters);
 
@@ -262,13 +258,6 @@ export const matchesFilters = (
   filters: PhotoFilters,
   context: FilterContext = EMPTY_CONTEXT
 ): boolean => {
-  // 隐藏项默认不出现在任何视图里，只有「已隐藏」视图例外
-  if (filters.hiddenOnly) {
-    if (!photo.isHidden) return false;
-  } else if (photo.isHidden) {
-    return false;
-  }
-
   if (filters.favoritesOnly && !photo.isFavorite) return false;
 
   if (filters.tags.length > 0) {
@@ -480,10 +469,6 @@ export const buildFilterChips = (filters: PhotoFilters): FilterChip[] => {
       patch: { cameras: filters.cameras.filter((item) => item !== camera) },
     })
   );
-
-  if (filters.hiddenOnly) {
-    chips.push({ key: 'hidden', label: '已隐藏', patch: { hiddenOnly: false } });
-  }
 
   filters.tags.forEach((tag) =>
     chips.push({

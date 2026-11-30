@@ -24,7 +24,7 @@ export interface NavDescriptor {
  * 旧规则要求 `activeCategory === item.category && mediaFilter === item.filter` 同时成立，
  * 「收藏夹 + 视频」这种合法组合下两项都不高亮，侧栏看起来像什么都没选。
  * 规则：
- *   - 分类项（收藏夹 / 已隐藏）：只看分类；
+ *   - 分类项（收藏夹）：只看分类；
  *   - 媒体项（图片 / 视频 / 自拍 / 实况 / 截屏）：只看媒体类型；
  *   - 「所有照片」（两个维度都是 all）：仅在默认状态高亮。
  */

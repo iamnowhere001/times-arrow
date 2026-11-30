@@ -247,7 +247,7 @@ const App: React.FC = () => {
   /** 文件操作（重命名 / 删除）的提交锁：防止确认按钮被连点导致同一批文件提交两次 */
   const fileOpLockRef = useRef(false);
 
-  /** 重复检测页是否在前台：键盘快捷键与参数重跑逻辑据此让行 */
+  /** 重复检测页是否在前台：快捷键与参数重跑逻辑据此让行 */
   const isDuplicateDetectorOpen = mainView === 'duplicates';
   /** 时光画廊是否在前台：工具栏 / 详情面板据此让行 */
   const isTimelineOpen = mainView === 'timeline';

@@ -36,8 +36,6 @@ export interface Photo {
   aiTags?: string[];
   isFavorite: boolean;
   isRecommended?: boolean; // Recommended photo to keep in duplicate group
-  /** 用户隐藏：默认从各视图排除，仅在「已隐藏」中可见 */
-  isHidden?: boolean;
   /** 用户手动标签（与 AI 生成的 aiTags 分开维护，可编辑） */
   tags?: string[];
   /** 拍摄时间已被手动修正（详情面板据此提示，避免误解为相机原始信息） */
@@ -90,8 +88,6 @@ export type DurationFilter = 'any' | 'lt10s' | '10-60s' | '1-5min' | 'gt5min';
 export interface PhotoFilters {
   /** 仅显示收藏 */
   favoritesOnly: boolean;
-  /** 仅显示已隐藏项（否则隐藏项一律排除在各视图之外） */
-  hiddenOnly: boolean;
   /** 媒体类型：全部 / 图片 / 视频 / 自拍 / 实况照片 / 截屏 */
   mediaFilter: MediaFilter;
   /** 选中的用户标签（多选，命中任意一个即算符合） */
@@ -370,8 +366,6 @@ export interface PersistedConfig {
   version?: number;
   /** 收藏项内容指纹 */
   favorites?: string[];
-  /** 已隐藏项内容指纹 */
-  hidden?: string[];
   /** 用户标签：内容指纹 → 标签数组 */
   tags?: Record<string, string[]>;
   /** 拍摄时间修正：内容指纹 → 毫秒时间戳 */
@@ -404,7 +398,6 @@ export interface PersistedConfig {
    */
   orphans?: {
     favorites?: string[];
-    hidden?: string[];
     tags?: Record<string, string[]>;
     dateOverrides?: Record<string, number>;
     videoMeta?: Record<string, VideoMetaRecord>;

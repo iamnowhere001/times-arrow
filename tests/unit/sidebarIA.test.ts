@@ -33,7 +33,7 @@ describe('侧栏信息架构（静态断言）', () => {
 
   it('「帮助」组收拢快捷键与关于入口（2026-11-21 从底栏上收）', () => {
     const help = source.slice(source.indexOf('aria-label="帮助"'));
-    expect(help).toContain('键盘快捷键');
+    expect(help).toContain('快捷键');
     expect(help).toContain('onOpenShortcuts');
     expect(help).toContain('onOpenAbout');
   });

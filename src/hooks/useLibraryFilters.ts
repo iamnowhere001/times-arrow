@@ -5,7 +5,7 @@
  * 它们共同决定「现在看到哪些照片」。集中之后：
  * - 侧栏 / 筛选面板 / 条件条共享同一份 filters，不会出现两套状态各自漂移；
  * - 「清除全部」在一个地方同时清筛选与搜索词，否则清完仍看不到全部照片（K20）；
- * - 分类（全部 / 收藏 / 已隐藏）由筛选派生，不再单独维护一份可能与面板不一致的布尔。
+ * - 分类（全部 / 收藏）由筛选派生，不再单独维护一份可能与面板不一致的布尔。
  *
  * 本 Hook 只做状态与筛选语义，不碰照片集合：可见列表由 useLibraryDerived 求值。
  */
@@ -35,7 +35,7 @@ export interface UseLibraryFiltersResult {
   setSearchQuery: Dispatch<SetStateAction<string>>;
   searchInputRef: RefObject<HTMLInputElement | null>;
 
-  /** 侧栏当前分类（all / favorites / hidden）：由筛选派生，保持与筛选面板一致 */
+  /** 侧栏当前分类（all / favorites）：由筛选派生，保持与筛选面板一致 */
   activeCategory: string;
   /** 媒体类型筛选：与 filters.mediaFilter 同一份状态 */
   mediaFilter: MediaFilter;
@@ -49,7 +49,7 @@ export interface UseLibraryFiltersResult {
 }
 
 export function useLibraryFilters(): UseLibraryFiltersResult {
-  // 可组合筛选（N3）：统一承载收藏 / 隐藏 / 媒体类型 / 标签 / 日期 / 相机 / 格式 / 大小 / 时长
+  // 可组合筛选（N3）：统一承载收藏 / 媒体类型 / 标签 / 日期 / 相机 / 格式 / 大小 / 时长
   const [filters, setFilters] = useState<PhotoFilters>(createEmptyFilters);
 
   // 搜索（文件名 / 相机 / 格式）
@@ -57,11 +57,7 @@ export function useLibraryFilters(): UseLibraryFiltersResult {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   /** 侧栏分类：与筛选面板共用同一份 filters，避免两处状态漂移 */
-  const activeCategory = filters.hiddenOnly
-    ? 'hidden'
-    : filters.favoritesOnly
-      ? 'favorites'
-      : 'all';
+  const activeCategory = filters.favoritesOnly ? 'favorites' : 'all';
   const mediaFilter = filters.mediaFilter;
 
   const updateFilters = useCallback((patch: Partial<PhotoFilters>) => {
@@ -94,7 +90,6 @@ export function useLibraryFilters(): UseLibraryFiltersResult {
     setFilters((prev) => ({
       ...prev,
       favoritesOnly: category === 'favorites',
-      hiddenOnly: category === 'hidden',
       mediaFilter: filter,
     }));
   }, []);
