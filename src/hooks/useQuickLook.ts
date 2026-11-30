@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Photo } from '@/types';
+import { Photo, type DuplicateGroup } from '@/types';
 import { isVideoPhoto } from '@/utils';
 
 export interface UseQuickLookParams {
@@ -21,7 +21,7 @@ export interface UseQuickLookParams {
   /** 时光画廊是否在前台 */
   isTimelineOpen: boolean;
   /** 重复检测分组（翻页范围限定在检测结果内） */
-  duplicateGroups: Photo[][];
+  duplicateGroups: DuplicateGroup[];
 }
 
 export interface QuickLookResult {
@@ -60,7 +60,7 @@ export function useQuickLook({
    */
   const quickLookList = useMemo(() => {
     if (quickLookScope) return quickLookScope;
-    if (isDuplicateDetectorOpen) return duplicateGroups.flatMap((group) => group);
+    if (isDuplicateDetectorOpen) return duplicateGroups.flatMap((group) => group.photos);
     if (isTimelineOpen) return timelinePhotos;
     return visiblePhotos;
   }, [

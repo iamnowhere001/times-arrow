@@ -166,6 +166,46 @@ export interface DuplicatePreferences {
   /** 相似度阈值（百分比 80–100） */
   similarity?: number;
   scope?: DuplicateScope;
+  /** 只找完全重复（按内容指纹分组，不解码） */
+  exactOnly?: boolean;
+}
+
+/**
+ * 重复组的类型，决定组头怎么说、以及「这组有多可信」。
+ *
+ * - `identical`：内容指纹一致 —— 同一份文件的不同副本（跨目录 / 跨文件名）。
+ * - `exact`：感知哈希一致 —— 像素级几乎相同，跨格式（PNG ↔ JPEG）也可能落在这里。
+ * - `similar`：达到当前阈值但并非完全一致，组头必须给出最低相似度。
+ *
+ * 三种类型都保证**组内任意两张**达标（v0.8.0 起不再用传递闭包把 A–C 硬凑在一起）。
+ */
+export type DuplicateGroupKind = 'identical' | 'exact' | 'similar';
+
+/** 一组重复照片。组内已按「谁更原始」升序，第一张即推荐保留项（带 isRecommended） */
+export interface DuplicateGroup {
+  photos: Photo[];
+  kind: DuplicateGroupKind;
+  /** 组内两两相似度的最小值；`identical` / `exact` 恒为 100 */
+  minSimilarity: number;
+}
+
+/**
+ * 上次检测结果的快照（config 顶层 `duplicateScan`）。
+ *
+ * 只存内容指纹而不存图片本身：重启后按 fileId 接回当前图库，
+ * 照片被删 / 改名 / 移动都不会让摘要变成假的「还在这儿」。
+ */
+export interface DuplicateScanSnapshot {
+  finishedAt: number;
+  /** 产生这份结果的参数：继续查看时界面参数必须与结果一致，否则数字会对不上 */
+  similarity: number;
+  scope: DuplicateScope;
+  exactOnly: boolean;
+  /** 本轮参与检测的图片张数 */
+  scanned: number;
+  groups: { kind: DuplicateGroupKind; minSimilarity: number; fileIds: string[] }[];
+  /** 超出保存上限：只保留了前若干组，界面必须说明「不是全部」 */
+  truncated?: boolean;
 }
 
 /**
@@ -407,6 +447,8 @@ export interface PersistedConfig {
   duplicate?: DuplicatePreferences;
   /** 已标记为「不是重复」的组；按内容指纹持久化，检测时过滤 */
   ignoredDuplicateGroups?: IgnoredDuplicateGroup[];
+  /** 上次检测结果摘要与组快照：重启后据此显示「上次扫到哪」 */
+  duplicateScan?: DuplicateScanSnapshot;
   /**
    * v1 → v2 迁移时文件已不可达、尚未续接的旧记录（按原路径保存，绝不静默丢弃）。
    * 「路径重连」会用它们把标注接回新位置。

@@ -18,6 +18,9 @@ import {
 } from '@/lib/duplicate/ignoredGroups';
 import { makePhoto } from './fixtures';
 
+/** 造一个「相似组」形状的对象：组身份与可释放体积只关心成员，kind 只为满足类型 */
+const asGroup = (photos: Photo[]) => ({ photos, kind: 'similar' as const, minSimilarity: 90 });
+
 /**
  * 「忽略此组」的不变式（v0.6.2 批次 3）。
  *
@@ -84,17 +87,20 @@ describe('忽略集的记录与恢复', () => {
 
     const ignored = first ?? [];
     expect(
-      filterIgnoredGroups([group, [photo('c', 'finger-c'), photo('d', 'finger-d')]], ignored)
+      filterIgnoredGroups(
+        [asGroup(group), asGroup([photo('c', 'finger-c'), photo('d', 'finger-d')])],
+        ignored
+      )
     ).toMatchObject({
       ignoredCount: 1,
     });
-    const { visible, ignoredCount } = filterIgnoredGroups([group], ignored);
+    const { visible, ignoredCount } = filterIgnoredGroups([asGroup(group)], ignored);
     expect(visible).toHaveLength(0);
     expect(ignoredCount).toBe(1);
 
     const restored = removeIgnoredGroup(ignored, groupIdentityKey(group));
     expect(restored).toHaveLength(0);
-    expect(filterIgnoredGroups([group], restored).visible).toHaveLength(1);
+    expect(filterIgnoredGroups([asGroup(group)], restored).visible).toHaveLength(1);
   });
 
   it('重复记录返回 null，不产生第二条', () => {
@@ -203,19 +209,19 @@ describe('配置里的忽略集容错', () => {
 });
 
 describe('清理报告', () => {
-  const groups: Photo[][] = [
-    [
+  const groups = [
+    asGroup([
       { ...photo('a', 'fa', 1000), isRecommended: true },
       photo('b', 'fb', 300),
       photo('c', 'fc', 200),
-    ],
-    [{ ...photo('d', 'fd', 5000), isRecommended: true }, photo('e', 'fe', 4000)],
+    ]),
+    asGroup([{ ...photo('d', 'fd', 5000), isRecommended: true }, photo('e', 'fe', 4000)]),
   ];
 
   it('可清理体积只算每组除原图之外的成员', () => {
     expect(releasableSizeOf(groups)).toEqual({ count: 3, bytes: 4500 });
     // 没有推荐标记时以第一张为原图，不把整组都算成可删
-    expect(releasableSizeOf([[photo('a', 'fa', 100), photo('b', 'fb', 200)]])).toEqual({
+    expect(releasableSizeOf([asGroup([photo('a', 'fa', 100), photo('b', 'fb', 200)])])).toEqual({
       count: 1,
       bytes: 200,
     });
@@ -229,6 +235,9 @@ describe('清理报告', () => {
       groups,
       deletedCount: 2,
       deletedBytes: 500,
+      skipped: 4,
+      undecodable: 1,
+      identical: 6,
     });
     expect(report).toEqual({
       scanned: 120,
@@ -239,6 +248,9 @@ describe('清理报告', () => {
       releasableBytes: 4500,
       deletedCount: 2,
       deletedBytes: 500,
+      skipped: 4,
+      undecodable: 1,
+      identical: 6,
     });
   });
 

@@ -54,15 +54,15 @@ export const scanOverallPercentOf = (progress: DuplicateScanProgress | null): nu
 };
 
 /**
- * 主计数行的文案：指纹阶段报张数，比对阶段报候选簇数。
- * 比对阶段继续报「已处理 x / y 张」是没有意义的 —— 那些数字已经不再变化。
+ * 主计数行的文案：前两个阶段报张数，比对阶段报锚点（每一张都要作为锚点试组一次）。
  */
 export const scanCounterTextOf = (progress: DuplicateScanProgress | null): string => {
   if (!progress) return '准备中…';
+  if (progress.phase === 'exact') return '正在找出完全重复的图片';
   if (progress.phase === 'comparing') {
     const total = progress.compareTotal ?? 0;
     if (total <= 0) return '正在归并相同指纹的图片';
-    return `已比对 ${progress.compareDone ?? 0} / ${total} 个候选组`;
+    return `已比对 ${progress.compareDone ?? 0} / ${total} 张`;
   }
   return `已处理 ${progress.processed} / ${progress.total} 张`;
 };

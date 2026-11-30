@@ -1,16 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import {
   repairFileName,
-  clusterBySize,
   formatDateForNaming,
   looksLikeMojibake,
   fixMojibake,
   fixMojibakeOnce,
   extOfName,
-  type HashedEntry,
 } from '@/utils';
 import type { RepairNameOptions } from '@/types';
-import { makePhoto, localTime } from './fixtures';
+import { localTime } from './fixtures';
 
 const ALL_ON: RepairNameOptions = {
   fixMojibake: true,
@@ -178,64 +176,5 @@ describe('repairFileName', () => {
     for (const name of ['(1).jpg', '-.jpg', '  .jpg', '副本.jpg']) {
       expect(repairFileName(name, ALL_ON, localTime(2024, 1, 1)).name.length).toBeGreaterThan(0);
     }
-  });
-});
-
-describe('clusterBySize', () => {
-  const entry = (id: string, size: number): HashedEntry => ({
-    photo: makePhoto({ id, size }),
-    hash: `hash-${id}`,
-  });
-
-  it('空输入返回空数组', () => {
-    expect(clusterBySize([])).toEqual([]);
-  });
-
-  it('单条输入返回单个簇', () => {
-    expect(clusterBySize([entry('a', 100)])).toHaveLength(1);
-  });
-
-  it('簇内体积差不超过锚点的 10% 时归入同一簇', () => {
-    const clusters = clusterBySize([entry('a', 1000), entry('b', 1050), entry('c', 980)]);
-    expect(clusters).toHaveLength(1);
-    expect(clusters[0]).toHaveLength(3);
-  });
-
-  it('超出锚点 10% 时切开成新簇', () => {
-    const clusters = clusterBySize([entry('a', 1000), entry('b', 1200)]);
-    expect(clusters).toHaveLength(2);
-  });
-
-  /**
-   * ⚠️ 实现语义与注释措辞有出入（已在 CODE_REVIEW 记录）：
-   * 注释写的是「按文件大小聚类（±10%）」，但实现是**以簇内最小体积为锚点**做
-   * `|size - anchor| / anchor <= 0.1`，因此实际可容纳区间是 `[anchor, anchor × 1.1]` ——
-   * **上界只有 +10%，下界是 0**（不可能有比锚点更小的，因为先排了序），是不对称的。
-   *
-   * 本用例把这条真实语义钉住：950 与 1040 相差 9.5% 同簇，
-   * 1140 相对锚点 950 已超 10%（虽然相对 1040 只差 9.6%）→ 必须切簇。
-   * 若实现改成「与上一个元素比较」，这条会失败 —— 那正是我们要防的回归。
-   */
-  it('以簇内最小体积为锚点，而不是与上一个元素链式比较', () => {
-    const clusters = clusterBySize([entry('a', 950), entry('b', 1040), entry('c', 1140)]);
-    expect(clusters).toHaveLength(2);
-    expect(clusters[0].map((e) => e.photo.id)).toEqual(['a', 'b']);
-    expect(clusters[1].map((e) => e.photo.id)).toEqual(['c']);
-  });
-
-  it('簇内按体积升序排列（输入乱序也一样）', () => {
-    const clusters = clusterBySize([entry('c', 1040), entry('a', 950), entry('b', 1000)]);
-    expect(clusters[0].map((e) => e.photo.size)).toEqual([950, 1000, 1040]);
-  });
-
-  it('不丢条目：各簇长度之和等于输入数', () => {
-    const entries = Array.from({ length: 37 }, (_, i) => entry(`p${i}`, 100 + i * 137));
-    const clusters = clusterBySize(entries);
-    expect(clusters.reduce((sum, c) => sum + c.length, 0)).toBe(entries.length);
-  });
-
-  it('体积缺失（0）的条目不会被丢弃，也不会产生 NaN 锚点', () => {
-    const clusters = clusterBySize([entry('zero', 0), entry('a', 1000)]);
-    expect(clusters.reduce((sum, c) => sum + c.length, 0)).toBe(2);
   });
 });

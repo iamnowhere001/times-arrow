@@ -75,9 +75,14 @@ export { mapWithConcurrency } from '@/lib/concurrency';
 
 // 重复检测
 export {
-  clusterBySize,
   markRecommended,
+  refineGroup,
+  minPairwiseSimilarity,
   findDuplicatePhotos,
+  groupByIdenticalContent,
+  selectSimilarCandidates,
+  clusterEntriesByCompleteLinkage,
+  aspectRatioKey,
   isDuplicateScanAbort,
   DuplicateScanAbortError,
   type HashedEntry,
@@ -85,6 +90,7 @@ export {
   type DuplicateScanProgress,
   type DuplicateProgressHandler,
   type DuplicateDetectOptions,
+  type DuplicateSkipStats,
 } from '@/lib/duplicate/duplicateDetection';
 
 // File → base64

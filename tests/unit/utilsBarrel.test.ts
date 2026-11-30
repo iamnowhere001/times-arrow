@@ -54,9 +54,14 @@ const EXPECTED_EXPORTS = [
   // 并发
   'mapWithConcurrency',
   // 重复检测
-  'clusterBySize',
   'markRecommended',
+  'refineGroup',
+  'minPairwiseSimilarity',
   'findDuplicatePhotos',
+  'groupByIdenticalContent',
+  'selectSimilarCandidates',
+  'clusterEntriesByCompleteLinkage',
+  'aspectRatioKey',
   'isDuplicateScanAbort',
   'DuplicateScanAbortError',
   // File → base64

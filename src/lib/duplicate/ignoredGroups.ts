@@ -68,11 +68,11 @@ export const isGroupIgnored = (
 };
 
 /** 过滤掉已忽略的组，并回报被过滤的数量（报告里的「已忽略」一项） */
-export const filterIgnoredGroups = (
-  groups: Photo[][],
+export const filterIgnoredGroups = <G extends { photos: Photo[] }>(
+  groups: readonly G[],
   ignored: readonly IgnoredDuplicateGroup[]
-): { visible: Photo[][]; ignoredCount: number } => {
-  const visible = groups.filter((group) => !isGroupIgnored(group, ignored));
+): { visible: G[]; ignoredCount: number } => {
+  const visible = groups.filter((group) => !isGroupIgnored(group.photos, ignored));
   return { visible, ignoredCount: groups.length - visible.length };
 };
 
@@ -160,12 +160,14 @@ export const normalizeIgnoredGroups = (raw: unknown): IgnoredDuplicateGroup[] =>
 };
 
 /** 一组里除「建议保留」项之外的可清理张数与体积 */
-export const releasableSizeOf = (groups: readonly Photo[][]): { count: number; bytes: number } => {
+export const releasableSizeOf = (
+  groups: readonly { photos: readonly Photo[] }[]
+): { count: number; bytes: number } => {
   let count = 0;
   let bytes = 0;
   for (const group of groups) {
-    const original = group.find((photo) => photo.isRecommended) || group[0];
-    for (const photo of group) {
+    const original = group.photos.find((photo) => photo.isRecommended) || group.photos[0];
+    for (const photo of group.photos) {
       if (photo.id !== original.id) {
         count += 1;
         bytes += photo.size || 0;
@@ -177,7 +179,7 @@ export const releasableSizeOf = (groups: readonly Photo[][]): { count: number; b
 
 /** 一次检测的报告：数字全部由同一份结果算出来，避免各处各自统计后对不上 */
 export interface DuplicateScanReport {
-  /** 参与本轮检测的图片张数（未扣除体积预筛跳过） */
+  /** 参与本轮检测的图片张数（未扣除预筛跳过） */
   scanned: number;
   /** 检测管线实际给出的组数（含被忽略的） */
   groupsFound: number;
@@ -193,6 +195,12 @@ export interface DuplicateScanReport {
   deletedCount: number;
   /** 本次会话实际释放的体积（字节） */
   deletedBytes: number;
+  /** 预筛跳过、没有计算指纹的张数（K10：跳过必须能说出原因） */
+  skipped: number;
+  /** 取不到指纹的张数（解码失败 / 无可用地址） */
+  undecodable: number;
+  /** 内容指纹一致、走完全重复快速通道的张数 */
+  identical: number;
 }
 
 export const EMPTY_SCAN_REPORT: DuplicateScanReport = {
@@ -204,15 +212,21 @@ export const EMPTY_SCAN_REPORT: DuplicateScanReport = {
   releasableBytes: 0,
   deletedCount: 0,
   deletedBytes: 0,
+  skipped: 0,
+  undecodable: 0,
+  identical: 0,
 };
 
 export const buildScanReport = (input: {
   scanned: number;
   groupsFound: number;
   ignoredGroups: number;
-  groups: readonly Photo[][];
+  groups: readonly { photos: readonly Photo[] }[];
   deletedCount?: number;
   deletedBytes?: number;
+  skipped?: number;
+  undecodable?: number;
+  identical?: number;
 }): DuplicateScanReport => {
   const { count, bytes } = releasableSizeOf(input.groups);
   return {
@@ -224,5 +238,8 @@ export const buildScanReport = (input: {
     releasableBytes: bytes,
     deletedCount: Math.max(0, input.deletedCount ?? 0),
     deletedBytes: Math.max(0, input.deletedBytes ?? 0),
+    skipped: Math.max(0, input.skipped ?? 0),
+    undecodable: Math.max(0, input.undecodable ?? 0),
+    identical: Math.max(0, input.identical ?? 0),
   };
 };

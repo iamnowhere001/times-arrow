@@ -101,7 +101,7 @@ describe('scanStageOf / scanCounterTextOf', () => {
     expect(scanCounterTextOf(progress({ processed: 12, total: 40 }))).toBe('已处理 12 / 40 张');
     expect(
       scanCounterTextOf(progress({ phase: 'comparing', compareDone: 2, compareTotal: 9 }))
-    ).toBe('已比对 2 / 9 个候选组');
+    ).toBe('已比对 2 / 9 张');
     // 没有可近似比对的簇：不谎报 0 / 0
     expect(scanCounterTextOf(progress({ phase: 'comparing', compareTotal: 0 }))).toBe(
       '正在归并相同指纹的图片'

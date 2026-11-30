@@ -77,10 +77,18 @@ const compareTimeField = (a?: number, b?: number): number => {
 
 /**
  * 比较两张照片谁更「原始」（越小越原始）。
- * 依次比较：拍摄时间 → 文件创建时间 → 文件修改时间；
- * 完全相同时保留文件更大的那份（通常质量更高）。
+ * 依次比较：拍摄时间 → 文件创建时间 → 文件修改时间 →
+ * 像素面积 → 文件体积 → 文件名（全是降序/升序稳定的次级键）。
  *
  * 拷贝件会继承 EXIF 拍摄时间，所以真正区分原图与拷贝的是创建时间。
+ *
+ * ## 为什么还要三级次级排序（v0.8.0 / K31）
+ *
+ * 「同组共享 EXIF 时间」是重复检测里最常见的场景：一个文件夹被整个复制时，
+ * 拍摄时间与创建时间往往一模一样。只比到创建时间就会**全组并列**，
+ * `sort` 保持原顺序 → 推荐项随分组顺序漂移，用户上一轮看到的「原图」下一轮变成了别人。
+ * 因此用「面积大 → 体积大 → 文件名小」这三条纯函数键把并列拆开：
+ * 分辨率更高 / 体积更大的通常才是原始件，文件名只作为最后一根稳定锚点。
  *
  * ## ⚠️ 与 `photoOriginalTime` 做减法排序**不等价**
  *
@@ -93,14 +101,18 @@ const compareTimeField = (a?: number, b?: number): number => {
  * 于是两者完全并列、排不出先后。而「拷贝继承 EXIF」正是重复检测里最典型的场景。
  * 这就是重复检测必须用本函数而不是减法排序的原因。
  *
- * 目前 `LocationMap` 仍用减法排序，在同组共享 EXIF 时全是并列，
- * 与重复检测的判断可能不一致（属已知不一致，见 CODE_REVIEW 附录 C）。
+ * 目前 `LocationMap` 已在 v0.8.0 改为直接调用本函数，
+ * 重复检测、地图排序与详情面板从此共用同一套「谁更原始」的判断。
  */
 export const compareByOriginalTime = (a: Photo, b: Photo): number => {
+  const area = (photo: Photo) =>
+    photo.dimensions ? photo.dimensions.width * photo.dimensions.height : 0;
   return (
     compareTimeField(a.dateTaken, b.dateTaken) ||
     compareTimeField(a.dateCreated, b.dateCreated) ||
     compareTimeField(a.lastModified, b.lastModified) ||
-    (b.size || 0) - (a.size || 0)
+    area(b) - area(a) ||
+    (b.size || 0) - (a.size || 0) ||
+    a.name.localeCompare(b.name, 'zh-CN')
   );
 };
