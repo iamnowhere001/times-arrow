@@ -18,6 +18,7 @@
 | `npm run release:check` | 版本对账 → 可复现检查 → 恢复演练 → 冒烟 → 基线对比（**不产出安装包**） | 每次发版前 |
 | `npm run release:build` | 上述全部 + `dist:mac` + SHA256SUMS + 写入基线 | 真正出包时 |
 | `npm run baseline` | 只采集并对比 dist / 发布产物体积 | 查体积回归 |
+| `npm run baseline:times` | 手动记录启动 / 首屏时间到当前版本基线 | 有真实测量结果时 |
 | `npm run verify:release` | `verify:full` + `test:smoke`（真沙箱） | 发版前；受限环境改用 `test:smoke:no-sandbox` |
 | `npm run test:main -- <关键字>` | 只跑文件名匹配的主进程测试 | 调试单个测试 |
 
@@ -37,8 +38,9 @@ ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（t
 - 环境注入 `ELECTRON_RUN_AS_NODE=1` 时 Electron 按 node 模式启动，冒烟跑不了。
   `--check` 会跳过并明确提示；`--build` 直接失败，不允许「没冒烟就出包」。
 - `PM_REUSE_NODE_MODULES=1` 只用于本地演练：跳过 `npm ci`、复用现有依赖。正式发版不要设它。
-- 启动时间 / 首屏时间不在脚本里伪造：`capture-baseline.mjs` 只采 dist 与发布产物体积，
-  时间类指标走冒烟与手动记录。
+- 启动时间 / 首屏时间不在脚本里伪造：`capture-baseline.mjs` 只采 dist 与发布产物体积；
+  真正测到之后用 `npm run baseline:times -- --startup <ms> --first-screen <ms>` 手动记入，
+  基线条目会标 `timesSource: 'manual'`。基线一旦掺假，之后所有「有没有回归」的判断都失去意义。
 
 ### 文档守卫也在 verify 里
 

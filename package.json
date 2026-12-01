@@ -26,6 +26,7 @@
     "release:check": "sh scripts/release.sh --check",
     "release:build": "sh scripts/release.sh --build",
     "baseline": "node scripts/capture-baseline.mjs",
+    "baseline:times": "node scripts/record-times.mjs",
     "verify:release": "npm run verify:full && npm run test:smoke",
     "test:smoke": "electron tests/smoke/electron-smoke.cjs",
     "test:smoke:no-sandbox": "PHOTOMINDER_DISABLE_SANDBOX=1 electron tests/smoke/electron-smoke.cjs",
