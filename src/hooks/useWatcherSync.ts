@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import { Photo } from '@/types';
 import { logger } from '@/lib/logger';
+import { shouldKeepExternalChange } from '@/lib/watcher/loopFilter';
 import type { FsErrorReporter } from '@/lib/fs/ipcGuard';
 import { ToastAction, type ToastType } from '@/types/toast';
 
@@ -105,16 +106,9 @@ export function useWatcherSync({
     async (e: DirectoryChangeEvent) => {
       const now = Date.now();
       const touched = touchedPathsRef.current;
-      // 双保险的第二层：subscription 已滤过一轮，这里再滤一次（合并事件可能带来新路径）
-      const isLoop = (p: string) => {
-        const expiry = touched.get(p);
-        if (expiry === undefined) return false;
-        if (expiry <= now) {
-          touched.delete(p);
-          return false;
-        }
-        return true;
-      };
+      // 双保险的第二层：subscription 已滤过一轮，这里再滤一次（合并事件可能带来新路径）。
+      // 与 subscription 共用同一个纯函数，避免两处对「已过期」写出相反口径（R7-14）。
+      const isLoop = (p: string) => !shouldKeepExternalChange(p, touched, now);
 
       // 1) 消失：文件与目录统一按前缀匹配剔除
       let removedCount = 0;
@@ -218,21 +212,8 @@ export function useWatcherSync({
     const api = window.electronAPI;
     if (!api) return;
 
-    const filterLoopPaths = (paths: string[]): string[] => {
-      const now = Date.now();
-      return paths.filter((p) => {
-        const expiry = touchedPathsRef.current.get(p);
-        if (expiry === undefined) return true;
-        if (expiry <= now) {
-          // 过期 = 不再是「我们自己刚做的操作」，事件必须保留（R7-14）。
-          // 这里原先返回 false，与 applyWatcherEvent 里的 isLoop 判定相反：
-          // 两层过滤取交集后，TTL 过后第一条真实外部变动会被静默吞掉。
-          touchedPathsRef.current.delete(p);
-          return true;
-        }
-        return false; // TTL 内：应用自身操作的回环
-      });
-    };
+    const filterLoopPaths = (paths: string[]): string[] =>
+      paths.filter((p) => shouldKeepExternalChange(p, touchedPathsRef.current));
 
     const offChanged = api.onDirectoryChanged((event) => {
       if (event.dir !== watchedDirRef.current) return;

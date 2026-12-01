@@ -134,4 +134,27 @@ describe('movePhotosToTrash 受控并发', () => {
     expect(result.errors[1]).toContain('c.jpg');
     expect(result.deletedIds).toEqual(new Set(['b', 'd']));
   });
+
+  it('批量删除受控并发：最多 4 路，结果顺序仍按输入稳定', async () => {
+    let active = 0;
+    let maxActive = 0;
+    stubElectron(async (path) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      // 故意让某一项慢很多：如果没有并发闸门，其余项会同时涌进去
+      await new Promise((resolve) => setTimeout(resolve, path.endsWith('0.jpg') ? 15 : 1));
+      active -= 1;
+      return { ok: true };
+    });
+
+    const photos = Array.from({ length: 12 }, (_, index) =>
+      makePhoto({ id: `p${index}`, path: `/tmp/${index}.jpg` })
+    );
+    const result = await movePhotosToTrash(photos);
+
+    expect(maxActive).toBeGreaterThan(1);
+    expect(maxActive).toBeLessThanOrEqual(4);
+    // 并发只影响谁先完成，不影响错误列表与成功集合的展示顺序
+    expect([...result.deletedIds]).toEqual(photos.map((photo) => photo.id));
+  });
 });
