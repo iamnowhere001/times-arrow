@@ -15,6 +15,9 @@
 | `npm run verify` | `typecheck` + `lint` + `format:check` + `test` | 每次提交前（默认） |
 | `npm run verify:full` | `verify` + `build` | 改构建 / 打包 / 入口时 |
 | `npm run verify:ci` | `npm ci` → `verify` → `build` | 干净机器 / 换机复现；不依赖托管 CI |
+| `npm run release:check` | 版本对账 → 可复现检查 → 恢复演练 → 冒烟 → 基线对比（**不产出安装包**） | 每次发版前 |
+| `npm run release:build` | 上述全部 + `dist:mac` + SHA256SUMS + 写入基线 | 真正出包时 |
+| `npm run baseline` | 只采集并对比 dist / 发布产物体积 | 查体积回归 |
 | `npm run verify:release` | `verify:full` + `test:smoke`（真沙箱） | 发版前；受限环境改用 `test:smoke:no-sandbox` |
 | `npm run test:main -- <关键字>` | 只跑文件名匹配的主进程测试 | 调试单个测试 |
 
@@ -24,6 +27,18 @@
 
 ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（type-aware）。
 原因是 `typescript-eslint` 的 peer 范围与 TypeScript 7 不兼容。**不要把 TS 重新纳入 ESLint。**
+
+### 发布脚本的边界
+
+`scripts/release.sh` 是发布检查的**唯一入口**，`npm run release:check` / `release:build` 都走它。
+它做三件事：对账（工作区干净 + 四份文档版本号一致 + tag 提示）、验证（可复现检查 / 恢复演练 / 冒烟）、
+采集基线（体积对比）。它**不做**三件事：不打 tag、不 push、不上传 Release —— 对外动作必须由人来做。
+
+- 环境注入 `ELECTRON_RUN_AS_NODE=1` 时 Electron 按 node 模式启动，冒烟跑不了。
+  `--check` 会跳过并明确提示；`--build` 直接失败，不允许「没冒烟就出包」。
+- `PM_REUSE_NODE_MODULES=1` 只用于本地演练：跳过 `npm ci`、复用现有依赖。正式发版不要设它。
+- 启动时间 / 首屏时间不在脚本里伪造：`capture-baseline.mjs` 只采 dist 与发布产物体积，
+  时间类指标走冒烟与手动记录。
 
 ### 文档守卫也在 verify 里
 

@@ -1,0 +1,10 @@
+[
+  {
+    "version": "0.7.1",
+    "capturedAt": "2026-12-01T02:58:55.001Z",
+    "distBytes": 1036165,
+    "dmgBytes": null,
+    "zipBytes": null,
+    "electron": "^44.3.0"
+  }
+]

@@ -445,6 +445,8 @@ EXIF、dHash、汉明距离、内容指纹这些词只出现在需要解释的�
 | 三个 TS project 开 `strict` | ✅ 实测 0 错误即开启 | `npm run typecheck` |
 | `verify:ci` 一条命令复现 | ✅ 无托管 CI | `npm run verify:ci` |
 | 恢复演练脚本化（四条） | ✅ 临时 HOME / 临时 userData | `npm run test:recovery`（20 项） |
+| 发布检查一条命令 | ✅ 版本对账 + 可复现检查 + 恢复演练 + 冒烟 + 基线对比 | `npm run release:check` / `release:build` |
+| 体积基线 | ✅ `docs/release-baseline.json`，每次出包自动追加并对比上一版 | `npm run baseline` |
 | 批量删除并发回归 | ✅ 代码原本已是 4 路，补测试钉住上限与结果顺序 | `fileOperations.test.ts` |
 | watcher 回环逻辑纯函数化 | ✅ 两层过滤共用一份判定 | `loopFilter.test.ts`（6 项） |
 
@@ -651,14 +653,14 @@ EXIF、dHash、汉明距离、内容指纹这些词只出现在需要解释的�
 #### 范围
 
 1. **发布卫生**
-   - SemVer + git tag + CHANGELOG 一一对应；每次发布跑同一份检查清单。
-   - `README.md`、`AGENTS.md`、`ROADMAP.md` 的版本号与事实同步。
-   - DMG 体积、启动时间、首屏时间设基线，超过阈值先查回归。
+   - SemVer + git tag + CHANGELOG 一一对应；每次发布跑同一份检查清单。**发布检查脚本已提前并入 v0.7.1**（`npm run release:check`），仍不自动打 tag / push / 上传。
+   - `README.md`、`AGENTS.md`、`ROADMAP.md` 的版本号与事实同步（有机器守卫）。
+   - DMG 体积、启动时间、首屏时间设基线，超过阈值先查回归。**体积基线已并入 v0.7.1**（`docs/release-baseline.json`）；时间类指标仍需手动记录，不伪造。
 
 2. **发布脚本与 CI（评估项，不作为硬退出标准）**
-   - 把 `npm ci` → typecheck → lint → test:unit → test:main → build 固化成一条可复现脚本。
+   - 把 `npm ci` → typecheck → lint → test:unit → test:main → build 固化成一条可复现脚本。✅ 已随 v0.7.1 的 `verify:ci` / `release:check` 落地。
    - CI 是否接入仍受本机 / 远端环境限制（ADR-011 明确暂不做）；环境允许时再评估，不为了「有 CI」而引入第三方服务。
-   - Electron 冒烟在 CI 中可跳过，但本地发布前必须跑。
+   - Electron 冒烟在 CI 中可跳过，但本地发布前必须跑。`release.sh --build` 在冒烟跑不掉时会直接失败。
 
 3. **主进程韧性**
    - 崩溃记录与下次启动提示已提前交付，随 v0.6.7 发布。
@@ -924,15 +926,19 @@ EXIF、dHash、汉明距离、内容指纹这些词只出现在需要解释的�
 
 ## 9. 发布检查清单（每个版本通用）
 
+> 机器能做的部分由 `npm run release:check` 一次跑完（版本对账 / 可复现检查 / 恢复演练 / 冒烟 / 体积基线），
+> `npm run release:build` 再做构建、校验和与基线写入。脚本**不**打 tag、不 push、不上传 Release；
+> 下面带 ⚠ 的项必须由人确认，脚本只负责提醒。
+
 - [ ] 版本号提升；`CHANGELOG.md` 的 `[Unreleased]` 改为对应版本与日期。
-- [ ] git tag 与版本号一致。
+- [ ] ⚠ git tag 与版本号一致（脚本只提示 tag 是否存在，不自动创建）。
 - [ ] `npm run verify:release` 全绿（命令与分层见 [`docs/quality.md`](./docs/quality.md) §1）。
-- [ ] 五个可用性脚本至少跑 4 个。
+- [ ] ⚠ 五个可用性脚本至少跑 4 个（§6.3，含「双开与重启」）。
 - [ ] 恢复演练：`.bak` 恢复、路径重连、回收站撤销、配置导入导出。
-- [ ] 窄窗口（960×640）与深浅主题各走一遍。
+- [ ] ⚠ 窄窗口（960×640）与深浅主题各走一遍。
 - [ ] 文档对账：README / ROADMAP / CHANGELOG / AGENTS 无矛盾。
-- [ ] DMG 体积与启动时间对比上一版，异常增长要解释。
-- [ ] 发布说明只写用户能感知的变化，不写内部重构流水账。
+- [ ] DMG 体积对比上一版，异常增长要解释；启动 / 首屏时间手动记录（脚本不伪造）。
+- [ ] ⚠ 发布说明只写用户能感知的变化，不写内部重构流水账；上传 DMG + ZIP + SHA256SUMS。
 
 版本史速览与逐版交付内容见 [`CHANGELOG.md`](./CHANGELOG.md) 顶部的「版本速览」，本文不再维护第二份。
 
