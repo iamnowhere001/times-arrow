@@ -1,6 +1,6 @@
 # 跨进程契约（IPC）
 
-> **最后更新**：2026-11-30 · **适用版本**：0.7.0
+> **最后更新**：2026-12-01 · **适用版本**：0.7.1
 > **事实源**：`electron/preload.js`（暴露面）、`src/types/global.d.ts`（类型）、主进程 `handle()` 注册、`tests/main-process/ipc-contract.test.cjs` 的 `CHANNELS` 冻结清单
 
 ## 本文负责什么
@@ -48,7 +48,7 @@
 
 任何**接收渲染层路径**的 handler，入口第一件事是 `isPathAuthorized()`；未授权直接拒绝，不要「先试试能不能读」。
 
-只有 6 个入口能产生授权（这六项的列举由 [`AGENTS.md`](../AGENTS.md) §4.2 作为规则本体维护，此处不重复展开）。新增「隐式信任」的入口等于在安全边界上开洞——具体面见 [`architecture.md`](./architecture.md) §4.6 与 [`decisions.md`](./decisions.md) ADR-004。
+只有 5 个入口能产生授权（这五项的列举由 [`AGENTS.md`](../AGENTS.md) §4.2 作为规则本体维护，此处不重复展开）。`check-paths` 是**只读探测**，不产生授权 —— 它接受任意字符串数组，若顺带授权就等于把白名单降级成「任何存在的路径」。新增「隐式信任」的入口等于在安全边界上开洞——具体面见 [`architecture.md`](./architecture.md) §4.6 与 [`decisions.md`](./decisions.md) ADR-004。
 
 `update-*` 类通道是例外：它们**不接收**渲染层路径，下载目录、安装路径与备份位置都由主进程决定，因此不走授权链。不要为了「方便」给它们加 path 参数。`update-install` 只返回 helper 已启动的事实；替换动作由 `electron/main/update-helper.cjs` 生成的脚本在应用退出后执行。
 
@@ -89,5 +89,5 @@
 | 测试 | 锁住什么 |
 | --- | --- |
 | `tests/main-process/ipc-contract.test.cjs` | preload / d.ts / 调用点 / 注册四处一致，通道数与冻结清单相同，`pm` handler 唯一 |
-| `tests/main-process/ipc-security.test.cjs` | 未授权路径被拒、`pm://` 403、六条授权链路、体积闸门 |
+| `tests/main-process/ipc-security.test.cjs` | 未授权路径被拒、`pm://` 403、五条授权链路、`check-paths` 不授权、体积闸门 |
 | `tests/unit/devServerConfig.test.ts` | dev server 只监听回环（IPC 的前置面：渲染层不该被外部页面加载） |

@@ -140,6 +140,13 @@ export const ABOUT_CONTENT: AboutContent = {
   ],
   roadmap: [
     {
+      version: 'v0.7.1',
+      theme: '信任修补',
+      summary:
+        '不加功能，只把「不丢数据」变成可验证的性质：双开不覆盖、跨卷移动先校验、退出前落盘。',
+      status: '已完成',
+    },
+    {
       version: 'v0.7.0',
       theme: '重命名版',
       summary: '模板、预设与冲突处理：一条规则表达完整命名逻辑，改完还能整批退回。',
@@ -164,7 +171,7 @@ export const ABOUT_CONTENT: AboutContent = {
       status: '已完成',
     },
     {
-      version: 'v0.7.1',
+      version: 'v0.7.2',
       theme: '浏览版',
       summary: '文件夹树、框选、位置感与万级库性能：先把「看清、找到」做扎实。',
       status: '计划中',
@@ -177,6 +184,17 @@ export const ABOUT_CONTENT: AboutContent = {
     },
   ],
   releases: [
+    {
+      version: '0.7.1',
+      date: '2026-12-01',
+      highlights: [
+        '同时打开两个实例时只保留一个：第二个会聚焦已有窗口，不再各自持有一份配置互相覆盖。',
+        '跨卷移动改为「复制 → 落盘 → 校验 → 才删源」：中断时源文件一定还在，坏副本会被清掉并说明原因。',
+        '配置读不出来时明确报错并拒绝覆盖，不再把一次权限故障变成永久的数据丢失。',
+        '退出前会等写盘完成：改完偏好立刻退出，也不会丢掉最后一次修改。',
+        '外部链接与新窗口一律拦截，摄像头 / 麦克风 / 通知等权限请求全部拒绝。',
+      ],
+    },
     {
       version: '0.7.0',
       date: '2026-11-30',

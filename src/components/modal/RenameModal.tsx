@@ -447,9 +447,14 @@ const RenameModal: React.FC<RenameModalProps> = ({
                     type="text"
                     value={presetNameDraft}
                     onChange={(e) => setPresetNameDraft(e.target.value)}
+                    // data-esc-local：Esc 只退出「命名预设」这一层，不关闭整个弹窗
+                    data-esc-local
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleSavePreset();
-                      if (e.key === 'Escape') setPresetEditMode(null);
+                      if (e.key === 'Escape') {
+                        e.stopPropagation();
+                        setPresetEditMode(null);
+                      }
                     }}
                     maxLength={24}
                     placeholder={

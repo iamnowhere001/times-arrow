@@ -415,8 +415,18 @@ export function useDuplicateDetection(
         }
         if (duplicateAbortRef.current === controller) duplicateAbortRef.current = null;
         const wasSuperseded = supersededByNewRun;
-        setIsProcessingDuplicates(false);
-        setIsRepartitioningDuplicates(false);
+        /**
+         * 被新一轮接管时**不能**复位这两个标志（R7-05）。
+         *
+         * 旧轮在 abort 之后才走到 finally，而新一轮已经把标志置 true 了；
+         * 这里无条件复位会把新一轮的「处理中」状态抹掉 —— 取消入口消失、
+         * 自动重分组 effect 以为上一轮结束了，于是再排第三轮，形成 abort 连环。
+         * 谁置的 true 谁负责清：新一轮自己的 finally 会清。
+         */
+        if (!wasSuperseded) {
+          setIsProcessingDuplicates(false);
+          setIsRepartitioningDuplicates(false);
+        }
         // 检测结束（或取消）后回收易失缓存，把峰值内存还回去
         releaseMemory('soft', 'duplicate-scan-done');
 

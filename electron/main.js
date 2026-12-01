@@ -23,6 +23,21 @@ if (SANDBOX_DISABLED) {
   app.commandLine.appendSwitch('disable-gpu-sandbox');
 }
 
+// ---------------------------------------------------------------------------
+// 单实例锁：必须在创建窗口与读取存储之前。
+// ---------------------------------------------------------------------------
+// 双实例不是「多开一个窗口」那么无害：两个进程各自把 config.json 读进自己的
+// storeCache（store.cjs），而 withStoreLock 只串行化**进程内**写队列。
+// 后写的一方会用自己那份旧快照整体覆盖前者 —— 收藏 / 标签 / 相簿 / 时间修正
+// 静默丢失，日志里没有任何痕迹。这与「不丢数据」的承诺直接冲突。
+//
+// 拿不到锁说明已有实例在跑：立即退出，不注册任何 handler、不碰任何文件。
+// 第二个实例的「打开窗口」由第一个实例的 second-instance 事件接管（见下方）。
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.exit(0);
+}
+
 // 自定义协议：向渲染进程以流的方式提供「原图」与「磁盘缩略图」，
 // 避免把整张图片以 base64 常驻在渲染进程内存中（这是 OOM 的根因）。
 // 特权标记（standard / secure / stream）必须在 app ready 之前注册。
@@ -98,6 +113,7 @@ const {
   writeStore,
   registerStoreIpc,
   mergeStore,
+  flush: flushStores,
 } = store;
 
 const media = createMediaPipeline({
@@ -164,6 +180,21 @@ const win = createWindowManager({
   configStoreKey: STORE_CONFIG,
   withStoreLock,
   writeStore,
+});
+
+/**
+ * 第二个实例被单实例锁挡下后，把用户意图接回到已有窗口：
+ * 还原最小化、提到最前。没有窗口时（窗口已关闭但进程还在）重建一个 ——
+ * 与 macOS 的 activate 语义一致，否则用户点了 Dock 却什么也没发生。
+ */
+app.on('second-instance', () => {
+  const existing = win.get();
+  if (!existing) {
+    win.create();
+    return;
+  }
+  if (existing.isMinimized()) existing.restore();
+  existing.focus();
 });
 
 // 目录监听（过滤 + 防抖聚合）见 ./main/watch.cjs。
@@ -329,9 +360,31 @@ app.on('window-all-closed', () => {
   }
 });
 
-// 退出前中止未完成的更新包下载，避免在下载目录留下 .download 半截文件
-app.on('before-quit', () => {
-  void updater.dispose();
+// 退出前：中止未完成的更新包下载（避免在下载目录留下 .download 半截文件），
+// 并等待写队列排空 —— 否则「改完就退出」会丢掉最后一次配置写入。
+//
+// 为什么要 preventDefault 再手动 quit：`save-config` 是异步链，直接退出会把
+// 正在 rename 的写盘截断。这里只延迟一次（用 isQuitting 防止无限递归），
+// 且给渲染层 pagehide 里的最后一次 invoke 留一点抵达时间。
+let isQuitting = false;
+app.on('before-quit', (event) => {
+  if (isQuitting) return;
+  isQuitting = true;
+  event.preventDefault();
+
+  void (async () => {
+    try {
+      await updater.dispose();
+      // 渲染层的 pagehide → saveConfig 是异步 IPC，给它一个事件循环的时间
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      const drained = await flushStores(2000);
+      if (!drained) logger.warn('[quit] 配置写队列在 2s 内未排空，已强制退出');
+    } catch (error) {
+      logger.warn('[quit] 退出前收尾失败:', error?.message || error);
+    } finally {
+      app.quit();
+    }
+  })();
 });
 
 // 渲染进程崩溃（OOM、GPU 进程连带退出等）同样要留证据：

@@ -27,10 +27,18 @@ const PREVIEW_IMG_CLASS = 'w-full h-auto max-h-[44vh] object-contain';
 
 const PreviewImage: React.FC<{ photo: Photo; alt: string }> = ({ photo, alt }) => {
   const thumbSrc = useThumbnailSrc(photo, DETAIL_PREVIEW_SIZE);
-  const [fullReady, setFullReady] = useState(false);
+  /**
+   * 记住「哪一张的原图已经解码完成」，而不是一个裸布尔（R7-12）。
+   *
+   * 裸布尔的问题是复位发生在 effect 里，而 effect 在绘制之后才跑：
+   * 切到下一张的首帧会沿用上一张的 `true`，于是先请求一张全尺寸原图，
+   * 下一帧再退回缩略图 —— 画面由清晰变糊，且每切一张多解码一次大图，
+   * 正是这个组件本来要避免的开销。
+   * 用 id 比较后，渲染期就能判定「这张还没准备好」，不依赖任何复位时序。
+   */
+  const [fullReadyId, setFullReadyId] = useState<string | null>(null);
 
   useEffect(() => {
-    setFullReady(false);
     // 没有缩略图（或缩略图就是原图）时无需预解码，直接显示原图即可
     if (!thumbSrc || thumbSrc === photo.url) return;
 
@@ -38,10 +46,10 @@ const PreviewImage: React.FC<{ photo: Photo; alt: string }> = ({ photo, alt }) =
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
-      if (!cancelled) setFullReady(true);
+      if (!cancelled) setFullReadyId(photo.id);
     };
     img.onerror = () => {
-      if (!cancelled) setFullReady(false);
+      if (!cancelled) setFullReadyId(null);
     };
     img.src = photo.url;
     return () => {
@@ -53,13 +61,9 @@ const PreviewImage: React.FC<{ photo: Photo; alt: string }> = ({ photo, alt }) =
     };
   }, [photo.id, photo.url, thumbSrc]);
 
-  return (
-    <img
-      src={fullReady || !thumbSrc ? photo.url : thumbSrc}
-      alt={alt}
-      className={PREVIEW_IMG_CLASS}
-    />
-  );
+  const showFull = !thumbSrc || thumbSrc === photo.url || fullReadyId === photo.id;
+
+  return <img src={showFull ? photo.url : thumbSrc} alt={alt} className={PREVIEW_IMG_CLASS} />;
 };
 
 interface DetailsPaneProps {

@@ -224,8 +224,11 @@ export function useWatcherSync({
         const expiry = touchedPathsRef.current.get(p);
         if (expiry === undefined) return true;
         if (expiry <= now) {
+          // 过期 = 不再是「我们自己刚做的操作」，事件必须保留（R7-14）。
+          // 这里原先返回 false，与 applyWatcherEvent 里的 isLoop 判定相反：
+          // 两层过滤取交集后，TTL 过后第一条真实外部变动会被静默吞掉。
           touchedPathsRef.current.delete(p);
-          return false;
+          return true;
         }
         return false; // TTL 内：应用自身操作的回环
       });

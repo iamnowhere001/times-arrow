@@ -1,6 +1,6 @@
 # 关键决策（ADR）
 
-> **最后更新**：2026-11-30 · **适用版本**：0.7.0
+> **最后更新**：2026-12-01 · **适用版本**：0.7.1
 > **事实源**：各条 ADR 的「守卫」列指向的测试文件
 >
 > 记录「为什么是现在这样」，避免后续 agent 在不知道约束的情况下推翻既有取舍。
@@ -15,7 +15,7 @@
 | ADR-001 | 个人自用、纯本地优先 | ✅ 生效 | 代码审查 / 依赖审查 |
 | ADR-002 | 品牌双轨：显示名「显影」（原「时光画框」），标识保留 `PhotoMinder` | ✅ 生效 | `branding.test.ts` |
 | ADR-003 | 持久化主键用内容指纹 `fileId`，不用路径 | ✅ 生效 | 迁移守卫 / 数据资产测试 |
-| ADR-004 | 会话级路径授权，只有 6 个入口能产生授权 | ✅ 生效 | `ipc-security.test.cjs` |
+| ADR-004 | 会话级路径授权，只有 5 个入口能产生授权（2026-12-01 修订：路径探测移出） | ✅ 生效 | `ipc-security.test.cjs` |
 | ADR-005 | 沙箱默认开启 + CSP 唯一定义 + 读取前体积闸门 | ✅ 生效 | `ipc-security.test.cjs` / 冒烟 |
 | ADR-006 | dHash 只保留一份 CommonJS 实现，构建期转换给渲染层 | ✅ 生效 | `dhash.test.ts` |
 | ADR-007 | AI 密钥只在主进程，读取只回掩码 | ✅ 生效 | `ai-config-privacy.test.cjs` |
@@ -28,6 +28,7 @@
 | ADR-014 | 去重成组用完整链接 + 多索引哈希，不用并查集、不再做降级组 | ✅ 生效 | `duplicateDetection.test.ts` |
 | ADR-015 | 离开去重页不取消扫描；结果以内容指纹快照跨重启保留 | ✅ 生效 | `duplicateSnapshot.test.ts` |
 | ADR-016 | 版本号按「先做完的先发」重排；重命名计划作为预览与落盘的唯一来源 | ✅ 生效 | `renamePlan.test.ts` / `rename-batch-undo.test.cjs` |
+| ADR-017 | 信任修补先于浏览版（`v0.7.1`）：单实例、先校验后删源、读失败不覆盖 | ✅ 生效 | `single-instance*.test.cjs` / `fs-durability.test.cjs` / `store-read-failure.test.cjs` |
 
 ---
 
@@ -101,15 +102,21 @@ DMG 文件名 / `payload.app` / 数据目录一律不动，所以不需要任何
 ## ADR-004 · 会话级路径授权
 
 **决策**：主进程维护会话级 `authorizedRoots` / `authorizedFiles`。
-只有 6 个入口能产生授权：导入对话框、选择目录、扫描目录、监听目录、路径探测、拖放授权。
+只有 5 个入口能产生授权：导入对话框、选择目录、扫描目录、监听目录、拖放授权。
 任何接收渲染层路径的 IPC handler 入口必须 `isPathAuthorized()`；`pm://` 每次请求都校验，未授权 403。
+
+> **2026-12-01 修订（v0.7.1 · R7-04）**：原第 5 项「路径探测」被移出授权入口。
+> 理由：`check-paths` 接受任意字符串数组，而「调用方声称这些路径来自持久化来源」不是可校验的事实 ——
+> 一旦它顺带授权，会话白名单就等价于「任何存在的路径」。现在它只回答「在不在」；
+> 恢复图库由渲染层显式调 `authorize-paths`，授权只发生在用户确认恢复这一个动作上。
+> 守卫：`ipc-security.test.cjs` §5 断言「探测之后仍不可读」。
 
 **理由**：渲染进程可能加载被当作图片的内容（如 SVG），必须假设它能构造请求但不能越权。
 「隐式信任」的入口每多一个，安全边界就薄一层。
 
 **后果**：新增路径类 IPC 必须走授权入口，不能为了「方便」加白名单。
 
-**守卫**：`ipc-security.test.cjs`（未授权拒绝、六条链路、体积闸门）。
+**守卫**：`ipc-security.test.cjs`（未授权拒绝、五条链路、`check-paths` 不授权、体积闸门）。
 
 ---
 
@@ -336,6 +343,31 @@ AI 相关能力（批量分析队列、「未分析」筛选、AI 标签云 / �
 - 冲突的三种策略（加序号 / 跳过 / 取消整批）在计划层统一表达，执行链只认 `action`，不再各自判断。
 
 **守卫**：`tests/unit/renamePlan.test.ts`（冲突分类、三种策略、探测写回、序号顺序）、`tests/unit/renameTemplate.test.ts`（token 与回退）、`tests/main-process/rename-batch-undo.test.cjs`（批次聚组、逆序撤销、仅大小写改名）。
+
+---
+
+## ADR-017 · 信任修补先于浏览版；数据完整性三条硬约束（2026-12-01）
+
+**决策一：版本号再重排。** 信任修补占用 `v0.7.1`，浏览版顺延为 `v0.7.2`。
+排序原则：**先止损，再测量，后加功能**。文件夹树让用户「找得到」，而下面三条让用户「不失去」——后者是前者的前置条件。
+
+**决策二：三条数据完整性约束，不再作为「已知取舍」。**
+
+1. **单实例**：`requestSingleInstanceLock()` 拿不到锁立即 `app.exit(0)`，不注册 handler、不碰任何文件。
+   理由：两个实例各自持有 `storeCache`，`withStoreLock` 只串行化进程内写队列 —— 后写的一方整体覆盖前者，收藏 / 标签 / 相簿静默丢失。
+2. **先校验后删源**：跨卷移动必须「复制 → fsync → 头尾 64KB 比对 → 才 unlink」，续删判定同样要内容一致，不能只比体积。
+   理由：`copyFile` 返回只代表数据进了页缓存，而 `unlink` 是元数据操作，APFS 会先提交它 —— 这是全项目唯一一处「先销毁、后验证」的写盘路径。
+3. **读失败不覆盖**：`readStore` 只把「JSON 解析失败」当损坏（备份 + 提示）；`ENOENT` 视为首次运行；其余 IO 错误向上抛并**阻止写入**。
+   理由：把 `EACCES` / `EMFILE` 当成「文件坏了」，会把一份完好配置改名备份、以空配置启动，再被下一次写入永久覆盖。
+
+**后果**：
+
+- 写盘统一走 `fs-ops.cjs` 的 `writeFileDurable` / `fsyncPath`，不要再直接 `writeFile` 做「临时文件 + rename」；
+- 任何「读-改-写」在读取失败时必须中止，不得用空对象兜底；
+- 退出路径由 `before-quit` 排空写队列（2s 超时），渲染层在 `pagehide` / `visibilitychange` 补写防抖中的改动；
+- `check-paths` 降级为纯探测，授权入口由 6 个收敛为 5 个（见 ADR-004 修订）。
+
+**守卫**：`single-instance.test.cjs` / `single-instance-secondary.test.cjs`（锁与副作用）、`fs-durability.test.cjs`（坏副本保留源、续删不被同体积骗过）、`store-read-failure.test.cjs`（EACCES 不备份不覆盖）、`store-flush.test.cjs`（排空与不卡死）。
 
 ---
 

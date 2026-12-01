@@ -66,7 +66,10 @@ export const savePersistedConfig = async (patch: Partial<PersistedConfig>): Prom
     const response = await api.saveConfig({ ...patch, version: CONFIG_VERSION });
     if (!response.ok) {
       logger.warn('写入配置失败：', response.error);
-      notifyPersistenceError?.('配置未能保存到磁盘，重启后可能丢失');
+      // 把主进程给的原因带上：读失败被拦下时，用户需要知道是权限问题而不是「又抽风了」
+      notifyPersistenceError?.(
+        response.error ? `配置未能保存：${response.error}` : '配置未能保存到磁盘，重启后可能丢失'
+      );
       return false;
     }
     return true;

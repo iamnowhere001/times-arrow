@@ -195,6 +195,37 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
   /** 视频时长优先用已探测到的元数据，元数据未到时用播放器读到的值 */
   const effectiveDuration = duration || photo.duration || 0;
 
+  /**
+   * 换片时复位「属于这一段视频」的状态（R7-06）。
+   *
+   * 不复位会出现三种可感知的错位：
+   *   1. 上一个视频的「无法播放」遮罩继续盖在新视频上，还带着上一段的错误原因；
+   *   2. 进度条按旧时长计算，可能超过 100%；
+   *   3. `hasStarted` 仍是 true，海报被隐藏，新视频先黑屏一下。
+   *
+   * 音量 / 静音 / 倍速 / 循环 / 画质**刻意不复位** —— 它们属于用户偏好，
+   * 跨视频连续才符合直觉（深夜戴耳机时不该每换一段就跳回 100%）。
+   */
+  useEffect(() => {
+    setStatus('loading');
+    setErrorReason('');
+    setIsPlaying(false);
+    setIsBuffering(false);
+    setHasStarted(false);
+    setCurrentTime(0);
+    setDuration(0);
+    setBufferedEnd(0);
+    setShowControls(true);
+    setOpenMenu(null);
+    setHoverRatio(null);
+    setIsScrubbing(false);
+    setScrubRatio(0);
+    setMediaSize({ width: 0, height: 0 });
+    setPan({ x: 0, y: 0 });
+    setShowRemaining(false);
+    setHud(null);
+  }, [photo.id]);
+
   /* ------------------------------ 偏好持久化 ------------------------------ */
   useEffect(() => {
     const next: VideoPrefs = { volume, muted, rate, loop, quality };
@@ -405,12 +436,15 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
       reportVideoMetaFromElement(videoMetaKeyOf(photo), video);
       if (Number.isFinite(video.duration) && video.duration > 0) setDuration(video.duration);
       setMediaSize({ width: video.videoWidth, height: video.videoHeight });
-      // 恢复上次的音量 / 倍速（在元数据就绪后写入，元素已可安全配置）
-      video.volume = prefs.volume;
-      video.muted = prefs.muted;
-      video.playbackRate = prefs.rate;
+      // 恢复音量 / 静音 / 倍速（元数据就绪后元素才可安全配置）。
+      // 必须用**当前 state**，不能用 prefs：`prefs` 是 useMemo(loadPrefs, [])，
+      // 只在挂载时读一次；用它会把用户在上一段视频里调好的音量与倍速
+      // 覆盖回应用启动时的值（深夜戴耳机时尤其刺耳）。
+      video.volume = volume;
+      video.muted = muted;
+      video.playbackRate = rate;
     },
-    [photo, prefs.muted, prefs.rate, prefs.volume]
+    [photo, volume, muted, rate]
   );
 
   const handleProgress = useCallback((e: React.SyntheticEvent<HTMLVideoElement>) => {

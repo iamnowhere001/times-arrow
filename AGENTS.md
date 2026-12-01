@@ -18,7 +18,7 @@
 | 主进程 | Node.js / CommonJS（`electron/**/*.cjs`、`electron/main.js`、`electron/preload.js`） |
 | 渲染进程 | React + TypeScript ESM（`src/`） |
 | 数据目录 | macOS：`~/Library/Application Support/PhotoMinder/` |
-| 当前版本 | `0.7.0`（2026-11-30 已发布，tag `v0.7.0`：重命名版——模板 · 预设 · 冲突处理 · 整批撤销） |
+| 当前版本 | `0.7.1`（2026-12-01 已发布，tag `v0.7.1`：信任修补——单实例锁 · 跨卷移动落盘校验 · 导航守卫 · 读失败不覆盖） |
 | 质量基线 | `npm run verify` 全绿（typecheck / lint / format / test）；测试数量以命令输出为准，不写死 |
 
 **产品判断与优先级以 `ROADMAP.md` §4 为准；任务级状态以 `ROADMAP.md` §10 为准；行为描述以 `README.md` 为准；历史技术结论以 `docs/archive/CODE_REVIEW.md` 为准。**
@@ -61,7 +61,8 @@ npm run verify         # 提交前唯一必跑：typecheck + lint + format:check
 ### 4.2 路径授权与 IPC
 
 - 任何接收渲染层路径的 IPC handler，入口**必须**调用 `isPathAuthorized()` 并拒绝未授权路径。
-- 只有 6 个入口能产生授权：导入对话框、选择目录、扫描目录、监听目录、路径探测、拖放授权。不要新增“隐式信任”的入口。
+- 只有 5 个入口能产生授权：导入对话框、选择目录、扫描目录、监听目录、拖放授权。不要新增“隐式信任”的入口。
+- **路径探测不是授权入口**（v0.7.1 起）：`check-paths` 只回答「在不在」，不写白名单。恢复图库由渲染层显式调 `authorize-paths`，授权因此只发生在用户确认恢复这一个动作上。
 - `pm://file/...` 每次请求都要做白名单校验；未授权返回 403。
 - IPC 注册必须走 `handle()`（统一异常兜底 + 重复注册检测），**不要**直接 `ipcMain.handle`。
 - 返回统一为 `IpcResult<T>`：`{ ok: true, data }` / `{ ok: false, error, code? }`。“用户取消”是 `{ ok: true, data: null }`，不是失败。

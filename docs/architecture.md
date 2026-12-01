@@ -1,6 +1,6 @@
 # 架构说明
 
-> **最后更新**：2026-11-30 · **适用版本**：0.7.0
+> **最后更新**：2026-12-01 · **适用版本**：0.7.1
 > **事实源**：`electron/main.js`、`electron/main/`、`electron/lib/`、`src/`（分层与依赖方向由 `tests/main-process/layering.test.cjs` 断言）
 >
 > 这是「系统怎么分层、依赖往哪走、改一处要动哪些地方」的唯一技术地图。
@@ -133,8 +133,9 @@ electron/
 ├── main/                     领域服务（CommonJS）
 │   ├── window.cjs            主窗口 / 尺寸记忆 / 多屏保护
 │   ├── menu.cjs              应用菜单（只把点击翻译成窗口事件）
+│   ├── navigation.cjs        导航守卫（will-navigate / window.open / 权限请求一律拒绝）
 │   ├── protocol.cjs          pm:// 协议（流式 + Range + 每次请求授权校验）
-│   ├── security.cjs          CSP 安装（响应头那一半）
+│   ├── security.cjs          CSP 安装（响应头那一半）+ 权限请求全拒
 │   ├── watch.cjs             目录监听（扩展名过滤 + 防抖聚合）
 │   ├── fs-ops.cjs            落盘：不覆盖 / 原子占位 / 跨卷移动
 │   ├── memory-watchdog.cjs   内存看门狗（两级回收 + 广播冷却）
@@ -244,8 +245,9 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 面 | 做法 | 落点 |
 | --- | --- | --- |
 | 沙箱 | 默认开启；仅未打包且显式 `PHOTOMINDER_DISABLE_SANDBOX=1` 时关闭；打包产物强制开启 | `electron/main.js` |
-| 路径授权 | 会话级 `authorizedRoots` / `authorizedFiles`；只有 6 个入口能产生授权（列举见 [`AGENTS.md`](../AGENTS.md) §4.2） | `electron/main/authorization.cjs` |
+| 路径授权 | 会话级 `authorizedRoots` / `authorizedFiles`；只有 5 个入口能产生授权（列举见 [`AGENTS.md`](../AGENTS.md) §4.2）；`check-paths` 只探测不授权 | `electron/main/authorization.cjs` |
 | 协议 | `pm://file/<base64url>` 每次请求校验白名单，未授权 403 | `electron/main.js` |
+| 导航 | `will-navigate` 只放行应用自身地址；`window.open` 一律 deny；权限请求全拒 | `electron/main/navigation.cjs`、`main/security.cjs` |
 | IPC | 文件类 handler 入口 `isPathAuthorized()`；统一返回 `IpcResult<T>` | `electron/main.js` + `main/*.cjs` |
 | CSP | 唯一定义，响应头与构建期 `<meta>` 共用；生产 `script-src` 不含 `unsafe-inline` | `electron/lib/csp.cjs` |
 | 体积闸门 | 读取前先 `stat`：`read-file` 64MB、`ai-analyze` 20MB base64 | `electron/main.js` |
@@ -382,7 +384,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | --- | --- | --- |
 | 分层依赖 | `tests/main-process/layering.test.cjs` | hooks ↛ components、lib ↛ 上层、services ↛ UI、types 无运行时依赖、主进程 ↛ src |
 | IPC 契约 | `tests/main-process/ipc-contract.test.cjs` | preload / d.ts / 调用点 / 注册通道四处一致 |
-| IPC 安全 | `tests/main-process/ipc-security.test.cjs` | 未授权路径被拒、`pm://` 403、六条授权链路、体积闸门 |
+| IPC 安全 | `tests/main-process/ipc-security.test.cjs` | 未授权路径被拒、`pm://` 403、五条授权链路、`check-paths` 不授权、体积闸门 |
 | 唯一路径 | `tests/main-process/unique-path.test.cjs` | 并发占位不覆盖 |
 | 存储恢复 | `tests/main-process/storage-recovery.test.cjs` | 损坏备份 + 不阻塞 + 告知用户 |
 | 迁移版本 | `tests/main-process/migration-version-guard.test.cjs` | v2 不被重复迁移、不清空标注 |

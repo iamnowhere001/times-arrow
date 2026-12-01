@@ -297,6 +297,26 @@ export function useAppConfig({
   // 写入延迟合并，避免同时加载多个视频时反复落盘。
   const videoMetaSaveTimerRef = useRef<number | null>(null);
   useEffect(() => {
+    const persistVideoMeta = () => {
+      videoMetaSaveTimerRef.current = null;
+      void savePersistedConfig({ videoMeta: snapshotVideoMeta() });
+    };
+    /**
+     * 退出 / 切到后台时立刻落盘。
+     * 1500ms 的防抖窗口足以让「播完就退出」丢掉刚测到的时长与分辨率 ——
+     * cleanup 只 clearTimeout 不 flush，等于把最后一次修改直接扔掉。
+     */
+    const flushVideoMeta = () => {
+      if (videoMetaSaveTimerRef.current === null) return;
+      window.clearTimeout(videoMetaSaveTimerRef.current);
+      persistVideoMeta();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushVideoMeta();
+    };
+    window.addEventListener('pagehide', flushVideoMeta);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     const unsubscribe = subscribeVideoMeta((key, meta) => {
       setPhotos((prev) => {
         let changed = false;
@@ -320,15 +340,14 @@ export function useAppConfig({
       });
 
       if (videoMetaSaveTimerRef.current === null) {
-        videoMetaSaveTimerRef.current = window.setTimeout(() => {
-          videoMetaSaveTimerRef.current = null;
-          void savePersistedConfig({ videoMeta: snapshotVideoMeta() });
-        }, 1500);
+        videoMetaSaveTimerRef.current = window.setTimeout(persistVideoMeta, 1500);
       }
     });
 
     return () => {
       unsubscribe();
+      window.removeEventListener('pagehide', flushVideoMeta);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       if (videoMetaSaveTimerRef.current !== null) {
         window.clearTimeout(videoMetaSaveTimerRef.current);
         videoMetaSaveTimerRef.current = null;
@@ -341,8 +360,7 @@ export function useAppConfig({
   useEffect(() => {
     if (!isConfigLoaded) return;
 
-    if (prefsSaveTimerRef.current !== null) window.clearTimeout(prefsSaveTimerRef.current);
-    prefsSaveTimerRef.current = window.setTimeout(() => {
+    const persistPreferences = () => {
       prefsSaveTimerRef.current = null;
       void savePersistedConfig({
         preferences: {
@@ -356,9 +374,25 @@ export function useAppConfig({
           detailsPaneOpen: isDetailsPaneOpen,
         },
       });
-    }, 600);
+    };
+    /** 600ms 防抖窗口内退出时，把最后一次修改补上（R7-20） */
+    const flushPreferences = () => {
+      if (prefsSaveTimerRef.current === null) return;
+      window.clearTimeout(prefsSaveTimerRef.current);
+      persistPreferences();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushPreferences();
+    };
+    window.addEventListener('pagehide', flushPreferences);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    if (prefsSaveTimerRef.current !== null) window.clearTimeout(prefsSaveTimerRef.current);
+    prefsSaveTimerRef.current = window.setTimeout(persistPreferences, 600);
 
     return () => {
+      window.removeEventListener('pagehide', flushPreferences);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       if (prefsSaveTimerRef.current !== null) {
         window.clearTimeout(prefsSaveTimerRef.current);
         prefsSaveTimerRef.current = null;

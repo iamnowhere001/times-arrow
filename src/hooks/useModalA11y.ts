@@ -73,6 +73,16 @@ export const useModalA11y = ({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         if (disabledRef.current || document.fullscreenElement) return;
+        /**
+         * 弹层内某个控件要自己处理 Esc 时，必须给它让路（R7-13）。
+         *
+         * 这个监听装在**捕获阶段**（为了让焦点陷阱先于输入框生效），
+         * 因此控件自己的 onKeyDown 永远轮不到 —— 用户在「保存为预设」的输入框里
+         * 按 Esc 本意是退出改名态，结果整个重命名弹窗被关掉，模板与冲突策略全丢。
+         * 约定：需要局部处理 Esc 的元素加 `data-esc-local`。
+         */
+        const target = event.target;
+        if (target instanceof Element && target.closest('[data-esc-local]')) return;
         event.preventDefault();
         onCloseRef.current();
         return;
