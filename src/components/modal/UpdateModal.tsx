@@ -8,7 +8,7 @@
 
 import type { UpdateCheckResult, UpdateDownloadState } from '@/types';
 import ModalShell from '@/components/common/ModalShell';
-import { formatBytes, formatPublishedAt } from '@/lib/about/updateFormat';
+import { formatBytes, formatPublishedAt, getUpdateStatusText } from '@/lib/about/updateFormat';
 
 interface UpdateModalProps {
   isOpen: boolean;
@@ -165,14 +165,21 @@ export function UpdateModal({
 
         {!isDownloading && !isDownloaded && !hasUpdate && !error && (
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-4 py-3">
-            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-              {isChecking
-                ? '正在检查更新…'
-                : checkResult?.status === 'up-to-date'
-                  ? '已是最新版本。'
-                  : checkResult?.status === 'no-release'
-                    ? 'GitHub 上还没有发布任何版本，暂时无法检查更新。'
-                    : '点击下方「检查更新」获取最新版本信息。'}
+            <p
+              role="status"
+              aria-live="polite"
+              className="text-xs leading-relaxed text-[var(--text-secondary)]"
+            >
+              {getUpdateStatusText({
+                isChecking,
+                isDownloading,
+                isDownloaded,
+                canInstall,
+                hasUpdate,
+                isUpToDate: checkResult?.status === 'up-to-date',
+                isNoRelease: checkResult?.status === 'no-release',
+                latestVersion: checkResult?.latestVersion ?? download.version ?? undefined,
+              })}
             </p>
           </div>
         )}

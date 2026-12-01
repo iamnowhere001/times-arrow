@@ -187,6 +187,10 @@ function createUpdater({
 
   /** 最近一次检查结果：下载只允许针对它，避免渲染层伪造下载地址 */
   let lastCheck = null;
+  /** 正在进行的检查：并发调用共享同一请求，避免慢响应覆盖新结果 */
+  let checkTask = null;
+  /** 已启动安装的标记：helper 一旦落地就不能再启动第二个替换进程 */
+  let installing = false;
   /** 下载中的任务：{ version, kind, sha256, filePath, tmpPath, controller, task } */
   let active = null;
   /** 已完成的下载：{ version, kind, sha256, filePath } */
@@ -255,9 +259,13 @@ function createUpdater({
         isAllowedUrl(asset.browser_download_url, ALLOWED_DOWNLOAD_HOSTS)
     );
     if (!manifest) return null;
+    const controller = new AbortController();
+    // 与主请求同一超时：CDN 卡住时也要让「检查中…」收敛，zip 只是降级为手动安装
+    const timer = setTimeout(() => controller.abort(), CHECK_TIMEOUT);
     try {
       const response = await fetchImpl(manifest.browser_download_url, {
         headers: { 'User-Agent': 'PhotoMinder-Updater' },
+        signal: controller.signal,
       });
       if (!response.ok) return null;
       const text = await response.text();
@@ -265,6 +273,8 @@ function createUpdater({
     } catch (error) {
       logger.warn('[updater] 读取校验和清单失败:', error.message);
       return null;
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -272,7 +282,7 @@ function createUpdater({
    * 检查最新 Release。
    * @returns {Promise<object>} 三种状态：available / up-to-date / no-release
    */
-  async function checkForUpdates() {
+  async function performCheck() {
     const currentVersion = app.getVersion();
     const release = await fetchLatestRelease();
 
@@ -329,6 +339,21 @@ function createUpdater({
       asset,
     };
     return lastCheck;
+  }
+
+  /**
+   * 并发检查共用一次请求：启动后的静默检查与用户手动检查可能重叠，
+   * 若各发一次请求，较慢的旧响应会把新结果覆盖回去。
+   */
+  function checkForUpdates() {
+    if (checkTask) return checkTask;
+    const task = performCheck();
+    checkTask = task;
+    const clear = () => {
+      if (checkTask === task) checkTask = null;
+    };
+    task.then(clear, clear);
+    return task;
   }
 
   function getDownloadState() {
@@ -553,6 +578,7 @@ function createUpdater({
    * 只有带有效校验和的 zip 能自动安装；DMG 或无校验和的包仍走手动路径。
    */
   function installUpdate() {
+    if (installing) throw new Error('更新正在安装中，应用即将退出');
     if (active) throw new Error('更新包正在下载中，请等待完成');
     if (!downloaded) throw new Error('尚未下载更新包');
     if (downloaded.kind !== 'zip') {
@@ -561,12 +587,18 @@ function createUpdater({
     if (!downloaded.sha256) {
       throw new Error('更新包缺少校验和，为安全起见不允许自动安装');
     }
-    const result = activeInstaller.install({
-      zipPath: downloaded.filePath,
-      version: downloaded.version,
-    });
-    logger.info(`[updater] 已启动自动安装: ${downloaded.filePath}`);
-    return result;
+    installing = true;
+    try {
+      const result = activeInstaller.install({
+        zipPath: downloaded.filePath,
+        version: downloaded.version,
+      });
+      logger.info(`[updater] 已启动自动安装: ${downloaded.filePath}`);
+      return result;
+    } catch (error) {
+      installing = false;
+      throw error;
+    }
   }
 
   async function openDownloaded() {

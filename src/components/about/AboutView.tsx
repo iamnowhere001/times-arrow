@@ -1,7 +1,12 @@
 import React from 'react';
 import { ChevronLeftIcon } from '@/components/icons';
 import { ABOUT_CONTENT, LATEST_RELEASE } from '@/lib/about/aboutContent';
-import { formatBytes, formatPublishedAt } from '@/lib/about/updateFormat';
+import {
+  formatBytes,
+  formatCheckedAt,
+  formatPublishedAt,
+  getUpdateStatusText,
+} from '@/lib/about/updateFormat';
 import type { UpdateCheckResult, UpdateDownloadState } from '@/types';
 
 /**
@@ -22,6 +27,8 @@ interface AboutViewProps {
   autoCheck: boolean;
   isChecking: boolean;
   checkResult: UpdateCheckResult | null;
+  /** 本次会话最近一次成功检查的时间；缺省表示结果来自上次启动的恢复 */
+  lastCheckedAt?: number | null;
   error: string | null;
   download: UpdateDownloadState;
   onBack: () => void;
@@ -103,6 +110,7 @@ const AboutView: React.FC<AboutViewProps> = ({
   autoCheck,
   isChecking,
   checkResult,
+  lastCheckedAt = null,
   error,
   download,
   onBack,
@@ -124,22 +132,28 @@ const AboutView: React.FC<AboutViewProps> = ({
   const assetSize = formatBytes(checkResult?.asset?.size ?? 0);
   const isUpToDate = checkResult?.status === 'up-to-date';
 
-  // 一句话说清当前处在更新流程的哪一步，按钮旁不再堆状态标签
-  const statusText = isChecking
-    ? '正在从 GitHub Releases 获取版本信息…'
-    : hasUpdate
-      ? `发现新版本 ${checkResult?.latestVersion}，可先阅读更新说明再下载。`
-      : isDownloaded
-        ? canInstall
-          ? '更新包已下载并通过校验，点击「安装并重启」即可完成替换。'
-          : '更新包已下载完成，打开安装包把应用拖入「应用程序」即可。'
-        : isUpToDate
-          ? '已是最新版本。只读取 GitHub Releases，不上报任何使用信息。'
-          : checkResult?.status === 'no-release'
-            ? 'GitHub 上还没有发布任何版本，暂时无法检查更新。'
-            : '尚未检查更新。只读取 GitHub Releases，不上报任何使用信息。';
+  // 一句话说清当前处在更新流程的哪一步，文案与弹窗共用同一入口
+  const statusText = getUpdateStatusText({
+    isChecking,
+    isDownloading,
+    isDownloaded,
+    canInstall,
+    hasUpdate,
+    isUpToDate,
+    isNoRelease: checkResult?.status === 'no-release',
+    latestVersion: checkResult?.latestVersion ?? download.version ?? undefined,
+  });
+  // 恢复的结果不冒充「刚检查过」：没有本次会话的时间戳就直说来自上次启动
+  const checkedHint =
+    checkResult && !isChecking
+      ? lastCheckedAt
+        ? `最近检查：${formatCheckedAt(lastCheckedAt)}`
+        : '当前结果来自上次启动，本次尚未重新检查'
+      : '';
 
-  const releases = ABOUT_CONTENT.releases.slice(0, 5);
+  const releases = ABOUT_CONTENT.releases;
+  // 已发布版本由下方「更新记录」呈现，这里只回答「往哪去」
+  const roadmap = ABOUT_CONTENT.roadmap.filter((item) => item.status !== '已完成');
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -228,9 +242,16 @@ const AboutView: React.FC<AboutViewProps> = ({
                     {isDownloaded && <span className={BADGE_SUCCESS}>更新包已就绪</span>}
                     {isUpToDate && <span className={BADGE_SUCCESS}>已是最新</span>}
                   </div>
-                  <p className="mt-1.5 max-w-[52ch] text-xs leading-relaxed text-[var(--text-tertiary)]">
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    className="mt-1.5 max-w-[52ch] text-xs leading-relaxed text-[var(--text-tertiary)]"
+                  >
                     {statusText}
                   </p>
+                  {checkedHint && (
+                    <p className="mt-1 text-[11px] text-[var(--text-quaternary)]">{checkedHint}</p>
+                  )}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <button
@@ -356,7 +377,7 @@ const AboutView: React.FC<AboutViewProps> = ({
                     )}
                     {checkResult?.asset ? (
                       <button type="button" onClick={onStartDownload} className={ACTION_PRIMARY}>
-                        下载更新包
+                        {download.state === 'error' ? '重试下载' : '下载更新包'}
                       </button>
                     ) : (
                       <p className="text-xs leading-relaxed text-[var(--accent-pink)]">
@@ -433,7 +454,7 @@ const AboutView: React.FC<AboutViewProps> = ({
           {/* 往哪去 */}
           <Section title="迭代计划" hint="方向以 ROADMAP 为准">
             <div className="grid gap-2.5 sm:grid-cols-2">
-              {ABOUT_CONTENT.roadmap.map((item) => (
+              {roadmap.map((item) => (
                 <div key={item.version} className={CARD}>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[13px] font-semibold text-[var(--text-primary)]">
@@ -454,7 +475,7 @@ const AboutView: React.FC<AboutViewProps> = ({
           </Section>
 
           {/* 发生过什么：时间线比卡片列表更容易看出先后的密度 */}
-          <Section title="更新记录" hint={`最近 ${releases.length} 个版本`}>
+          <Section title="更新记录" hint={`全部 ${releases.length} 个版本`}>
             <ol className="space-y-4 border-l border-[var(--border-subtle)] pl-5">
               {releases.map((release) => {
                 const current = release.version === version;

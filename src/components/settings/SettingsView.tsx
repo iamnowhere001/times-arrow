@@ -8,6 +8,7 @@ import {
   KeyboardIcon,
   MonitorIcon,
   MoonIcon,
+  SettingsIcon,
   SunIcon,
 } from '@/components/layout/sidebarIcons';
 
@@ -18,7 +19,8 @@ import {
  * 右侧是带大标题的分组列表。设置项之间用行内分隔线而不是三张孤立卡片，
  * 扫读时先看标题、再看说明、最后才是右侧动作 —— 视线有唯一一条纵向动线。
  *
- * 视觉延续暗房色板：选中行是安全灯琥珀，图标是行首标尺，照片才是唯一的彩色来源。
+ * 侧栏导航走中性灰：选中项是浅灰胶囊、图标裸放不套底框，琥珀只留给内容区的
+ * 更新与强调动作 —— 左侧是安静的目录，不该跟右侧争夺注意力。
  * 「关于」直接复用 AboutView 的 embedded 模式，更新全流程仍在原组件里，
  * 这里只负责路由与外框，不复制任何更新逻辑。
  */
@@ -124,7 +126,7 @@ const ShieldIcon = () => (
 /* ------------------------------------------------------------------ */
 
 const TABS: { id: SettingsTab; label: string; hint: string; icon: React.ReactNode }[] = [
-  { id: 'general', label: '通用', hint: '数据备份、AI 与更新入口', icon: <InfoIcon /> },
+  { id: 'general', label: '通用', hint: '数据备份、AI 与更新入口', icon: <SettingsIcon /> },
   { id: 'appearance', label: '外观', hint: '浅色 / 深色 / 跟随系统', icon: <MonitorIcon /> },
   { id: 'shortcuts', label: '快捷键', hint: '全部键盘操作说明', icon: <KeyboardIcon /> },
   { id: 'about', label: '关于', hint: '版本信息与更新', icon: <InfoIcon /> },
@@ -633,7 +635,7 @@ export default function SettingsView({
   const version = about.currentVersion;
   const isDownloading = about.download.state === 'downloading';
   const updateLabel = canInstall
-    ? '重启更新'
+    ? '安装并重启'
     : isDownloading
       ? `下载中 ${about.download.percent}%`
       : hasUpdate
@@ -723,17 +725,18 @@ export default function SettingsView({
                     title={item.hint}
                     onClick={() => setTab(item.id)}
                     onKeyDown={handleNavKeyDown}
-                    className={`group mb-0.5 flex w-full items-center gap-2.5 rounded-[9px] px-2 py-1.5 text-[13px] font-medium transition-all duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] ${
+                    className={`group mb-0.5 flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] font-medium transition-colors duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] ${
                       active
-                        ? 'bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-deep))] text-[var(--accent-contrast)] shadow-[0_4px_14px_-4px_rgba(var(--accent-blue-rgb),0.45)] ring-1 ring-inset ring-[rgba(255,255,255,0.14)]'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)]'
+                        ? 'bg-[var(--bg-glass-active)] font-semibold text-[var(--text-primary)]'
+                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]'
                     }`}
                   >
+                    {/* 图标裸放、不套底框：选中态只靠胶囊背景与字重区分，避免侧栏里出现两重强调 */}
                     <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] transition-colors duration-150 ${
+                      className={`flex w-[18px] shrink-0 items-center justify-center transition-colors duration-150 ${
                         active
-                          ? 'bg-[var(--accent-contrast-soft)] text-[var(--accent-contrast)]'
-                          : 'bg-[var(--bg-glass)] text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]'
+                          ? 'text-[var(--text-primary)]'
+                          : 'text-[var(--text-tertiary)] group-hover:text-[var(--text-secondary)]'
                       }`}
                     >
                       {item.icon}
@@ -741,9 +744,7 @@ export default function SettingsView({
                     {item.label}
                     {item.id === 'about' && hasUpdate && (
                       <span
-                        className={`ml-auto h-1.5 w-1.5 rounded-full ${
-                          active ? 'bg-[var(--accent-contrast)]' : 'bg-[var(--accent-blue)]'
-                        }`}
+                        className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--accent-blue)]"
                         title="有新版本"
                       />
                     )}

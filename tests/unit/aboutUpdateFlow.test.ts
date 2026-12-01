@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { formatBytes, formatPublishedAt } from '@/lib/about/updateFormat';
+import {
+  formatBytes,
+  formatCheckedAt,
+  formatPublishedAt,
+  getUpdateStatusText,
+} from '@/lib/about/updateFormat';
 
 /**
  * 「关于与更新」交互护栏（v0.6.5 优化）。
@@ -38,6 +43,72 @@ describe('更新信息格式化', () => {
   });
 });
 
+describe('更新状态文案', () => {
+  const base = {
+    isChecking: false,
+    isDownloading: false,
+    isDownloaded: false,
+    canInstall: false,
+    hasUpdate: false,
+    isUpToDate: false,
+    isNoRelease: false,
+  };
+
+  it('优先级跟随流程：检查中 > 下载中 > 已下载 > 有新版本', () => {
+    expect(getUpdateStatusText({ ...base, isChecking: true, isDownloading: true })).toContain(
+      '正在从 GitHub Releases 获取'
+    );
+    expect(
+      getUpdateStatusText({
+        ...base,
+        hasUpdate: true,
+        isDownloading: true,
+        latestVersion: 'v0.7.1',
+      })
+    ).toContain('正在下载更新包 v0.7.1');
+    expect(
+      getUpdateStatusText({ ...base, hasUpdate: true, isDownloaded: true, canInstall: true })
+    ).toContain('安装并重启');
+    expect(
+      getUpdateStatusText({ ...base, hasUpdate: true, isDownloaded: true, canInstall: false })
+    ).toContain('手动完成安装');
+    expect(getUpdateStatusText({ ...base, hasUpdate: true })).toContain('发现新版本');
+  });
+
+  it('静态状态各自说清含义', () => {
+    expect(getUpdateStatusText({ ...base, isUpToDate: true })).toContain('已是最新版本');
+    expect(getUpdateStatusText({ ...base, isNoRelease: true })).toContain('还没有发布');
+    expect(getUpdateStatusText(base)).toContain('尚未检查更新');
+  });
+
+  it('整页与弹窗共用同一份状态文案', () => {
+    for (const file of [
+      'src/components/about/AboutView.tsx',
+      'src/components/modal/UpdateModal.tsx',
+    ]) {
+      expect(read(file)).toContain('getUpdateStatusText(');
+    }
+  });
+});
+
+describe('检查时间', () => {
+  const now = new Date(2026, 10, 30, 14, 30).getTime();
+
+  it('没有时间戳或时间戳非法时返回空串', () => {
+    expect(formatCheckedAt(null, now)).toBe('');
+    expect(formatCheckedAt(undefined, now)).toBe('');
+    expect(formatCheckedAt(Number.NaN, now)).toBe('');
+    expect(formatCheckedAt(0, now)).toBe('');
+  });
+
+  it('同一天只显示时刻，跨天补日期', () => {
+    const sameDay = new Date(2026, 10, 30, 9, 5).getTime();
+    expect(formatCheckedAt(sameDay, now)).toMatch(/^今天\s*\d{1,2}:\d{2}$/);
+    const earlier = new Date(2026, 9, 29, 9, 5).getTime();
+    expect(formatCheckedAt(earlier, now)).toMatch(/^10月29日\s*\d{1,2}:\d{2}$/);
+  });
+});
+
 describe('关于页更新流程护栏', () => {
   it('整页的「检查更新」就地检查，不再中转弹窗', () => {
     // about 的 props 装配已抽到 AppViews（App 只做状态装配），因此扫这两个文件；
@@ -57,6 +128,12 @@ describe('关于页更新流程护栏', () => {
     ]) {
       expect(about).toContain(action);
     }
+  });
+
+  it('迭代计划只展示未发布版本，已发布内容交给更新记录', () => {
+    const about = read('src/components/about/AboutView.tsx');
+    expect(about).toMatch(/roadmap\.filter\(\(item\) => item\.status !== '已完成'\)/);
+    expect(about).not.toContain('ABOUT_CONTENT.roadmap.map');
   });
 
   it('自动检查开关只在整页出现，菜单面板不重复', () => {

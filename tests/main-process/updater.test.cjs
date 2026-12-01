@@ -406,6 +406,33 @@ async function main() {
     const result = await updater.checkForUpdates();
     check('清单缺失不阻断检查', result.status === 'available' && result.asset.kind === 'dmg');
   }
+  {
+    const manifestUrl =
+      'https://github.com/iamnowhere001/times-arrow/releases/download/v0.6.3/SHA256SUMS.txt';
+    const release = makeRelease({
+      assets: [
+        {
+          name: 'PhotoMinder-0.6.3-arm64.zip',
+          size: ASSET_BYTES.length,
+          browser_download_url: ASSET_URL.replace('.dmg', '.zip'),
+        },
+        { name: 'SHA256SUMS.txt', size: 100, browser_download_url: manifestUrl },
+      ],
+    });
+    let hasSignal = false;
+    const { updater } = makeHarness({
+      fetchImpl: async (url, options) => {
+        if (url === manifestUrl) {
+          hasSignal = options.signal instanceof AbortSignal;
+          throw new Error('清单请求失败');
+        }
+        return jsonResponse(release);
+      },
+    });
+    const result = await updater.checkForUpdates();
+    check('清单请求带超时信号', hasSignal);
+    check('清单失败不阻断检查', result.status === 'available' && result.asset?.sha256 === null);
+  }
 
   section('12. 下载时校验哈希');
   {
@@ -578,6 +605,76 @@ async function main() {
     });
     const status = updater.getStatus();
     check('状态里带回安装错误', status.installError === errorText, JSON.stringify(status));
+  }
+
+  section('15. 并发检查共用一次请求');
+  {
+    let apiFetches = 0;
+    const { updater } = makeHarness({
+      fetchImpl: async () => {
+        apiFetches += 1;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return jsonResponse(makeRelease());
+      },
+    });
+    const [first, second] = await Promise.all([
+      updater.checkForUpdates(),
+      updater.checkForUpdates(),
+    ]);
+    check('两次并发调用只请求一次', apiFetches === 1, String(apiFetches));
+    check('两次调用拿到同一结果', first === second);
+    await updater.checkForUpdates();
+    check('结束后可以再次检查', apiFetches === 2, String(apiFetches));
+  }
+  {
+    let attempts = 0;
+    const { updater } = makeHarness({
+      fetchImpl: async () => {
+        attempts += 1;
+        throw new Error('网络不可用');
+      },
+    });
+    await Promise.allSettled([updater.checkForUpdates(), updater.checkForUpdates()]);
+    check('失败时并发调用也只请求一次', attempts === 1, String(attempts));
+    await updater.checkForUpdates().catch(() => {});
+    check('失败结束后允许重试', attempts === 2, String(attempts));
+  }
+
+  section('16. 重复安装不会启动第二个 helper');
+  {
+    const zipName = 'PhotoMinder-0.6.3-arm64.zip';
+    const zipUrl = ASSET_URL.replace('.dmg', '.zip');
+    const release = makeRelease({
+      assets: [
+        {
+          name: zipName,
+          size: ASSET_BYTES.length,
+          browser_download_url: zipUrl,
+          digest: `sha256:${ASSET_SHA256}`,
+        },
+      ],
+    });
+    const { updater, installCalls } = makeHarness({
+      fetchImpl: async (url) => {
+        if (url === zipUrl) {
+          return new Response(ASSET_BYTES, { status: 200 });
+        }
+        return jsonResponse(release);
+      },
+    });
+    await updater.checkForUpdates();
+    updater.startDownload();
+    await updater.waitForDownload();
+
+    let message = '';
+    updater.installUpdate();
+    try {
+      updater.installUpdate();
+    } catch (error) {
+      message = error.message;
+    }
+    check('第二次安装被拒绝', message.includes('正在安装中'), message);
+    check('helper 只启动一次', installCalls.length === 1, String(installCalls.length));
   }
 
   process.exitCode = summary();
