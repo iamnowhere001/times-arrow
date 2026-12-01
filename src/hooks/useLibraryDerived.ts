@@ -10,7 +10,7 @@
  */
 
 import { useDeferredValue, useMemo, useRef } from 'react';
-import { Photo, PhotoFilters, SmartAlbum, SortConfig } from '@/types';
+import { LibraryLocation, Photo, PhotoFilters, SmartAlbum, SortConfig } from '@/types';
 import { computeAlbumCounts, type AlbumCountCache } from '@/lib/album/albumCounts';
 import { groupPhotos, sortPhotosByTimeline } from '@/lib/media/photoGrouping';
 import { buildLivePhotoIds, isSelfiePhoto, isScreenshotPhoto } from '@/lib/media/mediaTypes';
@@ -21,6 +21,12 @@ import {
   filtersEqual,
   hasAdvancedFilters,
 } from '@/lib/filter/filters';
+import {
+  applyLocationScope,
+  deriveLocationBreadcrumb,
+  hasLocation,
+  type LocationBreadcrumb,
+} from '@/lib/filter/location';
 import {
   deriveEmptyStateCopy,
   deriveLibraryViewState,
@@ -38,6 +44,8 @@ export interface UseLibraryDerivedParams {
   albums: SmartAlbum[];
   /** 侧栏分类（全部 / 收藏）：由筛选状态派生 */
   activeCategory: string;
+  /** 位置（来源 / 文件夹，F11）；未收窄时传 EMPTY_LOCATION */
+  location: LibraryLocation;
 }
 
 export interface LibraryDerivedResult {
@@ -53,10 +61,14 @@ export interface LibraryDerivedResult {
   /** 实况照片 id 集合（「同目录同名视频配对」上下文，随照片集合预计算） */
   livePhotoIds: Set<string>;
   /**
-   * 当前视图真正展示的照片：可组合筛选 + 关键词搜索。
+   * 当前视图真正展示的照片：可组合筛选 + 关键词搜索 + 位置收窄。
    * 统一驱动网格渲染 / 全选 / QuickLook 翻页 / 区间连选 / 方向键导航。
    */
   visiblePhotos: Photo[];
+  /** 位置收窄前的命中集合（文件夹树的计数口径：数字 = 点进去会看到多少张） */
+  filteredPhotos: Photo[];
+  /** 当前位置的面包屑；未收窄时为 null（不依赖来源列表，见 location.ts） */
+  locationBreadcrumb: LocationBreadcrumb | null;
   /** 媒体统计（侧栏「图库 / 媒体类型」与顶部筛选共用） */
   counts: {
     all: number;
@@ -103,6 +115,7 @@ export function useLibraryDerived({
   searchQuery,
   albums,
   activeCategory,
+  location,
 }: UseLibraryDerivedParams): LibraryDerivedResult {
   // Grouping Logic：排序 + 日期分组（实现见 photoGrouping.ts）
   const groupedPhotos = useMemo(() => groupPhotos(photos, sortConfig), [photos, sortConfig]);
@@ -126,10 +139,24 @@ export function useLibraryDerived({
    */
   const deferredSearchQuery = useDeferredValue(searchQuery);
 
-  const visiblePhotos = useMemo(
+  /**
+   * 位置收窄前的命中集合。
+   *
+   * 文件夹树的计数要用它而不是 visiblePhotos：节点数字的含义是
+   * 「点进这个目录会看到多少张」，如果先按位置收窄再计数，
+   * 树里所有不在当前位置的节点都会变成 0。
+   */
+  const filteredPhotos = useMemo(
     () => applyPhotoFilters(sortedPhotos, filters, deferredSearchQuery, { livePhotoIds }),
     [sortedPhotos, filters, deferredSearchQuery, livePhotoIds]
   );
+
+  const visiblePhotos = useMemo(
+    () => applyLocationScope(filteredPhotos, location),
+    [filteredPhotos, location]
+  );
+
+  const locationBreadcrumb = useMemo(() => deriveLocationBreadcrumb(location), [location]);
 
   const counts = useMemo(() => {
     let videos = 0;
@@ -195,6 +222,8 @@ export function useLibraryDerived({
     mediaFilter: filters.mediaFilter,
     hasAdvancedFilters: hasAdvancedFilters(filters),
     favoritesOnly: filters.favoritesOnly,
+    hasLocation: hasLocation(location),
+    locationLabel: locationBreadcrumb?.label ?? '',
   });
 
   const emptyCopy = deriveEmptyStateCopy({
@@ -202,6 +231,7 @@ export function useLibraryDerived({
     searchQuery: deferredSearchQuery,
     mediaFilter: filters.mediaFilter,
     totalCount: counts.all,
+    locationLabel: locationBreadcrumb?.label ?? '',
   });
 
   // 顶栏补位的「现在在看什么」：相簿视图直接用相簿名（用户自己起的名字）
@@ -209,6 +239,7 @@ export function useLibraryDerived({
     category: activeCategory,
     mediaFilter: filters.mediaFilter,
     albumName: albums.find((album) => album.id === activeAlbumId)?.name,
+    locationLabel: locationBreadcrumb?.label,
   });
 
   return {
@@ -217,6 +248,8 @@ export function useLibraryDerived({
     timelinePhotos,
     livePhotoIds,
     visiblePhotos,
+    filteredPhotos,
+    locationBreadcrumb,
     counts,
     albumCounts,
     activeAlbumId,

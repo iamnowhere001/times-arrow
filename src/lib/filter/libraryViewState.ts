@@ -20,6 +20,7 @@ export type EmptyKind =
   | 'search' // 有关键词但无匹配
   | 'filter' // 高级筛选条件下无匹配
   | 'media' // 当前媒体类型没有内容
+  | 'folder' // 当前文件夹里没有匹配
   | 'favorites'; // 收藏夹为空
 
 export interface LibraryViewState {
@@ -38,6 +39,10 @@ export interface LibraryViewState {
   isFavoritesEmpty: boolean;
   /** 媒体类型筛选下为空 */
   isMediaFilterEmpty: boolean;
+  /** 当前文件夹 / 来源下为空（F11） */
+  isLocationEmpty: boolean;
+  /** 当前位置的面包屑文案（空状态指名道姓用） */
+  locationLabel: string;
   /** 网格视图标题（收藏夹 / 所有媒体 / 具体媒体类型） */
   gridViewTitle: string;
 }
@@ -57,6 +62,10 @@ export interface LibraryViewStateInput {
   hasAdvancedFilters: boolean;
   /** 是否仅显示收藏 */
   favoritesOnly: boolean;
+  /** 是否已按来源 / 文件夹收窄（F11）：收窄后空列表要解释成「这个文件夹是空的」 */
+  hasLocation?: boolean;
+  /** 当前位置的面包屑文案，用于空状态里指名道姓 */
+  locationLabel?: string;
 }
 
 export function deriveLibraryViewState(input: LibraryViewStateInput): LibraryViewState {
@@ -68,6 +77,8 @@ export function deriveLibraryViewState(input: LibraryViewStateInput): LibraryVie
     mediaFilter,
     hasAdvancedFilters,
     favoritesOnly,
+    hasLocation = false,
+    locationLabel = '',
   } = input;
 
   const isEmptyLibrary = photoCount === 0;
@@ -76,11 +87,19 @@ export function deriveLibraryViewState(input: LibraryViewStateInput): LibraryVie
     !isEmptyLibrary && !isSearchEmpty && hasAdvancedFilters && visibleCount === 0;
   const isFavoritesEmpty =
     !isEmptyLibrary && !isSearchEmpty && !isFilterEmpty && favoritesOnly && visibleCount === 0;
+  const isLocationEmpty =
+    !isEmptyLibrary &&
+    !isSearchEmpty &&
+    !isFilterEmpty &&
+    !isFavoritesEmpty &&
+    hasLocation &&
+    visibleCount === 0;
   const isMediaFilterEmpty =
     !isEmptyLibrary &&
     !isSearchEmpty &&
     !isFilterEmpty &&
     !isFavoritesEmpty &&
+    !isLocationEmpty &&
     mediaFilter !== 'all' &&
     visibleCount === 0;
   const gridViewTitle =
@@ -92,6 +111,8 @@ export function deriveLibraryViewState(input: LibraryViewStateInput): LibraryVie
 
   // 空状态种类：与上面各判定的优先级一致，集中排一次序，
   // 避免 App 与空状态组件各排一遍、将来改一处忘另一处。
+  // 「位置空」排在「筛选空」之后、媒体空之前：文件夹里没有命中时，
+  // 最该说的一句话是「这个文件夹是空的」，而不是复述筛选条件。
   const emptyKind: EmptyKind = isEmptyLibrary
     ? 'library'
     : isSearchEmpty
@@ -100,10 +121,12 @@ export function deriveLibraryViewState(input: LibraryViewStateInput): LibraryVie
         ? 'filter'
         : isFavoritesEmpty
           ? 'favorites'
-          : isMediaFilterEmpty
-            ? 'media'
-            : // 兜底：列表为空但不属于以上任何一类，按「没找到」处理，语气与搜索一致。
-              'search';
+          : isLocationEmpty
+            ? 'folder'
+            : isMediaFilterEmpty
+              ? 'media'
+              : // 兜底：列表为空但不属于以上任何一类，按「没找到」处理，语气与搜索一致。
+                'search';
 
   return {
     emptyKind,
@@ -112,6 +135,8 @@ export function deriveLibraryViewState(input: LibraryViewStateInput): LibraryVie
     isFilterEmpty,
     isFavoritesEmpty,
     isMediaFilterEmpty,
+    isLocationEmpty,
+    locationLabel,
     gridViewTitle,
   };
 }
@@ -123,32 +148,36 @@ export interface LibraryViewNameInput {
   mediaFilter: MediaFilter;
   /** 当前视图恰好等价于某个智能相簿时的名字 */
   albumName?: string;
+  /** 当前位置的面包屑（来源 › 文件夹），未选位置时为空 */
+  locationLabel?: string;
 }
 
 /**
  * 「现在在看什么」的一行名字 —— 左栏收起时由顶栏接住这个问题。
  *
  * 侧栏展开时这件事由高亮行回答，收起后左上角只剩一个开关按钮，用户会瞬时失去方位。
- * 口径与侧栏行文案保持一致：分类在前、媒体类型用 `·` 跟在后面；相簿视图直接用相簿名，
- * 因为那是用户自己起的名字，比「收藏夹 · 视频」这类组合更能说明当前在哪。
+ * 口径与侧栏行文案保持一致：位置在最前（它是「在哪」），其后才是分类与媒体类型；
+ * 相簿视图直接用相簿名，因为那是用户自己起的名字，比「收藏夹 · 视频」这类组合更能说明当前在哪。
  */
 export const libraryViewName = (input: LibraryViewNameInput): string => {
   const albumName = input.albumName?.trim();
   if (albumName) return albumName;
 
-  const media = input.mediaFilter === 'all' ? '' : MEDIA_FILTER_LABELS[input.mediaFilter];
-  const category = input.category === 'favorites' ? '收藏夹' : '';
+  const parts: string[] = [];
+  const location = input.locationLabel?.trim();
+  if (location) parts.push(location);
+  if (input.category === 'favorites') parts.push('收藏夹');
+  if (input.mediaFilter !== 'all') parts.push(MEDIA_FILTER_LABELS[input.mediaFilter]);
+  if (parts.length > 0) return parts.join(' · ');
 
-  if (category && media) return `${category} · ${media}`;
-  if (category) return category;
   // 默认视图说「所有照片」而不是 gridViewTitle 的「所有媒体」：
   // 顶栏是给用户看的方位提示，侧栏那一行也叫「所有照片」，两处必须同名。
-  return media || '所有照片';
+  return '所有照片';
 };
 
 /** 空状态主按钮要做的事；具体回调由调用方按动作分发（纯函数不持有 setState） */
 export type EmptyStateAction =
-  'import' | 'clearSearch' | 'clearFilters' | 'showAll' | 'showAllMedia' | 'none';
+  'import' | 'clearSearch' | 'clearFilters' | 'showAll' | 'showAllMedia' | 'goUp' | 'none';
 
 export interface EmptyStateCopy {
   title: string;
@@ -165,6 +194,8 @@ export interface EmptyStateCopyInput {
   mediaFilter: MediaFilter;
   /** 图库条目总数（counts.all），仅用于旁注读数 */
   totalCount: number;
+  /** 当前位置面包屑：空文件夹要说清「哪个文件夹」 */
+  locationLabel?: string;
 }
 
 /**
@@ -179,8 +210,10 @@ export function deriveEmptyStateCopy({
   searchQuery,
   mediaFilter,
   totalCount,
+  locationLabel,
 }: EmptyStateCopyInput): EmptyStateCopy {
   const mediaLabel = MEDIA_FILTER_LABELS[mediaFilter];
+  const place = locationLabel?.trim() || '这个位置';
   const copy = ((): EmptyStateCopy => {
     switch (kind) {
       case 'library':
@@ -202,6 +235,13 @@ export function deriveEmptyStateCopy({
           description: '当前筛选条件没有匹配项，放宽条件或清除筛选后再试。',
           action: 'clearFilters',
           actionLabel: '清除筛选',
+        };
+      case 'folder':
+        return {
+          title: '这个位置没有照片',
+          description: `「${place}」下没有可以显示的照片。回上一级，或清除位置查看全部照片。`,
+          action: 'goUp',
+          actionLabel: '返回上级',
         };
       case 'media':
         return {

@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Photo } from '@/types';
 import { formatVideoDuration, isVideoPhoto } from '@/utils';
 import { cameraKeyOf } from '@/lib/filter/filters';
@@ -30,6 +30,8 @@ interface ImageCardProps {
   isExiting: boolean;
   /** 首屏入场的交错延迟（ms）；undefined 表示不参与入场动画 */
   enterDelay?: number;
+  /** 快速滚动中：延后请求缩略图，停稳后再补（v0.7.2 · F20） */
+  deferLoad?: boolean;
 }
 
 /**
@@ -75,6 +77,7 @@ const ImageCard = React.memo(
     cardWidth,
     isExiting,
     enterDelay,
+    deferLoad = false,
   }: ImageCardProps) => {
     const [loaded, setLoaded] = useState(false);
     const [loadError, setLoadError] = useState(false);
@@ -85,7 +88,7 @@ const ImageCard = React.memo(
     // 磁盘缩略图按需解析：进入视口才请求，并按「渲染宽度 × 屏幕像素比」自动提升清晰度
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     const targetSize = cardWidth * dpr;
-    const src = useThumbnailSrc(photo, targetSize);
+    const src = useThumbnailSrc(photo, targetSize, { defer: deferLoad });
     // 视频首帧：命中缩略图直接当图片用；否则退化为 <video> 静帧
     const poster = useVideoPoster(photo, targetSize);
 
@@ -118,6 +121,17 @@ const ImageCard = React.memo(
 
     // 视频且主进程/抓帧均不可用：直接用 <video> 渲染首帧兜底
     const useVideoElement = isVideo && !poster.src && poster.failed;
+
+    /**
+     * 兜底 `<video>` 也不能无限转圈：容器不被支持时 Chromium 可能既不触发
+     * loadeddata 也不触发 error，卡片就会一直停在骨架上（v0.7.2 修复）。
+     * 给它一个上限，超时按「无法预览」处理，并给出用系统播放器打开的提示。
+     */
+    useEffect(() => {
+      if (!useVideoElement || loaded || loadError) return;
+      const timer = window.setTimeout(() => setLoadError(true), 8000);
+      return () => window.clearTimeout(timer);
+    }, [useVideoElement, loaded, loadError]);
     const mediaSrc = isVideo ? poster.src : src;
     const mediaPending = isVideo ? !poster.src && !poster.failed : !src;
 

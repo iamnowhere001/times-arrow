@@ -29,7 +29,7 @@ import { ToastAction, type ToastType } from '@/types/toast';
 export interface UseLibrarySourcesParams {
   /** 照片列表镜像：移除来源时要移出属于该来源的条目 */
   photosRef: RefObject<Photo[]>;
-  /** 配置是否已读取完成：完成前不弹「恢复上次的图库」询问 */
+  /** 配置是否已读取完成：完成前不触发自动恢复 */
   isConfigLoaded: boolean;
   /** 摘除已导入路径登记（不动收藏 / 标签） */
   forgetImportedPaths: (paths: Iterable<string>) => void;
@@ -56,9 +56,9 @@ export interface LibrarySourcesResult {
   fileSources: LibrarySource[];
   /** 不可用来源数量（侧栏标注用） */
   unavailableSourceCount: number;
-  /** 「恢复上次的图库」确认框：每个会话只问一次 */
-  isRestorePromptOpen: boolean;
-  setIsRestorePromptOpen: Dispatch<SetStateAction<boolean>>;
+  /** 启动自动恢复信号：配置就绪、列表为空且有常驻来源时置 true，每会话只触发一次 */
+  shouldAutoRestore: boolean;
+  setShouldAutoRestore: Dispatch<SetStateAction<boolean>>;
   /** 把一批来源写进配置（按路径去重、刷新使用时间），并同步清掉它们的不可用标记 */
   rememberSources: (incoming: Array<Pick<LibrarySource, 'path' | 'kind'>>) => void;
   /** 探测来源是否仍存在（目录被挪走 / 卷未挂载 → 侧栏单独标注「不可用」） */
@@ -86,9 +86,9 @@ export function useLibrarySources({
   const sourcesRef = useRef<LibrarySource[]>([]);
   /** 运行时判定为不可用的来源路径（不存在 / 卷未挂载）；不落盘，每次启动重探 */
   const [unavailableSourcePaths, setUnavailableSourcePaths] = useState<Set<string>>(new Set());
-  /** 「恢复上次的图库」确认框：每个会话只问一次 */
-  const [isRestorePromptOpen, setIsRestorePromptOpen] = useState(false);
-  const restorePromptShownRef = useRef(false);
+  /** 启动自动恢复信号：每个会话只触发一次 */
+  const [shouldAutoRestore, setShouldAutoRestore] = useState(false);
+  const autoRestoreTriggeredRef = useRef(false);
 
   /** 把一批来源写进配置（按路径去重、刷新使用时间），并同步清掉它们的不可用标记 */
   const rememberSources = useCallback((incoming: Array<Pick<LibrarySource, 'path' | 'kind'>>) => {
@@ -207,13 +207,15 @@ export function useLibrarySources({
     ]
   );
 
-  // 启动时若存在常驻来源：询问是否恢复上次的图库（每个会话只问一次）
+  // 启动时若存在常驻来源且列表为空：发出自动恢复信号（每会话一次）。
+  // 恢复动作由 App 层消费信号并调用 restoreLibrary —— 这里的来源都是此前导入成功才记录的，
+  // 已隐含用户授权，无需再弹确认框打断启动。
   useEffect(() => {
-    if (!isConfigLoaded || restorePromptShownRef.current) return;
+    if (!isConfigLoaded || autoRestoreTriggeredRef.current) return;
     if (photosRef.current.length > 0) return;
     if (sources.length === 0) return;
-    restorePromptShownRef.current = true;
-    setIsRestorePromptOpen(true);
+    autoRestoreTriggeredRef.current = true;
+    setShouldAutoRestore(true);
   }, [isConfigLoaded, photosRef, sources]);
 
   // 侧栏「文件夹」来源区：目录逐个列出，单独添加的文件聚合为一行
@@ -233,8 +235,8 @@ export function useLibrarySources({
     directorySources,
     fileSources,
     unavailableSourceCount,
-    isRestorePromptOpen,
-    setIsRestorePromptOpen,
+    shouldAutoRestore,
+    setShouldAutoRestore,
     rememberSources,
     refreshSourceAvailability,
     removeSources,

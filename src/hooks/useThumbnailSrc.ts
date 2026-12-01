@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Photo } from '@/types';
 import { isVideoPhoto } from '@/utils';
-import { BASE_THUMB_SIZE, quantizeThumbSize, resolveThumbnail } from '@/lib/cache/thumbCache';
+import { BASE_THUMB_SIZE, quantizeThumbSize, requestThumbnail } from '@/lib/cache/thumbCache';
+import type { ThumbPriority } from '@/lib/cache/thumbQueue';
 
 /**
  * 磁盘缩略图的「按需解析」层。
@@ -20,7 +21,26 @@ import { BASE_THUMB_SIZE, quantizeThumbSize, resolveThumbnail } from '@/lib/cach
  * - 不存在（大批量导入）→ 直接请求目标尺寸，一次到位。
  * 解析失败时回退到原图地址，保证 SVG 等无法生成缩略图的格式仍能显示。
  */
-export function useThumbnailSrc(photo: Photo, targetSize: number): string | null {
+export interface UseThumbnailSrcOptions {
+  /**
+   * 视口内 = high，近视口预取 / 快速滚动期间 = low。
+   * 优先级只影响出队顺序，不改变结果。
+   */
+  priority?: ThumbPriority;
+  /**
+   * 快速滚动期间延后请求（v0.7.2 · F20）。
+   * 停稳后本参数翻回 false，effect 重新执行才真正发请求 ——
+   * 这样「滚过去的几十张」不会挤占停下后真正要看的那几张。
+   */
+  defer?: boolean;
+}
+
+export function useThumbnailSrc(
+  photo: Photo,
+  targetSize: number,
+  options: UseThumbnailSrcOptions = {}
+): string | null {
+  const { priority = 'high', defer = false } = options;
   const baseSrc = photo.thumbnail || null;
   const [src, setSrc] = useState<string | null>(baseSrc);
   const isVideo = isVideoPhoto(photo);
@@ -32,6 +52,8 @@ export function useThumbnailSrc(photo: Photo, targetSize: number): string | null
   useEffect(() => {
     // 视频首帧有独立的解析路径（见 useVideoPoster）
     if (isVideo) return;
+    // 快速滚动期间不发请求：卡片会立刻挂载 / 卸载，请求了也大概率马上被丢弃
+    if (defer) return;
     const filePath = photo.path;
     if (!filePath) return;
 
@@ -52,8 +74,10 @@ export function useThumbnailSrc(photo: Photo, targetSize: number): string | null
       preload = null;
     };
 
+    const request = requestThumbnail(filePath, want, { priority });
+
     const run = async () => {
-      const url = await resolveThumbnail(filePath, want);
+      const url = await request.promise;
       if (cancelled) return;
       if (!url) {
         // 无法生成缩略图（如 SVG）时回退原图，避免卡片一直空着
@@ -84,6 +108,8 @@ export function useThumbnailSrc(photo: Photo, targetSize: number): string | null
       run();
       return () => {
         cancelled = true;
+        // 还没开始生成的请求直接摘掉；已开始的由 cancelled 丢弃结果
+        request.cancel();
         releasePreload();
       };
     }
@@ -93,20 +119,21 @@ export function useThumbnailSrc(photo: Photo, targetSize: number): string | null
       cancelIdleCallback?: (handle: number) => void;
     };
     const hasIdle = typeof w.requestIdleCallback === 'function';
-    const handle = hasIdle
+    const idleHandle = hasIdle
       ? w.requestIdleCallback!(run, { timeout: 600 })
       : window.setTimeout(run, 120);
 
     return () => {
       cancelled = true;
+      request.cancel();
       releasePreload();
       if (hasIdle && typeof w.cancelIdleCallback === 'function') {
-        w.cancelIdleCallback(handle);
+        w.cancelIdleCallback(idleHandle);
       } else {
-        window.clearTimeout(handle);
+        window.clearTimeout(idleHandle);
       }
     };
-  }, [photo.id, photo.path, photo.thumbnail, photo.url, targetSize, isVideo]);
+  }, [photo.id, photo.path, photo.thumbnail, photo.url, targetSize, isVideo, priority, defer]);
 
   return src;
 }

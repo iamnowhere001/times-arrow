@@ -1,4 +1,6 @@
 import { createLruCache } from '@/lib/cache/cacheManager';
+import { createThumbQueue, type ThumbPriority } from '@/lib/cache/thumbQueue';
+import { isThumbPerfEnabled, recordThumbDuration } from '@/lib/cache/thumbPerf';
 
 /**
  * 磁盘缩略图的「按需解析」层（与 React 无关，供图片与感知哈希共用）。
@@ -6,7 +8,10 @@ import { createLruCache } from '@/lib/cache/cacheManager';
  * 设计要点：
  * - 导入时不再逐张预生成缩略图（几万张会耗掉数分钟并占满磁盘缓存），
  *   改为卡片真正进入视口时才请求；生成结果由主进程落盘缓存，二次访问零成本。
- * - 渲染进程侧有并发闸门 + 同 key 去重，快速滚动不会瞬间灌入大量任务。
+ * - 渲染进程侧是**双优先级队列**（视口内 high / 预取 low）+ 同 key 去重 + 可取消；
+ *   低优先级只能占用保留位之外的槽，预取永远不会把前台挤出队列（v0.7.2 · F20）。
+ * - **任何一条请求都必须有一个会落定的 promise**：同 key 已在执行时直接跟着那次执行，
+ *   不再另造一个只有自己在等的 promise —— 那是「卡片一直转圈、队列却已空闲」的根因。
  * - 缓存区分两类值：pm:// 地址（只是一串短字符串，可以多留）与 data: URL
  *   （视频首帧兜底时是完整 JPEG base64，必须严格限量，否则几百个视频就能吃掉几百 MB）。
  */
@@ -18,6 +23,8 @@ const MAX_THUMB_SIZE = 1280;
 
 /** 渲染进程侧并发上限：略高于主进程 thumbLimiter，保证主进程始终处于饱和 */
 const MAX_CONCURRENT_REQUESTS = 12;
+/** 低优先级（预取）最多占 8 个槽，始终留 4 个给视口内请求 */
+const LOW_PRIORITY_RESERVE = 4;
 
 /**
  * 缓存上限。早先的做法是「超过上限直接 clear()」，
@@ -30,11 +37,18 @@ const MAX_DATA_URL_CACHE = 96;
 const resolvedCache = createLruCache<string, string>('thumbUrl', MAX_RESOLVED_CACHE, 'volatile');
 const dataUrlCache = createLruCache<string, string>('thumbDataUrl', MAX_DATA_URL_CACHE, 'volatile');
 
-/** 解析中的任务：同 key 去重，避免快速滚动时重复请求同一张图 */
-const inflight = new Map<string, Promise<string | null>>();
+/**
+ * 解析中的任务：同 key 去重，避免快速滚动时重复请求同一张图。
+ * 同时存句柄，卡片卸载时可以把「还没开始」的那条直接摘掉。
+ */
+interface InflightEntry {
+  promise: Promise<string | null>;
+  cancel: () => void;
+}
+const inflight = new Map<string, InflightEntry>();
 
-let activeRequests = 0;
-const waiters: Array<() => void> = [];
+/** 视口内高优先、预取低优先；两者共享并发上限，但低优先有保留位 */
+const queue = createThumbQueue(MAX_CONCURRENT_REQUESTS, LOW_PRIORITY_RESERVE);
 
 /**
  * 缓存世代：清空缓存后自增。
@@ -42,36 +56,26 @@ const waiters: Array<() => void> = [];
  */
 let generation = 0;
 
-function acquireSlot(): Promise<void> {
-  if (activeRequests < MAX_CONCURRENT_REQUESTS) {
-    activeRequests += 1;
-    return Promise.resolve();
-  }
-  return new Promise<void>((resolve) => {
-    waiters.push(() => {
-      activeRequests += 1;
-      resolve();
-    });
-  });
-}
-
-function releaseSlot() {
-  activeRequests = Math.max(0, activeRequests - 1);
-  const next = waiters.shift();
-  if (next) next();
-}
+/** 给「借闸门跑任意任务」用的自增 key：这类任务之间不需要去重 */
+let slotSeq = 0;
 
 /**
  * 借用缩略图并发闸门执行任意任务。
  * 视频抓帧与图片缩略图共享同一个闸门，避免两者叠加把解码线程灌满。
  */
-export async function withThumbSlot<T>(task: () => Promise<T>): Promise<T> {
-  await acquireSlot();
-  try {
-    return await task();
-  } finally {
-    releaseSlot();
-  }
+export function withThumbSlot<T>(task: () => Promise<T>): Promise<T> {
+  const key = `slot:${(slotSeq += 1)}`;
+  return new Promise<T>((resolve, reject) => {
+    queue
+      .enqueue(key, 'high', async () => {
+        try {
+          resolve(await task());
+        } catch (error) {
+          reject(error);
+        }
+      })
+      .promise.catch(() => {});
+  });
 }
 
 /** 把目标像素对齐到固定档位，让不同缩放级别 / 窗口宽度复用同一份磁盘缓存 */
@@ -98,42 +102,129 @@ export function touchThumbUrl(key: string): string | undefined {
   return resolvedCache.peek(key) ?? dataUrlCache.peek(key);
 }
 
+export interface ThumbRequestOptions {
+  /** 视口内 = high（默认），近视口预取 = low */
+  priority?: ThumbPriority;
+}
+
+export interface ThumbRequestHandle {
+  promise: Promise<string | null>;
+  /** 取消：还没开始就直接摘掉；已开始则由调用方丢弃结果 */
+  cancel: () => void;
+}
+
 /**
  * 解析某张图的磁盘缩略图地址（按需生成 + 落盘缓存）。
  * 失败返回 null，且不缓存失败结果，下次进入视口可重试。
+ *
+ * 命中内存缓存时同步返回已落定的 promise，不占队列名额。
  */
-export async function resolveThumbnail(filePath: string, size: number): Promise<string | null> {
+export function requestThumbnail(
+  filePath: string,
+  size: number,
+  options: ThumbRequestOptions = {}
+): ThumbRequestHandle {
   const target = quantizeThumbSize(size);
   const key = `${filePath}|${target}`;
 
   const cached = peekThumbUrl(key);
-  if (cached) return cached;
+  if (cached) return { promise: Promise.resolve(cached), cancel: () => {} };
 
-  const pending = inflight.get(key);
-  if (pending) return pending;
+  const existing = inflight.get(key);
+  if (existing) {
+    // 预取过的图进入视口：把队列里的任务提升为 high，句柄与 promise 共用
+    if (options.priority === 'high') queue.enqueue(key, 'high', async () => {});
+    return { promise: existing.promise, cancel: existing.cancel };
+  }
 
   const born = generation;
-  const task = (async () => {
-    await acquireSlot();
+  let settle: (value: string | null) => void = () => {};
+  const promise = new Promise<string | null>((resolve) => {
+    settle = resolve;
+  });
+
+  const handle = queue.enqueue(key, options.priority ?? 'high', async () => {
+    const startedAt = isThumbPerfEnabled() ? performance.now() : 0;
     try {
       const res = await window.electronAPI.getThumbnail(filePath, target);
+      if (startedAt) recordThumbDuration(performance.now() - startedAt);
       const url = res.ok ? res.data.url : null;
-      if (!url) return null;
       // 缓存已被清空：丢弃这次结果，否则刚释放的内存立刻被写回
-      if (born !== generation) return url;
-      cacheThumbUrl(key, url);
-      return url;
+      if (url && born === generation) cacheThumbUrl(key, url);
+      settle(url);
     } catch {
-      return null;
+      settle(null);
     } finally {
-      releaseSlot();
       inflight.delete(key);
     }
-  })();
+  });
 
-  inflight.set(key, task);
-  return task;
+  /**
+   * 队列里同 key 正在执行（上一个任务的 inflight 已摘掉、running 还没清理的那一瞬间）。
+   * 此时不能再造一个只有自己会等的 promise —— 直接跟着那次执行，结束后读缓存。
+   */
+  if (!handle.scheduled) {
+    return {
+      promise: handle.promise.then(() => peekThumbUrl(key) ?? null),
+      cancel: () => {},
+    };
+  }
+
+  const entry: InflightEntry = {
+    promise,
+    cancel: () => {
+      /** 只有「还没开始」的请求能真的取消 */
+      if (!handle.cancel()) {
+        /**
+         * 已经在跑：不要摘掉 inflight —— 让后续请求搭同一趟车，
+         * 否则切换文件夹时同一张图会被重复解码一遍（这正是「切一下要等很久」的一部分）。
+         * 任务结束时会自己 settle 并清理 inflight。
+         */
+        return;
+      }
+      // 尚未开始：放行等待方（调用方据此回退），并释放 key
+      settle(null);
+      inflight.delete(key);
+    },
+  };
+  inflight.set(key, entry);
+  return entry;
 }
+
+/** 兼容旧调用：只要 promise，不要取消句柄 */
+export async function resolveThumbnail(filePath: string, size: number): Promise<string | null> {
+  return requestThumbnail(filePath, size).promise;
+}
+
+/**
+ * 近视口预取：只吃低优先级队列的剩余产能。
+ *
+ * 不返回句柄 —— 预取的价值是「停下来时已经好了」，为了取消它去追踪每一项，
+ * 收益不抵复杂度。真正的保护有三道：低优先级出队顺序、低优先保留位、队列深度上限。
+ */
+const PREFETCH_QUEUE_LIMIT = 32;
+
+export function prefetchThumbnails(filePaths: string[], size: number): void {
+  if (filePaths.length === 0) return;
+  const stats = queue.stats();
+  if (stats.low >= PREFETCH_QUEUE_LIMIT) return;
+  const target = quantizeThumbSize(size);
+  let accepted = 0;
+  for (const filePath of filePaths) {
+    if (!filePath) continue;
+    if (accepted >= PREFETCH_QUEUE_LIMIT - stats.low) break;
+    const key = `${filePath}|${target}`;
+    if (touchThumbUrl(key) || inflight.has(key)) continue;
+    requestThumbnail(filePath, target, { priority: 'low' });
+    accepted += 1;
+  }
+}
+
+/** 队列读数：只在性能排查时用（见 `window.__pmPerf.queue()`） */
+export const thumbnailQueueStats = () => queue.stats();
+
+/** 诊断用：inflight 数量 */
+export const thumbnailInflightCount = () => inflight.size;
 
 /**
  * 只查主进程磁盘缓存 / 生成缩略图，但**不**写入渲染进程的地址缓存。
@@ -168,5 +259,7 @@ export function clearThumbnailCache(): void {
   generation += 1;
   resolvedCache.clear();
   dataUrlCache.clear();
+  inflight.forEach((entry) => entry.cancel());
   inflight.clear();
+  queue.clear();
 }

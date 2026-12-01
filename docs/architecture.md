@@ -186,7 +186,7 @@ docs/ build/                  分层文档 / 打包资源与钩子
   → 读文件头尺寸 + EXIF/GPS（只读前 512KB）
   → 计算内容指纹（fingerprint.cjs）→ Photo.fileId
   → 渲染层 useIngestPipeline 接收分批结果、显示进度、可取消
-  → 扫描结果写入常驻来源（sources），重启时询问是否恢复
+  → 扫描结果写入常驻来源（sources），重启时自动恢复
 ```
 
 **边界**：扫描失败必须返回失败明细，不能吞成空结果；取消后不得回写半状态。

@@ -7,7 +7,6 @@ import {
   peekThumbUrl,
   quantizeThumbSize,
   storeThumbnail,
-  withThumbSlot,
 } from '@/lib/cache/thumbCache';
 import { reportVideoMetaFromElement, videoMetaKeyOf } from '@/lib/media/videoMeta';
 
@@ -23,7 +22,47 @@ const posterInflight = new Map<string, Promise<string | null>>();
 /** 抓帧位置：太靠 0 容易是黑帧/片头，取 0.1s */
 export const VIDEO_POSTER_TIME = 0.1;
 /** 抓帧超时：损坏或无法解码的容器不应让卡片一直转圈 */
-const VIDEO_POSTER_TIMEOUT = 12000;
+const VIDEO_POSTER_TIMEOUT = 6000;
+
+/**
+ * 视频抓帧**不走**缩略图队列（v0.7.2 修复）。
+ *
+ * 抓帧的主要成本是等 `<video>` 解码，最坏要等到超时；以前它和图片缩略图共用
+ * 12 个槽位，几个卡住的视频就能把整个队列占满，同屏的普通照片一个都出不来 ——
+ * 这正是「几十张照片也加载不出来」的来源之一。现在给抓帧单独的 2 路并发，
+ * 图片缩略图永远不会被它挡住。
+ */
+const MAX_CONCURRENT_POSTERS = 2;
+let activePosters = 0;
+const posterWaiters: Array<() => void> = [];
+
+function acquirePosterSlot(): Promise<void> {
+  if (activePosters < MAX_CONCURRENT_POSTERS) {
+    activePosters += 1;
+    return Promise.resolve();
+  }
+  return new Promise<void>((resolve) => {
+    posterWaiters.push(() => {
+      activePosters += 1;
+      resolve();
+    });
+  });
+}
+
+function releasePosterSlot(): void {
+  activePosters = Math.max(0, activePosters - 1);
+  const next = posterWaiters.shift();
+  if (next) next();
+}
+
+async function withPosterSlot<T>(task: () => Promise<T>): Promise<T> {
+  await acquirePosterSlot();
+  try {
+    return await task();
+  } finally {
+    releasePosterSlot();
+  }
+}
 
 async function captureVideoPoster(photo: Photo, size: number): Promise<string | null> {
   const source = photo.url;
@@ -138,7 +177,7 @@ async function resolveVideoPoster(photo: Photo, size: number): Promise<string | 
   const pending = posterInflight.get(key);
   if (pending) return pending;
 
-  const task = withThumbSlot(async () => {
+  const task = withPosterSlot(async () => {
     try {
       // 1) 磁盘缓存优先（上一轮已抓过的帧无需重复解码）
       if (photo.path) {

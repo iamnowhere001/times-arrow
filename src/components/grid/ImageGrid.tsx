@@ -12,6 +12,8 @@ import type { ImageGridHandle } from '@/types/grid';
 // 时间语义统一入口：不要在这里内联 `dateTaken || lastModified`
 import { photoTakenTime } from '@/lib/media/photoTime';
 import { GRID_GAP } from '@/lib/grid/justifiedLayout';
+import { prefetchThumbnails } from '@/lib/cache/thumbCache';
+import { isVideoPhoto } from '@/utils';
 // 空状态：首屏单独设计，其余五种共用模板但区分语气（K27）
 import { EmptyKind, QuietEmptyState, WelcomeEmptyState } from '@/components/grid/EmptyStates';
 // 虚拟化与卡片各自独立成文件，本文件只做工具栏与两者的组合。
@@ -36,6 +38,8 @@ interface ImageGridProps {
   selectedIds: Set<string>;
   onToggleSelect: (id: string, multiSelect: boolean) => void;
   onRangeSelect: (id: string) => void;
+  /** 空白处框选（F18）：`add` 为 Shift / ⌘ 拖拽 */
+  onMarqueeSelect?: (ids: string[], mode: 'replace' | 'add') => void;
   onSelectAll: () => void;
   onClearSelection: () => void;
   viewMode: ViewMode;
@@ -85,6 +89,9 @@ interface ImageGridProps {
 
 /** 无条目在塌陷时的空集合：保持引用稳定，避免每次渲染都让 memo 失效 */
 const NO_EXITING_IDS: Set<string> = new Set();
+
+/** 近视口预取的张数：前后各一段，足够覆盖一次「一屏半」的滚动 */
+const PREFETCH_COUNT = 24;
 
 /** 首屏入场的交错参数：只给第一批卡片排延迟，避免大库里几百张集体淡入 */
 const INTRO_COUNT = 12;
@@ -145,6 +152,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
       selectedIds,
       onToggleSelect,
       onRangeSelect,
+      onMarqueeSelect,
       onSelectAll,
       onClearSelection,
       viewMode,
@@ -171,6 +179,11 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
     ref
   ) => {
     const selectAllRef = useRef<HTMLInputElement>(null);
+    /**
+     * 快速滚动中：卡片延后请求缩略图（F20）。
+     * 状态放在这里而不是每张卡片自算 —— 它是一次滚动手势的全局属性。
+     */
+    const [isFastScrolling, setIsFastScrolling] = useState(false);
     const virtualListRef = useRef<VirtualListHandle>(null);
     const virtualGridRef = useRef<VirtualGridHandle>(null);
 
@@ -315,6 +328,51 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
       []
     );
 
+    /**
+     * 近视口预取：只取前后各 24 张、只走低优先级队列，并且跳过视频
+     * （视频首帧要由渲染进程抓，预取只会占住队列却拿不到结果）。
+     *
+     * 必须**防抖**：切换文件夹 / 排序变化时视口区间会连续跳几次，
+     * 每次立刻预取会瞬间灌进几十条请求，把真正要看的那几张挤到后面 ——
+     * 这正是「切个文件夹要等半天」的来源（v0.7.2 修复）。
+     */
+    const prefetchTimerRef = useRef(0);
+    const prefetchRangeRef = useRef<{ start: number; end: number } | null>(null);
+
+    const runPrefetch = useCallback(() => {
+      const range = prefetchRangeRef.current;
+      if (!range || photos.length === 0) return;
+      const targetSize = Math.round(
+        targetRowHeight * (typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
+      );
+      const ahead = photos.slice(range.end + 1, range.end + 1 + PREFETCH_COUNT);
+      const behind = photos.slice(Math.max(0, range.start - PREFETCH_COUNT), range.start);
+      const paths = [...ahead, ...behind]
+        .filter((photo) => !isVideoPhoto(photo))
+        .map((photo) => photo.path)
+        .filter((path): path is string => typeof path === 'string' && path.length > 0);
+      prefetchThumbnails(paths, targetSize);
+    }, [photos, targetRowHeight]);
+
+    const handleViewportItemsChange = useCallback(
+      (start: number, end: number) => {
+        prefetchRangeRef.current = { start, end };
+        if (prefetchTimerRef.current) window.clearTimeout(prefetchTimerRef.current);
+        prefetchTimerRef.current = window.setTimeout(() => {
+          prefetchTimerRef.current = 0;
+          runPrefetch();
+        }, 300);
+      },
+      [runPrefetch]
+    );
+
+    useEffect(
+      () => () => {
+        if (prefetchTimerRef.current) window.clearTimeout(prefetchTimerRef.current);
+      },
+      []
+    );
+
     const renderCard = useCallback(
       (photo: Photo, _style: React.CSSProperties, itemWidth: number) => (
         <ImageCard
@@ -329,12 +387,14 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
           cardWidth={itemWidth}
           isExiting={exitingIds.has(photo.id)}
           enterDelay={introDelays.get(photo.id)}
+          deferLoad={isFastScrolling}
         />
       ),
       [
         selectedIds,
         exitingIds,
         introDelays,
+        isFastScrolling,
         handleSelect,
         handleRange,
         handleOpen,
@@ -503,6 +563,9 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
             gap={GRID_GAP}
             onBlankClick={handleBlankClick}
             onContainerContextMenu={(e) => onContextMenu?.(e)}
+            onMarqueeSelect={onMarqueeSelect}
+            onFastScrollChange={setIsFastScrolling}
+            onViewportItemsChange={handleViewportItemsChange}
             onColumnsChange={onColumnsChange}
             onFilterByDate={onFilterByDate}
             stickyDay={

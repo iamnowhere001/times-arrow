@@ -9,6 +9,14 @@ interface ContextBarProps {
   visibleCount: number;
   totalCount: number;
 
+  /* ---- 位置（F11）：来源 › 文件夹，独立于条件 ---- */
+  /** 当前面包屑；未按位置收窄时为 null */
+  locationLabel?: string | null;
+  /** 还能不能返回上一级（来源根之上没有上级） */
+  locationCanGoUp?: boolean;
+  onGoUpLocation?: () => void;
+  onClearLocation?: () => void;
+
   /* ---- 筛选态 ---- */
   filters: PhotoFilters;
   /** K20：搜索词也要进条件条，否则「收藏夹里还叠着搜索」看不见 */
@@ -21,7 +29,7 @@ interface ContextBarProps {
   onResetFilters: () => void;
   /** 只清搜索词 */
   onClearSearch: () => void;
-  /** 清除全部上下文：筛选 + 搜索词 */
+  /** 清除全部上下文：位置 + 筛选 + 搜索词 */
   onResetAll: () => void;
   /** 把当前条件存为智能相簿 */
   onSaveAsAlbum: () => void;
@@ -126,6 +134,42 @@ const SaveIcon = () =>
     </>
   );
 
+/** 位置段的行首标记：一个文件夹轮廓，与侧栏「文件夹」区同一套图形语言 */
+const FolderGlyph = () => (
+  <svg
+    width="12"
+    height="12"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className="shrink-0"
+    aria-hidden="true"
+  >
+    <path d="M3 7a2 2 0 0 1 2-2h3.5l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
+  </svg>
+);
+
+/** 返回上一级：向上箭头。位置段里的两个动作之一，尺寸压到 12px 以免抢戏 */
+const UpGlyph = () => (
+  <svg
+    width="12"
+    height="12"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className="shrink-0"
+    aria-hidden="true"
+  >
+    <polyline points="18 15 12 9 6 15" />
+  </svg>
+);
+
 /** 悬停语义色：静止态统一中性，靠悬停表达「这一下会做什么颜色的动作」 */
 const TONE = {
   neutral: 'hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]',
@@ -173,6 +217,10 @@ const ContextBar: React.FC<ContextBarProps> = ({
   viewTitle,
   visibleCount,
   totalCount,
+  locationLabel,
+  locationCanGoUp,
+  onGoUpLocation,
+  onClearLocation,
   filters,
   searchQuery,
   activeAlbumName,
@@ -191,7 +239,12 @@ const ContextBar: React.FC<ContextBarProps> = ({
   onExportSelected,
   onShowDeleteConfirm,
 }) => {
-  const context = buildViewContext({ filters, searchQuery, albumName: activeAlbumName });
+  const context = buildViewContext({
+    filters,
+    searchQuery,
+    albumName: activeAlbumName,
+    location: locationLabel ? { label: locationLabel, canGoUp: !!locationCanGoUp } : null,
+  });
   const inSelectMode = selectedCount > 0;
 
   // 图库为空且没有任何上下文时整条不出现：空状态页自己会解释「下一步做什么」
@@ -218,6 +271,16 @@ const ContextBar: React.FC<ContextBarProps> = ({
           <span className="whitespace-nowrap text-[13px] font-semibold text-[var(--text-primary)]">
             已选 {selectedCount} 项
           </span>
+          {/* 选中后仍要说清「这些是在哪个范围里选的」，否则用户只看到数量 */}
+          {context.location && (
+            <span
+              className="hidden max-w-[220px] items-center gap-1 truncate rounded-md bg-[var(--bg-input)] px-1.5 py-1 text-[11px] text-[var(--text-tertiary)] lg:flex"
+              title={`当前范围：${context.location.label}`}
+            >
+              <FolderGlyph />
+              <span className="truncate">{context.location.label}</span>
+            </span>
+          )}
           <button
             type="button"
             onClick={onClearSelection}
@@ -230,25 +293,63 @@ const ContextBar: React.FC<ContextBarProps> = ({
         </div>
       ) : context.active ? (
         <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
-          <span className="flex shrink-0 items-center gap-1.5 rounded-md bg-[rgba(var(--accent-blue-rgb),0.14)] px-2 py-1 text-[11px] font-medium text-[var(--accent-blue)]">
-            <FunnelIcon size={12} />
-            当前视图
-          </span>
-          {context.chips.map((chip) => (
-            <button
-              key={chip.key}
-              type="button"
-              onClick={() => clearChip(chip)}
-              title={`清除「${chip.label}」条件`}
-              aria-label={`清除「${chip.label}」条件`}
-              className="group flex max-w-[180px] shrink-0 items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1 pl-2 pr-1 text-xs text-[var(--text-secondary)] transition-all duration-200 hover:border-[rgba(var(--accent-blue-rgb),0.4)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
-            >
-              <span className="truncate">{chip.label}</span>
-              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[var(--text-tertiary)] transition-colors group-hover:bg-[rgba(var(--accent-blue-rgb),0.18)] group-hover:text-[var(--text-primary)]">
-                <CloseIcon />
+          {/* 位置段：回答「我在哪」，带返回上级与清除两个动作。
+              刻意不折成条件胶囊 —— 它不是筛选条件，是导航状态。 */}
+          {context.location && (
+            <div className="flex shrink-0 items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1 pl-2 pr-1 text-xs text-[var(--text-secondary)]">
+              <span className="text-[var(--accent-cyan)]">
+                <FolderGlyph />
               </span>
-            </button>
-          ))}
+              <span className="max-w-[200px] truncate" title={context.location.label}>
+                {context.location.label}
+              </span>
+              {context.location.canGoUp && onGoUpLocation && (
+                <button
+                  type="button"
+                  onClick={onGoUpLocation}
+                  title="返回上一级"
+                  aria-label="返回上一级"
+                  className="flex h-4 w-4 items-center justify-center rounded-full text-[var(--text-tertiary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+                >
+                  <UpGlyph />
+                </button>
+              )}
+              {onClearLocation && (
+                <button
+                  type="button"
+                  onClick={onClearLocation}
+                  title="清除位置，回到全部照片"
+                  aria-label="清除位置"
+                  className="flex h-4 w-4 items-center justify-center rounded-full text-[var(--text-tertiary)] transition-colors hover:bg-[rgba(var(--accent-blue-rgb),0.18)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+                >
+                  <CloseIcon />
+                </button>
+              )}
+            </div>
+          )}
+          {context.chips.length > 0 && (
+            <>
+              <span className="flex shrink-0 items-center gap-1.5 rounded-md bg-[rgba(var(--accent-blue-rgb),0.14)] px-2 py-1 text-[11px] font-medium text-[var(--accent-blue)]">
+                <FunnelIcon size={12} />
+                当前视图
+              </span>
+              {context.chips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={() => clearChip(chip)}
+                  title={`清除「${chip.label}」条件`}
+                  aria-label={`清除「${chip.label}」条件`}
+                  className="group flex max-w-[180px] shrink-0 items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1 pl-2 pr-1 text-xs text-[var(--text-secondary)] transition-all duration-200 hover:border-[rgba(var(--accent-blue-rgb),0.4)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+                >
+                  <span className="truncate">{chip.label}</span>
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[var(--text-tertiary)] transition-colors group-hover:bg-[rgba(var(--accent-blue-rgb),0.18)] group-hover:text-[var(--text-primary)]">
+                    <CloseIcon />
+                  </span>
+                </button>
+              ))}
+            </>
+          )}
         </div>
       ) : (
         <div className="flex min-w-0 items-baseline gap-2">
@@ -349,7 +450,11 @@ const ContextBar: React.FC<ContextBarProps> = ({
           <button
             type="button"
             onClick={onSaveAsAlbum}
-            title="把当前条件保存为智能相簿，内容会随图库自动更新"
+            title={
+              context.location
+                ? '把当前筛选条件保存为智能相簿（不含当前位置：相簿只存条件）'
+                : '把当前条件保存为智能相簿，内容会随图库自动更新'
+            }
             className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-[var(--accent-blue)] transition-colors duration-200 hover:bg-[rgba(var(--accent-blue-rgb),0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
           >
             <SaveIcon />
@@ -359,7 +464,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
           <button
             type="button"
             onClick={onResetAll}
-            title="清除筛选条件与搜索词"
+            title="清除位置、筛选条件与搜索词"
             className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-[var(--text-tertiary)] transition-colors duration-200 hover:bg-[rgba(var(--accent-pink-rgb),0.12)] hover:text-[var(--accent-pink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-pink-rgb),0.4)]"
           >
             清除全部

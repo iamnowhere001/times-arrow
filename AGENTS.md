@@ -12,7 +12,7 @@
 | 项 | 内容 |
 | --- | --- |
 | 产品 | 界面显示名「显影」（副标题「本地照片整理工作台」）；仓库 / 英文名 / `appId` / 数据目录保留 PhotoMinder：macOS 优先的**本地**照片整理工作台 |
-| 定位 | **个人自用**，不对外分发；不做签名 / 公证 / 静默自动更新（用户显式确认后可一键安装）；不做云同步、账号、遥测 |
+| 定位 | **个人自用**，不对外分发；不做签名 / 公证 / 静默自动更新；不做云同步、账号、遥测 |
 | 核心承诺 | 文件操作直接作用于磁盘；除可选的 DeepSeek AI 分析外，全程不联网 |
 | 技术栈 | Electron 44 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4 |
 | 主进程 | Node.js / CommonJS（`electron/**/*.cjs`） |
@@ -81,6 +81,7 @@ npm run verify         # 提交前唯一必跑：typecheck + lint + format:check
 - 收藏 / 标签 / 时间修正 / 智能相簿 / AI 结果都按 `fileId` 记录。不要重新引入按路径记录、`rekeyPathData` / `dropPathData` 那条补丁链。
 - 配置写盘：临时文件 + rename 原子替换；写前轮转 `config.json.bak` / `.bak.1`；解析失败备份为 `config.json.corrupt-<timestamp>` 并 Toast 告知。
 - 迁移器产生的 `orphans` 是给“路径重连”用的，不要静默丢弃。
+- **位置（来源 / 文件夹）不按路径持久化，也不并进 `PhotoFilters`**（v0.7.2 · ADR-018）：`LibraryLocation` 只在会话内存在，回答「我在哪」；筛选回答「我要什么」。混在一起会让智能相簿存下「哪个文件夹」，改名 / 移动即失效。位置收窄由 `src/lib/filter/location.ts` 唯一实现，路径包含关系复用 `isSameOrInsideDir`（段边界，不用裸 `startsWith`）。
 
 ### 4.4 文件操作
 
@@ -107,6 +108,10 @@ npm run verify         # 提交前唯一必跑：typecheck + lint + format:check
 - 进程内缓存统一用 `createLruCache()`（命中刷新 + 逐项淘汰 + volatile/sticky）。不要写“Map 满了 clear()”。
 - 大图 / 视频**不得**以 base64 常驻渲染进程。原图与缩略图走 `pm://` 流式协议；视频要实现 HTTP Range（206）。
 - 缩略图按需生成，不导入时批量预生成；磁盘缓存 + LRU + 内存压力裁剪。
+- 缩略图请求走 `src/lib/cache/thumbQueue.ts` 的**双优先级队列**（视口内 `high` / 预取 `low`，同 key 去重、可就提升级、未开始可取消），不要再写「一个计数 + 一条 FIFO 等待链」（v0.7.2 · F20 / ADR-019）。快速滚动状态由 `VirtualGrid` 判定并下发，卡片据此延后请求。
+- **任何缩略图请求都必须返回一个会落定的 promise**：同 key 已在执行时复用那次执行的 promise（`scheduled: false`），不要返回 `Promise.resolve()` 再让调用方干等 —— 那会让卡片永久转圈（2026-12-01 真实故障）。
+- **低优先级只能吃剩余产能**：队列给 `low` 设保留位（当前 8/12），预取还要防抖（300ms）。预取占用全部并发会让前台排到整批之后 —— 这是「切换文件夹要等半天」的根因。
+- **视频抓帧不与图片缩略图共用槽位**：`useVideoPoster` 自带 2 路并发；抓帧最坏要等超时，共用槽位会堵住整屏照片。兜底 `<video>` 必须有超时，不得无限转圈。
 - 长列表必须虚拟化；滚动事件用 rAF 节流；行组件避免 `backdrop-filter`（惯性滚动会掉帧）。
 - 主进程重活（扫描 / EXIF / HEIC / dHash / 缩略图 / 人脸检测）必须限流；不要把同步解码塞回渲染进程。
 

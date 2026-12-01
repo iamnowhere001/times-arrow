@@ -1,0 +1,312 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { LibraryLocation } from '@/types';
+import type { FolderTreeSource, FolderTreeNode } from '@/lib/filter/folderTree';
+import { ancestorPathsOf } from '@/lib/filter/folderTree';
+import { normalizeDirPath } from '@/lib/persistence/sources';
+import { RefreshIcon } from '@/components/icons';
+import { FolderIcon, RemoveSourceIcon, WarningIcon } from './sidebarIcons';
+import { Stat } from '@/components/common/Stat';
+
+/**
+ * 侧栏文件夹树（v0.7.2 · F11）。
+ *
+ * 三条约束写在最前面，因为它们决定这个组件为什么长这样：
+ *
+ * 1. **树是视图树**：节点来自已加载的照片路径（见 `folderTree.ts`），
+ *    所以不会出现「点开一个空目录再等扫描」的中间态，也不需要异步加载。
+ * 2. **点击即收窄范围**：行本身就是筛选入口，不是「展开 / 收起」开关 ——
+ *    展开/收起交给行首的箭头，两者分开点，避免一次点击同时做两件事。
+ * 3. **数字必须等于点进去看到的张数**：计数口径是「当前筛选命中数」，
+ *    与条件条右侧的命中数同源；不可用来源不给数字，因为「不知道」不能伪装成 0。
+ *
+ * 结构上刻意让「行」不是一个包住箭头的按钮：按钮里嵌按钮在 HTML 里是非法结构，
+ * 点击事件也会互相吞掉。现在整行是一个 div，箭头与标签各是一个同级按钮。
+ */
+
+interface FolderTreeProps {
+  /** 以来源为根的树（来源顺序沿用侧栏来源顺序） */
+  tree: FolderTreeSource[];
+  /** 当前位置：决定高亮与自动展开 */
+  location: LibraryLocation;
+  /** 点击节点：`folderPath` 为 null 表示点的是来源根 */
+  onSelect: (sourcePath: string, folderPath: string | null) => void;
+  /** 重新扫描来源（悬停出现，与「移除」并列） */
+  onRescan: (path: string) => void;
+  /** 移除来源记录（磁盘文件不动） */
+  onRemove: (path: string) => void;
+}
+
+const activeRowClass =
+  'bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-deep))] text-[var(--accent-contrast)] shadow-[0_4px_14px_-4px_rgba(var(--accent-blue-rgb),0.45)] ring-1 ring-inset ring-[rgba(255,255,255,0.14)]';
+
+const idleRowClass =
+  'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] hover:text-[var(--text-primary)] active:bg-[var(--bg-glass-active)]';
+
+const ROW_SHAPE =
+  'w-full flex items-center rounded-[9px] font-medium transition-all duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
+
+const Chevron: React.FC<{
+  expanded: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  label: string;
+}> = ({ expanded, disabled, onClick, label }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={disabled}
+    aria-expanded={expanded}
+    aria-label={label}
+    title={label}
+    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-transform duration-150 ${
+      disabled ? 'opacity-30' : 'hover:bg-[var(--bg-glass-hover)]'
+    } ${expanded ? 'rotate-90' : ''}`}
+  >
+    <svg
+      width="10"
+      height="10"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polyline points="9 6 15 12 9 18" />
+    </svg>
+  </button>
+);
+
+/** 缩进引导线：每层一条细线，让深层目录仍能看出从属关系 */
+const IndentGuides: React.FC<{ depth: number }> = ({ depth }) => (
+  <>
+    {Array.from({ length: depth }, (_, index) => (
+      <span
+        key={index}
+        aria-hidden="true"
+        className="ml-[9px] w-px shrink-0 self-stretch bg-[var(--border-sidebar-divider)]"
+      />
+    ))}
+  </>
+);
+
+/** 叶子节点没有箭头，用一个点占位，保证图标列在各级对齐 */
+const LeafDot: React.FC<{ active: boolean }> = ({ active }) => (
+  <span className="flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden="true">
+    <span
+      className={`h-1 w-1 rounded-full ${
+        active ? 'bg-[var(--accent-contrast)] opacity-60' : 'bg-[var(--text-quaternary)]'
+      }`}
+    />
+  </span>
+);
+
+const FolderTree: React.FC<FolderTreeProps> = ({
+  tree,
+  location,
+  onSelect,
+  onRescan,
+  onRemove,
+}) => {
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+
+  const toggle = useCallback((path: string) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  }, []);
+
+  // 位置变化（含从条件条返回上级、启动恢复）时把树展开到可见。
+  // 只加不减：用户手动展开的其它节点不该被这次定位收掉。
+  useEffect(() => {
+    if (!location.sourcePath) return;
+    const target = location.folderPath ?? location.sourcePath;
+    const source = tree.find(
+      (node) => normalizeDirPath(node.path) === normalizeDirPath(location.sourcePath as string)
+    );
+    if (!source) return;
+    const chain = ancestorPathsOf(source, target);
+    setExpanded((prev) => {
+      let changed = false;
+      const next = new Set(prev);
+      chain.slice(0, -1).forEach((path) => {
+        if (!next.has(path)) {
+          next.add(path);
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [location.sourcePath, location.folderPath, tree]);
+
+  const isActive = useCallback(
+    (sourcePath: string, nodePath: string | null): boolean => {
+      if (!location.sourcePath) return false;
+      if (normalizeDirPath(location.sourcePath) !== normalizeDirPath(sourcePath)) return false;
+      const target = location.folderPath ?? location.sourcePath;
+      return normalizeDirPath(target) === normalizeDirPath(nodePath ?? sourcePath);
+    },
+    [location]
+  );
+
+  const rows = useMemo(() => {
+    const output: React.ReactNode[] = [];
+
+    const renderNode = (source: FolderTreeSource, node: FolderTreeNode) => {
+      const hasChildren = node.children.length > 0;
+      const isOpen = expanded.has(node.path);
+      const active = isActive(source.path, node.path);
+
+      output.push(
+        <li key={node.path}>
+          <div
+            className={`group/node relative flex items-center ${ROW_SHAPE} ${active ? activeRowClass : idleRowClass}`}
+            style={{ paddingLeft: 4 }}
+          >
+            <IndentGuides depth={Math.max(0, node.depth - 1)} />
+            {hasChildren ? (
+              <Chevron
+                expanded={isOpen}
+                onClick={() => toggle(node.path)}
+                label={isOpen ? `收起「${node.name}」` : `展开「${node.name}」`}
+              />
+            ) : (
+              <LeafDot active={active} />
+            )}
+            <button
+              type="button"
+              onClick={() => onSelect(source.path, node.path)}
+              title={`${node.path}\n${node.totalCount} 项（含子文件夹）`}
+              aria-current={active ? 'true' : undefined}
+              className="flex h-7 min-w-0 flex-1 items-center gap-1.5 text-left focus-visible:outline-none"
+            >
+              <span
+                className={`shrink-0 transition-colors duration-150 ${
+                  active
+                    ? 'text-[var(--accent-contrast)]'
+                    : 'text-[var(--text-tertiary)] group-hover/node:text-[var(--accent-cyan)]'
+                }`}
+              >
+                <FolderIcon />
+              </span>
+              <span className="truncate">{node.name}</span>
+              <Stat
+                value={node.totalCount}
+                emphasis="micro"
+                inheritColor
+                className={`ml-auto shrink-0 pl-1 transition-opacity duration-150 ${
+                  active ? 'opacity-75' : 'text-[var(--text-tertiary)] group-hover/node:opacity-0'
+                }`}
+              />
+            </button>
+          </div>
+        </li>
+      );
+      if (hasChildren && isOpen) node.children.forEach((child) => renderNode(source, child));
+    };
+
+    for (const source of tree) {
+      const isOpen = expanded.has(source.path);
+      const active = isActive(source.path, null);
+      const hasChildren = source.children.length > 0;
+
+      output.push(
+        <li key={source.path} className="group/source relative">
+          <div
+            className={`${ROW_SHAPE} relative ${active ? activeRowClass : idleRowClass} ${
+              source.unavailable && !active ? 'text-[var(--accent-orange)]' : ''
+            }`}
+            style={{ paddingLeft: 4 }}
+          >
+            {hasChildren ? (
+              <Chevron
+                expanded={isOpen}
+                disabled={source.unavailable}
+                onClick={() => toggle(source.path)}
+                label={isOpen ? `收起「${source.name}」` : `展开「${source.name}」`}
+              />
+            ) : (
+              <LeafDot active={active} />
+            )}
+            <button
+              type="button"
+              onClick={() => onSelect(source.path, null)}
+              title={
+                source.unavailable
+                  ? `不可用：文件夹不存在或所在磁盘未挂载\n${source.path}\n（可点右侧 ✕ 移除来源）`
+                  : `${source.path}\n${source.totalCount} 项（含子文件夹）`
+              }
+              aria-current={active ? 'true' : undefined}
+              className="flex h-8 min-w-0 flex-1 items-center gap-1.5 pr-1 text-left focus-visible:outline-none"
+            >
+              <span
+                className={`shrink-0 transition-colors duration-150 ${
+                  active
+                    ? 'text-[var(--accent-contrast)]'
+                    : source.unavailable
+                      ? 'text-[var(--accent-orange)]'
+                      : 'text-[var(--text-tertiary)] group-hover/source:text-[var(--accent-cyan)]'
+                }`}
+              >
+                <FolderIcon />
+              </span>
+              <span className="truncate">{source.name}</span>
+              {source.unavailable ? (
+                <span className="ml-auto shrink-0 text-[var(--accent-orange)] transition-opacity duration-150 group-hover/source:opacity-0">
+                  <WarningIcon />
+                </span>
+              ) : (
+                <Stat
+                  value={source.totalCount}
+                  emphasis="micro"
+                  inheritColor
+                  className={`ml-auto shrink-0 pl-1 transition-opacity duration-150 ${
+                    active
+                      ? 'opacity-75'
+                      : 'text-[var(--text-tertiary)] group-hover/source:opacity-0'
+                  }`}
+                />
+              )}
+            </button>
+
+            {/* 悬停动作：重扫与移除。点击行为从「重扫」改成「定位」之后，
+                重扫必须有一个显式出口，否则加了新文件就没法在应用里发现。 */}
+            <div className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 pointer-events-none transition-opacity duration-150 group-hover/source:opacity-100 group-hover/source:pointer-events-auto group-focus-within/source:opacity-100 group-focus-within/source:pointer-events-auto">
+              <button
+                type="button"
+                onClick={() => onRescan(source.path)}
+                title={`重新扫描「${source.name}」，把新增的文件补进列表`}
+                aria-label={`重新扫描来源 ${source.name}`}
+                className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-tertiary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--accent-cyan)]"
+              >
+                <RefreshIcon />
+              </button>
+              <button
+                type="button"
+                onClick={() => onRemove(source.path)}
+                title={`移除来源「${source.name}」（磁盘文件不会被删除）`}
+                aria-label={`移除来源 ${source.name}`}
+                className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-tertiary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--accent-pink)]"
+              >
+                <RemoveSourceIcon />
+              </button>
+            </div>
+          </div>
+        </li>
+      );
+      if (hasChildren && isOpen && !source.unavailable) {
+        source.children.forEach((child) => renderNode(source, child));
+      }
+    }
+
+    return output;
+  }, [tree, expanded, isActive, onSelect, onRescan, onRemove, toggle]);
+
+  return <ul className="space-y-0.5">{rows}</ul>;
+};
+
+export default FolderTree;

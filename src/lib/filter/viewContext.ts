@@ -31,10 +31,17 @@ export interface NavDescriptor {
 export const navItemActive = (
   item: NavDescriptor,
   activeCategory: string,
-  mediaFilter: MediaFilter
+  mediaFilter: MediaFilter,
+  locationActive = false
 ): boolean => {
   if (item.category !== 'all') return activeCategory === item.category;
-  if (item.filter === 'all') return activeCategory === 'all' && mediaFilter === 'all';
+  if (item.filter === 'all') {
+    // 位置生效时「所有照片」不高亮：此刻看到的确实不是「所有照片」。
+    // 这是 K20 的延续 —— 高亮必须与实际范围一致，宁可整栏无高亮，
+    // 也不能让用户指着高亮行以为自己在看全部。
+    if (locationActive) return false;
+    return activeCategory === 'all' && mediaFilter === 'all';
+  }
   return mediaFilter === item.filter;
 };
 
@@ -48,11 +55,20 @@ export interface ViewContextChip {
   patch?: Partial<PhotoFilters>;
 }
 
+/** 当前位置（来源 › 文件夹）：单独一段，排在搜索与相簿之前 */
+export interface LocationContext {
+  label: string;
+  /** 还能不能返回上一级（来源根之上没有上级） */
+  canGoUp: boolean;
+}
+
 export interface ViewContext {
-  /** 是否有任何会缩小结果集的上下文（含只有搜索词的情况） */
+  /** 是否有任何会缩小结果集的上下文（含只有搜索词或只有位置的情况） */
   active: boolean;
   /** 当前视图是否恰好等于某个智能相簿的条件 */
   albumName: string;
+  /** 当前位置；未按位置收窄时为 null */
+  location: LocationContext | null;
   chips: ViewContextChip[];
 }
 
@@ -60,9 +76,11 @@ export const buildViewContext = (input: {
   filters: PhotoFilters;
   searchQuery: string;
   albumName?: string;
+  location?: LocationContext | null;
 }): ViewContext => {
   const query = input.searchQuery.trim();
   const albumName = input.albumName?.trim() ?? '';
+  const location = input.location?.label.trim() ? input.location : null;
   const filterChips: ViewContextChip[] = buildFilterChips(input.filters).map((chip) => ({
     key: chip.key,
     label: chip.label,
@@ -74,10 +92,17 @@ export const buildViewContext = (input: {
   if (query) chips.push({ key: 'search', label: `搜索：${query}`, kind: 'search' });
   if (albumName) chips.push({ key: 'album', label: `相簿：${albumName}`, kind: 'album' });
   chips.push(...filterChips);
+  // 位置刻意不进 chips：它是「在哪」，由条件条最左侧的独立段回答
+  // （带返回上级与清除）。混进条件胶囊里会让人以为它和「仅收藏」是同类条件。
 
   return {
-    active: isFilterActive(input.filters) || query.length > 0 || albumName.length > 0,
+    active:
+      isFilterActive(input.filters) ||
+      query.length > 0 ||
+      albumName.length > 0 ||
+      location !== null,
     albumName,
+    location,
     chips,
   };
 };

@@ -68,6 +68,14 @@ const Glyph: React.FC<{ kind: Exclude<EmptyKind, 'library'> }> = ({ kind }) => {
           <polyline points="21 15.5 16 10.5 5 19" />
         </svg>
       );
+    case 'folder':
+      // 文件夹轮廓 + 一条斜线：说的是「这个文件夹里没有」，不是「整个库没有」
+      return (
+        <svg {...common}>
+          <path d="M3 7a2 2 0 0 1 2-2h3.5l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
+          <line x1="4" y1="19" x2="20" y2="5" />
+        </svg>
+      );
     case 'favorites':
       return (
         <svg {...common}>
@@ -81,6 +89,8 @@ const KIND_TONE: Record<Exclude<EmptyKind, 'library'>, Tone> = {
   search: 'cold',
   filter: 'cold',
   media: 'neutral',
+  // 空文件夹不是「没找到」，是「这里本来就没放东西」—— 语气偏中性，不用冷色报错
+  folder: 'neutral',
   favorites: 'heart',
 };
 

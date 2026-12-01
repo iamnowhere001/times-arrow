@@ -1,9 +1,8 @@
 import { useMemo, type ComponentProps } from 'react';
-import type { LibrarySource, Photo, PhotoFilters, SmartAlbum } from '@/types';
+import type { Photo, PhotoFilters, SmartAlbum } from '@/types';
 import type { ContextMenuItem } from '@/types/contextMenu';
 import type { ToastData } from '@/types/toast';
 import type { AppModals } from '@/hooks/useAppModals';
-import { basenameOfPath } from '@/lib/persistence/sources';
 import type { useUpdateChecker } from '@/hooks/useUpdateChecker';
 import ContextMenu from '@/components/common/ContextMenu';
 import ToastStack from '@/components/layout/ToastStack';
@@ -11,7 +10,6 @@ import QuickLook from '@/components/detail/QuickLook';
 import RenameModal from '@/components/modal/RenameModal';
 import DeleteConfirmModal from '@/components/modal/DeleteConfirmModal';
 import ClearListConfirmModal from '@/components/modal/ClearListConfirmModal';
-import RestoreLibraryModal from '@/components/modal/RestoreLibraryModal';
 import AiSettingsModal from '@/components/modal/AiSettingsModal';
 import UpdateModal from '@/components/modal/UpdateModal';
 import DataAssetsModal from '@/components/modal/DataAssetsModal';
@@ -35,10 +33,9 @@ import ShortcutsOverlay from '@/components/common/ShortcutsOverlay';
  * 十个本地开关走 `modals`（见 hooks/useAppModals），不再逐个作为 props 传递 ——
  * 它们没有业务含义，只有 open / close，传一个对象就够了。
  *
- * 三个例外刻意保留为独立 props，因为它们不属于本地 state：
- * - `isRestorePromptOpen` 由 useLibrarySources 拥有；
+ * 两个例外刻意保留为独立 props，因为它们不属于本地 state：
  * - `updateChecker.isOpen` 由 useUpdateChecker 拥有；
- * - 关闭导出要顺带清空 `exportTargets`、关闭恢复提示要弹 Toast，都带副作用。
+ * - 关闭导出要顺带清空 `exportTargets`，带副作用。
  *
  * ## 什么不该放在这里
  *
@@ -74,15 +71,6 @@ export interface AppOverlaysProps {
   isFileOpBusy: boolean;
   onDeleteConfirm: DeleteConfirm;
   onClearListConfirm: ClearListConfirm;
-
-  // 恢复上次的图库：开关与数据来自 useLibrarySources，关闭 / 确认都带副作用
-  isRestorePromptOpen: boolean;
-  onCloseRestorePrompt: () => void;
-  onConfirmRestore: () => void;
-  sources: LibrarySource[];
-  directorySources: LibrarySource[];
-  fileSources: LibrarySource[];
-  unavailableSourceCount: number;
 
   // 设置类共用的提示通道
   onNotify: (message: string, type?: 'success' | 'info' | 'error' | 'warning') => void;
@@ -127,13 +115,6 @@ export default function AppOverlays({
   isFileOpBusy,
   onDeleteConfirm,
   onClearListConfirm,
-  isRestorePromptOpen,
-  onCloseRestorePrompt,
-  onConfirmRestore,
-  sources,
-  directorySources,
-  fileSources,
-  unavailableSourceCount,
   onNotify,
   onSaveAlbum,
   filters,
@@ -208,18 +189,6 @@ export default function AppOverlays({
         count={photos.length}
         onClose={modals.clearList.close}
         onConfirm={onClearListConfirm}
-      />
-
-      {/* 「恢复上次的图库」确认框（N8）：启动时存在常驻来源才出现 */}
-      <RestoreLibraryModal
-        isOpen={isRestorePromptOpen}
-        sourceCount={sources.length}
-        directoryCount={directorySources.length}
-        fileCount={fileSources.length}
-        directoryNames={directorySources.map((source) => basenameOfPath(source.path))}
-        unavailableCount={unavailableSourceCount}
-        onClose={onCloseRestorePrompt}
-        onConfirm={onConfirmRestore}
       />
 
       {/* AI 分析设置：应用内配置 DeepSeek API Key / 接口地址 / 模型 */}

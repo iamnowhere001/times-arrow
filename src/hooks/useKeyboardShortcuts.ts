@@ -4,6 +4,7 @@
  * 主视图键盘闭环：
  *   空格 / Enter → QuickLook；⌘A → 全选当前视图；⌘⇧F → 批量收藏；⌘F → 聚焦搜索；
  *   方向键 / Home / End → 单选移动（网格上下键按真实行几何取落点）；
+ *   **Shift + 方向键 → 从锚点扩展选择**（v0.7.2 · F18）；
  *   ⌘⌫ / Delete → 删除确认；Esc → 关闭右键菜单，其次清除选择；? → 快捷键总览。
  * 弹层打开或焦点在输入框内时全部让行。
  *
@@ -23,6 +24,10 @@ export interface UseKeyboardShortcutsParams {
   setSelectedIds: Dispatch<SetStateAction<Set<string>>>;
   /** 区间选择的锚点（方向键以此为起点） */
   selectionAnchorRef: RefObject<string | null>;
+  /** 扩展选择的游标（Shift+方向键从这里继续延伸） */
+  selectionCursorRef: RefObject<string | null>;
+  /** Shift+方向键：把「锚点 → 目标」整段并入选择 */
+  handleExtendSelection: (targetId: string) => void;
   gridRef: RefObject<ImageGridHandle | null>;
   viewMode: 'grid' | 'list';
   /** 右键菜单是否打开：打开时方向键 / 空格 / Home / End 让行 */
@@ -68,6 +73,8 @@ export function useKeyboardShortcuts({
   selectedIds,
   setSelectedIds,
   selectionAnchorRef,
+  selectionCursorRef,
+  handleExtendSelection,
   gridRef,
   viewMode,
   contextMenu,
@@ -112,14 +119,21 @@ export function useKeyboardShortcuts({
     return () => window.removeEventListener('pointerdown', onPointerDown, true);
   }, []);
 
-  // 方向键导航：移动单个选中项并让视口跟随（网格上下键按真实行几何找落点）
+  /**
+   * 方向键导航：移动单个选中项并让视口跟随（网格上下键按真实行几何找落点）。
+   *
+   * `extend` 为 true 时（Shift+方向键）走另一条语义：
+   * 起点取**游标**而不是锚点，走到目标后只并入区间、不撤销已有选择。
+   * 用游标是「连续往外扩」的关键 —— 否则第二下会退回锚点重新扩，永远扩不远。
+   */
   const handleArrowNavigation = useCallback(
-    (key: string) => {
+    (key: string, extend: boolean) => {
       if (visiblePhotos.length === 0) return;
       const ids = visiblePhotos.map((p) => p.id);
-      const currentIndex = selectionAnchorRef.current
-        ? ids.indexOf(selectionAnchorRef.current)
-        : -1;
+      const baseId = extend
+        ? (selectionCursorRef.current ?? selectionAnchorRef.current)
+        : selectionAnchorRef.current;
+      const currentIndex = baseId ? ids.indexOf(baseId) : -1;
 
       // 还没有任何选中项时，任意方向键都先选中第一项并停住。
       // 若照常叠加步长，会变成「按 → 从第 2 张开始、按 ↓ 跳掉一整行」，左右上下不对称。
@@ -127,6 +141,7 @@ export function useKeyboardShortcuts({
         const firstId = ids[0];
         setSelectedIds(new Set([firstId]));
         selectionAnchorRef.current = firstId;
+        selectionCursorRef.current = firstId;
         gridRef.current?.scrollToPhoto(firstId);
         return;
       }
@@ -154,13 +169,28 @@ export function useKeyboardShortcuts({
         if (neighborIndex >= 0) nextIndex = neighborIndex;
       }
 
-      if (nextIndex === currentIndex && selectedIds.size === 1) return;
+      if (nextIndex === currentIndex && !extend && selectedIds.size === 1) return;
       const nextId = ids[nextIndex];
+      if (extend) {
+        handleExtendSelection(nextId);
+        gridRef.current?.scrollToPhoto(nextId);
+        return;
+      }
       setSelectedIds(new Set([nextId]));
       selectionAnchorRef.current = nextId;
+      selectionCursorRef.current = nextId;
       gridRef.current?.scrollToPhoto(nextId);
     },
-    [gridRef, selectedIds.size, selectionAnchorRef, setSelectedIds, viewMode, visiblePhotos]
+    [
+      gridRef,
+      handleExtendSelection,
+      selectedIds.size,
+      selectionAnchorRef,
+      selectionCursorRef,
+      setSelectedIds,
+      viewMode,
+      visiblePhotos,
+    ]
   );
 
   const isOverlayOpen =
@@ -306,8 +336,15 @@ export function useKeyboardShortcuts({
         e.preventDefault();
         const target =
           e.key === 'Home' ? visiblePhotos[0] : visiblePhotos[visiblePhotos.length - 1];
+        if (e.shiftKey) {
+          // Shift+Home / End：与 Shift+方向键同一条语义，扩到首 / 尾而不撤销已有选择
+          handleExtendSelection(target.id);
+          gridRef.current?.scrollToPhoto(target.id);
+          return;
+        }
         setSelectedIds(new Set([target.id]));
         selectionAnchorRef.current = target.id;
+        selectionCursorRef.current = target.id;
         gridRef.current?.scrollToPhoto(target.id);
         return;
       }
@@ -319,7 +356,7 @@ export function useKeyboardShortcuts({
       ) {
         if (contextMenu || isInteractive) return;
         e.preventDefault();
-        handleArrowNavigation(e.key);
+        handleArrowNavigation(e.key, e.shiftKey);
         return;
       }
       // 破坏性操作对齐 macOS 习惯：⌘⌫ 删除（Finder 语义），Delete 键保留兼容。
@@ -364,6 +401,8 @@ export function useKeyboardShortcuts({
     onExitToLibrary,
     searchInputRef,
     selectionAnchorRef,
+    selectionCursorRef,
+    handleExtendSelection,
     setContextMenu,
     setIsDeleteModalOpen,
     setIsShortcutsOpen,

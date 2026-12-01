@@ -1,10 +1,12 @@
 import React, {
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import { Photo } from '@/types';
 import { useVirtualViewport } from '@/hooks/useVirtualViewport';
@@ -96,6 +98,19 @@ const VirtualGrid = forwardRef<
     stickyDay?: (photo: Photo) => { label: string; timestamp: number } | null;
     /** 点击日期胶囊 → 只看这一天 */
     onFilterByDate?: (timestamp: number) => void;
+    /**
+     * 空白处拖拽框选（v0.7.2 · F18）。
+     * 不传时完全不启用 —— 列表视图与重复检测页沿用各自的点击语义。
+     */
+    onMarqueeSelect?: (ids: string[], mode: 'replace' | 'add') => void;
+    /**
+     * 快速滚动状态（v0.7.2 · F20）：true 时卡片应延后请求缩略图。
+     * 判据是 250ms 内累计滚动距离，而不是「是否在滚」——
+     * 慢慢浏览时不该把图片压着不加载。
+     */
+    onFastScrollChange?: (fast: boolean) => void;
+    /** 当前视口内的条目索引区间（含 overscan 外的真实可见范围），用于近视口预取 */
+    onViewportItemsChange?: (startIndex: number, endIndex: number) => void;
     children: (photo: Photo, style: React.CSSProperties, itemWidth: number) => React.ReactNode;
   }
 >(
@@ -110,6 +125,9 @@ const VirtualGrid = forwardRef<
       onColumnsChange,
       stickyDay,
       onFilterByDate,
+      onMarqueeSelect,
+      onFastScrollChange,
+      onViewportItemsChange,
       children,
     },
     ref
@@ -125,11 +143,70 @@ const VirtualGrid = forwardRef<
       },
     });
 
+    /**
+     * 快速滚动判定：250ms 窗口内累计位移超过 900px 才算「快」。
+     * 用累计位移而不是单帧速度，是因为滚轮事件间隔不均，
+     * 单帧速度会让「匀速但很慢的连续滚动」被误判成快速滚动。
+     */
+    const scrollSampleRef = useRef({ lastTop: 0, lastAt: 0, distance: 0, fast: false });
+    const fastScrollTimerRef = useRef(0);
+
+    const handleScrollWithSignal = useCallback(
+      (event: React.UIEvent<HTMLDivElement>) => {
+        handleScroll(event);
+        if (!onFastScrollChange) return;
+        const now = performance.now();
+        const top = event.currentTarget.scrollTop;
+        const sample = scrollSampleRef.current;
+        if (now - sample.lastAt > 250) {
+          sample.distance = 0;
+          sample.lastAt = now;
+        }
+        sample.distance += Math.abs(top - sample.lastTop);
+        sample.lastTop = top;
+
+        const fast = sample.distance > 900;
+        if (fast !== sample.fast) {
+          sample.fast = fast;
+          onFastScrollChange(fast);
+        }
+        // 停手 160ms 后解除：此时视口已经稳定，可以开始加载
+        window.clearTimeout(fastScrollTimerRef.current);
+        fastScrollTimerRef.current = window.setTimeout(() => {
+          sample.distance = 0;
+          sample.lastAt = performance.now();
+          if (sample.fast) {
+            sample.fast = false;
+            onFastScrollChange(false);
+          }
+        }, 160);
+      },
+      [handleScroll, onFastScrollChange]
+    );
+
+    useEffect(
+      () => () => {
+        window.clearTimeout(fastScrollTimerRef.current);
+      },
+      []
+    );
+
     const layout = useMemo(
       () => buildGridLayout(items, viewport.width, targetRowHeight, gap),
       [items, viewport.width, targetRowHeight, gap]
     );
     const { rows, rowOfItem, totalHeight } = layout;
+
+    /** 每行首项的全局索引：预取需要「第几张」，而布局只按行组织 */
+    const rowStartIndex = useMemo(() => {
+      const starts: number[] = [];
+      let acc = 0;
+      for (const row of rows) {
+        starts.push(acc);
+        acc += row.cells.length;
+      }
+      return starts;
+    }, [rows]);
 
     // 恢复上次离开图库时的滚动位置。
     // 必须等布局算出内容高度（totalHeight > 0）再落一次：首帧容器宽度还没量到，
@@ -206,6 +283,28 @@ const VirtualGrid = forwardRef<
       onColumnsChange?.(itemsPerRow);
     }, [itemsPerRow, onColumnsChange]);
 
+    /**
+     * 视口内的条目区间上报（F20 预取用）。
+     * 只在区间真的变化时上报：滚动一帧就回调一次会让 ImageGrid 每帧重渲染。
+     */
+    const visibleStartIndex =
+      startRow < rowStartIndex.length
+        ? (rowStartIndex[startRow] ?? 0)
+        : Math.max(0, items.length - 1);
+    const visibleEndIndex =
+      endRow > 0 && rowStartIndex.length > 0
+        ? Math.min(
+            items.length - 1,
+            (rowStartIndex[Math.min(endRow, rowStartIndex.length) - 1] ?? 0) +
+              (rows[Math.min(endRow, rows.length) - 1]?.cells.length ?? 1) -
+              1
+          )
+        : visibleStartIndex;
+
+    useEffect(() => {
+      onViewportItemsChange?.(visibleStartIndex, visibleEndIndex);
+    }, [visibleStartIndex, visibleEndIndex, onViewportItemsChange]);
+
     // 命令式滚动：键盘导航时让选中项滚入视口
     useImperativeHandle(
       ref,
@@ -253,6 +352,211 @@ const VirtualGrid = forwardRef<
       [items, rows, rowOfItem]
     );
 
+    /* -------------------------------------------------------------------------
+     * 空白处框选（v0.7.2 · F18）
+     *
+     * 只认「落在滚动容器或布局容器的空白上」的按下：卡片自身的点击、双击、
+     * 右键都不受影响。盒子坐标一律换算到**内容坐标系**（content 的 rect），
+     * 因为内容会随滚动移动，而框选的起点必须钉在内容上。
+     *
+     * 与拖放导入不冲突：外部文件拖入走 HTML5 drag 事件，根本不产生 pointerdown，
+     * 两套手势在事件层就已经分开。
+     * ----------------------------------------------------------------------- */
+    interface MarqueeBox {
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+    }
+    interface DragState {
+      originX: number;
+      originY: number;
+      startClientX: number;
+      startClientY: number;
+      lastClientX: number;
+      lastClientY: number;
+      pointerId: number;
+      active: boolean;
+    }
+
+    const dragRef = useRef<DragState | null>(null);
+    const marqueeRef = useRef<MarqueeBox | null>(null);
+    const [marquee, setMarquee] = useState<MarqueeBox | null>(null);
+    const autoScrollRafRef = useRef(0);
+    /** 拖完会紧跟一次 click：吞掉它，否则「框选」会立刻被当成「点空白清空」 */
+    const suppressClickRef = useRef(false);
+
+    const applyMarquee = useCallback((box: MarqueeBox | null) => {
+      marqueeRef.current = box;
+      setMarquee(box);
+    }, []);
+
+    /** 把客户端坐标换算到内容坐标并更新框 */
+    const updateMarquee = useCallback(
+      (clientX: number, clientY: number) => {
+        const content = contentRef.current;
+        const drag = dragRef.current;
+        if (!content || !drag) return;
+        const rect = content.getBoundingClientRect();
+        drag.lastClientX = clientX;
+        drag.lastClientY = clientY;
+        applyMarquee({
+          x1: drag.originX,
+          y1: drag.originY,
+          x2: clientX - rect.left,
+          y2: clientY - rect.top,
+        });
+      },
+      [applyMarquee]
+    );
+
+    /** 与框相交的卡片：按行优先顺序返回，与列表顺序一致（锚点取第一张） */
+    const collectHits = useCallback(
+      (box: MarqueeBox): string[] => {
+        if (rows.length === 0) return [];
+        const left = Math.min(box.x1, box.x2);
+        const right = Math.max(box.x1, box.x2);
+        const top = Math.min(box.y1, box.y2);
+        const bottom = Math.max(box.y1, box.y2);
+        const first = Math.max(0, findRowAt(rows, top));
+        const last = Math.min(rows.length - 1, findRowAt(rows, bottom));
+        const ids: string[] = [];
+        for (let r = first; r <= last; r += 1) {
+          const row = rows[r];
+          if (!row) continue;
+          if (row.top + row.height <= top || row.top >= bottom) continue;
+          for (const cell of row.cells) {
+            if (cell.left + cell.width > left && cell.left < right) ids.push(cell.photo.id);
+          }
+        }
+        return ids;
+      },
+      [rows]
+    );
+
+    /** 拖到视口上下边缘时自动滚动，否则「选到屏幕外」这件事做不到 */
+    const startAutoScroll = useCallback(() => {
+      if (autoScrollRafRef.current) return;
+      const step = () => {
+        const el = scrollRef.current;
+        const drag = dragRef.current;
+        if (!el || !drag?.active) {
+          autoScrollRafRef.current = 0;
+          return;
+        }
+        const bounds = el.getBoundingClientRect();
+        const y = drag.lastClientY - bounds.top;
+        const EDGE = 40;
+        let delta = 0;
+        if (y < EDGE) delta = -Math.ceil((EDGE - y) / 5);
+        else if (y > bounds.height - EDGE) delta = Math.ceil((y - (bounds.height - EDGE)) / 5);
+        if (delta !== 0) {
+          el.scrollTop += delta;
+          updateMarquee(drag.lastClientX, drag.lastClientY);
+        }
+        autoScrollRafRef.current = requestAnimationFrame(step);
+      };
+      autoScrollRafRef.current = requestAnimationFrame(step);
+    }, [updateMarquee]);
+
+    const endMarquee = useCallback(
+      (commit: boolean, additive: boolean) => {
+        const drag = dragRef.current;
+        const box = marqueeRef.current;
+        dragRef.current = null;
+        if (autoScrollRafRef.current) {
+          cancelAnimationFrame(autoScrollRafRef.current);
+          autoScrollRafRef.current = 0;
+        }
+        applyMarquee(null);
+        if (!commit || !drag?.active || !box) return;
+        suppressClickRef.current = true;
+        // 拖完的那次 click 在同一轮事件里紧跟而来；兜一个零延时重置，
+        // 免得某些环境下没有 click（例如合成事件）时把下一次真实点击吞掉
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 0);
+        onMarqueeSelect?.(collectHits(box), additive ? 'add' : 'replace');
+      },
+      [applyMarquee, collectHits, onMarqueeSelect]
+    );
+
+    const handleMarqueePointerDown = useCallback(
+      (e: React.PointerEvent<HTMLDivElement>) => {
+        if (!onMarqueeSelect) return;
+        // 触控板以外的触摸手势留给滚动，不在这里抢
+        if (e.pointerType !== 'mouse') return;
+        if (e.button !== 0) return;
+        const content = contentRef.current;
+        const target = e.target as Node;
+        if (target !== e.currentTarget && target !== content) return;
+        if (!content) return;
+
+        const rect = content.getBoundingClientRect();
+        dragRef.current = {
+          originX: e.clientX - rect.left,
+          originY: e.clientY - rect.top,
+          startClientX: e.clientX,
+          startClientY: e.clientY,
+          lastClientX: e.clientX,
+          lastClientY: e.clientY,
+          pointerId: e.pointerId,
+          active: false,
+        };
+        // 合成事件（测试 / 辅助技术）可能没有真实 pointerId，捕获会抛错 —— 不捕获也能工作
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          /* 忽略：没有指针捕获时，容器内移动依然收得到事件 */
+        }
+        // 空白区域没有可选文本，禁掉默认行为可以避免拖出一个文本选区
+        e.preventDefault();
+      },
+      [onMarqueeSelect]
+    );
+
+    const handleMarqueePointerMove = useCallback(
+      (e: React.PointerEvent<HTMLDivElement>) => {
+        const drag = dragRef.current;
+        if (!drag || e.pointerId !== drag.pointerId) return;
+        if (!drag.active) {
+          const dx = e.clientX - drag.startClientX;
+          const dy = e.clientY - drag.startClientY;
+          // 4px 阈值：小于它的抖动仍按「点击空白」处理，不打断清除选择
+          if (Math.hypot(dx, dy) < 4) return;
+          drag.active = true;
+          startAutoScroll();
+        }
+        updateMarquee(e.clientX, e.clientY);
+      },
+      [startAutoScroll, updateMarquee]
+    );
+
+    const handleMarqueePointerUp = useCallback(
+      (e: React.PointerEvent<HTMLDivElement>) => {
+        const drag = dragRef.current;
+        if (!drag || e.pointerId !== drag.pointerId) return;
+        try {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
+        } catch {
+          /* 同上：没有捕获时无需释放 */
+        }
+        endMarquee(true, e.shiftKey || e.metaKey || e.ctrlKey);
+      },
+      [endMarquee]
+    );
+
+    const handleMarqueePointerCancel = useCallback(() => endMarquee(false, false), [endMarquee]);
+
+    useEffect(
+      () => () => {
+        if (autoScrollRafRef.current) cancelAnimationFrame(autoScrollRafRef.current);
+      },
+      []
+    );
+
     const visible: React.ReactNode[] = [];
     for (let r = startRow; r < endRow; r += 1) {
       const row = rows[r];
@@ -292,8 +596,17 @@ const VirtualGrid = forwardRef<
     return (
       <div
         ref={scrollRef}
-        onScroll={handleScroll}
+        onScroll={handleScrollWithSignal}
+        onPointerDown={handleMarqueePointerDown}
+        onPointerMove={handleMarqueePointerMove}
+        onPointerUp={handleMarqueePointerUp}
+        onPointerCancel={handleMarqueePointerCancel}
         onClick={(e) => {
+          // 刚结束的框选会紧跟一次 click：丢掉它，否则选择会被立刻清空
+          if (suppressClickRef.current) {
+            suppressClickRef.current = false;
+            return;
+          }
           // 空白有两种：滚动容器自身，和卡片之间的间隙（内层布局容器）。
           // 只认 currentTarget 会让后者失效 —— 而间隙才是最常点到的空白。
           if (e.target === e.currentTarget || e.target === contentRef.current) {
@@ -341,7 +654,24 @@ const VirtualGrid = forwardRef<
             </button>
           </div>
         )}
-        <div ref={contentRef} style={{ position: 'relative', height: totalHeight }}>
+        <div
+          ref={contentRef}
+          style={{ position: 'relative', height: totalHeight }}
+          className={marquee ? 'select-none' : undefined}
+        >
+          {marquee && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute rounded-[2px] border border-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.12)] shadow-[0_0_0_1px_rgba(var(--accent-blue-rgb),0.2)]"
+              style={{
+                left: Math.min(marquee.x1, marquee.x2),
+                top: Math.min(marquee.y1, marquee.y2),
+                width: Math.abs(marquee.x2 - marquee.x1),
+                height: Math.abs(marquee.y2 - marquee.y1),
+                zIndex: 40,
+              }}
+            />
+          )}
           {visible}
         </div>
       </div>

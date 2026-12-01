@@ -106,6 +106,23 @@ export interface PhotoFilters {
 }
 
 /**
+ * 图库「位置」（v0.7.2 · F11 / F19）：我现在在哪个来源、哪个文件夹。
+ *
+ * 刻意**不**并进 `PhotoFilters`：位置回答「我在哪」，筛选回答「我要什么」。
+ * 混在一起会让智能相簿把「哪个文件夹」当成条件存下来 —— 那是一条路径键，
+ * 与「收藏 / 标签按内容指纹记录」的不变式直接冲突（ADR-018）。
+ *
+ * `sourcePath` 显式记录而不是从 `folderPath` 反推：允许来源套来源
+ * （先开 `~/Photos`、再开 `~/Photos/2024`），最长前缀匹配会二义。
+ */
+export interface LibraryLocation {
+  /** 来源根路径；null 表示未按位置收窄 */
+  sourcePath: string | null;
+  /** 当前文件夹绝对路径；null 表示整个来源 */
+  folderPath: string | null;
+}
+
+/**
  * 智能相簿：一组可复用的筛选条件。
  * 相簿只存条件、不存照片，每次打开都按当前图库实时求值，因此内容自动更新。
  */

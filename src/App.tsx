@@ -10,6 +10,7 @@ import { useWindowChrome } from '@/hooks/useWindowChrome';
 import { useDuplicateDetection } from '@/hooks/useDuplicateDetection';
 import { useBatchTags } from '@/hooks/useBatchTags';
 import { isPathInLibrary } from '@/lib/persistence/sources';
+import { buildFolderTree } from '@/lib/filter/folderTree';
 import Sidebar from '@/components/layout/Sidebar';
 import Toolbar from '@/components/layout/Toolbar';
 // 整页视图路由与全部弹层各自成文件：App 只负责状态装配与布局骨架
@@ -58,7 +59,7 @@ const App: React.FC = () => {
   const [scale, setScale] = useState(1);
   // 十个弹层 / 面板的开关集中管理：加一个弹窗只改 useAppModals，这里零改动
   const modals = useAppModals();
-  // 筛选 / 搜索 / 侧栏分类：同一份视图上下文（见 hooks/useLibraryFilters）
+  // 筛选 / 搜索 / 侧栏分类 / 位置：同一份视图上下文（见 hooks/useLibraryFilters）
   const {
     filters,
     setFilters,
@@ -68,6 +69,10 @@ const App: React.FC = () => {
     searchQuery,
     setSearchQuery,
     searchInputRef,
+    location,
+    handleSelectFolder,
+    handleGoUpLocation,
+    handleClearLocation,
     activeCategory,
     mediaFilter,
     handleSelectNav,
@@ -77,6 +82,8 @@ const App: React.FC = () => {
 
   /** 事件回调需读取最新照片列表：用 ref 避免闭包过期与依赖抖动 */
   const photosRef = useRef<Photo[]>([]);
+  /** 稳定引用：导入流程要判断「导入前是否为空」，每次调用读最新值 */
+  const hasPhotosRefCallback = useCallback(() => photosRef.current.length > 0, []);
   /**
    * 筛选面板是否展开（状态在 Toolbar 内，由其上报）。
    * 全局快捷键需要据此让行：面板里的胶囊是普通按钮，不隔离的话
@@ -87,7 +94,7 @@ const App: React.FC = () => {
     [modals.filterPanel]
   );
   // 调整日期 / 存为相簿 / 清空列表 / AI 设置 / 数据资产 / 快捷键总览的开关已收进 modals
-  // 常驻来源的状态与增删（sources / unavailableSourcePaths / 恢复确认框）见 hooks/useLibrarySources
+  // 常驻来源的状态与增删（sources / unavailableSourcePaths / 启动自动恢复）见 hooks/useLibrarySources
   /** 配置是否已读取完成：完成前不写偏好，避免用默认值覆盖已存配置 */
   const [isConfigLoaded, setIsConfigLoaded] = useState(false);
   // 拖拽状态（isDraggingFile / 遮罩进出场）见 hooks/useDragAndDrop
@@ -163,6 +170,8 @@ const App: React.FC = () => {
   const {
     timelinePhotos,
     visiblePhotos,
+    filteredPhotos,
+    locationBreadcrumb,
     counts,
     albumCounts,
     activeAlbumId,
@@ -178,6 +187,7 @@ const App: React.FC = () => {
     searchQuery,
     albums,
     activeCategory,
+    location,
   });
 
   // 选择集与其交互（见 hooks/useSelection）：单击 / Shift 连选 / 全选 / 筛选变化后收敛。  // 调用点必须在 useDuplicateDetection 之前：删除流程要把「从选中集中摘除」注入给它。
@@ -186,8 +196,11 @@ const App: React.FC = () => {
     setSelectedIds,
     selectedPhotos,
     selectionAnchorRef,
+    selectionCursorRef,
     handleToggleSelect,
     handleRangeSelect,
+    handleExtendSelection,
+    handleMarqueeSelect,
     handleSelectAllVisible,
     handleClearSelection,
     removeIdsFromSelection,
@@ -392,9 +405,8 @@ const App: React.FC = () => {
     setUnavailableSourcePaths,
     directorySources,
     fileSources,
-    unavailableSourceCount,
-    isRestorePromptOpen,
-    setIsRestorePromptOpen,
+    shouldAutoRestore,
+    setShouldAutoRestore,
     rememberSources,
     refreshSourceAvailability,
     removeSources,
@@ -409,6 +421,20 @@ const App: React.FC = () => {
     getWatchedDir,
     showToast,
   });
+
+  /**
+   * 文件夹树（F11）：必须在 useLibrarySources 之后派生 —— 它要以来源为根。
+   * 计数口径用 filteredPhotos（位置收窄之前），见 lib/filter/folderTree.ts。
+   */
+  const folderTree = useMemo(
+    () =>
+      buildFolderTree({
+        sources,
+        photos: filteredPhotos,
+        unavailable: unavailableSourcePaths,
+      }),
+    [sources, filteredPhotos, unavailableSourcePaths]
+  );
 
   // 内存压力响应：主进程广播 + 渲染进程堆占用兜底，统一裁剪已登记的缓存
   useEffect(() => {
@@ -540,10 +566,21 @@ const App: React.FC = () => {
     refreshSourceAvailability,
     watchCurrentDir,
     showToast,
+    // 首次导入提示（F21）要用「导入前列表是否为空」判断，每次调用读最新值
+    hasPhotos: hasPhotosRefCallback,
   });
 
+  // 启动自动恢复：不再弹确认框，配置就绪、列表为空且有常驻来源时直接重扫。
+  // 来源都是此前导入成功才记录的（用户已授权过的路径）；恢复内部仍经 scanDirectory /
+  // authorizePaths 这两个授权入口，信任范围不扩大，也没有新增隐式授权入口。
+  useEffect(() => {
+    if (!shouldAutoRestore) return;
+    setShouldAutoRestore(false);
+    void restoreLibrary(sourcesRef.current);
+  }, [restoreLibrary, setShouldAutoRestore, shouldAutoRestore, sourcesRef]);
+
   // 按路径导入 / 统一导入对话框 / 来源交互（点击重扫、移除）
-  // 与「恢复上次的图库」询问均已迁至 hooks/useLibraryImport 与 hooks/useLibrarySources
+  // 与启动自动恢复均已迁至 hooks/useLibraryImport 与 hooks/useLibrarySources
 
   // 选择集的交互（单击 / Shift 连选 / 全选）与收敛逻辑见下方 hooks/useSelection 调用
 
@@ -751,6 +788,8 @@ const App: React.FC = () => {
     selectedIds,
     setSelectedIds,
     selectionAnchorRef,
+    selectionCursorRef,
+    handleExtendSelection,
     gridRef,
     viewMode,
     contextMenu,
@@ -851,9 +890,12 @@ const App: React.FC = () => {
           onRenameAlbum={handleRenameAlbum}
           onRequestSaveAlbum={handleOpenSaveAlbum}
           directorySources={directorySources}
+          folderTree={folderTree}
+          location={location}
+          onSelectFolder={handleSelectFolder}
           fileSources={fileSources}
           unavailableSourcePaths={unavailableSourcePaths}
-          onSelectDirectorySource={handleSelectDirectorySource}
+          onRescanDirectorySource={handleSelectDirectorySource}
           onRemoveDirectorySource={handleRemoveDirectorySource}
           onSelectFileSources={handleSelectFileSources}
           onRemoveFileSources={handleRemoveFileSources}
@@ -1023,6 +1065,10 @@ const App: React.FC = () => {
               viewTitle={gridViewTitle}
               visibleCount={visiblePhotos.length}
               totalCount={counts.all}
+              locationLabel={locationBreadcrumb?.label ?? null}
+              locationCanGoUp={locationBreadcrumb?.canGoUp ?? false}
+              onGoUpLocation={handleGoUpLocation}
+              onClearLocation={handleClearLocation}
               filters={filters}
               searchQuery={searchQuery}
               activeAlbumName={albums.find((album) => album.id === activeAlbumId)?.name}
@@ -1058,6 +1104,7 @@ const App: React.FC = () => {
                 selectedIds={selectedIds}
                 onToggleSelect={handleToggleSelect}
                 onRangeSelect={handleRangeSelect}
+                onMarqueeSelect={handleMarqueeSelect}
                 onSelectAll={handleSelectAllVisible}
                 onClearSelection={handleClearSelection}
                 viewMode={viewMode}
@@ -1091,7 +1138,9 @@ const App: React.FC = () => {
                       ? () => handleSelectNav('all', 'all')
                       : emptyCopy.action === 'showAllMedia'
                         ? () => updateFilters({ mediaFilter: 'all' })
-                        : undefined
+                        : emptyCopy.action === 'goUp'
+                          ? handleGoUpLocation
+                          : undefined
                 }
                 showAllLabel={emptyCopy.actionLabel}
                 onClearSearch={
@@ -1146,19 +1195,6 @@ const App: React.FC = () => {
         isFileOpBusy={isFileOpBusy}
         onDeleteConfirm={handleConfirmDelete}
         onClearListConfirm={handleConfirmClearList}
-        isRestorePromptOpen={isRestorePromptOpen}
-        onCloseRestorePrompt={() => {
-          setIsRestorePromptOpen(false);
-          showToast('可在侧栏「文件夹」中随时重新打开来源', 'info');
-        }}
-        onConfirmRestore={() => {
-          setIsRestorePromptOpen(false);
-          void restoreLibrary(sourcesRef.current);
-        }}
-        sources={sources}
-        directorySources={directorySources}
-        fileSources={fileSources}
-        unavailableSourceCount={unavailableSourceCount}
         onNotify={showToast}
         onSaveAlbum={handleSaveAlbumAndClose}
         filters={filters}

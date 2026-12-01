@@ -163,7 +163,9 @@ describe('布局常量与渲染层的一致性（静态断言）', () => {
     // 布局容器而非滚动容器；只认 currentTarget 时这条契约是落空的。
     const source = readGrid();
     expect(source).toContain('const contentRef = useRef<HTMLDivElement>(null)');
-    expect(source).toContain('<div ref={contentRef} style={{ position:');
+    // 布局容器从单行标签改成多行（框选浮层要挂进去），只断言关键属性都在
+    expect(source).toContain('ref={contentRef}');
+    expect(source).toContain("position: 'relative', height: totalHeight");
     expect(source).toContain('e.target === e.currentTarget || e.target === contentRef.current');
   });
 

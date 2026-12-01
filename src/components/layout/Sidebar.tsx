@@ -1,23 +1,25 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { LibrarySource, MediaFilter, SmartAlbum } from '@/types';
+import { LibraryLocation, LibrarySource, MediaFilter, SmartAlbum } from '@/types';
 import { PlusIcon, RefreshIcon } from '@/components/icons';
 import { DotPinIcon } from '@/components/common/DotField';
 import { Stat } from '@/components/common/Stat';
 import { navItemActive } from '@/lib/filter/viewContext';
+import { hasLocation } from '@/lib/filter/location';
+import type { FolderTreeSource } from '@/lib/filter/folderTree';
 import { isElectronRuntime } from '@/lib/platform/runtime';
 import type { RankedTag } from '@/lib/tags/tagOperations';
+import FolderTree from './FolderTree';
 import {
   AlbumIcon,
   ChevronRightIcon,
+  RemoveSourceIcon,
   DuplicateIcon,
   FileIcon,
-  FolderIcon,
   HeartIcon,
   LivePhotoIcon,
   PeopleIcon,
   PhotoIcon,
   PhotosIcon,
-  RemoveSourceIcon,
   SettingsIcon,
   ScreenshotIcon,
   SelfieIcon,
@@ -63,11 +65,18 @@ interface SidebarProps {
   onSelectNav: (category: string, filter: MediaFilter) => void;
   /** 常驻文件夹来源（新在前）：重启后可一键重开，是图库的「骨架」 */
   directorySources: LibrarySource[];
+  /** 文件夹树（来源为根、子目录带计数）：与 directorySources 同源，但多了层级与计数 */
+  folderTree: FolderTreeSource[];
+  /** 当前位置（来源 / 文件夹）：树的高亮来源 */
+  location: LibraryLocation;
+  /** 点树节点收窄范围；`folderPath` 为 null 表示点的是来源根 */
+  onSelectFolder: (sourcePath: string, folderPath: string | null) => void;
   /** 单独添加的文件来源：聚合成一行，点击原地补进列表 */
   fileSources: LibrarySource[];
   /** 当前不可用的来源路径（不存在 / 卷未挂载），单独标注而不是静默丢弃 */
   unavailableSourcePaths: Set<string>;
-  onSelectDirectorySource: (path: string) => void;
+  /** 重新扫描来源：点击行改成「定位」之后，重扫需要独立出口 */
+  onRescanDirectorySource: (path: string) => void;
   onRemoveDirectorySource: (path: string) => void;
   onSelectFileSources: () => void;
   onRemoveFileSources: () => void;
@@ -232,8 +241,11 @@ const Sidebar: React.FC<SidebarProps> = ({
   onSelectTag,
   directorySources,
   fileSources,
+  folderTree,
+  location,
+  onSelectFolder,
   unavailableSourcePaths,
-  onSelectDirectorySource,
+  onRescanDirectorySource,
   onRemoveDirectorySource,
   onSelectFileSources,
   onRemoveFileSources,
@@ -312,6 +324,8 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   /** 桌面端隐藏标题栏时左上角需为红绿灯留出 78px；Web 端无红绿灯，左齐更舒展 */
   const hasMacTrafficLights = isElectronRuntime();
+  /** 位置生效时「所有照片」不再高亮（它此刻名不副实），见 viewContext.navItemActive */
+  const isLocationActive = hasLocation(location);
   const visibleTags = showAllTags ? rankedTags : rankedTags.slice(0, 8);
 
   /** 单独文件来源：聚合成一行，计数与不可用数量都在这里算好 */
@@ -453,7 +467,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                         icon={item.icon}
                         label={item.label}
                         count={item.count}
-                        active={navItemActive(item, activeCategory, mediaFilter)}
+                        active={navItemActive(item, activeCategory, mediaFilter, isLocationActive)}
                         onClick={() => onSelectNav(item.category, item.filter)}
                       />
                     </li>
@@ -472,7 +486,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                         icon={item.icon}
                         label={item.label}
                         count={item.count}
-                        active={navItemActive(item, activeCategory, mediaFilter)}
+                        active={navItemActive(item, activeCategory, mediaFilter, isLocationActive)}
                         onClick={() => onSelectNav(item.category, item.filter)}
                       />
                     </li>
@@ -716,105 +730,76 @@ const Sidebar: React.FC<SidebarProps> = ({
 
               <div aria-hidden="true" className={GROUP_DIVIDER} />
 
-              {/* 文件夹：常驻来源（N8） */}
+              {/* 文件夹：常驻来源 + 子目录树（v0.7.2 · F11）。
+                  点击行 = 收窄范围（定位），展开/收起交给行首箭头；
+                  重扫与移除收进悬停动作，否则「点击改语义」后就没法补新文件了。 */}
               <div>
-                <SectionLabel title="打开或拖入的文件夹，重启后可一键恢复">文件夹</SectionLabel>
+                <SectionLabel title="打开或拖入的文件夹；点文件夹收窄范围，箭头展开子目录">
+                  文件夹
+                </SectionLabel>
                 {directorySources.length === 0 && fileSourceCount === 0 ? (
                   <p className="px-2 pt-0.5 text-xs leading-relaxed text-[var(--text-tertiary)]">
                     打开或拖入文件夹后会记在这里，重启后可一键恢复。
                   </p>
                 ) : (
-                  <ul className="space-y-0.5">
-                    {directorySources.map((source) => {
-                      const unavailable = unavailableSourcePaths.has(source.path);
-                      const name = source.path.split(/[\\/]/).filter(Boolean).pop() ?? source.path;
-                      return (
-                        <li key={source.path} className="group/source relative">
+                  <>
+                    {folderTree.length > 0 && (
+                      <FolderTree
+                        tree={folderTree}
+                        location={location}
+                        onSelect={onSelectFolder}
+                        onRescan={onRescanDirectorySource}
+                        onRemove={onRemoveDirectorySource}
+                      />
+                    )}
+                    {fileSourceCount > 0 && (
+                      <ul className="space-y-0.5">
+                        {/* 单独添加的文件没有目录可聚合，收成一行；点击把所有文件来源补进列表 */}
+                        <li className="group/source relative">
                           <button
                             type="button"
-                            onClick={() => onSelectDirectorySource(source.path)}
-                            title={
-                              unavailable
-                                ? `不可用：文件夹不存在或所在磁盘未挂载\n${source.path}\n（可点右侧 ✕ 移除来源）`
-                                : source.path
-                            }
+                            onClick={onSelectFileSources}
+                            title={`${fileSourceCount} 个单独添加的文件：${filePreview}${
+                              fileSourceCount > 3 ? ' 等' : ''
+                            }${unavailableFileCount > 0 ? `\n其中 ${unavailableFileCount} 个已不可用` : ''}\n点击再次补进列表`}
                             className={`${ROW_BASE} h-8 gap-2.5 px-2 group-hover/source:pr-8 group-focus-within/source:pr-8 text-left text-[12.5px] ${
-                              unavailable
+                              unavailableFileCount > 0
                                 ? 'text-[var(--accent-orange)] hover:bg-[rgba(var(--accent-orange-rgb),0.12)]'
                                 : 'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] hover:text-[var(--text-primary)] active:bg-[var(--bg-glass-active)]'
                             }`}
                           >
                             <span
-                              className={`shrink-0 ${unavailable ? 'text-[var(--accent-orange)]' : 'text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]'} transition-colors duration-150`}
+                              className={`shrink-0 ${unavailableFileCount > 0 ? 'text-[var(--accent-orange)]' : 'text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]'} transition-colors duration-150`}
                             >
-                              <FolderIcon />
+                              <FileIcon />
                             </span>
-                            <span className="truncate">{name}</span>
-                            {unavailable && (
-                              <span className="ml-auto shrink-0 text-[var(--accent-orange)] transition-opacity duration-150 group-hover/source:opacity-0 group-focus-within/source:opacity-0">
+                            <span className="truncate">单独添加的文件</span>
+                            <span className="ml-auto shrink-0 transition-opacity duration-150 group-hover/source:opacity-0 group-focus-within/source:opacity-0">
+                              {unavailableFileCount > 0 ? (
                                 <WarningIcon />
-                              </span>
-                            )}
+                              ) : (
+                                <Stat
+                                  value={fileSourceCount}
+                                  emphasis="micro"
+                                  inheritColor
+                                  className="text-[var(--text-tertiary)]"
+                                />
+                              )}
+                            </span>
                           </button>
                           <button
                             type="button"
-                            onClick={() => onRemoveDirectorySource(source.path)}
-                            title={`移除来源「${name}」（磁盘文件不会被删除）`}
-                            aria-label={`移除来源 ${name}`}
+                            onClick={onRemoveFileSources}
+                            title="移除全部单独添加的文件来源（磁盘文件不会被删除）"
+                            aria-label="移除单独添加的文件来源"
                             className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-6 h-6 rounded-md opacity-0 pointer-events-none group-hover/source:opacity-100 group-hover/source:pointer-events-auto group-focus-within/source:opacity-100 group-focus-within/source:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto text-[var(--text-tertiary)] hover:text-[var(--accent-pink)] hover:bg-[var(--bg-glass-hover)] transition-opacity duration-150"
                           >
                             <RemoveSourceIcon />
                           </button>
                         </li>
-                      );
-                    })}
-
-                    {/* 单独添加的文件没有目录可聚合，收成一行；点击把所有文件来源补进列表 */}
-                    {fileSourceCount > 0 && (
-                      <li className="group/source relative">
-                        <button
-                          type="button"
-                          onClick={onSelectFileSources}
-                          title={`${fileSourceCount} 个单独添加的文件：${filePreview}${
-                            fileSourceCount > 3 ? ' 等' : ''
-                          }${unavailableFileCount > 0 ? `\n其中 ${unavailableFileCount} 个已不可用` : ''}\n点击再次补进列表`}
-                          className={`${ROW_BASE} h-8 gap-2.5 px-2 group-hover/source:pr-8 group-focus-within/source:pr-8 text-left text-[12.5px] ${
-                            unavailableFileCount > 0
-                              ? 'text-[var(--accent-orange)] hover:bg-[rgba(var(--accent-orange-rgb),0.12)]'
-                              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] hover:text-[var(--text-primary)] active:bg-[var(--bg-glass-active)]'
-                          }`}
-                        >
-                          <span
-                            className={`shrink-0 ${unavailableFileCount > 0 ? 'text-[var(--accent-orange)]' : 'text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]'} transition-colors duration-150`}
-                          >
-                            <FileIcon />
-                          </span>
-                          <span className="truncate">单独添加的文件</span>
-                          <span className="ml-auto shrink-0 transition-opacity duration-150 group-hover/source:opacity-0 group-focus-within/source:opacity-0">
-                            {unavailableFileCount > 0 ? (
-                              <WarningIcon />
-                            ) : (
-                              <Stat
-                                value={fileSourceCount}
-                                emphasis="micro"
-                                inheritColor
-                                className="text-[var(--text-tertiary)]"
-                              />
-                            )}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={onRemoveFileSources}
-                          title="移除全部单独添加的文件来源（磁盘文件不会被删除）"
-                          aria-label="移除单独添加的文件来源"
-                          className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-6 h-6 rounded-md opacity-0 pointer-events-none group-hover/source:opacity-100 group-hover/source:pointer-events-auto group-focus-within/source:opacity-100 group-focus-within/source:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto text-[var(--text-tertiary)] hover:text-[var(--accent-pink)] hover:bg-[var(--bg-glass-hover)] transition-opacity duration-150"
-                        >
-                          <RemoveSourceIcon />
-                        </button>
-                      </li>
+                      </ul>
                     )}
-                  </ul>
+                  </>
                 )}
 
                 <div aria-hidden="true" className={GROUP_DIVIDER} />

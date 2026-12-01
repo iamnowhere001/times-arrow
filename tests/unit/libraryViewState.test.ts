@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   deriveEmptyStateCopy,
+  deriveLibraryViewState,
   libraryViewName,
   type EmptyKind,
 } from '@/lib/filter/libraryViewState';
@@ -73,5 +74,75 @@ describe('libraryViewName（左栏收起时顶栏的方位提示）', () => {
   it('相簿视图用相簿名，压过分类与媒体类型', () => {
     expect(name('all', 'all', '2026 海边')).toBe('2026 海边');
     expect(name('favorites', 'video', ' 旅行 ')).toBe('旅行');
+  });
+});
+
+describe('deriveLibraryViewState · 位置（v0.7.2 · F11）', () => {
+  const baseState = {
+    photoCount: 100,
+    visibleCount: 0,
+    searchQuery: '',
+    activeCategory: 'all',
+    mediaFilter: 'all' as const,
+    hasAdvancedFilters: false,
+    favoritesOnly: false,
+  };
+
+  it('位置收窄后没有命中 → folder 空态，并带上位置名', () => {
+    const state = deriveLibraryViewState({
+      ...baseState,
+      hasLocation: true,
+      locationLabel: 'Photos › 2024',
+    });
+    expect(state.emptyKind).toBe('folder');
+    expect(state.isLocationEmpty).toBe(true);
+    expect(state.locationLabel).toBe('Photos › 2024');
+  });
+
+  it('搜索无结果优先于位置空：先告诉用户是关键词把它筛没了', () => {
+    const state = deriveLibraryViewState({
+      ...baseState,
+      searchQuery: '海边',
+      hasLocation: true,
+    });
+    expect(state.emptyKind).toBe('search');
+  });
+
+  it('有位置但可见不为空时不算空态', () => {
+    const state = deriveLibraryViewState({
+      ...baseState,
+      visibleCount: 3,
+      hasLocation: true,
+    });
+    expect(state.isLocationEmpty).toBe(false);
+  });
+});
+
+describe('空文件夹文案与「现在在看什么」', () => {
+  it('空文件夹指名道姓，出口是返回上级而不是清除筛选', () => {
+    const copy = deriveEmptyStateCopy({
+      kind: 'folder',
+      searchQuery: '',
+      mediaFilter: 'all',
+      totalCount: 1204,
+      locationLabel: 'Photos › 2024',
+    });
+    expect(copy.description).toContain('Photos › 2024');
+    expect(copy.action).toBe('goUp');
+    expect(copy.actionLabel).toBe('返回上级');
+  });
+
+  it('位置排在分类与媒体类型之前，因为它们分属「在哪」与「要什么」', () => {
+    expect(
+      libraryViewName({
+        category: 'favorites',
+        mediaFilter: 'video',
+        locationLabel: 'Photos › 2024',
+      })
+    ).toBe('Photos › 2024 · 收藏夹 · 视频');
+  });
+
+  it('没有位置时口径不变', () => {
+    expect(libraryViewName({ category: 'all', mediaFilter: 'all' })).toBe('所有照片');
   });
 });

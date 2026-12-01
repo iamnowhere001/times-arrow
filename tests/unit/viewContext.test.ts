@@ -37,6 +37,13 @@ describe('侧栏高亮：两个维度独立', () => {
     expect(navItemActive(nav('favorites', 'all'), 'favorites', 'all')).toBe(true);
     expect(navItemActive(nav('all', 'all'), 'favorites', 'all')).toBe(false);
   });
+
+  it('位置生效时「所有照片」不高亮：高亮必须等于实际范围（K20 延续）', () => {
+    expect(navItemActive(nav('all', 'all'), 'all', 'all', true)).toBe(false);
+    // 收藏 / 媒体类型是条件，位置不改变它们的语义
+    expect(navItemActive(nav('favorites', 'all'), 'favorites', 'all', true)).toBe(true);
+    expect(navItemActive(nav('all', 'video'), 'all', 'video', true)).toBe(true);
+  });
 });
 
 describe('条件条上下文', () => {
@@ -92,5 +99,37 @@ describe('入口规则统一（静态断言）', () => {
     expect(source).toContain('buildViewContext(');
     expect(source).toContain('onClearSearch');
     expect(source).toContain('onResetAll');
+  });
+});
+
+describe('条件条 · 位置段（v0.7.2 · F19）', () => {
+  it('只有位置时也算「有上下文」，否则条件条会整条消失', () => {
+    const context = buildViewContext({
+      filters: createEmptyFilters(),
+      searchQuery: '',
+      location: { label: 'Photos › 2024', canGoUp: true },
+    });
+    expect(context.active).toBe(true);
+    expect(context.location?.label).toBe('Photos › 2024');
+    expect(context.location?.canGoUp).toBe(true);
+  });
+
+  it('位置不折成条件胶囊：它在左侧独立成段，胶囊只留搜索 / 相簿 / 筛选', () => {
+    const context = buildViewContext({
+      filters: createEmptyFilters(),
+      searchQuery: '海边',
+      location: { label: 'Photos', canGoUp: false },
+    });
+    expect(context.chips.map((chip) => chip.kind)).toEqual(['search']);
+  });
+
+  it('空标签的位置视为未选（避免出现一个空胶囊）', () => {
+    const context = buildViewContext({
+      filters: createEmptyFilters(),
+      searchQuery: '',
+      location: { label: '   ', canGoUp: false },
+    });
+    expect(context.location).toBeNull();
+    expect(context.active).toBe(false);
   });
 });

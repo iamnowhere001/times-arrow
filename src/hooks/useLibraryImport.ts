@@ -9,7 +9,7 @@
  * （点来源 = 重新扫描 / 补进列表；不可用时给出说明与移除入口）。
  */
 
-import { useCallback, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { useCallback, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { LibrarySource } from '@/types';
 import { logger } from '@/lib/logger';
 import { humanizeFsError } from '@/lib/fs/fileOperations';
@@ -42,6 +42,8 @@ export interface UseLibraryImportParams {
   // ---- 目录监听（useWatcherSync）----
   watchCurrentDir: (dirPath: string) => Promise<void>;
   showToast: (message: string, type?: ToastType, action?: ToastAction) => void;
+  /** 当前列表里是否已有内容：用来判断这次导入是不是「从空库开始」的首次导入 */
+  hasPhotos: () => boolean;
 }
 
 export interface LibraryImportResult {
@@ -84,7 +86,27 @@ export function useLibraryImport({
   refreshSourceAvailability,
   watchCurrentDir,
   showToast,
+  hasPhotos,
 }: UseLibraryImportParams): LibraryImportResult {
+  /**
+   * 首次导入后的「下一步」提示（v0.7.2 · F21 / D19）。
+   *
+   * 只在「这次会话里图库从空变成有」时出现一次，且刻意不加强制引导层：
+   * 用户此刻已经在浏览了，再弹一个向导只会挡住照片。提示里给的三条路
+   * 都是已有入口（网格 / 相似照片 / 选中后右键），不新增任何功能。
+   */
+  const nextStepHintShownRef = useRef(false);
+  const maybeShowNextStepHint = useCallback(
+    (wasEmpty: boolean, added: number) => {
+      if (!wasEmpty || added <= 0 || nextStepHintShownRef.current) return;
+      nextStepHintShownRef.current = true;
+      showToast(
+        '照片已在列表里。可以先用侧栏「相似照片」清理重复，或选中一批后右键批量重命名。',
+        'info'
+      );
+    },
+    [showToast]
+  );
   // 打开目录：主进程递归扫描（可取消）→ 统一导入管线（同样可取消）
   const loadDirectory = useCallback(
     async (dirPath: string) => {
@@ -92,6 +114,7 @@ export function useLibraryImport({
       if (cancelRequestedRef.current) return;
 
       const dirName = dirPath.split('/').pop() || 'Unknown Folder';
+      const wasEmpty = !hasPhotos();
       const scanId = `scan-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       activeScanIdRef.current = scanId;
 
@@ -141,6 +164,7 @@ export function useLibraryImport({
           showToast(`文件夹 "${dirName}" 中的内容已在列表中`, 'info');
         } else {
           showToast(`文件夹 "${dirName}" 已加载 ${added} 个项目`, 'success');
+          maybeShowNextStepHint(wasEmpty, added);
         }
 
         // K1：部分子目录 / 文件读取失败（无权限 / 瞬时占用）——给一条可重试的提示。
@@ -185,7 +209,9 @@ export function useLibraryImport({
       cancelRequestedRef,
       cancelShowLoading,
       clearLoading,
+      hasPhotos,
       ingestFiles,
+      maybeShowNextStepHint,
       rememberSources,
       setLoadingCurrentFile,
       setLoadingProgress,
@@ -344,6 +370,7 @@ export function useLibraryImport({
   const importFilePaths = useCallback(
     async (files: string[], ignored: number) => {
       if (!window.electronAPI || files.length === 0) return;
+      const wasEmpty = !hasPhotos();
       beginDropWork();
       try {
         const statRes = await window.electronAPI.statFiles(files);
@@ -388,6 +415,7 @@ export function useLibraryImport({
           );
         } else {
           showToast(`已添加 ${added} 个项目${ignoreNote}`, ignored > 0 ? 'warning' : 'success');
+          maybeShowNextStepHint(wasEmpty, added);
         }
 
         // 部分失败：单独一条提示，避免挤掉成功汇总（失败原因可能是已被外部移动 / 删除）
@@ -409,7 +437,9 @@ export function useLibraryImport({
     [
       beginDropWork,
       endDropWork,
+      hasPhotos,
       ingestFiles,
+      maybeShowNextStepHint,
       rememberSources,
       setLoadingProgress,
       setLoadingTotal,
