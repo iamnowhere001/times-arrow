@@ -14,6 +14,7 @@
 | --- | --- | --- |
 | `npm run verify` | `typecheck` + `lint` + `format:check` + `test` | 每次提交前（默认） |
 | `npm run verify:full` | `verify` + `build` | 改构建 / 打包 / 入口时 |
+| `npm run verify:ci` | `npm ci` → `verify` → `build` | 干净机器 / 换机复现；不依赖托管 CI |
 | `npm run verify:release` | `verify:full` + `test:smoke`（真沙箱） | 发版前；受限环境改用 `test:smoke:no-sandbox` |
 | `npm run test:main -- <关键字>` | 只跑文件名匹配的主进程测试 | 调试单个测试 |
 
@@ -45,6 +46,7 @@ ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（t
 | 纯函数单测 | `tests/unit/*.test.ts` | Vitest，自动发现 | 算法、筛选、时间语义、布局、格式化、静态断言 | DOM、IPC、文件系统 |
 | 主进程集成 | `tests/main-process/*.test.cjs` | Node + 打桩 electron，自动发现 | IPC 契约、安全边界、存储、迁移、更新、崩溃、人脸算法 | 真实窗口、真实渲染 |
 | 端到端冒烟 | `tests/smoke/electron-smoke.cjs` | 真启动 Electron | 启动、CSP、控制台错误、基本渲染 | 细粒度逻辑 |
+| 恢复演练 | `tests/recovery/run.cjs` | Node + 打桩 electron，临时 HOME / userData | `.bak` 恢复、`orphans` 重连、回收站撤销、配置导入导出 | 真实 GUI 操作 |
 | 静态守卫 | 混在上两层 | 读源码断言 | 分层、唯一入口、品牌、文档一致、设计令牌 | 运行时行为 |
 
 ### 自动发现
@@ -112,4 +114,9 @@ ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（t
 ## 7. 为什么没有 CI
 
 定位是个人自用、仅 macOS 本地运行，且本机 `npm install` 与 Electron 沙箱有环境限制。
-策略是「一条命令可复现」而不是托管 CI；若将来改变定位，先补 CI 再谈对外分发。
+策略是「一条命令可复现」而不是托管 CI：
+
+- `npm run verify:ci` 把 `npm ci` → typecheck → lint → format → 三层测试 → build 固化成一条命令，
+  换一台干净机器就能证明「不是我这儿碰巧能跑」。
+- 不引入第三方 CI 服务；本地发布前仍必须跑 `verify:release`（含真启动冒烟）。
+- 若将来决定对外分发，再重新评估托管 CI —— 那是分发决策的一部分，不单独为了「有 CI」而做。

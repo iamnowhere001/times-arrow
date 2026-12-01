@@ -163,7 +163,7 @@ src/
 ├── hooks/                    功能域状态编排（导入 / 选择 / 文件操作 / 筛选 / 更新 / 人脸…）
 ├── services/                 aiService（经 IPC 走主进程）
 ├── lib/                      领域与基础设施：about/ album/ cache/ dataAssets/ duplicate/ filter/
-│                             format/ fs/ geo/ grid/ media/ persistence/ platform/ tags/
+│                             format/ fs/ geo/ grid/ media/ persistence/ platform/ tags/ watcher/
 │                             + concurrency.ts / contextMenuActions.ts / logger.ts
 ├── types/                    index.ts（领域类型）+ global.d.ts（IPC 契约）
 ├── utils/index.ts            纯再导出 barrel（不得加实现）
@@ -366,8 +366,8 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | --- | --- | --- | --- | --- | --- |
 | ~~P1–P3~~ | ~~组合根 / `ImageGrid` / `App.tsx` 过大~~ | ✅ **已完成（2026-11-20）**：`main.js` 只剩装配与生命周期，业务进 `main/*.cjs` 与 `ipc/`；`ImageGrid` 拆为 `VirtualGrid` / `VirtualList` / `ImageCard`；`App.tsx` 抽出 `AppViews` / `AppOverlays` / `useAppMenuEvents` | — | 行为零变化，`verify` + 构建 + 真实冒烟验证 | **图库视图刻意未抽**：与 App 状态六十余处耦合，抽出去只是同规模 props 转发，真正减负要靠「状态下沉」 |
 | P4 | `services/` 只有 AI 一个用例 | 组件直接调 IPC 的额度见 `layering.test.cjs` 的 `BASELINE` | 按域补 service，逐步下调棘轮基线 | 低 | 每次只迁一个域；基线只降不升 |
-| P5 | `strictNullChecks` 未开 | `noImplicitAny` 已 0 新增错误 | 分目录开启并修 | 中 | 每个 project 单独通过 |
-| P6 | 无 CI | 本地手工跑 | 个人自用定位下暂不做；保持 `npm run verify` 一条命令 | 低 | 换机器一条命令可复现 |
+| ~~P5~~ | ~~`strictNullChecks` 未开~~ | ✅ **已完成（2026-12-01）**：三个 TS project 全开 `strict`，实测 0 错误；守卫是 `npm run typecheck` |
+| ~~P6~~ | ~~无 CI~~ | ✅ **已收口（2026-12-01）**：无托管 CI（定位不变），但 `verify:ci` 把 `npm ci` → 检查 → 测试 → 构建固化为一条命令，换机可复现 |
 
 **重构纪律**：
 
