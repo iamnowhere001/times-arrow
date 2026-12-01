@@ -4,7 +4,7 @@
  * 覆盖：
  *  1. 未授权路径在全部文件类 IPC 上被拒绝（P0 的路径白名单）
  *  2. pm:// 协议对未授权文件返回 403（P0）
- *  3. 六条授权链路确实生效（扫描 / 拖放 / 恢复来源 …）
+ *  3. 五条授权链路确实生效（扫描 / 拖放 / 恢复来源 …），且 check-paths 只探测不授权（R7-04）
  *  4. 体积闸门（P0）
  *  5. 文件名穿越防护（P0 + P1）
  *  6. 沙箱开关的静态断言（P0）
@@ -226,15 +226,27 @@ function isResult(r) {
   r = await call('read-file', nestedFile);
   check('拖放授权后可读', r.ok && !!r.data, JSON.stringify(r).slice(0, 160));
 
-  section('5. check-paths 授权（重启恢复图库链路）');
+  section('5. check-paths 只探测、不授权（R7-04）');
   const restored = path.join(root, '恢复的图库');
   fs.mkdirSync(restored, { recursive: true });
   const restoredFile = path.join(restored, 'c.jpg');
   fs.writeFileSync(restoredFile, 'RESTORED');
   const cp = await call('check-paths', [restored]);
   check('check-paths 报告存在', cp.ok && cp.data[restored] === true, JSON.stringify(cp));
+  // 关键回归：探测本身不能再产生授权，否则白名单等价于「任意存在的路径」
   r = await call('read-file', restoredFile);
-  check('恢复来源授权后可读', r.ok && !!r.data, JSON.stringify(r).slice(0, 160));
+  check(
+    '探测之后仍不可读（未授权）',
+    !r.ok && /未授权/.test(r.error),
+    JSON.stringify(r).slice(0, 200)
+  );
+  const pmBlocked = await pmFetch(restoredFile);
+  check('探测之后 pm:// 仍返回 403', pmBlocked.status === 403, String(pmBlocked.status));
+
+  // 恢复图库链路自己显式授权后才可读
+  await call('authorize-paths', [restored]);
+  r = await call('read-file', restoredFile);
+  check('显式授权后可读', r.ok && !!r.data, JSON.stringify(r).slice(0, 160));
 
   section('6. 体积闸门');
   // 先授权 huge 所在目录，确保拦截原因是「体积」而不是「未授权」

@@ -34,20 +34,41 @@ function loadMainProcess(options = {}) {
   const handlers = {};
   const protocolHandlers = {};
   const readyCallbacks = [];
+  const appEvents = {};
   const trashCalls = [];
   const openPathCalls = [];
+  const exitCalls = [];
   // 主进程启动时会 app.setPath('userData', join(appData, 'PhotoMinder'))，
   // 桩要能承载这个调用：appData 用独立临时目录，userData 初值与钉死后的目标同名，
   // 于是 setPath 在桩里是幂等的，beforeRequire 写的文件仍然落在主进程读取的位置。
   const appDataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-appdata-'));
   const pinnedByOption = Boolean(options.userData);
   let userData = options.userData ?? path.join(appDataRoot, 'PhotoMinder');
+  /** 渲染层事件（will-navigate 等）与 window.open 处理器：导航守卫测试要触发它们 */
+  const webContentsEvents = {};
+  let windowOpenHandler = null;
+  let permissionHandler = null;
+  let permissionCheckHandler = null;
+  let windowInstances = 0;
 
   const fakeElectron = {
     app: {
       commandLine: { appendSwitch() {} },
       on: (event, fn) => {
         if (event === 'ready') readyCallbacks.push(fn);
+        (appEvents[event] ??= []).push(fn);
+      },
+      /**
+       * 单实例锁。默认「拿到锁」；传 singleInstanceLock: false 模拟第二个实例。
+       * 拿不到锁时 main.js 调 app.exit() —— 桩用抛出哨兵的方式终止模块求值，
+       * 这样测试能真实断言「第二个实例没有注册任何 handler」。
+       */
+      requestSingleInstanceLock: () => options.singleInstanceLock !== false,
+      exit: (code) => {
+        exitCalls.push(code);
+        const error = new Error(`APP_EXIT_${code}`);
+        error.code = 'APP_EXIT';
+        throw error;
       },
       getPath: (key) => (key === 'appData' ? appDataRoot : userData),
       // 调用方显式指定 userData 时以它为准：测试隔离不能被主进程的钉死覆盖
@@ -63,14 +84,38 @@ function loadMainProcess(options = {}) {
     },
     BrowserWindow: class {
       constructor() {
-        this.webContents = { send() {}, openDevTools() {}, on() {} };
+        windowInstances += 1;
+        this.webContents = {
+          send() {},
+          openDevTools() {},
+          on: (event, fn) => {
+            (webContentsEvents[event] ??= []).push(fn);
+          },
+          setWindowOpenHandler: (fn) => {
+            windowOpenHandler = fn;
+          },
+          getURL: () => '',
+        };
+        this.windowEvents = {};
       }
-      loadURL() {}
-      on() {}
+      loadURL(url) {
+        this.loadedUrl = url;
+      }
+      on(event, fn) {
+        (this.windowEvents[event] ??= []).push(fn);
+      }
       maximize() {}
       isMaximized() {
         return false;
       }
+      isMinimized() {
+        return false;
+      }
+      isDestroyed() {
+        return false;
+      }
+      restore() {}
+      focus() {}
       getBounds() {
         return { x: 0, y: 0, width: 1200, height: 800 };
       }
@@ -105,7 +150,17 @@ function loadMainProcess(options = {}) {
     },
     nativeImage: { createFromPath: () => ({ isEmpty: () => true }) },
     clipboard: { writeImage() {}, writeText() {} },
-    session: { defaultSession: { webRequest: { onHeadersReceived() {} } } },
+    session: {
+      defaultSession: {
+        webRequest: { onHeadersReceived() {} },
+        setPermissionRequestHandler(handler) {
+          permissionHandler = handler;
+        },
+        setPermissionCheckHandler(handler) {
+          permissionCheckHandler = handler;
+        },
+      },
+    },
   };
 
   // 允许调用方在加载前布置磁盘状态（见 options.beforeRequire 的说明）
@@ -117,8 +172,14 @@ function loadMainProcess(options = {}) {
     return originalLoad.apply(this, arguments);
   };
 
+  let exited = false;
   try {
     require(MAIN_ENTRY);
+  } catch (error) {
+    // 单实例锁未拿到时 main.js 会调 app.exit()，桩抛哨兵终止模块求值。
+    // 这不是失败：它正是「第二个实例什么都不做」的证据。
+    if (error && error.code === 'APP_EXIT') exited = true;
+    else throw error;
   } finally {
     Module._load = originalLoad;
   }
@@ -160,6 +221,20 @@ function loadMainProcess(options = {}) {
     MAIN_ENTRY,
     /** 桩对象本身：测试可替换 dialog 等方法以驱动导出 / 导入等分支 */
     fakeElectron,
+    /** 第二个实例：main.js 调过 app.exit() 即视为「已退出，未注册任何东西」 */
+    exited,
+    exitCalls,
+    /** app 级事件（second-instance / ready / before-quit …）的回调集合 */
+    appEvents,
+    /** 渲染层事件（will-navigate / did-fail-load …）的回调集合 */
+    webContentsEvents,
+    /** window.open 的处理器（未设置时为 null） */
+    getWindowOpenHandler: () => windowOpenHandler,
+    /** 权限请求处理器（未设置时为 null） */
+    getPermissionHandler: () => permissionHandler,
+    getPermissionCheckHandler: () => permissionCheckHandler,
+    /** 已创建的 BrowserWindow 数量：断言「没有重复建窗」 */
+    getWindowInstances: () => windowInstances,
   };
 }
 

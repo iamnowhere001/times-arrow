@@ -54,6 +54,17 @@ function createCspInstaller({ logger }) {
       });
     });
 
+    // 权限请求一律拒绝。
+    // 这个应用不需要摄像头 / 麦克风 / 通知 / 地理位置 / 剪贴板读取 —— 一个照片整理工具
+    // 没有任何理由向 Chromium 申请这些能力。不显式拒绝时，默认行为会随 Electron 版本变化，
+    // 而「默认允许」意味着任何被注入的内容都能拿到硬件权限。
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+      logger.warn(`[csp] denied permission request: ${permission}`);
+      callback(false);
+    });
+    // 同步查询（navigator.permissions.query）走另一条 API，同样全拒
+    session.defaultSession.setPermissionCheckHandler?.(() => false);
+
     logger.info(`[csp] ${isDev ? 'development' : 'production'} policy installed`);
   }
 

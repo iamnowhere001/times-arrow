@@ -17,6 +17,7 @@
  */
 const { BrowserWindow, screen } = require('electron');
 const path = require('path');
+const { installNavigationGuards } = require('./navigation.cjs');
 
 const DEFAULT_WINDOW_SIZE = { width: 1240, height: 820 };
 const MIN_WINDOW_SIZE = { width: 940, height: 620 };
@@ -118,6 +119,11 @@ function createWindowManager({
   }
 
   function create() {
+    // 幂等：ready 的异步装配链与 second-instance / activate 都可能调到这里。
+    // 不判重的话，启动瞬间来第二个实例会得到两个窗口（两个都持有同一份渲染层状态）。
+    const existing = get();
+    if (existing) return existing;
+
     const bounds = savedWindowBounds();
     const shouldMaximize = currentConfig().windowMaximized === true;
 
@@ -148,6 +154,10 @@ function createWindowManager({
     // 加载 React 应用：开发模式加载本地服务器，生产模式加载构建产物
     const startUrl = process.env.ELECTRON_START_URL || `file://${path.join(RENDERER_ENTRY)}`;
     mainWindow.loadURL(startUrl);
+
+    // 导航守卫：CSP 管不住顶层导航，而一次导航就会把 preload 暴露给外部页面。
+    // 必须在 loadURL 之后立刻装（晚于首个文档不影响，但别等到 did-finish-load）。
+    installNavigationGuards({ webContents: mainWindow.webContents, appUrl: startUrl, logger });
 
     // 开发模式下打开开发者工具
     if (process.env.ELECTRON_START_URL) {

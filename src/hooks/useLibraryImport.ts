@@ -264,6 +264,10 @@ export function useLibraryImport({
           );
           const paths = files.map((source) => source.path);
           try {
+            // 文件来源不经过 scanDirectory（那条链路自己会授权），必须在这里显式授权。
+            // check-paths 只做存在性探测，不再顺带把路径塞进白名单 —— 授权只发生在
+            // 「用户确认恢复」这一个动作上，可审计。
+            await api.authorizePaths(paths);
             const statRes = await api.statFiles(paths);
             if (!statRes.ok) {
               logger.warn('恢复单独添加的文件失败:', statRes.error);

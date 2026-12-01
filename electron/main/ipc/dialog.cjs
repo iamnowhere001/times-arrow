@@ -168,8 +168,13 @@ function createDialogIpc({
 
   // 批量检查路径是否存在（N8：启动时标注「不可用来源」——目录被挪走 / 卷未挂载）。
   // 只做一次 stat，不递归；返回 { 路径: 是否存在 }，缺失的路径显式返回 false。
-  // 这些路径来自应用自己持久化的图库来源（用户此前主动选过），因此存在的就地授权，
-  // 保证「重启后恢复图库」这条链路无需再次弹窗。
+  //
+  // **只读探测，不产生授权。** 这些路径确实来自应用自己持久化的图库来源，但
+  // 「调用方声称的出处」不是可以校验的事实：这个 handler 接受任意字符串数组，
+  // 一旦它顺带授权，会话白名单就退化成「任何存在的路径」—— 一条精心构造的
+  // SVG 或一次误用的调用就能把整个白名单读穿。
+  // 恢复图库时的授权改由渲染层显式调 `authorize-paths`（见 useLibraryImport.restoreLibrary），
+  // 授权因此只发生在「用户确认恢复」这一个动作上，可审计。
   handle('check-paths', async (event, paths) => {
     const list = Array.isArray(paths)
       ? paths.filter((p) => typeof p === 'string' && p.length > 0)
@@ -184,7 +189,6 @@ function createDialogIpc({
         }
       })
     );
-    authorizePaths(settled.filter(([, exists]) => exists).map(([target]) => target));
     return ok(Object.fromEntries(settled));
   });
 
