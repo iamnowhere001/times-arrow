@@ -329,10 +329,6 @@ const ContextBar: React.FC<ContextBarProps> = ({
           )}
           {context.chips.length > 0 && (
             <>
-              <span className="flex shrink-0 items-center gap-1.5 rounded-md bg-[rgba(var(--accent-blue-rgb),0.14)] px-2 py-1 text-[11px] font-medium text-[var(--accent-blue)]">
-                <FunnelIcon size={12} />
-                当前视图
-              </span>
               {context.chips.map((chip) => (
                 <button
                   key={chip.key}

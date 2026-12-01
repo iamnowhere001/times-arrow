@@ -220,40 +220,40 @@ export function deriveEmptyStateCopy({
         return {
           title: '打开你的图库',
           description:
-            '把整个文件夹拖进窗口，或使用「打开文件夹」导入。打开过的文件夹会被记住，重启后可一键恢复；所有整理都在本地完成。',
+            '把照片、视频或整个文件夹拖进来。打开过的文件夹会被记住，所有整理都留在本机。',
           action: 'import',
         };
       case 'search':
         return {
           title: '没有匹配的结果',
-          description: `找不到与「${searchQuery}」匹配的内容。试着换个关键词，或清除搜索。`,
+          description: `没有与「${searchQuery}」匹配的内容。`,
           action: 'clearSearch',
         };
       case 'filter':
         return {
           title: '没有符合筛选条件的结果',
-          description: '当前筛选条件没有匹配项，放宽条件或清除筛选后再试。',
+          description: '换个更宽的条件，或清除筛选。',
           action: 'clearFilters',
           actionLabel: '清除筛选',
         };
       case 'folder':
         return {
           title: '这个位置没有照片',
-          description: `「${place}」下没有可以显示的照片。回上一级，或清除位置查看全部照片。`,
+          description: `「${place}」下没有可显示的内容。`,
           action: 'goUp',
           actionLabel: '返回上级',
         };
       case 'media':
         return {
           title: `还没有${mediaLabel}`,
-          description: `当前图库中没有${mediaLabel}，切回「全部」可以查看其他内容。`,
+          description: `图库里还没有${mediaLabel}。`,
           action: 'showAllMedia',
           actionLabel: '前往「所有照片」',
         };
       case 'favorites':
         return {
           title: '收藏夹还是空的',
-          description: '在「所有照片」中点击照片角落的心形按钮，就能把喜欢的照片收进这里。',
+          description: '在「所有照片」里点一下心形，就会收进这里。',
           action: 'showAll',
           actionLabel: '前往「所有照片」',
         };
@@ -261,7 +261,7 @@ export function deriveEmptyStateCopy({
   })();
 
   // 首屏还没有库，不显示旁注
-  const hint = kind === 'library' ? undefined : `库中 ${totalCount} 项，当前条件下没有匹配`;
+  const hint = kind === 'library' ? undefined : `库中 ${totalCount} 项`;
 
   return hint ? { ...copy, hint } : copy;
 }

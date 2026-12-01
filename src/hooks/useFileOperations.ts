@@ -46,7 +46,7 @@ export interface UseFileOperationsParams {
   flushPendingWatcherEvents: () => void;
   fsGuard: FsErrorReporter;
   // K19 批量操作反馈
-  beginFileOp: (title: string, hint: string, total: number) => void;
+  beginFileOp: (title: string, total: number) => void;
   reportFileOp: (done: number, file: string) => void;
   endFileOp: () => void;
   // 列表与选中集的收敛
@@ -313,7 +313,7 @@ export function useFileOperations({
     let conflictCount = 0;
     let firstError: string | null = null;
 
-    beginFileOp('正在重命名', '个项目', entries.length);
+    beginFileOp('正在重命名', entries.length);
     try {
       for (let i = 0; i < entries.length; i += 1) {
         const entry = entries[i];
@@ -469,7 +469,7 @@ export function useFileOperations({
     markPathsTouched(targets.map((p) => p.path));
 
     // K19：逐项回收站操作有真实进度可报，大库批量删除不再像卡死
-    beginFileOp('正在移至回收站', '个项目', targets.length);
+    beginFileOp('正在移至回收站', targets.length);
     let trash: TrashResult;
     try {
       trash = await movePhotosToTrash(targets, (done) => reportFileOp(done, ''));
@@ -765,7 +765,7 @@ export function useFileOperations({
     if (fileOpLockRef.current) return;
     fileOpLockRef.current = true;
     // K19：移动由主进程一次性完成，无法回报逐项进度，用不确定态说明「在处理 N 项」
-    beginFileOp('正在移动文件', `${targets.length} 个项目`, 0);
+    beginFileOp('正在移动文件', 0);
     try {
       await doRunMove(targets, targetDir, priorTargets);
     } finally {

@@ -16,7 +16,6 @@ const OVERLAY_DELAY = 320;
 
 export interface FileOpOverlay {
   title: string;
-  hint: string;
   total: number;
   done: number;
   file: string;
@@ -27,7 +26,7 @@ export interface FileOpFeedbackResult {
   isFileOpBusy: boolean;
   /** 延迟升起的遮罩内容；null 表示未展示 */
   fileOpOverlay: FileOpOverlay | null;
-  beginFileOp: (title: string, hint: string, total: number) => void;
+  beginFileOp: (title: string, total: number) => void;
   reportFileOp: (done: number, file: string) => void;
   endFileOp: () => void;
 }
@@ -38,7 +37,7 @@ export function useFileOpFeedback(): FileOpFeedbackResult {
   const fileOpTimerRef = useRef<number | null>(null);
   const fileOpLatestRef = useRef({ done: 0, file: '' });
 
-  const beginFileOp = useCallback((title: string, hint: string, total: number) => {
+  const beginFileOp = useCallback((title: string, total: number) => {
     setIsFileOpBusy(true);
     fileOpLatestRef.current = { done: 0, file: '' };
     if (fileOpTimerRef.current !== null) window.clearTimeout(fileOpTimerRef.current);
@@ -46,7 +45,6 @@ export function useFileOpFeedback(): FileOpFeedbackResult {
       fileOpTimerRef.current = null;
       setFileOpOverlay({
         title,
-        hint,
         total,
         done: fileOpLatestRef.current.done,
         file: fileOpLatestRef.current.file,

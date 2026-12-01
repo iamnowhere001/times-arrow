@@ -922,7 +922,7 @@ const App: React.FC = () => {
           progress={loadingProgress}
           currentFile={loadingCurrentFile}
           onCancel={handleCancelLoading}
-          cancelLabel={loadingKind === 'restore' ? '取消恢复' : undefined}
+          title={loadingKind === 'restore' ? '正在恢复图库' : undefined}
         />
       )}
       {/* K19：批量文件操作（重命名 / 删除 / 移动）的大操作遮罩 —— 延迟升起，覆盖弹层防连点 */}
@@ -932,7 +932,6 @@ const App: React.FC = () => {
           progress={fileOpOverlay.done}
           currentFile={fileOpOverlay.file}
           title={fileOpOverlay.title}
-          hint={fileOpOverlay.hint}
         />
       )}
       {/* v0.6.2：主内容区用语义化 main，补上此前 Lighthouse 唯一的结构性无障碍缺口 */}

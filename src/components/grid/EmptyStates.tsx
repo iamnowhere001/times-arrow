@@ -98,62 +98,6 @@ const KIND_TONE: Record<Exclude<EmptyKind, 'library'>, Tone> = {
 /* 首屏：唯一一整屏的空白，按封面设计                                    */
 /* ------------------------------------------------------------------ */
 
-/** 首屏的能力要点：回答「这个应用是什么」，不是罗列功能 */
-const WELCOME_POINTS = [
-  {
-    icon: (
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      >
-        <rect x="3" y="11" width="18" height="11" rx="2" />
-        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-      </svg>
-    ),
-    label: '纯本地处理',
-  },
-  {
-    icon: (
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-      </svg>
-    ),
-    label: '拖入文件夹',
-  },
-  {
-    icon: (
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <rect x="2" y="3" width="20" height="18" rx="2" />
-        <path d="M9 17L4 12l5-5m6 10l5-5-5-5" />
-      </svg>
-    ),
-    label: '图片 & 视频',
-  },
-];
-
 interface WelcomeEmptyStateProps {
   title: string;
   description: string;
@@ -166,6 +110,9 @@ interface WelcomeEmptyStateProps {
  * 主视觉是点阵世界地图 —— 它同时是「按地点浏览」底图的语言（K30），
  * 因此首屏不只是一次性插画：它预告了这个应用会把照片落到地图上去。
  * 点阵用极淡的琥珀，不抢标题，也不做动画（首屏已经有一次交错入场）。
+ *
+ * 只留标题、一句说明与一个主行动：能力要点此前排成一排胶囊，但每一句都在
+ * 重复说明里的同一件事，删掉后封面反而更安静。
  */
 export const WelcomeEmptyState: React.FC<WelcomeEmptyStateProps> = ({
   title,
@@ -194,35 +141,20 @@ export const WelcomeEmptyState: React.FC<WelcomeEmptyStateProps> = ({
       {title}
     </h1>
     <p
-      className="mb-7 max-w-[420px] text-[13.5px] leading-relaxed text-[var(--text-tertiary)] animate-fadeInUp"
+      className="mb-8 max-w-[420px] text-[13.5px] leading-relaxed text-[var(--text-tertiary)] animate-fadeInUp"
       style={{ animationDelay: '120ms' }}
     >
       {description}
     </p>
 
-    <div
-      className="mb-8 flex flex-wrap items-center justify-center gap-2.5 animate-fadeInUp"
-      style={{ animationDelay: '180ms' }}
-    >
-      {WELCOME_POINTS.map((p) => (
-        <div
-          key={p.label}
-          className="flex items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-glass)] px-3.5 py-2 text-[var(--text-secondary)] backdrop-blur-sm"
-        >
-          <span className="text-[var(--accent-cyan)]">{p.icon}</span>
-          <span className="text-xs font-medium">{p.label}</span>
-        </div>
-      ))}
-    </div>
-
     {onImport && (
-      <div className="animate-fadeInUp" style={{ animationDelay: '240ms' }}>
+      <div className="animate-fadeInUp" style={{ animationDelay: '180ms' }}>
         <button
           type="button"
           onClick={onImport}
           className="rounded-xl bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] px-6 py-2.5 text-sm font-semibold text-[var(--accent-contrast)] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.25)] transition-all duration-200 hover:brightness-110 active:scale-[0.98]"
         >
-          导入图片 / 视频 / 文件夹
+          导入照片或文件夹
         </button>
       </div>
     )}

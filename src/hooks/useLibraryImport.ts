@@ -150,7 +150,8 @@ export function useLibraryImport({
 
         // 扫描阶段 loadingTotal 为 0（不确定态），这里换成真实总数让进度条能走完
         setLoadingTotal(infos.length);
-        setLoadingCurrentFile(`正在加入 ${infos.length} 个项目…`);
+        // 总数与进度已由卡片右侧的计数说明，这里只留一句状态，不重复数字
+        setLoadingCurrentFile('正在加入图库');
         const added = await ingestFiles(infos, (done, total) => {
           if (total > 0) setLoadingProgress(Math.min(done, total));
         });

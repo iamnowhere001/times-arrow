@@ -170,7 +170,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
           />
         </div>
         <p className="mt-1.5 text-[11px] text-[var(--text-quaternary)]">
-          按拍摄时间筛选，缺少拍摄信息时用文件修改时间。
+          按拍摄时间；缺失时用修改时间。
         </p>
       </section>
 
@@ -178,9 +178,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
       <section className="pt-4 border-t border-[var(--border-subtle)]">
         <SectionTitle>相机 / 机型</SectionTitle>
         {options.cameras.length === 0 ? (
-          <p className="text-[11px] text-[var(--text-quaternary)]">
-            当前图库暂无可用的相机信息（EXIF）。
-          </p>
+          <p className="text-[11px] text-[var(--text-quaternary)]">图库暂无相机信息</p>
         ) : (
           <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto custom-scrollbar">
             {options.cameras.map((camera) => (
@@ -218,7 +216,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
         <SectionTitle>标签</SectionTitle>
         {options.tags.length === 0 ? (
           <p className="text-[11px] text-[var(--text-quaternary)]">
-            还没有标签。在详情面板中给照片添加标签后即可按标签筛选。
+            还没有标签；在详情面板添加后即可筛选。
           </p>
         ) : (
           <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto custom-scrollbar">
@@ -267,7 +265,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
             ))}
           </div>
           <p className="mt-1.5 text-[11px] text-[var(--text-quaternary)]">
-            按时长筛选只看视频；时长在视频加载后才会显示。
+            仅对视频生效；时长在加载后显示。
           </p>
         </section>
       )}
@@ -279,7 +277,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
           onClick={onReset}
           className="px-3 py-1.5 text-xs font-medium rounded-lg text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200"
         >
-          重置筛选
+          重置
         </button>
         <button
           type="button"

@@ -118,7 +118,8 @@ export function useIngestPipeline({
       setLoading(true);
       setLoadingProgress(0);
       setLoadingTotal(0); // 0 表示「扫描阶段」，进度条展示为不确定态
-      setLoadingCurrentFile('正在扫描文件夹…');
+      // 标题已经写明「正在扫描文件夹」，这里不再重复一句同样的状态
+      setLoadingCurrentFile('');
     }, 350);
   }, [cancelShowLoading]);
 
