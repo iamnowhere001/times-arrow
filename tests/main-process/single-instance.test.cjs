@@ -8,16 +8,14 @@
  * 本文件验证「第一个实例」的行为；「第二个实例」在
  * single-instance-secondary.test.cjs（harness 同一进程不能二次 require main.cjs）。
  */
-const { loadMainProcess, createChecker } = require('./harness.cjs');
+const { loadMainProcess, createChecker, waitForMainWindow } = require('./harness.cjs');
 
 const check = createChecker();
 const app = loadMainProcess();
 
-/** 窗口建在 ready 的异步装配链里（读配置 → 迁移 → create），必须等它落地 */
-const tick = (ms = 50) => new Promise((resolve) => setTimeout(resolve, ms));
-
 (async () => {
-  await tick();
+  // 窗口建在 ready 的异步装配链里（读配置 → 迁移 → create），轮询到它出现为止
+  await waitForMainWindow(app);
 
   check.section('1. 第一个实例正常启动');
 

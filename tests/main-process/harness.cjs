@@ -267,4 +267,27 @@ function createChecker() {
 /** 造一个临时目录 */
 const tempDir = (prefix) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 
-module.exports = { loadMainProcess, createChecker, tempDir, APP_ROOT, MAIN_ENTRY };
+/**
+ * 等主窗口建出来。
+ *
+ * 窗口建在 ready 的异步装配链里（读配置 → 迁移 → create），实测 70–80ms，
+ * 机器有负载时更久。用例**不要**写死 `setTimeout(50)` —— 那会在发版跑全量时
+ * 假失败（2026-12-01 先后在单实例与导航守卫两处复现）。
+ * 这里只负责等，断言仍由调用方做：等不到就是 0 个窗口，测试照样失败。
+ */
+async function waitForMainWindow(app, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs;
+  while (app.getWindowInstances() === 0 && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  return app.getWindowInstances();
+}
+
+module.exports = {
+  loadMainProcess,
+  createChecker,
+  tempDir,
+  waitForMainWindow,
+  APP_ROOT,
+  MAIN_ENTRY,
+};

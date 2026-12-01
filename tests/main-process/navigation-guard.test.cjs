@@ -9,7 +9,7 @@
  *   3. window.open 一律 deny，权限请求一律 false。
  */
 const path = require('path');
-const { loadMainProcess, createChecker, APP_ROOT } = require('./harness.cjs');
+const { loadMainProcess, createChecker, waitForMainWindow, APP_ROOT } = require('./harness.cjs');
 const { isAllowedAppUrl } = require('../../electron/main/navigation.cjs');
 
 const check = createChecker();
@@ -52,7 +52,8 @@ check.check('开发：外部域名拒绝', !isAllowedAppUrl('http://evil.example
 /* -------------------------------------------------------------------------- */
 (async () => {
   const app = loadMainProcess();
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  // 守卫装在建窗回调里，必须等窗口建出来（固定 setTimeout 在负载下会假失败）
+  await waitForMainWindow(app);
 
   check.section('2. 守卫已安装');
 
