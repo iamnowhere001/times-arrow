@@ -31,7 +31,7 @@ const EyeIcon = ({ off }: { off?: boolean }) => (
 /**
  * 把 IPC 异常转成可读提示。
  * 「No handler registered」只在主进程未加载对应 handler 时出现，
- * 典型场景是改完 electron/main.js 后只热更新了渲染层（Vite HMR 不重启主进程）。
+ * 典型场景是改完 electron/main.cjs 后只热更新了渲染层（Vite HMR 不重启主进程）。
  */
 const describeIpcError = (error: unknown): string => {
   const message = (error as Error)?.message ?? '';

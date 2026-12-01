@@ -21,7 +21,7 @@
 | ADR-007 | AI 密钥只在主进程，读取只回掩码 | ✅ 生效 | `ai-config-privacy.test.cjs` |
 | ADR-008 | 分层依赖 + 棘轮基线 | ✅ 生效 | `layering.test.cjs` |
 | ADR-009 | 文档单一事实源，数字不写死 | ✅ 生效 | `docsConsistency.test.ts` |
-| ADR-010 | 主进程按域模块化，`main.js` 只做组合根 | 🔶 进行中 | `ipc-contract.test.cjs` |
+| ADR-010 | 主进程按域模块化，`main.cjs` 只做组合根 | 🔶 进行中 | `ipc-contract.test.cjs` |
 | ADR-011 | 明确不做：CI、签名公证、云同步、静默安装 | ✅ 生效 | 产品边界 |
 | ADR-012 | 人脸模型不进 DMG，首次使用按需下载；前后处理与聚类自实现 | ✅ 生效 | `face-algorithms.test.cjs` |
 | ADR-013 | 核心主线优先于 AI：去重 → 重命名 → 浏览 → 可托付 | ✅ 生效 | `ROADMAP.md` §4 / `aboutContent.test.ts` |
@@ -56,7 +56,7 @@
 | Finder / Dock 下的名字 | 显影 | `mac.extendInfo.CFBundleDisplayName`（**只这一处**） |
 | `.app` 文件名、DMG 文件名、升级身份 | PhotoMinder | `productName` / `appId` |
 | Helper 进程名 | PhotoMinder | `CFBundleName`（**不要覆盖**） |
-| 数据目录 | PhotoMinder（钉死） | `electron/main.js` 的 `app.setPath('userData', ...)` |
+| 数据目录 | PhotoMinder（钉死） | `electron/main.cjs` 的 `app.setPath('userData', ...)` |
 | 导出格式标识 | PhotoMinder | `payload.app` |
 
 **理由**：`CFBundleDisplayName` 一改，Electron 的 `app.name` 就跟着变中文，`userData`
@@ -193,7 +193,7 @@ CSP 唯一定义在 `electron/lib/csp.cjs`，响应头与构建期 `<meta>` 共�
 
 ## ADR-010 · 主进程按域模块化
 
-**决策**：`electron/main.js` 只做组合根（窗口 / 菜单 / 协议 / IPC 注册 / 生命周期）；
+**决策**：`electron/main.cjs` 只做组合根（窗口 / 菜单 / 协议 / IPC 注册 / 生命周期）；
 领域逻辑放 `electron/main/*.cjs`；基础设施放 `electron/lib/*.cjs`。
 模块不得反向 `require` 入口。
 

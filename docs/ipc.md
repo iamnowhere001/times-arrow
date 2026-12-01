@@ -1,7 +1,7 @@
 # 跨进程契约（IPC）
 
 > **最后更新**：2026-12-01 · **适用版本**：0.7.1
-> **事实源**：`electron/preload.js`（暴露面）、`src/types/global.d.ts`（类型）、主进程 `handle()` 注册、`tests/main-process/ipc-contract.test.cjs` 的 `CHANNELS` 冻结清单
+> **事实源**：`electron/preload.cjs`（暴露面）、`src/types/global.d.ts`（类型）、主进程 `handle()` 注册、`tests/main-process/ipc-contract.test.cjs` 的 `CHANNELS` 冻结清单
 
 ## 本文负责什么
 
@@ -18,7 +18,7 @@
 
 | 位置 | 作用 | 漏改的后果 |
 | --- | --- | --- |
-| `electron/preload.js` | 暴露 `window.electronAPI.xxx` | 渲染层拿不到方法，调用即 undefined |
+| `electron/preload.cjs` | 暴露 `window.electronAPI.xxx` | 渲染层拿不到方法，调用即 undefined |
 | `src/types/global.d.ts` | 类型声明 | 类型层看不见，`any` 悄悄渗入 |
 | 主进程 `handle('channel', …)` | 真实实现 | 调用无响应（挂起而不是报错） |
 | `tests/main-process/ipc-contract.test.cjs` 的 `CHANNELS` | 冻结清单 | 测试失败——这是刻意的变更成本，不是麻烦 |
@@ -69,9 +69,9 @@
 
 ## 5. 新增一个通道
 
-1. `electron/preload.js` 暴露方法。
+1. `electron/preload.cjs` 暴露方法。
 2. `src/types/global.d.ts` 声明方法（含参数与返回类型）。
-3. `electron/main.js` 或 `electron/main/*.cjs` 用 `handle('channel', …)` 注册。
+3. `electron/main.cjs` 或 `electron/main/*.cjs` 用 `handle('channel', …)` 注册。
 4. `tests/main-process/ipc-contract.test.cjs` 的 `CHANNELS` 加通道名。
 5. 调用点接入。
 

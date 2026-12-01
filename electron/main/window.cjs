@@ -3,9 +3,9 @@
  *
  * ## 为什么单独一个模块
  *
- * `mainWindow` 原本是 `main.js` 里的模块级变量，被菜单、目录监听、内存看门狗、
+ * `mainWindow` 原本是 `main.cjs` 里的模块级变量，被菜单、目录监听、内存看门狗、
  * 更新器、数据资产等多处直接引用。这让「谁在什么时候重建窗口」变成隐式知识，
- * 也让 main.js 无法只做装配。这里把窗口收成一个受控对象：
+ * 也让 main.cjs 无法只做装配。这里把窗口收成一个受控对象：
  * 外部只能通过 `send()` 投递事件、通过 `get()` 读取当前窗口，不能直接改它。
  *
  * ## 尺寸记忆的两个坑
@@ -25,7 +25,7 @@ const MIN_WINDOW_SIZE = { width: 940, height: 620 };
 const MIN_VISIBLE_OVERLAP = { x: 120, y: 90 };
 /** 位置 / 尺寸变化的落盘防抖：拖拽期间不写盘 */
 const BOUNDS_SAVE_DELAY = 600;
-const PRELOAD_PATH = path.join(__dirname, '..', 'preload.js');
+const PRELOAD_PATH = path.join(__dirname, '..', 'preload.cjs');
 const RENDERER_ENTRY = path.join(__dirname, '..', '..', 'dist', 'index.html');
 
 /**

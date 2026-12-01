@@ -1,0 +1,33 @@
+# 质量闸门 CI：与本地 npm run verify 同一基线，外加一次生产构建。
+# 不跑 test:smoke（需要真实 Electron 窗口环境）；发布前仍由本地 verify:release 兜底。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    # 与发布目标一致：macOS arm64（onnxruntime-node 只带 darwin/arm64 二进制）
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: 安装依赖
+        run: npm ci
+      - name: 质量基线（typecheck / lint / format / test）
+        run: npm run verify
+      - name: 生产构建
+        run: npm run build

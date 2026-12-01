@@ -133,7 +133,7 @@ function createDataAssets({
     }
   }
 
-  /** 供 main.js 的文件操作 handler 埋点；内部吞掉所有异常 */
+  /** 供 main.cjs 的文件操作 handler 埋点；内部吞掉所有异常 */
   const recordOperation = appendOperation;
 
   async function listOperations({ offset = 0, limit = 50, type = 'all' } = {}) {

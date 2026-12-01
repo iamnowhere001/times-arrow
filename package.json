@@ -2,7 +2,7 @@
   "name": "photominder",
   "private": true,
   "version": "0.7.1",
-  "main": "electron/main.js",
+  "main": "electron/main.cjs",
   "type": "commonjs",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

@@ -20,7 +20,7 @@
  *    这样渲染层只需判一个 ok 布尔值。
  *
  * 注册器是**每个进程一份**：`registeredChannels` 的重复检测依赖同一实例，
- * 因此由组合根（`electron/main.js`）创建后注入各域模块，不要各自 `createIpcRegistry()`。
+ * 因此由组合根（`electron/main.cjs`）创建后注入各域模块，不要各自 `createIpcRegistry()`。
  */
 
 /** @param {{ ipcMain: object, logger: { error: Function } }} deps */

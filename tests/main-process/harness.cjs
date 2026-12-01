@@ -18,15 +18,15 @@ const fs = require('fs');
 const path = require('path');
 
 const APP_ROOT = path.resolve(__dirname, '../..');
-const MAIN_ENTRY = path.join(APP_ROOT, 'electron/main.js');
+const MAIN_ENTRY = path.join(APP_ROOT, 'electron/main.cjs');
 
 /**
- * 加载真实 main.js，返回捕获到的 handler 与调用工具。
+ * 加载真实 main.cjs，返回捕获到的 handler 与调用工具。
  *
  * @param {object} [options]
  * @param {string} [options.userData] 指定 userData 目录（默认新建临时目录）
  * @param {(userData: string) => void} [options.beforeRequire]
- *   在 `require(main.js)` **之前**执行。存储类测试必须走这个钩子 ——
+ *   在 `require(main.cjs)` **之前**执行。存储类测试必须走这个钩子 ——
  *   `app.on('ready')` 会预读 config.json / ai-config.json 并进 storeCache，
  *   加载之后再往目录里放损坏文件是不会被重读的。
  */
@@ -60,7 +60,7 @@ function loadMainProcess(options = {}) {
       },
       /**
        * 单实例锁。默认「拿到锁」；传 singleInstanceLock: false 模拟第二个实例。
-       * 拿不到锁时 main.js 调 app.exit() —— 桩用抛出哨兵的方式终止模块求值，
+       * 拿不到锁时 main.cjs 调 app.exit() —— 桩用抛出哨兵的方式终止模块求值，
        * 这样测试能真实断言「第二个实例没有注册任何 handler」。
        */
       requestSingleInstanceLock: () => options.singleInstanceLock !== false,
@@ -176,7 +176,7 @@ function loadMainProcess(options = {}) {
   try {
     require(MAIN_ENTRY);
   } catch (error) {
-    // 单实例锁未拿到时 main.js 会调 app.exit()，桩抛哨兵终止模块求值。
+    // 单实例锁未拿到时 main.cjs 会调 app.exit()，桩抛哨兵终止模块求值。
     // 这不是失败：它正是「第二个实例什么都不做」的证据。
     if (error && error.code === 'APP_EXIT') exited = true;
     else throw error;
@@ -221,7 +221,7 @@ function loadMainProcess(options = {}) {
     MAIN_ENTRY,
     /** 桩对象本身：测试可替换 dialog 等方法以驱动导出 / 导入等分支 */
     fakeElectron,
-    /** 第二个实例：main.js 调过 app.exit() 即视为「已退出，未注册任何东西」 */
+    /** 第二个实例：main.cjs 调过 app.exit() 即视为「已退出，未注册任何东西」 */
     exited,
     exitCalls,
     /** app 级事件（second-instance / ready / before-quit …）的回调集合 */

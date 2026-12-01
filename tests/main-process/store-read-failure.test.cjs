@@ -10,7 +10,7 @@
  *   - 解析失败（真损坏）→ 改名备份 + 提示，可写；
  *   - 其它读取错误 → 明确报错，**禁止覆盖写入**，不碰原文件。
  *
- * ⚠️ 必须在 require(main.js) 之前把文件与权限摆好（ready 会预读并进缓存）。
+ * ⚠️ 必须在 require(main.cjs) 之前把文件与权限摆好（ready 会预读并进缓存）。
  */
 const fs = require('fs');
 const path = require('path');

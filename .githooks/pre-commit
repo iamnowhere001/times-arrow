@@ -1,0 +1,4 @@
+#!/bin/sh
+# 提交前质量闸门：与 docs/quality.md 的 DoD 底线一致，失败即阻断提交。
+# 启用方式（克隆后执行一次）：git config core.hooksPath .githooks
+exec npm run verify

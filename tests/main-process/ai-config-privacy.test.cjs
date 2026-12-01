@@ -7,7 +7,7 @@
  *
  * ⚠️ 独立成一个文件 / 一个进程：harness 的 `loadMainProcess()` 在同一进程里
  * 不能二次调用（Node 模块缓存会拿不到第二次注册的 handler）。
- * 另外明文配置必须在 require(main.js) **之前**放好 —— `app.on('ready')`
+ * 另外明文配置必须在 require(main.cjs) **之前**放好 —— `app.on('ready')`
  * 会预读 ai-config.json 进 storeCache。
  *
  * 运行：npm run test:main

@@ -69,7 +69,7 @@ describe('品牌口径（P0-4）', () => {
   });
 
   it('userData 在主进程里显式钉死为英文路径，与显示名解耦', () => {
-    const main = read('electron/main.js');
+    const main = read('electron/main.cjs');
     expect(main).toContain(
       "app.setPath('userData', path.join(app.getPath('appData'), 'PhotoMinder'))"
     );

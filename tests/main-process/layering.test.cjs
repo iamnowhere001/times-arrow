@@ -123,8 +123,8 @@ checkRatchet(
   BASELINE.componentsUseIpc
 );
 
-section('5. electron/main/*.cjs 不得反向 require 入口 main.js');
-const backRefs = scan(mainModuleFiles, /require\(\s*[`'"][^`'"]*main\.js/);
+section('5. electron/main/*.cjs 不得反向 require 入口 main.cjs');
+const backRefs = scan(mainModuleFiles, /require\(\s*[`'"][^`'"]*main\.cjs/);
 check(
   '主进程模块无反向依赖',
   backRefs.length === 0,
@@ -162,7 +162,7 @@ check(
 for (const hit of typeRuntimeHits) console.log(`        ${hit.file}:${hit.line}  ${hit.text}`);
 
 section('9. 主进程不得 require 渲染层 src/（进程边界不反向）');
-const mainAllFiles = [path.join(APP_ROOT, 'electron/main.js'), ...mainModuleFiles];
+const mainAllFiles = [path.join(APP_ROOT, 'electron/main.cjs'), ...mainModuleFiles];
 const mainToRendererHits = scan(mainAllFiles, /require\(\s*[`'"][^`'"]*src\//);
 check(
   'electron → src 为 0 处',

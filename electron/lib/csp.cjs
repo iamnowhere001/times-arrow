@@ -2,7 +2,7 @@
  * 内容安全策略（CSP）的**唯一定义处**。
  *
  * 为什么单独成一个模块：策略要在两个地方使用 ——
- *   1. 主进程 `electron/main.js` 通过 `onHeadersReceived` 下发响应头（开发 + 生产都覆盖）；
+ *   1. 主进程 `electron/main.cjs` 通过 `onHeadersReceived` 下发响应头（开发 + 生产都覆盖）；
  *   2. `vite.config.mts` 在生产构建时把同一条策略写进 `index.html` 的 `<meta http-equiv>`。
  * 如果两处各写一份字符串，改了一处忘了另一处，就会出现「头部放行、meta 拦截」
  * 这种极难排查的问题（浏览器取交集，最严格者生效）。因此统一从这里取。

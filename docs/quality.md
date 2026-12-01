@@ -76,7 +76,7 @@ ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（t
 ### 主进程测试的三条硬约束
 
 1. 用 `tests/main-process/harness.cjs` 的 `loadMainProcess()`，不要真启动 Electron。
-2. 一个文件一个进程：harness 在同一进程里不能二次 `require(main.js)`。
+2. 一个文件一个进程：harness 在同一进程里不能二次 `require(main.cjs)`。
 3. 断言失败要给出可定位信息（文件:行号 / 实际 vs 期望），不要只写 `assert failed`。
 
 ---

@@ -2,7 +2,7 @@
  * 媒体类型：判定与智能分类。
  *
  * ## 判定（扩展名表）
- * `IMAGE_EXTENSIONS` / `VIDEO_EXTENSIONS` 与主进程 `main.js` 里的同名表必须保持一致，
+ * `IMAGE_EXTENSIONS` / `VIDEO_EXTENSIONS` 与主进程 `main.cjs` 里的同名表必须保持一致，
  * 否则会出现「渲染层认为可导入、主进程扫描时却过滤掉」这类割裂。
  * 由 `isVideoName` / `isImageName` / `mediaKindOf` / `mediaMimeType` / `isVideoPhoto` 提供。
  *
@@ -21,7 +21,7 @@ import { MediaKind, Photo } from '@/types';
 import { extOfName } from '@/lib/fs/pathUtils';
 
 // ---------------------------------------------------------------------------
-// 媒体类型判定（扩展名表与主进程 main.js 的 IMAGE_EXTENSIONS / VIDEO_EXTENSIONS 保持一致）
+// 媒体类型判定（扩展名表与主进程 main.cjs 的 IMAGE_EXTENSIONS / VIDEO_EXTENSIONS 保持一致）
 // ---------------------------------------------------------------------------
 
 /** 图片扩展名（不含点） */

@@ -982,7 +982,7 @@ EXIF、dHash、汉明距离、内容指纹这些词只出现在需要解释的�
 | 核心后续 | v0.7.2 浏览 → v0.8.0 可托付 → v1.0.0 | 按序推进，不跳版本；AI 不插队 |
 | AI | 延后，不排期 | 现有单张分析只维护；批量 / 出口 / 写回都不做 |
 | 数据正确性 | K9 / K10 / K31 | 并入 v0.8.0，先补测试再改行为 |
-| 结构性债务 | `main.js` / `ImageGrid` / `App.tsx` | 按 [`docs/architecture.md`](./docs/architecture.md) §7 顺序，一次只拆一个模块 |
+| 结构性债务 | `main.cjs` / `ImageGrid` / `App.tsx` | 按 [`docs/architecture.md`](./docs/architecture.md) §7 顺序，一次只拆一个模块 |
 
 **还欠的技术债**：K3（同步解码阻塞事件循环）、K5（版本字段只写不读）、K12（取消导出仍多写一张）、K32（口径待拍板）、K27（首屏细节打磨）。K6（退出时落盘未 await）已随 v0.7.1 的 `before-quit` 排空写队列关闭；K7 / K8（AI 缓存）随 AI 线延后。
 

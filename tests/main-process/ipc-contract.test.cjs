@@ -1,7 +1,7 @@
 /**
  * IPC 契约守卫（B4）。
  *
- * 同一份契约此前散落在三处：`electron/preload.js`（实现）、`src/types/global.d.ts`
+ * 同一份契约此前散落在三处：`electron/preload.cjs`（实现）、`src/types/global.d.ts`
  * （类型）、`src/**`（实际调用），再加主进程的 `ipcMain.handle` 注册。任何一处漂移
  * 都不会被现有测试发现（历史上 `moveFiles` 的 `priorTargets` 就曾在 preload 漏掉）。
  *
@@ -34,7 +34,7 @@ const read = (p) => fs.readFileSync(path.join(APP_ROOT, p), 'utf8');
 
 /** preload 暴露面：exposeInMainWorld 对象里缩进 2 空格的方法名 */
 function preloadMethods() {
-  const src = read('electron/preload.js');
+  const src = read('electron/preload.cjs');
   const start = src.indexOf('exposeInMainWorld');
   const body = src.slice(start, src.indexOf('\n});', start));
   return new Set([...body.matchAll(/^\s{2}([A-Za-z][\w]*)\s*:/gm)].map((m) => m[1]));
@@ -74,7 +74,7 @@ function usedMethods() {
 /** 主进程注册的 invoke 通道（命令式 `handle('x')` 包装；排除 pm 协议） */
 function invokeChannels() {
   const files = [
-    path.join(APP_ROOT, 'electron/main.js'),
+    path.join(APP_ROOT, 'electron/main.cjs'),
     ...walk(path.join(APP_ROOT, 'electron/main'), /\.cjs$/),
   ];
   const all = files.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
@@ -196,9 +196,9 @@ check(
 
 section('3. pm:// 协议 handler 恰好一个');
 // 协议实现已抽到 main/protocol.cjs，因此断言扫描**主进程全部源码**：
-// 只盯 main.js 的话，「挪到另一个文件再复制一份」不会被发现。
+// 只盯 main.cjs 的话，「挪到另一个文件再复制一份」不会被发现。
 const mainSources = [
-  path.join(APP_ROOT, 'electron/main.js'),
+  path.join(APP_ROOT, 'electron/main.cjs'),
   ...walk(path.join(APP_ROOT, 'electron/main'), /\.cjs$/),
 ]
   .map((file) => fs.readFileSync(file, 'utf8'))
@@ -208,7 +208,7 @@ check("protocol.handle('pm') 全仓仅出现一次", pmHandlers === 1, `实际 $
 
 section('4. 形参对齐（moveFiles 曾漏传 priorTargets，2026-11-06 修复）');
 const firstGroup = (match) => (match ? match[1] : '');
-const preloadArity = firstGroup(read('electron/preload.js').match(/moveFiles:\s*\(([^)]*)\)/))
+const preloadArity = firstGroup(read('electron/preload.cjs').match(/moveFiles:\s*\(([^)]*)\)/))
   .split(',')
   .filter((s) => s.trim()).length;
 const dtsArity =
@@ -231,7 +231,7 @@ const undoEvent = {
   // 菜单已抽到 main/menu.cjs：事件的发送方可能是任一主进程模块，
   // 因此用 §3 收集的全量源码，而不是只看入口文件。
   main: mainSources,
-  preload: read('electron/preload.js'),
+  preload: read('electron/preload.cjs'),
   types: read('src/types/global.d.ts'),
   app: read('src/App.tsx'),
 };

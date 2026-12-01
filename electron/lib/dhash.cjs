@@ -3,7 +3,7 @@
  *
  * ## 为什么必须只有一份
  *
- * 改造前这个算法有两份独立实现：主进程 `electron/main.js` 的 `dHashFromBitmap`
+ * 改造前这个算法有两份独立实现：主进程 `electron/main.cjs` 的 `dHashFromBitmap`
  * 与渲染层 `src/utils/index.ts` 的 `dHashFromPixels`。两者是同一算法的两次手写，
  * 只要其中任意一处被改动（亮度权重、采样尺寸、比较方向、位打包顺序），
  * 同一张图在两处就会算出**不同的哈希** —— 而重复检测是拿哈希互相比较的，

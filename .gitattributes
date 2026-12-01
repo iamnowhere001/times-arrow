@@ -1,0 +1,13 @@
+# 统一换行符：仓库内一律 LF，避免跨平台协作与 shell 脚本被 CRLF 破坏
+* text=auto eol=lf
+
+# 二进制资产不做文本规范化
+*.icns binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.woff binary
+*.woff2 binary
+
+# lockfile 不展示逐行 diff（体积大、机器生成），GitHub 上也折叠
+package-lock.json -diff linguist-generated=true

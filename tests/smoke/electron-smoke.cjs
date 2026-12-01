@@ -1,5 +1,5 @@
 /**
- * 端到端冒烟：加载真实 main.js，启动真实 Electron，检查四件事 ——
+ * 端到端冒烟：加载真实 main.cjs，启动真实 Electron，检查四件事 ——
  *   1. CSP 有没有误伤应用自身（控制台出现 CSP 违规）
  *   2. 渲染进程有没有报错
  *   3. 页面是不是真的渲染出来了（#root 有内容、preload 暴露了 electronAPI）
@@ -83,7 +83,7 @@ app.on('browser-window-created', (_e, win) => {
   );
 });
 
-require(path.join(APP_DIR, 'electron/main.js'));
+require(path.join(APP_DIR, 'electron/main.cjs'));
 
 setTimeout(() => {
   console.log('\n===== 冒烟结果 =====');

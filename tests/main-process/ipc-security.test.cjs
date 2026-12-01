@@ -275,7 +275,7 @@ function isResult(r) {
 
   section('8. 沙箱开关（静态断言）');
   // 窗口创建已抽到 main/window.cjs，因此静态断言统一覆盖**主进程全部源码**。
-  // 只盯 main.js 会让「把代码挪走」变成绕过守卫的手段。
+  // 只盯 main.cjs 会让「把代码挪走」变成绕过守卫的手段。
   const mainDir = path.dirname(MAIN_ENTRY);
   const collectMainSources = (dir, acc = []) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -348,7 +348,7 @@ function isResult(r) {
 
   section('11. 存储恢复通知的默认状态');
   // 真正「启动时已损坏」的场景见 storage-recovery.test.cjs ——
-  // 那里必须在 require(main.js) 之前就把损坏文件放好，否则会被 ready 的预读缓存吃掉。
+  // 那里必须在 require(main.cjs) 之前就把损坏文件放好，否则会被 ready 的预读缓存吃掉。
   const notices = await call('storage-notices');
   check(
     '正常启动时不产生损坏通知',

@@ -5,7 +5,7 @@
  * compute-file-ids 的路径授权边界。
  *
  * ⚠️ 独立成一个文件 / 一个进程：harness 的 loadMainProcess() 在同一进程里
- * 不能二次调用（Node 模块缓存）。v1 配置必须在 require(main.js) **之前**放好，
+ * 不能二次调用（Node 模块缓存）。v1 配置必须在 require(main.cjs) **之前**放好，
  * 迁移跑在 app.on('ready') 的 Promise 链里，因此断言前要等一个宏任务。
  *
  * 运行：npm run test:main

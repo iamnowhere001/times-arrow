@@ -1,7 +1,7 @@
 # 架构说明
 
 > **最后更新**：2026-12-01 · **适用版本**：0.7.1
-> **事实源**：`electron/main.js`、`electron/main/`、`electron/lib/`、`src/`（分层与依赖方向由 `tests/main-process/layering.test.cjs` 断言）
+> **事实源**：`electron/main.cjs`、`electron/main/`、`electron/lib/`、`src/`（分层与依赖方向由 `tests/main-process/layering.test.cjs` 断言）
 >
 > 这是「系统怎么分层、依赖往哪走、改一处要动哪些地方」的唯一技术地图。
 > 产品方向与任务状态看 [`ROADMAP.md`](../ROADMAP.md)（§4 方向与退出标准、§10 任务清单），用户行为看 [`README.md`](../README.md)。
@@ -35,11 +35,11 @@
 │        ├─ types/*             领域类型 + window.electronAPI 契约                 │
 │        └─ utils/index.ts      纯再导出 barrel（不得加实现）                       │
 └───────────────────────────────────┬─────────────────────────────────────────────┘
-                                    │ contextBridge（preload.js）
+                                    │ contextBridge（preload.cjs）
                                     │ IpcResult<T>：{ok:true,data} / {ok:false,error,code?}
 ┌───────────────────────────────────┴─────────────────────────────────────────────┐
 │ 主进程（Node / CommonJS）                                                        │
-│  electron/main.js             组合根：装配依赖、生命周期、崩溃上报              │
+│  electron/main.cjs             组合根：装配依赖、生命周期、崩溃上报              │
 │    ├─ main/*.cjs              领域服务：window / menu / protocol / security /   │
 │    │                          watch / fs-ops / memory-watchdog / ai /          │
 │    │                          authorization / media-pipeline / store /         │
@@ -67,12 +67,12 @@
 
 | 层 | 路径 | 负责 |
 | --- | --- | --- |
-| 组合根 | `electron/main.js` | 装配依赖、`app` 生命周期、崩溃上报；**不放业务逻辑** |
+| 组合根 | `electron/main.cjs` | 装配依赖、`app` 生命周期、崩溃上报；**不放业务逻辑** |
 | 领域服务 | `electron/main/*.cjs` | 授权、存储、媒体管线、AI、更新、数据资产、迁移、崩溃、健康、窗口、菜单、协议、安全、监听、落盘工具 |
 | 人像域 | `electron/main/face/` | 模型下载与校验、SCRFD 检测、五点对齐、ArcFace 特征、余弦聚类、索引与 IPC |
 | IPC 注册 | `electron/main/ipc/` | `registry.cjs` 提供 `ok` / `fail` / `handle`（全进程唯一）；通道按域分组注册 |
 | 基础设施 | `electron/lib/*.cjs` | CSP、内容指纹、dHash、日志 |
-| 契约桥 | `electron/preload.js` | `contextBridge` 暴露 `window.electronAPI` |
+| 契约桥 | `electron/preload.cjs` | `contextBridge` 暴露 `window.electronAPI` |
 
 ### 2.3 允许的依赖方向
 
@@ -82,7 +82,7 @@ components ──→ hooks ──→ lib ──→ types
      ├───────────┴────────┘
      └──→ services ──→ lib / types
 
-electron/main.js ──→ electron/main/*.cjs ──→ electron/lib/*.cjs
+electron/main.cjs ──→ electron/main/*.cjs ──→ electron/lib/*.cjs
 ```
 
 | 从 \ 到 | components | hooks | services | lib | types |
@@ -97,7 +97,7 @@ electron/main.js ──→ electron/main/*.cjs ──→ electron/lib/*.cjs
 
 ### 2.4 跨进程契约
 
-同一份 IPC 契约的五处同步点、返回语义、授权规则见 [`ipc.md`](./ipc.md)。这里只记结构事实：`preload.js` 是唯一暴露面，`global.d.ts` 是唯一类型面，注册只能在 `electron/main.js` / `main/*.cjs`。
+同一份 IPC 契约的五处同步点、返回语义、授权规则见 [`ipc.md`](./ipc.md)。这里只记结构事实：`preload.cjs` 是唯一暴露面，`global.d.ts` 是唯一类型面，注册只能在 `electron/main.cjs` / `main/*.cjs`。
 
 **守卫**：`tests/main-process/ipc-contract.test.cjs` 静态解析四处并比对冻结通道清单。新增 / 删除通道必须显式改清单 —— 这是刻意的变更成本。
 
@@ -107,7 +107,7 @@ electron/main.js ──→ electron/main/*.cjs ──→ electron/lib/*.cjs
 
 | 分类 | 选型 | 落点 |
 | --- | --- | --- |
-| 桌面壳 | Electron 44 | `electron/main.js` 组合根 + `electron/main/` 领域模块 + `electron/preload.js` |
+| 桌面壳 | Electron 44 | `electron/main.cjs` 组合根 + `electron/main/` 领域模块 + `electron/preload.cjs` |
 | 前端 | React 19 · TypeScript 7 | `src/` |
 | 构建 | Vite 8（`@vitejs/plugin-react`） | `vite.config.mts` |
 | 样式 | Tailwind CSS 4（CSS-first `@theme`）+ CSS 变量 | `src/styles/styles.css` |
@@ -129,7 +129,7 @@ electron/main.js ──→ electron/main/*.cjs ──→ electron/lib/*.cjs
 
 ```text
 electron/
-├── main.js / preload.js      组合根（只装配）+ contextBridge → window.electronAPI
+├── main.cjs / preload.cjs      组合根（只装配）+ contextBridge → window.electronAPI
 ├── main/                     领域服务（CommonJS）
 │   ├── window.cjs            主窗口 / 尺寸记忆 / 多屏保护
 │   ├── menu.cjs              应用菜单（只把点击翻译成窗口事件）
@@ -245,13 +245,13 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 
 | 面 | 做法 | 落点 |
 | --- | --- | --- |
-| 沙箱 | 默认开启；仅未打包且显式 `PHOTOMINDER_DISABLE_SANDBOX=1` 时关闭；打包产物强制开启 | `electron/main.js` |
+| 沙箱 | 默认开启；仅未打包且显式 `PHOTOMINDER_DISABLE_SANDBOX=1` 时关闭；打包产物强制开启 | `electron/main.cjs` |
 | 路径授权 | 会话级 `authorizedRoots` / `authorizedFiles`；只有 5 个入口能产生授权（列举见 [`AGENTS.md`](../AGENTS.md) §4.2）；`check-paths` 只探测不授权 | `electron/main/authorization.cjs` |
-| 协议 | `pm://file/<base64url>` 每次请求校验白名单，未授权 403 | `electron/main.js` |
+| 协议 | `pm://file/<base64url>` 每次请求校验白名单，未授权 403 | `electron/main.cjs` |
 | 导航 | `will-navigate` 只放行应用自身地址；`window.open` 一律 deny；权限请求全拒 | `electron/main/navigation.cjs`、`main/security.cjs` |
-| IPC | 文件类 handler 入口 `isPathAuthorized()`；统一返回 `IpcResult<T>` | `electron/main.js` + `main/*.cjs` |
+| IPC | 文件类 handler 入口 `isPathAuthorized()`；统一返回 `IpcResult<T>` | `electron/main.cjs` + `main/*.cjs` |
 | CSP | 唯一定义，响应头与构建期 `<meta>` 共用；生产 `script-src` 不含 `unsafe-inline` | `electron/lib/csp.cjs` |
-| 体积闸门 | 读取前先 `stat`：`read-file` 64MB、`ai-analyze` 20MB base64 | `electron/main.js` |
+| 体积闸门 | 读取前先 `stat`：`read-file` 64MB、`ai-analyze` 20MB base64 | `electron/main.cjs` |
 | 写盘 | `reserveUniquePath()` 用 `open(path,'wx')` 原子占位，消除 TOCTOU | `electron/main/data-assets.cjs` |
 | AI 密钥 | 主进程读取并代理；读取只回 `hasApiKey` + 尾号掩码 | `electron/main/ai.cjs` |
 | 更新检查 | 只由主进程请求 GitHub；下载 host 白名单；zip 必须 SHA256 校验通过且用户显式确认才安装；更新类 IPC 不收渲染层路径 | `electron/main/updater.cjs` + `main/update-helper.cjs` |
@@ -338,7 +338,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 
 1. 放 `tests/main-process/<name>.test.cjs`，**自动被发现**（`run.cjs` 扫描 `*.test.cjs`）。
 2. 用 `harness.cjs` 的 `loadMainProcess()`，不要真启动 Electron。
-3. 独立文件 / 独立进程：harness 在同一进程不能二次 `require(main.js)`。
+3. 独立文件 / 独立进程：harness 在同一进程不能二次 `require(main.cjs)`。
 4. 失败信息给出「文件:行号」或具体行为，不只写 `assert failed`。
 
 ### 6.7 改文件操作
@@ -365,7 +365,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 
 | 优先级 | 债务 | 现状 | 目标 | 风险 | 验收 |
 | --- | --- | --- | --- | --- | --- |
-| ~~P1–P3~~ | ~~组合根 / `ImageGrid` / `App.tsx` 过大~~ | ✅ **已完成（2026-11-20）**：`main.js` 只剩装配与生命周期，业务进 `main/*.cjs` 与 `ipc/`；`ImageGrid` 拆为 `VirtualGrid` / `VirtualList` / `ImageCard`；`App.tsx` 抽出 `AppViews` / `AppOverlays` / `useAppMenuEvents` | — | 行为零变化，`verify` + 构建 + 真实冒烟验证 | **图库视图刻意未抽**：与 App 状态六十余处耦合，抽出去只是同规模 props 转发，真正减负要靠「状态下沉」 |
+| ~~P1–P3~~ | ~~组合根 / `ImageGrid` / `App.tsx` 过大~~ | ✅ **已完成（2026-11-20）**：`main.cjs` 只剩装配与生命周期，业务进 `main/*.cjs` 与 `ipc/`；`ImageGrid` 拆为 `VirtualGrid` / `VirtualList` / `ImageCard`；`App.tsx` 抽出 `AppViews` / `AppOverlays` / `useAppMenuEvents` | — | 行为零变化，`verify` + 构建 + 真实冒烟验证 | **图库视图刻意未抽**：与 App 状态六十余处耦合，抽出去只是同规模 props 转发，真正减负要靠「状态下沉」 |
 | ~~P4~~ | ~~`services/` 只有 AI 一个用例~~ | ✅ **已完成（2026-12-01）**：新增 `fileService` / `dataAssetsService` 并扩展 `aiService`，5 个组件 28 处直连 IPC 全部收拢到用例层 | — | 行为零变化，`verify` 通过 | `layering.test.cjs` 的 `BASELINE` 归零，组件新增直连即失败 |
 | ~~P5~~ | ~~`strictNullChecks` 未开~~ | ✅ **已完成（2026-12-01）**：三个 TS project 全开 `strict`，实测 0 错误；守卫是 `npm run typecheck` |
 | ~~P6~~ | ~~无 CI~~ | ✅ **已收口（2026-12-01）**：无托管 CI（定位不变），但 `verify:ci` 把 `npm ci` → 检查 → 测试 → 构建固化为一条命令，换机可复现 |

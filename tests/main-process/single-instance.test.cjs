@@ -6,7 +6,7 @@
  * 进程内写队列，后写的一方整体覆盖前者 —— 收藏 / 标签 / 相簿无声消失。
  *
  * 本文件验证「第一个实例」的行为；「第二个实例」在
- * single-instance-secondary.test.cjs（harness 同一进程不能二次 require main.js）。
+ * single-instance-secondary.test.cjs（harness 同一进程不能二次 require main.cjs）。
  */
 const { loadMainProcess, createChecker } = require('./harness.cjs');
 
