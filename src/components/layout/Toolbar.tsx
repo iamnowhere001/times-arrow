@@ -186,8 +186,7 @@ interface ToolButtonProps {
   disabled?: boolean;
   /**
    * 悬停时呈现的语义色。
-   * 静止态统一为中性灰 —— 顶栏只保留「导入」一处彩色，
-   * 其余功能靠悬停变色与 Tooltip 识别，避免一排图标五颜六色。
+   * 静止态统一为中性灰，靠悬停变色与 Tooltip 识别，避免一排图标五颜六色。
    */
   hoverColor?: string;
   size?: 'sm' | 'md';
@@ -202,9 +201,9 @@ interface ToolButtonProps {
 /**
  * 顶带内的「软激活」：浅琥珀底 + 琥珀图标 + 一圈细边框。
  *
- * 实心渐变只留给「导入」一处主操作。顶带里一旦出现第二个实心色块，
- * 眼睛就不知道该先落在哪儿 —— 而「视图切成网格」和「导入照片」本就不该同等重要。
- * 软激活同时让分段控件（视图 / 外观）与独立开关（筛选 / 详情）共用一套选中语言。
+ * 顶栏不放实心色块 —— 一旦出现一个，眼睛就不知道该先落在哪儿。
+ * 分段控件（视图 / 外观）与独立开关（筛选 / 详情）共用这套选中语言，
+ * 既标出「已开启」，又不压过其余功能。
  *
  * 边框放在 SOFT_ACTIVE 里、由各处的基类预置 `border-transparent`：
  * 这样选中与未选中共用同一套盒模型，切换时不会有 1px 的跳动。
@@ -272,39 +271,23 @@ const ToolButton: React.FC<ToolButtonProps> = ({
 };
 
 /**
- * 带文字标签的动作按钮：顶栏左区用它承载「导入」这一类主操作。
- * 主操作在一屏里始终要有名字，所以分两档标签：lg 起显示短标签，2xl 起显示完整标签，
- * 避免只剩一个图标靠猜。
+ * 顶栏主操作按钮：裸图标，不写字、不带底色。
+ * 静止态与其余工具按钮同为中性灰，靠悬停反馈与原生 title 识别；
+ * 完整语义留在 title / aria-label 上。
  */
 const ActionButton: React.FC<{
   onClick: () => void;
   icon: React.ReactNode;
   title: string;
-  label: string;
-  /** xl ~ 2xl 之间使用的短标签 */
-  compactLabel?: string;
-  variant: 'outline' | 'solid';
-}> = ({ onClick, icon, title, label, compactLabel, variant }) => (
+}> = ({ onClick, icon, title }) => (
   <button
     type="button"
     onClick={onClick}
     title={title}
     aria-label={title}
-    className={`flex items-center h-8 pl-2 pr-2.5 gap-1.5 rounded-[10px] shrink-0 transition-[background-color,box-shadow,transform,filter] duration-200 ease-entrance active:scale-[0.98] ${
-      variant === 'solid'
-        ? 'bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-deep))] text-[var(--accent-contrast)] shadow-[0_2px_10px_-3px_rgba(var(--accent-blue-rgb),0.65)] hover:-translate-y-px hover:brightness-110 hover:shadow-[0_6px_16px_-6px_rgba(var(--accent-blue-rgb),0.7)]'
-        : 'border border-[var(--border-default)] bg-[var(--bg-glass)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] hover:border-[var(--border-hover)]'
-    }`}
+    className="flex items-center justify-center w-8 h-8 rounded-[10px] shrink-0 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] active:bg-[var(--bg-glass-active)] active:scale-[0.97] transition-[color,background-color,transform] duration-200"
   >
     <span className="shrink-0 flex items-center justify-center">{icon}</span>
-    {compactLabel && (
-      <span className="hidden lg:inline 2xl:hidden text-[13px] font-medium truncate max-w-[64px]">
-        {compactLabel}
-      </span>
-    )}
-    <span className="hidden 2xl:inline text-[13px] font-medium truncate max-w-[120px]">
-      {label}
-    </span>
   </button>
 );
 
@@ -416,9 +399,6 @@ const Toolbar: React.FC<ToolbarProps> = ({
             onClick={onImport}
             icon={<ImageIcon />}
             title="导入图片、视频或文件夹（可批量多选）"
-            label="导入图片 / 文件夹"
-            compactLabel="导入"
-            variant="solid"
           />
         </div>
 

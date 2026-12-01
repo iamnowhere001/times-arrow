@@ -159,7 +159,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
       onFilterByDate,
       viewKey,
       emptyTitle = '没有照片',
-      emptyDescription = '拖放图片、视频或文件夹到此处，或点击上方「导入」按钮批量添加',
+      emptyDescription = '拖放图片、视频或文件夹到此处，或点击顶部的导入按钮批量添加',
       emptyKind = 'library',
       onImport,
       onShowAll,
