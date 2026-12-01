@@ -1,6 +1,6 @@
 # 跨进程契约（IPC）
 
-> **最后更新**：2026-12-01 · **适用版本**：0.7.1
+> **最后更新**：2026-12-01 · **适用版本**：0.7.2
 > **事实源**：`electron/preload.cjs`（暴露面）、`src/types/global.d.ts`（类型）、主进程 `handle()` 注册、`tests/main-process/ipc-contract.test.cjs` 的 `CHANNELS` 冻结清单
 
 ## 本文负责什么

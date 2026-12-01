@@ -18,7 +18,7 @@
 | 主进程 | Node.js / CommonJS（`electron/**/*.cjs`） |
 | 渲染进程 | React + TypeScript ESM（`src/`） |
 | 数据目录 | macOS：`~/Library/Application Support/PhotoMinder/` |
-| 当前版本 | `0.7.1`（2026-12-01 已发布，tag `v0.7.1`：信任修补——单实例锁 · 跨卷移动落盘校验 · 导航守卫 · 读失败不覆盖） |
+| 当前版本 | `0.7.2`（2026-12-01 已发布，tag `v0.7.2`：浏览版——文件夹树 · 框选 · 位置条 · 万级库缩略图调度 · HEIC 硬解） |
 | 质量基线 | `npm run verify` 全绿（typecheck / lint / format / test）；测试数量以命令输出为准，不写死 |
 
 **产品判断与优先级以 `ROADMAP.md` §4 为准；任务级状态以 `ROADMAP.md` §10 为准；行为描述以 `README.md` 为准；历史技术结论以 `docs/archive/CODE_REVIEW.md` 为准。**

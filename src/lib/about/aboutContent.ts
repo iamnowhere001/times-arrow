@@ -140,6 +140,12 @@ export const ABOUT_CONTENT: AboutContent = {
   ],
   roadmap: [
     {
+      version: 'v0.7.2',
+      theme: '浏览版',
+      summary: '文件夹树、框选、位置感与万级库调度：先把「看清、找到、看得顺」做扎实。',
+      status: '已完成',
+    },
+    {
       version: 'v0.7.1',
       theme: '信任修补',
       summary:
@@ -171,12 +177,6 @@ export const ABOUT_CONTENT: AboutContent = {
       status: '已完成',
     },
     {
-      version: 'v0.7.2',
-      theme: '浏览版',
-      summary: '文件夹树、框选、位置感与万级库性能：先把「看清、找到」做扎实。',
-      status: '计划中',
-    },
-    {
       version: 'v1.0.0',
       theme: '可托付版',
       summary: '发布可复现、数据可恢复、主进程不静默退出。',
@@ -184,6 +184,18 @@ export const ABOUT_CONTENT: AboutContent = {
     },
   ],
   releases: [
+    {
+      version: '0.7.2',
+      date: '2026-12-01',
+      highlights: [
+        '侧栏新增文件夹树：按来源展开子目录，节点显示当前命中的张数，点一下只看这个文件夹，再点退回上一级。',
+        '网格空白处拖拽即可框选，Shift 或 ⌘ 拖拽为追加，拖到边缘自动滚动；Shift 加方向键从起点连续扩展选择。',
+        '顶栏与条件条最左侧固定显示「来源 › 文件夹」，随时知道自己在哪，一键返回上级；空文件夹有专门说明与出口。',
+        '缩略图改为视口内优先生成：切换文件夹不再排队等半天；快速滚动先占位、停下再补清晰图；视频抓帧不再堵住整屏照片。',
+        'HEIC 照片改用系统硬解：一屏 iPhone 照片不再一张一张等，竖拍照片的方向也摆正了。',
+        '首次导入完成后给一条轻量提示，指向相似照片与选中后批量改名。',
+      ],
+    },
     {
       version: '0.7.1',
       date: '2026-12-01',

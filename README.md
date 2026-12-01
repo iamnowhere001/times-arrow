@@ -23,7 +23,7 @@
 | 定位 | **个人自用**的本地照片 / 视频整理工具，macOS 优先；不对外分发，不做签名 / 公证 |
 | 隐私与联网 | 全部本地处理。仅三条显式联网通道：AI 分析、可关闭的更新检查、人像模型首次下载；均不上报使用数据 |
 | 技术栈 | Electron 44 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4 |
-| 当前版本 | **v0.7.1**（2026-12-01 发布，tag `v0.7.1`）· 信任修补：单实例锁 · 跨卷移动落盘校验 · 导航守卫 · 读失败不覆盖 · 已交付事实见 [`CHANGELOG.md`](./CHANGELOG.md) |
+| 当前版本 | **v0.7.2**（2026-12-01 发布，tag `v0.7.2`）· 浏览版：文件夹树 · 框选 · 位置条 · 万级库缩略图调度 · HEIC 硬解 · 已交付事实见 [`CHANGELOG.md`](./CHANGELOG.md) |
 | 产品路线 | 定位、优先级与版本退出标准见 [`ROADMAP.md`](./ROADMAP.md) §4；任务清单见同文件 §10 |
 | 质量护栏 | `npm run verify` 全绿（typecheck / lint / format / test）；测试数量以命令输出为准 · 基线见 [`docs/quality.md`](./docs/quality.md) |
 | 审查报告 | 技术审查结论与 P0 / P1 / P2 修复记录见 [`docs/archive/CODE_REVIEW.md`](./docs/archive/CODE_REVIEW.md) |
