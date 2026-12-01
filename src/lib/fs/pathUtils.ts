@@ -257,3 +257,19 @@ export const pmFileUrl = (filePath: string): string => {
   const base64url = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   return `pm://local/file/${base64url}`;
 };
+
+/**
+ * 原始字节地址：与 `pmFileUrl` 走同一道授权闸门，但主进程不做任何转码。
+ *
+ * HEIC 的 `<img>` 路径会被主进程转成 JPEG（慢）；渲染层要用 WebCodecs 自己硬解时，
+ * 必须拿到原始文件字节。用协议流式返回，避免把几 MB 文件塞进 IPC / base64。
+ */
+export const pmRawFileUrl = (filePath: string): string => {
+  const bytes = new TextEncoder().encode(filePath);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  const base64url = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `pm://local/raw/${base64url}`;
+};

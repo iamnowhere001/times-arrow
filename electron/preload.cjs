@@ -51,6 +51,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   /** 取消进行中的目录扫描 */
   cancelScan: (scanId) => ipcRenderer.invoke('cancel-scan', scanId),
   getThumbnail: (filePath, maxSize) => ipcRenderer.invoke('get-thumbnail', filePath, maxSize),
+  /** 只查磁盘缩略图缓存，不触发生成（HEIC 由渲染层硬解后回写） */
+  peekThumbnail: (filePath, maxSize) => ipcRenderer.invoke('peek-thumbnail', filePath, maxSize),
   /** 回写渲染进程抓取的视频首帧，返回 pm:// 地址 */
   cacheThumbnail: (filePath, maxSize, base64) =>
     ipcRenderer.invoke('cache-thumbnail', filePath, maxSize, base64),

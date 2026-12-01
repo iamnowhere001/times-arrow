@@ -47,7 +47,7 @@
 | 依赖 | 为什么允许 | 边界 |
 | --- | --- | --- |
 | `exifreader` | 读 EXIF / GPS / 尺寸，自己实现不现实 | 只在主进程用，只读文件前 512KB |
-| `heic-convert` | macOS 照片常见 HEIC，渲染层无法直接解码 | 只在主进程转码，结果落盘缓存 |
+| `heic-convert` | macOS 照片常见 HEIC；仅作兜底，正常显示走渲染层 WebCodecs 硬解 | 兜底转码跑在 worker 线程（`electron/lib/heic-worker.cjs`），结果落盘缓存 |
 | `onnxruntime-node` | 相册量大时原生推理比 JS 后端更快更稳；模型本身不打进 DMG | 只在主进程用；原生库进 `asarUnpack`；非 macOS 二进制与冗余 dylib 在打包时裁掉 |
 | `adm-zip` | 模型 zip 解压需要；避免为此引更重的归档库 | 只解压校验过 SHA256 的模型包，目标目录限定在 `userData/models/` 临时目录 |
 

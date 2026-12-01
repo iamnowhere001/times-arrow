@@ -243,6 +243,14 @@ declare global {
         filePath: string,
         maxSize?: number
       ) => Promise<IpcResult<{ url: string | null; pending?: boolean }>>;
+      /**
+       * 只查磁盘缩略图缓存，**不生成**：未命中返回 url: null。
+       * HEIC 用它在「命中缓存」与「需要渲染层硬解」之间做区分。
+       */
+      peekThumbnail: (
+        filePath: string,
+        maxSize?: number
+      ) => Promise<IpcResult<{ url: string | null }>>;
       /** 回写渲染进程抓取的视频首帧，返回 pm:// 地址 */
       cacheThumbnail: (
         filePath: string,

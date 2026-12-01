@@ -97,6 +97,17 @@ const VIDEO_MIME_BY_EXT: Record<string, string> = {
 export const isVideoName = (name: string): boolean => VIDEO_EXTENSIONS.has(extOfName(name));
 export const isImageName = (name: string): boolean => IMAGE_EXTENSIONS.has(extOfName(name));
 
+/**
+ * HEIC / HEIF 判定。
+ *
+ * 与其他图片不同，这类文件不能直接交给 `<img>`：要么主进程转码（慢），
+ * 要么渲染层走 WebCodecs 硬解（见 `src/lib/heic/`）。
+ */
+export const isHeicName = (name: string): boolean => {
+  const ext = extOfName(name);
+  return ext === 'heic' || ext === 'heif';
+};
+
 /** 文件名 / 路径 → 媒体类型 */
 export const mediaKindOf = (name: string): MediaKind => (isVideoName(name) ? 'video' : 'image');
 

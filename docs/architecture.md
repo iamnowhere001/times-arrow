@@ -16,7 +16,7 @@
 | 纯本地 | 除可选的 AI 分析与可关闭的更新检查外，无网络能力；没有账号 / 遥测 / 云同步依赖 |
 | 不丢数据 | 写盘原子替换 + 备份轮转；删除进回收站；内容指纹做持久化主键；迁移失败留 `orphans` |
 | 可取消、可恢复 | 扫描 / 导入 / 导出 / 重复检测都有取消链路；跨卷移动有 `partial` 中间态 |
-| 主进程管重活 | 扫描、EXIF、HEIC、dHash、缩略图都在主进程限流执行；渲染层只拿地址与元数据 |
+| 主进程管重活 | 扫描、EXIF、dHash、缩略图、HEIC 兜底转码都在主进程限流执行；HEIC 显示由渲染层 WebCodecs（VideoToolbox）硬解；渲染层只拿地址与元数据 |
 | 唯一入口 | 文件名、时间语义、dHash、搜索、LRU、IPC 返回类型各只有一份实现 |
 | agent 友好 | 领域目录清晰、单文件职责可读、边界由静态测试守住、验证只需一条命令 |
 
@@ -112,7 +112,7 @@ electron/main.cjs ──→ electron/main/*.cjs ──→ electron/lib/*.cjs
 | 构建 | Vite 8（`@vitejs/plugin-react`） | `vite.config.mts` |
 | 样式 | Tailwind CSS 4（CSS-first `@theme`）+ CSS 变量 | `src/styles/styles.css` |
 | 元数据 | exifreader（只读前 512KB） | `electron/main/media-pipeline.cjs` |
-| 图片格式 | heic-convert（HEIC/HEIF → JPEG，带磁盘缓存） | `electron/main/media-pipeline.cjs` |
+| 图片格式 | HEIC/HEIF：渲染层自解析容器 + WebCodecs（VideoToolbox 硬解，`src/lib/heic/`）；heic-convert 仅兜底，且必须跑在 worker 线程 | `src/lib/heic/`、`electron/lib/heic-converter.cjs` |
 | 内容指纹 | `sha256(size + 头尾各 64KB)` 截 128 bit | `electron/lib/fingerprint.cjs` |
 | AI | DeepSeek 视觉模型，无第三方 SDK，主进程代理 | `electron/main/ai.cjs` |
 | 人脸识别 | onnxruntime-node + InsightFace buffalo_sc（SCRFD + ArcFace），前后处理在 JS 中实现；模型首次按需下载 | `electron/main/face/` |
@@ -134,7 +134,7 @@ electron/
 │   ├── window.cjs            主窗口 / 尺寸记忆 / 多屏保护
 │   ├── menu.cjs              应用菜单（只把点击翻译成窗口事件）
 │   ├── navigation.cjs        导航守卫（will-navigate / window.open / 权限请求一律拒绝）
-│   ├── protocol.cjs          pm:// 协议（流式 + Range + 每次请求授权校验）
+│   ├── protocol.cjs          pm:// 协议（流式 + Range + raw 原字节 + 每次请求授权校验）
 │   ├── security.cjs          CSP 安装（响应头那一半）+ 权限请求全拒
 │   ├── watch.cjs             目录监听（扩展名过滤 + 防抖聚合）
 │   ├── fs-ops.cjs            落盘：不覆盖 / 原子占位 / 跨卷移动
@@ -144,7 +144,7 @@ electron/
 │   ├── crash-report.cjs      异常落盘与下次启动提示
 │   ├── data-assets.cjs       指纹 / 导入导出 / 重连 / 日志 / 备份
 │   ├── health.cjs            数据健康检查与迁移报告
-│   ├── media-pipeline.cjs    扫描 / 缩略图 / HEIC / dHash 编排
+│   ├── media-pipeline.cjs    扫描 / 缩略图 / HEIC 兜底转码 / dHash 编排
 │   ├── migrations.cjs        config / ai-cache 的版本迁移
 │   ├── store.cjs             JSON 存储、原子写、损坏备份
 │   ├── updater.cjs           GitHub Release 检查 / zip·DMG 下载 / SHA256 校验 / 安装入口
@@ -154,7 +154,8 @@ electron/
 │   │                         arcface.cjs（对齐+特征）· cluster.cjs（聚类）·
 │   │                         service.cjs（索引 / 扫描 / 封面 / IPC）
 │   └── ipc/                  registry.cjs（ok / fail / handle）+ files.cjs + dialog.cjs
-└── lib/                      csp.cjs · dhash.cjs（+ d.cts）· fingerprint.cjs · logger.cjs
+└── lib/                      csp.cjs · dhash.cjs（+ d.cts）· fingerprint.cjs · logger.cjs ·
+                              heic-converter.cjs / heic-worker.cjs（HEIC 兜底转码，WASM 不进主线程）
 src/
 ├── App.tsx / main.tsx        组合根（状态装配 + 布局骨架）/ 挂载入口
 ├── components/               layout（侧栏 / 工具栏 / 视图路由 / 浮层）· grid（网格 / 列表 / 卡片 /
@@ -164,7 +165,7 @@ src/
 ├── services/                 aiService（分析 + 配置）· fileService（读写 / 选目录 / 访达定位）·
 │                             dataAssetsService（日志 / 重连 / 导入导出 / 备份）——均经 IPC 走主进程
 ├── lib/                      领域与基础设施：about/ album/ cache/ dataAssets/ duplicate/ filter/
-│                             format/ fs/ geo/ grid/ media/ persistence/ platform/ tags/ watcher/
+│                             format/ fs/ geo/ grid/ heic/ media/ persistence/ platform/ tags/ watcher/
 │                             + concurrency.ts / contextMenuActions.ts / logger.ts
 ├── types/                    index.ts（领域类型）+ global.d.ts（IPC 契约）
 ├── utils/index.ts            纯再导出 barrel（不得加实现）
@@ -268,6 +269,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 约定 | 做法 | 落点 |
 | --- | --- | --- |
 | 缩略图 | 按需生成（卡片进视口才请求），不在导入时批量预生成；并发上限 + 同 key 去重 + 先解码后替换避免闪烁 | `src/lib/cache/thumbCache.ts`、`src/components/grid/ThumbnailImage.tsx` |
+| HEIC 解码 | 渲染层解析 HEIC 容器后交给 WebCodecs 硬解；缩略图优先解内嵌 `thmb` 小图（约 5–60ms）；失败回退主进程 worker 里的 libheif | `src/lib/heic/`、`electron/lib/heic-converter.cjs` |
 | 虚拟化 | 网格与列表只渲染视口内元素（含 overscan），滚动事件 rAF 节流 | `src/components/grid/ImageGrid.tsx`、`src/hooks/useVirtualViewport.ts` |
 | 内存治理 | 真 LRU（命中刷新 + 逐项淘汰）+ `volatile` / `sticky` 分级；主进程按 RSS 广播内存压力，渲染进程另有堆占用巡检 | `src/lib/cache/cacheManager.ts` |
 | 行内材质 | 长列表行避免 `backdrop-filter`，惯性滚动会掉帧 | 各卡片 / 行组件 |
@@ -294,6 +296,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | `@/utils` | 纯再导出 barrel | `tests/unit/utilsBarrel.test.ts` | 不得加实现；新代码直接 import 具体模块 |
 | 日志器 | `src/lib/logger.ts`（渲染）/ `electron/lib/logger.cjs`（主进程） | 代码审查 | 两端**同构两份**实现，不是重复代码：进程隔离无法共享。接口固定 `debug` / `info` / `warn` / `error`，`debug` 与 `info` 仅开发构建输出。禁止出现第三份 |
 | 人脸检测 / 特征 / 聚类 | `electron/main/face/`（`scrfd.cjs` / `arcface.cjs` / `cluster.cjs`） | `tests/main-process/face-algorithms.test.cjs` | 前后处理只在主进程实现一份；渲染层不复制算法、不接收特征向量 |
+| HEIC 显示方向 | `src/lib/heic/heicContainer.ts` + `heicDecode.ts` | `tests/unit/heicContainer.test.ts` | 方向来自容器的 `irot` / `imir`，不是 EXIF；网格图先按 `dimg` 拼分片；解析失败必须回退主进程，不得伪造空图 |
 
 ---
 

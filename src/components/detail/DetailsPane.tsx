@@ -20,6 +20,7 @@ import {
 import { readFileAsBase64, revealInFolder } from '@/services/fileService';
 import { logger } from '@/lib/logger';
 import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
+import { usePhotoFullSrc } from '@/hooks/usePhotoFullSrc';
 
 /**
  * 详情预览图：先用磁盘缩略图把画面立刻铺出来，原图在后台解码完成后再无缝替换。
@@ -33,6 +34,8 @@ const PREVIEW_IMG_CLASS = 'w-full h-auto max-h-[44vh] object-contain';
 
 const PreviewImage: React.FC<{ photo: Photo; alt: string }> = ({ photo, alt }) => {
   const thumbSrc = useThumbnailSrc(photo, DETAIL_PREVIEW_SIZE);
+  // HEIC 走渲染层硬解（失败回退主进程转码），其余格式仍是 pm:// 原图地址
+  const fullSrc = usePhotoFullSrc(photo);
   /**
    * 记住「哪一张的原图已经解码完成」，而不是一个裸布尔（R7-12）。
    *
@@ -46,7 +49,7 @@ const PreviewImage: React.FC<{ photo: Photo; alt: string }> = ({ photo, alt }) =
 
   useEffect(() => {
     // 没有缩略图（或缩略图就是原图）时无需预解码，直接显示原图即可
-    if (!thumbSrc || thumbSrc === photo.url) return;
+    if (!thumbSrc || !fullSrc || thumbSrc === fullSrc) return;
 
     let cancelled = false;
     const img = new Image();
@@ -57,7 +60,7 @@ const PreviewImage: React.FC<{ photo: Photo; alt: string }> = ({ photo, alt }) =
     img.onerror = () => {
       if (!cancelled) setFullReadyId(null);
     };
-    img.src = photo.url;
+    img.src = fullSrc;
     return () => {
       cancelled = true;
       img.onload = null;
@@ -65,11 +68,13 @@ const PreviewImage: React.FC<{ photo: Photo; alt: string }> = ({ photo, alt }) =
       // 清空 src 让浏览器立刻放弃这张全尺寸图的解码缓存
       img.src = '';
     };
-  }, [photo.id, photo.url, thumbSrc]);
+  }, [photo.id, fullSrc, thumbSrc]);
 
-  const showFull = !thumbSrc || thumbSrc === photo.url || fullReadyId === photo.id;
+  const showFull =
+    Boolean(fullSrc) && (!thumbSrc || thumbSrc === fullSrc || fullReadyId === photo.id);
+  const src = showFull ? fullSrc : thumbSrc;
 
-  return <img src={showFull ? photo.url : thumbSrc} alt={alt} className={PREVIEW_IMG_CLASS} />;
+  return src ? <img src={src} alt={alt} className={PREVIEW_IMG_CLASS} /> : null;
 };
 
 interface DetailsPaneProps {

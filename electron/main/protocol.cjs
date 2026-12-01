@@ -9,9 +9,10 @@
  *
  * ## 两条硬约束
  *
- * 1. `pm://file/<base64url>` 每次请求都做会话白名单校验（`isPathAuthorized`），
- *    未授权返回 403。这是本协议最关键的一道闸门 —— 没有它，任意 base64
- *    都能读到本机任意文件。图库里一张精心构造的 SVG 就有能力构造这种请求。
+ * 1. `pm://file/<base64url>` 与 `pm://raw/<base64url>`（原始字节，供渲染层硬解 HEIC）
+ *    每次请求都做会话白名单校验（`isPathAuthorized`），未授权返回 403。这是本协议最
+ *    关键的一道闸门 —— 没有它，任意 base64 都能读到本机任意文件。图库里一张精心构造
+ *    的 SVG 就有能力构造这种请求。
  * 2. 视频必须实现 HTTP Range（206 Partial Content），否则 `<video>` 无法
  *    seek、无法边下边播；整段读进内存会撑爆主进程。
  *
@@ -186,6 +187,17 @@ function createPmProtocol({
             });
           }
 
+          return await streamFileResponse(request, filePath);
+        }
+
+        // 原始字节（不做任何转码）：渲染层 WebCodecs 硬解 HEIC 时用它取原文件。
+        // 与 file 走同一道授权闸门；以流返回，避免把几 MB 文件塞进 IPC / base64。
+        if (kind === 'raw' && payload) {
+          const filePath = Buffer.from(payload, 'base64url').toString('utf8');
+          if (!isPathAuthorized(filePath)) {
+            logger.warn('[pm] blocked unauthorized raw request');
+            return new Response('Forbidden', { status: 403 });
+          }
           return await streamFileResponse(request, filePath);
         }
 

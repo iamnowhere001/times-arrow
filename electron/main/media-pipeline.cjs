@@ -8,6 +8,8 @@ const { promisify } = require('util');
 const { dHashFromBGRA } = require('../lib/dhash.cjs');
 // EXIF / 图片尺寸解析：纯 Buffer 逻辑，单独维护（改字段解析不必翻整条管线）
 const { parseExifBuffer, readImageSize } = require('./media/exif.cjs');
+// HEIC 转码在 worker 线程里执行：libheif 是同步 WASM，留在主线程会卡住整个应用
+const { createHeicConverter } = require('../lib/heic-converter.cjs');
 
 const readFile = promisify(fs.readFile);
 const writeFile = promisify(fs.writeFile);
@@ -68,6 +70,9 @@ function createMediaPipeline({
   const heicLimiter = createLimiter(2);
   const hashLimiter = createLimiter(4);
   const statLimiter = createLimiter(16);
+
+  // 兜底转码器：正常显示走渲染层 WebCodecs 硬解，只有它不可用时才会落到这里
+  const heicConverter = createHeicConverter({ logger });
 
   const IMAGE_EXTENSIONS = new Set([
     '.jpg',
@@ -280,9 +285,8 @@ function createMediaPipeline({
       if (hit) return hit;
 
       const raw = await readFile(filePath);
-      const convert = require('heic-convert');
-      const converted = await convert({ buffer: raw, format: 'JPEG', quality: 0.92 });
-      const buffer = Buffer.from(converted);
+      // 走 worker 线程：同步 WASM 留在主线程会把 IPC 与窗口消息一起卡住
+      const buffer = await heicConverter.convert(raw);
       await writeFile(cachePath, buffer);
       return buffer;
     });
@@ -542,6 +546,26 @@ function createMediaPipeline({
     if (thumbWritesSincePrune >= THUMB_WRITES_PER_PRUNE) {
       thumbWritesSincePrune = 0;
       scheduleThumbPrune();
+    }
+  }
+
+  /**
+   * 只查询缩略图是否已落盘，**不触发生成**。
+   *
+   * 渲染层用它区分「磁盘缓存命中」与「需要解码」：命中零成本；
+   * 未命中时 HEIC 由渲染层 WebCodecs 硬解后回写，避免为了探测缓存
+   * 反倒在主进程跑一次 libheif 软解。
+   */
+  async function peekThumbnail(filePath, maxSize = 320) {
+    try {
+      const stats = await stat(filePath);
+      const key = thumbCacheKey(filePath, stats, maxSize);
+      const outPath = path.join(getThumbDir(), `${key}.jpg`);
+      await fs.promises.access(outPath, fs.constants.R_OK);
+      rememberThumbKey(key);
+      return thumbUrlForKey(key);
+    } catch {
+      return null;
     }
   }
 
@@ -845,6 +869,14 @@ function createMediaPipeline({
       return ok({ url });
     });
 
+    // 只查磁盘缓存，不触发生成（HEIC 缩略图由渲染层硬解后回写）
+    handle('peek-thumbnail', async (event, filePath, maxSize) => {
+      if (!isPathAuthorized(filePath)) {
+        return fail(UNAUTHORIZED_ERROR);
+      }
+      return ok({ url: await peekThumbnail(filePath, maxSize || 320) });
+    });
+
     // 回写渲染进程抓取的视频首帧（key 与 get-thumbnail 一致，命中即永久复用）
     handle('cache-thumbnail', async (event, filePath, maxSize, base64) => {
       if (!filePath || typeof base64 !== 'string' || !base64) {
@@ -896,6 +928,7 @@ function createMediaPipeline({
     scheduleThumbPrune,
     scanDirectory,
     ensureThumbnail,
+    peekThumbnail,
     cacheThumbnail,
     readMetadata,
     computeImageHash,

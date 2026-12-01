@@ -1,6 +1,8 @@
 import { createLruCache } from '@/lib/cache/cacheManager';
 import { createThumbQueue, type ThumbPriority } from '@/lib/cache/thumbQueue';
 import { isThumbPerfEnabled, recordThumbDuration } from '@/lib/cache/thumbPerf';
+import { isHeicPath } from '@/lib/heic/heicContainer';
+import { resolveHeicThumbnail } from '@/lib/heic/heicThumbnail';
 
 /**
  * 磁盘缩略图的「按需解析」层（与 React 无关，供图片与感知哈希共用）。
@@ -146,9 +148,16 @@ export function requestThumbnail(
   const handle = queue.enqueue(key, options.priority ?? 'high', async () => {
     const startedAt = isThumbPerfEnabled() ? performance.now() : 0;
     try {
-      const res = await window.electronAPI.getThumbnail(filePath, target);
+      // HEIC 走渲染层 WebCodecs 硬解（命中磁盘缓存则零解码），
+      // 其余格式仍由主进程 nativeImage 生成；两条路都返回同一套 pm:// 地址。
+      let url: string | null;
+      if (isHeicPath(filePath)) {
+        url = await resolveHeicThumbnail(filePath, target);
+      } else {
+        const res = await window.electronAPI.getThumbnail(filePath, target);
+        url = res.ok ? res.data.url : null;
+      }
       if (startedAt) recordThumbDuration(performance.now() - startedAt);
-      const url = res.ok ? res.data.url : null;
       // 缓存已被清空：丢弃这次结果，否则刚释放的内存立刻被写回
       if (url && born === generation) cacheThumbUrl(key, url);
       settle(url);

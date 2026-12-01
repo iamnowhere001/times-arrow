@@ -113,7 +113,7 @@ npm run verify         # 提交前唯一必跑：typecheck + lint + format:check
 - **低优先级只能吃剩余产能**：队列给 `low` 设保留位（当前 8/12），预取还要防抖（300ms）。预取占用全部并发会让前台排到整批之后 —— 这是「切换文件夹要等半天」的根因。
 - **视频抓帧不与图片缩略图共用槽位**：`useVideoPoster` 自带 2 路并发；抓帧最坏要等超时，共用槽位会堵住整屏照片。兜底 `<video>` 必须有超时，不得无限转圈。
 - 长列表必须虚拟化；滚动事件用 rAF 节流；行组件避免 `backdrop-filter`（惯性滚动会掉帧）。
-- 主进程重活（扫描 / EXIF / HEIC / dHash / 缩略图 / 人脸检测）必须限流；不要把同步解码塞回渲染进程。
+- 主进程重活（扫描 / EXIF / dHash / 缩略图 / 人脸检测 / HEIC 兜底转码）必须限流；不要把同步解码塞回渲染进程。HEIC 显示走渲染层 WebCodecs（`src/lib/heic/`，VideoToolbox 硬解）；libheif 兜底转码必须跑在 `electron/lib/heic-worker.cjs` 的 worker 线程里，不得留在主进程主线程。
 
 ### 4.7 设计与文案
 

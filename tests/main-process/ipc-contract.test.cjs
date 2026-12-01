@@ -125,6 +125,7 @@ const CHANNELS = [
   'move-files',
   'open-crash-log',
   'open-path',
+  'peek-thumbnail',
   'probe-rename-targets',
   'read-file',
   'relink-source',

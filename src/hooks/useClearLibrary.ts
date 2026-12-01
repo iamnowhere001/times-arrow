@@ -19,6 +19,7 @@ import { savePersistedConfig } from '@/lib/persistence/persistence';
 import { releaseMemory } from '@/lib/cache/cacheManager';
 import { clearDragThumbnailCache } from '@/lib/cache/dragThumbnail';
 import { clearThumbnailCache } from '@/lib/cache/thumbCache';
+import { releaseHeicDisplayCache } from '@/lib/heic/heicDisplay';
 import { clearImageHashCache } from '@/utils';
 
 export interface UseClearLibraryParams {
@@ -93,6 +94,8 @@ export function useClearLibrary({
     void savePersistedConfig({ sources: [] });
     clearDragThumbnailCache();
     clearThumbnailCache();
+    // HEIC 硬解出来的 blob: 地址也属于「列表的派生缓存」，一并撤销
+    releaseHeicDisplayCache();
     // 列表清空后指纹也失去意义，一并释放（否则切库后缓存只增不减）
     clearImageHashCache();
     cancelRequestedRef.current = false;

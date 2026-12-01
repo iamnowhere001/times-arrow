@@ -3,6 +3,7 @@ import { Photo } from '@/types';
 import { formatVideoDuration, isVideoPhoto, isVideoPlaybackUncertain } from '@/utils';
 import VideoPlayer, { VideoPlayerHandle } from '@/components/detail/VideoPlayer';
 import { useModalA11y } from '@/hooks/useModalA11y';
+import { usePhotoFullSrc } from '@/hooks/usePhotoFullSrc';
 import { revealInFolder } from '@/services/fileService';
 
 interface QuickLookProps {
@@ -101,6 +102,9 @@ const QuickLook: React.FC<QuickLookProps> = ({
   const videoControlRef = useRef<VideoPlayerHandle | null>(null);
 
   const isVideo = isVideoPhoto(photo);
+  // HEIC 由渲染层 WebCodecs 硬解成 blob: 地址（失败自动回退 pm:// 主进程转码）；
+  // 其余格式就是 pm:// 原图地址，行为与之前一致。
+  const fullSrc = usePhotoFullSrc(photo);
   /** 容器可能不被内置解码器支持：给出一次性的提示（而非长期占据画面） */
   const playbackUncertain = isVideo ? isVideoPlaybackUncertain(photo.name) : false;
   const [showCodecHint, setShowCodecHint] = useState(playbackUncertain);
@@ -291,6 +295,8 @@ const QuickLook: React.FC<QuickLookProps> = ({
    */
   const prevPhotoRef = useRef(photo);
   const [outgoing, setOutgoing] = useState<{ photo: Photo; transform: string } | null>(null);
+  // 淡出层的地址：只复用已解码结果，不为「即将消失的上一张」再启动一次解码
+  const outgoingSrc = usePhotoFullSrc(outgoing?.photo ?? null, { passive: true });
 
   // 快照层的尺寸规则：与它当时在主层里的呈现方式保持一致（占位分支 / 自适应分支），
   // 否则过渡的瞬间会看到一次尺寸跳动
@@ -724,20 +730,24 @@ const QuickLook: React.FC<QuickLookProps> = ({
                       width: `min(90vw, calc(85vh * ${outgoingRatio}))`,
                     }}
                   >
-                    <img
-                      src={outgoing.photo.url}
-                      alt=""
-                      draggable={false}
-                      className="absolute inset-0 w-full h-full object-contain shadow-2xl rounded-lg border border-[rgba(255,255,255,0.1)]"
-                    />
+                    {outgoingSrc && (
+                      <img
+                        src={outgoingSrc}
+                        alt=""
+                        draggable={false}
+                        className="absolute inset-0 w-full h-full object-contain shadow-2xl rounded-lg border border-[rgba(255,255,255,0.1)]"
+                      />
+                    )}
                   </div>
                 ) : (
-                  <img
-                    src={outgoing.photo.url}
-                    alt=""
-                    draggable={false}
-                    className="max-w-[90vw] max-h-[85vh] object-contain shadow-2xl rounded-lg border border-[rgba(255,255,255,0.1)]"
-                  />
+                  outgoingSrc && (
+                    <img
+                      src={outgoingSrc}
+                      alt=""
+                      draggable={false}
+                      className="max-w-[90vw] max-h-[85vh] object-contain shadow-2xl rounded-lg border border-[rgba(255,255,255,0.1)]"
+                    />
+                  )
                 )}
               </div>
             )}
@@ -800,30 +810,34 @@ const QuickLook: React.FC<QuickLookProps> = ({
                     draggable={false}
                     className={`absolute inset-0 w-full h-full object-contain rounded-lg blur-xl transition-opacity duration-500 ${imageReady || outgoing ? 'opacity-0' : 'opacity-80'}`}
                   />
+                  {fullSrc && (
+                    <img
+                      src={fullSrc}
+                      alt={photo.name}
+                      draggable={false}
+                      decoding="async"
+                      onLoad={() => setMediaStatus({ id: photo.id, state: 'ready' })}
+                      onError={() => setMediaStatus({ id: photo.id, state: 'error' })}
+                      className={`absolute inset-0 w-full h-full object-contain shadow-2xl rounded-lg border border-[rgba(255,255,255,0.1)] transition-opacity duration-300 ${
+                        imageFailed ? 'opacity-0' : imageReady ? 'opacity-100' : 'opacity-0'
+                      }`}
+                    />
+                  )}
+                </div>
+              ) : (
+                fullSrc && (
                   <img
-                    src={photo.url}
+                    src={fullSrc}
                     alt={photo.name}
                     draggable={false}
                     decoding="async"
                     onLoad={() => setMediaStatus({ id: photo.id, state: 'ready' })}
                     onError={() => setMediaStatus({ id: photo.id, state: 'error' })}
-                    className={`absolute inset-0 w-full h-full object-contain shadow-2xl rounded-lg border border-[rgba(255,255,255,0.1)] transition-opacity duration-300 ${
+                    className={`max-w-[90vw] max-h-[85vh] object-contain shadow-2xl rounded-lg border border-[rgba(255,255,255,0.1)] transition-opacity duration-300 ${
                       imageFailed ? 'opacity-0' : imageReady ? 'opacity-100' : 'opacity-0'
                     }`}
                   />
-                </div>
-              ) : (
-                <img
-                  src={photo.url}
-                  alt={photo.name}
-                  draggable={false}
-                  decoding="async"
-                  onLoad={() => setMediaStatus({ id: photo.id, state: 'ready' })}
-                  onError={() => setMediaStatus({ id: photo.id, state: 'error' })}
-                  className={`max-w-[90vw] max-h-[85vh] object-contain shadow-2xl rounded-lg border border-[rgba(255,255,255,0.1)] transition-opacity duration-300 ${
-                    imageFailed ? 'opacity-0' : imageReady ? 'opacity-100' : 'opacity-0'
-                  }`}
-                />
+                )
               )}
             </div>
           </>

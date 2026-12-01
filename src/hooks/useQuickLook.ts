@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Photo, type DuplicateGroup } from '@/types';
 import { isVideoPhoto } from '@/utils';
+import { isHeicPath } from '@/lib/heic/heicContainer';
 
 export interface UseQuickLookParams {
   /** 图库当前可见列表（筛选 + 搜索后） */
@@ -86,12 +87,19 @@ export function useQuickLook({
   /**
    * 预览层的前后预加载源：只预热紧邻的图片（视频由播放器自行管理），
    * 翻页时直接命中已解码的位图，避免每张都出现「黑屏 → 亮起」。
+   *
+   * HEIC 刻意排除：它的 `<img src="pm://file/...">` 会触发主进程 libheif 转码，
+   * 预加载等于替用户白付一次几百毫秒的软解成本；相邻 HEIC 改由翻页时的
+   * WebCodecs 硬解接管（见 `lib/heic/heicDisplay.ts`）。
    */
   const quickLookPreloadSources = useMemo(() => {
     if (quickLookIndex < 0) return [];
     const neighbors = [quickLookList[quickLookIndex - 1], quickLookList[quickLookIndex + 1]];
     return neighbors
-      .filter((item): item is Photo => Boolean(item) && !isVideoPhoto(item))
+      .filter(
+        (item): item is Photo =>
+          Boolean(item) && !isVideoPhoto(item) && !isHeicPath(item.path ?? '')
+      )
       .map((item) => item.url);
   }, [quickLookIndex, quickLookList]);
 

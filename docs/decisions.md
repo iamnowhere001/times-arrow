@@ -31,6 +31,7 @@
 | ADR-017 | 信任修补先于浏览版（`v0.7.1`）：单实例、先校验后删源、读失败不覆盖 | ✅ 生效 | `single-instance*.test.cjs` / `fs-durability.test.cjs` / `store-read-failure.test.cjs` |
 | ADR-018 | 位置（文件夹）是独立维度，不并入筛选；树从已加载路径派生 | ✅ 生效 | `location.test.ts` / `folderTree.test.ts` |
 | ADR-019 | 缩略图双优先级队列 + 可取消，不用单一 FIFO 闸门 | ✅ 生效 | `thumbQueue.test.ts` |
+| ADR-020 | HEIC 显示走渲染层 WebCodecs 硬解，libheif 只做 worker 兜底 | ✅ 生效 | `heicContainer.test.ts` / `heic-thumbnail.test.cjs` |
 
 ---
 
@@ -445,6 +446,39 @@ AI 相关能力（批量分析队列、「未分析」筛选、AI 标签云 / �
 
 **守卫**：`tests/unit/thumbQueue.test.ts`（优先级顺序、提升不重复排队、取消语义、异常不阻断队列、
 running 复用同一 promise、低优先级保留位）。
+
+---
+
+## ADR-020 · HEIC 显示：WebCodecs 硬解为主，libheif 只做 worker 兜底（2026-12-01）
+
+**决策**：HEIC/HEIF 的缩略图与整图预览在渲染层完成：`src/lib/heic/` 自己解析 ISO BMFF
+（主图 item / `grid` 分片 / `hvcC` / `irot` / `imir` / 内嵌 `thmb`），把 HEVC 码流交给
+WebCodecs `VideoDecoder`（macOS 上由 VideoToolbox 硬解），画布按显示方向摆正后再编码 JPEG。
+主进程的 heic-convert（libheif-js WASM）降级为兜底路径，并且必须跑在
+`electron/lib/heic-worker.cjs` 的 worker 线程里，不能再占主进程主线程。
+
+**理由**：
+
+- 旧路径每张 HEIC 都要 libheif 全量软解（12MP 约 0.85s），并发 2 路仍会把一屏缩略图拖到十几秒；
+  同步 WASM 还会卡住主进程事件循环，IPC 与窗口消息一起停顿。
+- 硬解同一张 12MP 网格图实测约 20ms，内嵌 320×240 缩略图约 5–60ms（首次含解码器初始化）；
+  加上整图 JPEG 编码，QuickLook 从打开到清晰约 180ms（热态）。
+- HEIC 的方向不在 EXIF 里，而在容器的 `irot` / `imir` 上；libheif 会替我们处理，
+  自己解析就必须按规范实现（先镜像再旋转），否则竖拍照片会横着显示。
+- iPhone 的 12MP 主图常是 `grid`（6×8 个 512×512 分片），必须支持 `dimg` 引用拼图，
+  否则「能解单张」的实现在真机照片上全部失败。
+
+**后果**：
+
+- 渲染层新增 `pm://local/raw/<base64url>`：与 `file` 同一道授权闸门，但返回原始字节，
+  供 WebCodecs 取数；不使用 IPC 传大 Buffer / base64。
+- 新增 `peek-thumbnail`：只查磁盘缓存、绝不生成，用于区分「命中缓存」与「需要硬解」。
+- 硬解失败（老格式、异常容器、WebCodecs 不可用）自动回退 `get-thumbnail` / `pm://file`，
+  回退结果照常落盘缓存，用户不感知。
+- 整图预览的 blob 地址只保留最近 4 张（LRU + revoke），不把历史预览常驻内存。
+
+**守卫**：`tests/unit/heicContainer.test.ts`（box 解析、网格、方向、codec 串）、
+`tests/main-process/heic-thumbnail.test.cjs`（peek 不生成、key 一致、文件变化不拿旧图）。
 
 ---
 
