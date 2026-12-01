@@ -9,8 +9,9 @@
  * 集中后依赖链一眼可见；对外仍是逐项 useMemo，等价于拆分前 App 中的各段计算。
  */
 
-import { useDeferredValue, useMemo } from 'react';
+import { useDeferredValue, useMemo, useRef } from 'react';
 import { Photo, PhotoFilters, SmartAlbum, SortConfig } from '@/types';
+import { computeAlbumCounts, type AlbumCountCache } from '@/lib/album/albumCounts';
 import { groupPhotos, sortPhotosByTimeline } from '@/lib/media/photoGrouping';
 import { buildLivePhotoIds, isSelfiePhoto, isScreenshotPhoto } from '@/lib/media/mediaTypes';
 import { isVideoPhoto } from '@/utils';
@@ -19,7 +20,6 @@ import {
   buildFilterFacets,
   filtersEqual,
   hasAdvancedFilters,
-  matchesFilters,
 } from '@/lib/filter/filters';
 import {
   deriveEmptyStateCopy,
@@ -161,16 +161,17 @@ export function useLibraryDerived({
     };
   }, [photos, livePhotoIds]);
 
+  /**
+   * 相簿命中数：未变化的照片对象直接复用上一轮的单张判定（R7-11）。
+   * 导入 / 元数据回填期间 photos 高频换数组，但绝大多数条目引用未变 ——
+   * 全量重算会是 O(相簿 × 照片)，且和网格渲染挤在同一帧。
+   * 纯函数在 src/lib/album/albumCounts.ts，有单测守着缓存失效条件。
+   */
+  const albumCountsCacheRef = useRef<AlbumCountCache | null>(null);
   const albumCounts = useMemo(() => {
-    const result: Record<string, number> = {};
-    for (const album of albums) {
-      let matched = 0;
-      for (const photo of photos) {
-        if (matchesFilters(photo, album.filters, { livePhotoIds })) matched += 1;
-      }
-      result[album.id] = matched;
-    }
-    return result;
+    const result = computeAlbumCounts(photos, albums, livePhotoIds, albumCountsCacheRef.current);
+    albumCountsCacheRef.current = result.cache;
+    return result.counts;
   }, [albums, photos, livePhotoIds]);
 
   /** 当前视图恰好等价于哪个相簿（用于侧栏高亮） */

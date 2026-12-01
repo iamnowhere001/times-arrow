@@ -77,20 +77,54 @@ function createDataAssets({
   // -------------------------------------------------------------------------
   // 操作日志：追加式 jsonl，撤销另写一行而不是改写历史
   // -------------------------------------------------------------------------
+  /**
+   * 操作日志的写队列与行数缓存（R7-10）。
+   *
+   * 旧实现每追加一行就把**整个日志读回来**数行数 —— 批量重命名 500 张，
+   * 就是 500 次越来越大的读盘（平方级 IO），而且直接卡在每条 rename 的落盘链上。
+   *
+   * 现在行数只在首次写入时读一次，之后在内存里累加；只有超过上限才整文件滚动。
+   * 写必须串行：否则「读回 → 重写」会把队列里后追加的行覆盖掉，
+   * 而并发的批量操作（move-files 的 Promise.all 埋点）正是常态。
+   *
+   * 单实例锁（v0.7.1）保证不会有第二个进程同时写这份日志，
+   * 因此内存行数不会与磁盘分叉。
+   */
+  let logWriteChain = Promise.resolve();
+  let logLineCount = null;
+  let logTmpSeq = 0;
+  let logDirReady = false;
+
+  async function appendLine(line) {
+    if (!logDirReady) {
+      await fs.promises.mkdir(userDataDir, { recursive: true });
+      logDirReady = true;
+    }
+    if (logLineCount === null) {
+      const raw = await fs.promises.readFile(logPath, 'utf8').catch(() => '');
+      logLineCount = raw.trim().split('\n').filter(Boolean).length;
+    }
+
+    await fs.promises.appendFile(logPath, line, 'utf8');
+    logLineCount += 1;
+    if (logLineCount <= LOG_LIMIT) return;
+
+    // 按条数上限滚动：临时文件 + rename，避免中途断电留下半截日志
+    const raw = await fs.promises.readFile(logPath, 'utf8').catch(() => '');
+    const kept = raw.trim().split('\n').filter(Boolean).slice(-LOG_LIMIT);
+    const tmp = `${logPath}.${process.pid}.${(logTmpSeq += 1)}.tmp`;
+    await fs.promises.writeFile(tmp, kept.join('\n') + '\n', 'utf8');
+    await fs.promises.rename(tmp, logPath);
+    logLineCount = kept.length;
+  }
+
   async function appendOperation(entry) {
     try {
-      await fs.promises.mkdir(userDataDir, { recursive: true });
       const line = JSON.stringify({ id: crypto.randomUUID(), at: Date.now(), ...entry }) + '\n';
-      await fs.promises.appendFile(logPath, line, 'utf8');
-
-      // 按条数上限滚动：临时文件 + rename，避免中途断电留下半截日志
-      const raw = await fs.promises.readFile(logPath, 'utf8').catch(() => '');
-      const lines = raw.trim().split('\n').filter(Boolean);
-      if (lines.length > LOG_LIMIT) {
-        const tmp = `${logPath}.${process.pid}.tmp`;
-        await fs.promises.writeFile(tmp, lines.slice(-LOG_LIMIT).join('\n') + '\n', 'utf8');
-        await fs.promises.rename(tmp, logPath);
-      }
+      const task = logWriteChain.then(() => appendLine(line));
+      // 队列不能被上一次失败卡死：失败只影响调用方拿到的返回值
+      logWriteChain = task.catch(() => {});
+      await task;
       return true;
     } catch (error) {
       // 日志写失败绝不能阻断已完成的文件操作
