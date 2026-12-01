@@ -21,11 +21,11 @@ const {
   isSameDirectory,
   moveAcrossDevices,
   resumePartialMove,
+  writeFileDurable,
 } = require('../fs-ops.cjs');
 
 const rename = promisify(fs.rename);
 const stat = promisify(fs.stat);
-const writeFile = promisify(fs.writeFile);
 
 /** 单次批量预演的条目上限：超过说明不是正常场景，避免一次 IPC 拖死主进程 */
 const RENAME_PROBE_MAX = 500;
@@ -418,7 +418,8 @@ function createFileIpc({
     // 原子占位：并发导出同名文件时不会互相覆盖（名字一旦占下就是本次调用独有的）
     const finalPath = await reserveUniquePath(targetDir, safeName);
     try {
-      await writeFile(finalPath, Buffer.from(base64, 'base64'));
+      // 导出是「用户以为已经拿到」的动作：必须确认内容落盘，不能只交给页缓存
+      await writeFileDurable(finalPath, Buffer.from(base64, 'base64'));
     } catch (error) {
       // 写入失败：清掉占位文件，否则用户会看到一个 0 字节的「导出成功」
       await discardReservedPath(finalPath);

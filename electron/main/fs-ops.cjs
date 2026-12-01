@@ -109,9 +109,26 @@ function isSameDirectory(a, b) {
  *
  * K2：源文件删除失败（如只读卷）不再整体抛错——副本已落盘，返回 partial 中间态，
  * 由渲染层提示并可通过 priorTargets 幂等重试，绝不重复复制。
+ *
+ * ## 为什么删源之前必须 fsync + 校验（R7-02）
+ *
+ * `copyFile` 返回只代表数据交给了内核页缓存，不代表已落盘；而 `unlink` 是元数据操作，
+ * APFS 会先提交它。若此刻断电 / 拔盘，可能出现「源已删、副本只写了一部分」——
+ * 这是本项目唯一一处「先销毁、后验证」的写盘路径，必须把顺序扳回来：
+ *   复制 → fsync 副本 → 比对头尾字节 → 才允许删源。
+ * 校验失败时删掉不可信的副本、保留源，并明确报错（不是 partial：partial 的前提是副本可用）。
  */
 async function moveAcrossDevices(srcPath, destPath) {
   await fs.promises.copyFile(srcPath, destPath);
+
+  await fsyncPath(destPath);
+
+  if (!(await copiesMatch(srcPath, destPath))) {
+    // 副本不可信：删掉它（源是完好的，删副本不损失数据），让调用方拿到失败
+    await fs.promises.unlink(destPath).catch(() => {});
+    throw new Error('跨卷复制校验失败（内容不一致），已保留源文件');
+  }
+
   try {
     await fs.promises.unlink(srcPath);
   } catch (error) {
@@ -122,26 +139,115 @@ async function moveAcrossDevices(srcPath, destPath) {
 
 /**
  * K2：补删跨卷移动残留的源文件（重试入口）。
- * 副本存在且与源体积一致才删源；任一 stat 失败或体积不一致返回 null（无法安全续删，
- * 走正常移动流程）；源已不存在视为移动已完成。
+ * 副本必须**内容一致**才删源：只比体积会放过「长度相同但被截断」的坏副本。
+ * 任一 stat / 读取失败或内容不一致返回 null（无法安全续删，走正常移动流程）；
+ * 源已不存在视为移动已完成。
  */
 async function resumePartialMove(srcPath, copiedPath) {
-  let srcStat;
-  let copiedStat;
+  let matched;
   try {
-    [srcStat, copiedStat] = await Promise.all([
-      fs.promises.stat(srcPath),
-      fs.promises.stat(copiedPath),
-    ]);
+    matched = await copiesMatch(srcPath, copiedPath);
   } catch {
     return null;
   }
-  if (srcStat.size !== copiedStat.size) return null;
+  if (!matched) return null;
+
+  try {
+    // 续删前再刷一次：上一次进程可能没等到数据落盘就被杀掉了
+    await fsyncPath(copiedPath);
+  } catch {
+    // fsync 失败不阻断续删判定 —— 内容已经比对过；但也不能因此假装成功
+    return null;
+  }
+
   try {
     await fs.promises.unlink(srcPath);
     return { ok: true };
   } catch (error) {
     return { ok: false, error: error.message };
+  }
+}
+
+/** 头尾各取多少字节做内容比对：与内容指纹同一套取样思路，够用且便宜 */
+const COPY_SAMPLE_BYTES = 64 * 1024;
+
+async function readSample(filePath, position, length) {
+  const handle = await fs.promises.open(filePath, 'r');
+  try {
+    const buffer = Buffer.alloc(length);
+    const { bytesRead } = await handle.read(buffer, 0, length, position);
+    return buffer.subarray(0, bytesRead);
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * 两个文件是否「内容一致」：体积相同 + 头尾各 64KB 逐字节相同。
+ *
+ * 为什么不用全文件哈希：跨卷移动的代价本来就在 IO 上，再读一遍全文件等于把
+ * 移动耗时翻倍。头尾采样能抓住截断、零填充、写错块这三类真实故障，
+ * 且与 `fingerprint.cjs` 的口径一致。
+ */
+async function copiesMatch(aPath, bPath) {
+  const [aStat, bStat] = await Promise.all([fs.promises.stat(aPath), fs.promises.stat(bPath)]);
+  if (aStat.size !== bStat.size) return false;
+  if (aStat.size === 0) return true;
+
+  const headLength = Math.min(COPY_SAMPLE_BYTES, aStat.size);
+  const tailLength = Math.min(COPY_SAMPLE_BYTES, aStat.size);
+  const tailPosition = aStat.size - tailLength;
+
+  const [aHead, bHead, aTail, bTail] = await Promise.all([
+    readSample(aPath, 0, headLength),
+    readSample(bPath, 0, headLength),
+    readSample(aPath, tailPosition, tailLength),
+    readSample(bPath, tailPosition, tailLength),
+  ]);
+
+  return aHead.equals(bHead) && aTail.equals(bTail);
+}
+
+/**
+ * 把文件内容刷到稳定存储。
+ *
+ * 为什么需要它：`writeFile` / `copyFile` 返回只代表数据进了页缓存。
+ * `rename` / `unlink` 是元数据操作，可能先于数据块落盘 —— 断电后会出现
+ * 「文件名在、内容为空」这种最难解释的损坏。fsync 是唯一能约束顺序的手段。
+ */
+async function fsyncPath(target) {
+  const handle = await fs.promises.open(target, 'r+');
+  try {
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+}
+
+/** 对目录 fsync：保证 rename 这个「名字变更」本身也落了盘 */
+async function fsyncDirectory(dirPath) {
+  let handle;
+  try {
+    handle = await fs.promises.open(dirPath, 'r');
+    await handle.sync();
+  } catch {
+    // 部分平台 / 文件系统不支持对目录 fsync。它只是加固，不该阻断主流程。
+  } finally {
+    await handle?.close().catch(() => {});
+  }
+}
+
+/**
+ * 写入文件并确保落盘。用于「临时文件 + rename」的原子写：
+ * 只有先 fsync 临时文件，rename 之后的内容才是完整的。
+ */
+async function writeFileDurable(target, data, encoding) {
+  const handle = await fs.promises.open(target, 'w');
+  try {
+    await handle.writeFile(data, encoding ? { encoding } : undefined);
+    await handle.sync();
+  } finally {
+    await handle.close();
   }
 }
 
@@ -154,4 +260,8 @@ module.exports = {
   isSameDirectory,
   moveAcrossDevices,
   resumePartialMove,
+  copiesMatch,
+  fsyncPath,
+  fsyncDirectory,
+  writeFileDurable,
 };

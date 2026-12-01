@@ -6,10 +6,11 @@ const { promisify } = require('util');
 const { CONFIG_VERSION } = require('./migrations.cjs');
 
 const readFile = promisify(fs.readFile);
-const writeFile = promisify(fs.writeFile);
 const rename = promisify(fs.rename);
 const unlink = promisify(fs.unlink);
 const copyFile = promisify(fs.copyFile);
+// 原子写必须配 fsync：临时文件写完就 rename，断电后可能得到「名字在、内容空」
+const { writeFileDurable, fsyncDirectory } = require('./fs-ops.cjs');
 
 function createStore({ userDataDir, logger }) {
   // ---------------------------------------------------------------------------
@@ -47,18 +48,52 @@ function createStore({ userDataDir, logger }) {
     return notices;
   }
 
+  /** 读取阶段失败（不是文件损坏）的 store：禁止用空对象覆盖它 */
+  const loadFailures = new Map();
+
+  /** 统一的「拒绝覆盖」文案：读取失败与写入守卫两处必须说同一句话 */
+  const overwriteBlockedMessage = (error) =>
+    `配置上次读取失败（${error?.code || error?.message || '未知原因'}），已阻止覆盖写入；请检查文件权限后重启应用`;
+
   async function readStore(fileName) {
     if (storeCache.has(fileName)) return storeCache.get(fileName);
 
-    let data = {};
+    let raw;
     try {
-      const raw = await readFile(storePath(fileName), 'utf8');
+      raw = await readFile(storePath(fileName), 'utf8');
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        // 首次运行：空存储，可写
+        storeCache.set(fileName, {});
+        return storeCache.get(fileName);
+      }
+      /**
+       * 权限 / 句柄耗尽 / IO 错误：文件很可能**完好**，只是现在读不出来。
+       *
+       * 这里绝不能走「改名备份 + 从空开始」：那会把一份好配置挪走，
+       * 应用以空配置启动，下一次写入就把用户真正的收藏 / 标签覆盖掉 ——
+       * 一个临时性的 EACCES 会变成一次永久的数据丢失。
+       *
+       * 记下失败原因并向上抛：写入侧据此拒绝覆盖（见 writeStore）。
+       */
+      loadFailures.set(fileName, error);
+      throw error;
+    }
+
+    let data = {};
+    let corrupted = false;
+    try {
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') data = parsed;
+      // 合法配置必须是一个对象：null / 字符串 / 数字都说明文件已被写坏
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) data = parsed;
+      else corrupted = true;
     } catch {
-      // 首次运行或文件损坏：从空存储开始，不阻塞启动。
-      // 但损坏文件要先挪开留证 —— 否则紧接着的任意一次写入就会把它整体覆盖，
-      // 原本还有救的收藏 / 相簿 / 标签就真的没了。
+      corrupted = true;
+    }
+
+    if (corrupted) {
+      // 解析失败才是真损坏：先挪开留证，否则紧接着的任意一次写入都会把它整体覆盖，
+      // 原本还有救的收藏 / 相册 / 标签就真的没了。
       const backupPath = `${storePath(fileName)}.corrupt-${Date.now()}`;
       try {
         await rename(storePath(fileName), backupPath);
@@ -72,7 +107,10 @@ function createStore({ userDataDir, logger }) {
       } catch {
         // 文件本来就不存在（首次运行），无需处理
       }
+      data = {};
     }
+
+    loadFailures.delete(fileName);
     storeCache.set(fileName, data);
     return data;
   }
@@ -124,6 +162,14 @@ function createStore({ userDataDir, logger }) {
   }
 
   async function writeStore(fileName) {
+    // 上一次读取失败（权限 / 句柄 / IO）时禁止覆盖：
+    // 内存里那份 {} 只是「读不出来」的降级结果，不是用户真实的数据。
+    // 拿它覆盖磁盘，等于把一次可恢复的读取故障变成永久的数据丢失。
+    const loadFailure = loadFailures.get(fileName);
+    if (loadFailure) {
+      throw new Error(overwriteBlockedMessage(loadFailure));
+    }
+
     const target = storePath(fileName);
     if (fileName === STORE_CONFIG) await rotateConfigBackup(target);
     // 临时文件名必须唯一：固定 .tmp 会让两次并发写入互相截断
@@ -131,8 +177,11 @@ function createStore({ userDataDir, logger }) {
     const tmp = `${target}.${process.pid}.${(storeTmpSeq += 1)}.tmp`;
     const payload = JSON.stringify(storeCache.get(fileName) ?? {}, null, 2);
     try {
-      await writeFile(tmp, payload, 'utf8');
+      // 先 fsync 临时文件，再 rename：否则 rename 之后可能指向一个还没落盘的空文件
+      await writeFileDurable(tmp, payload, 'utf8');
       await rename(tmp, target);
+      // rename 本身也是元数据变更，目录项同样要刷一次
+      await fsyncDirectory(path.dirname(target));
     } catch (error) {
       // 留下半截临时文件会持续占用磁盘，且下次启动不会被清理
       try {
@@ -147,7 +196,13 @@ function createStore({ userDataDir, logger }) {
   async function mergeStore(fileName, patch) {
     if (!patch || typeof patch !== 'object') return false;
     return withStoreLock(fileName, async () => {
-      const store = await readStore(fileName);
+      let store;
+      try {
+        store = await readStore(fileName);
+      } catch (error) {
+        // 「读-改-写」的第一步就失败：内存里没有可信的基线，继续写等于拿空对象覆盖
+        throw new Error(overwriteBlockedMessage(error), { cause: error });
+      }
       Object.assign(store, patch);
       await writeStore(fileName);
       return true;
@@ -157,6 +212,31 @@ function createStore({ userDataDir, logger }) {
   /** 同步读取已加载的配置（窗口尺寸等主进程内部数据用） */
   function currentConfig() {
     return storeCache.get(STORE_CONFIG) ?? {};
+  }
+
+  /**
+   * 等待所有写队列排空。退出前调用。
+   *
+   * 为什么需要：`save-config` 是「合并 → 写盘」的异步链，`before-quit` 不等它，
+   * 关窗瞬间的最后一次保存就会丢 —— 用户看到的是「刚改的又变回去了」。
+   * 带超时：一个卡住的写不该让应用退不出去（数据完整性与可用性在这里取后者）。
+   *
+   * @returns {Promise<boolean>} true = 全部排空；false = 超时
+   */
+  async function flush(timeoutMs = 2000) {
+    const pending = [...storeWriteChains.values()];
+    if (pending.length === 0) return true;
+    let timer;
+    const timeout = new Promise((resolve) => {
+      timer = setTimeout(() => resolve('timeout'), timeoutMs);
+      timer.unref?.();
+    });
+    try {
+      const result = await Promise.race([Promise.allSettled(pending), timeout]);
+      return result !== 'timeout';
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   function registerStoreIpc({ handle, ok, fail }) {
@@ -170,8 +250,10 @@ function createStore({ userDataDir, logger }) {
       try {
         return ok(await readStore(STORE_CONFIG));
       } catch (error) {
-        logger.warn('Failed to load config, falling back to empty:', error.message);
-        return ok({});
+        // 读不出来 ≠ 配置为空。返回 fail 而不是 ok({})：
+        // 后者会让渲染层以为「用户没有任何收藏」，随后的一次写入就把真配置覆盖掉。
+        logger.warn('Failed to load config:', error.message);
+        return fail(`无法读取配置：${error.message}`, error.code || 'CONFIG_READ_FAILED');
       }
     });
 
@@ -215,6 +297,7 @@ function createStore({ userDataDir, logger }) {
     readStore,
     mergeStore,
     currentConfig,
+    flush,
     drainStorageNotices,
     withStoreLock,
     writeStore,
