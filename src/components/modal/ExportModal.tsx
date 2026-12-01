@@ -3,6 +3,7 @@ import ModalShell from '@/components/common/ModalShell';
 import { ExportSummary, Photo } from '@/types';
 import { logger } from '@/lib/logger';
 import { humanizeFsError, isFileGoneError } from '@/lib/fs/fileOperations';
+import { chooseDirectory, readFileAsBase64, writeFileUnique } from '@/services/fileService';
 
 export type ExportFormat = 'original' | 'image/jpeg' | 'image/png' | 'image/webp';
 
@@ -53,14 +54,16 @@ const exportOne = async (
     : photo.name;
   const fileName = `${baseName}.${extOf(format, photo.name)}`;
 
-  if (!photo.path || !window.electronAPI) {
+  if (!photo.path) {
     throw new Error('缺少磁盘路径');
   }
 
   if (format === 'original') {
-    const readRes = await window.electronAPI.readFile(photo.path);
+    const readRes = await readFileAsBase64(photo.path);
+    if (!readRes) throw new Error('缺少磁盘路径');
     if (!readRes.ok) throw new Error(readRes.error);
-    const result = await window.electronAPI.writeFileUnique(targetDir, fileName, readRes.data);
+    const result = await writeFileUnique(targetDir, fileName, readRes.data);
+    if (!result) throw new Error('缺少磁盘路径');
     if (!result.ok) throw new Error(result.error);
     return;
   }
@@ -97,7 +100,8 @@ const exportOne = async (
     reader.readAsDataURL(blob);
   });
 
-  const result = await window.electronAPI.writeFileUnique(targetDir, fileName, base64);
+  const result = await writeFileUnique(targetDir, fileName, base64);
+  if (!result) throw new Error('缺少磁盘路径');
   if (!result.ok) throw new Error(result.error);
 };
 
@@ -138,8 +142,8 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
   }, [isOpen, isExporting]);
 
   const pickDirectory = useCallback(async () => {
-    if (!window.electronAPI) return;
-    const res = await window.electronAPI.chooseDirectory();
+    const res = await chooseDirectory();
+    if (!res) return;
     // 用户取消选择时 data 为 null，属正常结果，不提示
     if (res.ok && res.data) setTargetDir(res.data);
   }, []);

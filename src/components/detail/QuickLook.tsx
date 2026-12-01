@@ -3,6 +3,7 @@ import { Photo } from '@/types';
 import { formatVideoDuration, isVideoPhoto, isVideoPlaybackUncertain } from '@/utils';
 import VideoPlayer, { VideoPlayerHandle } from '@/components/detail/VideoPlayer';
 import { useModalA11y } from '@/hooks/useModalA11y';
+import { revealInFolder } from '@/services/fileService';
 
 interface QuickLookProps {
   photo: Photo;
@@ -273,9 +274,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
 
   /** 无法在应用内解码时，用系统播放器兜底 */
   const revealInFinder = useCallback(() => {
-    if (photo.path && window.electronAPI?.showInFolder) {
-      void window.electronAPI.showInFolder(photo.path);
-    }
+    if (photo.path) revealInFolder(photo.path);
   }, [photo.path]);
 
   const resetViewAll = useCallback(() => {

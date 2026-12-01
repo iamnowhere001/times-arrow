@@ -7,19 +7,20 @@
  * 当前 TypeScript 侧由 oxlint 检查（`npm run lint:ts`），JS/CJS 由 ESLint 检查
  * （见 README「工程配置」）。两层之外，这份守卫继续提供「依赖方向」这一机器约束。
  *
- * 关于 BASELINE：`src/components` 直连 `window.electronAPI` 是**既成事实**（B3 后仍剩 28 处），
- * 本轮只做零行为改动，不做搬迁。因此这条规则采用「棘轮」语义：**基线内允许、基线外一律失败**，
- * 修完一处后请下调对应数字。基线不是认可，只是还款计划。
+ * 关于 BASELINE：`src/components` 直连 `window.electronAPI` 采用「棘轮」语义：
+ * **基线内允许、基线外一律失败**，修完一处后只下调对应数字。基线不是认可，只是还款计划。
  *
  * 还款记录：
  *  - 2026-11-05（B2）：`src/hooks` → `@/components` 的 14 处反向依赖（12 个文件）已全部清零，
  *    对应规则改为硬性断言（0 处）。类型下沉到 `@/types`（toast / grid），
  *    重复检测阈值下沉到 `@/lib/duplicate/constants`。
  *  - 2026-11-05（B3）：`src/components/grid/ThumbnailImage.tsx` 的 3 处 IPC 调用（4 处直接引用）
- *    已下沉到 `@/lib/cache/thumbCache`（32 → 28 处）。剩余 28 处分布如下，留待后续批次处理：
+ *    已下沉到 `@/lib/cache/thumbCache`（32 → 28 处）。剩余 28 处分布：
  *    DataAssetsModal ×10、DetailsPane ×6、ExportModal ×6、AiSettingsModal ×4、QuickLook ×2。
  *  - 2026-11-05（B5+）：`src/lib/contextMenuActions.ts` 的 `ContextMenuItem` 已迁到
  *    `@/types/contextMenu`，`src/lib → @/components` 降为 0 并改为硬性断言。
+ *  - 2026-12-01（P4）：上列 5 个组件的 28 处全部收拢到按域 service（fileService /
+ *    dataAssetsService / aiService），基线归零。组件直连 IPC 现在是硬性断言：新增即失败。
  *
  * 运行：npm run test:main
  */
@@ -63,14 +64,9 @@ const mainModuleFiles = walk(path.join(APP_ROOT, 'electron/main'), /\.cjs$/);
  * 基线：文件 → 允许的出现次数。
  * 只允许下调，不允许上调；新增文件不在基线内，出现即失败。
  */
+/** P4 已还清（2026-12-01）：5 个组件的 28 处调用全部收拢到按域 service，额度归零 */
 const BASELINE = {
-  componentsUseIpc: {
-    'src/components/modal/DataAssetsModal.tsx': 10,
-    'src/components/detail/DetailsPane.tsx': 6,
-    'src/components/modal/ExportModal.tsx': 6,
-    'src/components/detail/QuickLook.tsx': 2,
-    'src/components/modal/AiSettingsModal.tsx': 4,
-  },
+  componentsUseIpc: {},
 };
 
 /** 棘轮断言：基线内允许（且不得超过记录次数），基线外出现即失败 */

@@ -11,7 +11,13 @@ import {
 } from '@/utils';
 import { reportVideoMetaFromElement, videoMetaKeyOf } from '@/lib/media/videoMeta';
 import { validateRenameTarget } from '@/lib/fs/pathUtils';
-import { analyzeImage, analyzeImageFromBase64 } from '@/services/aiService';
+import {
+  analyzeImage,
+  analyzeImageFromBase64,
+  getAiConfig,
+  hasAiConfigApi,
+} from '@/services/aiService';
+import { readFileAsBase64, revealInFolder } from '@/services/fileService';
 import { logger } from '@/lib/logger';
 import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
 
@@ -216,9 +222,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
 
   /** 视频无法在应用内解码：给出明确的兜底入口 */
   const handleRevealInFinder = () => {
-    if (photo.path && window.electronAPI?.showInFolder) {
-      void window.electronAPI.showInFolder(photo.path);
-    }
+    if (photo.path) revealInFolder(photo.path);
   };
 
   const videoDuration = isVideo ? formatVideoDuration(photo.duration) : '';
@@ -341,9 +345,9 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
     if (isMulti) return;
 
     // 未配置密钥时直接引导到「AI 设置」，而不是等请求失败再报错
-    if (window.electronAPI?.getAiConfig) {
+    if (hasAiConfigApi()) {
       try {
-        const configRes = await window.electronAPI.getAiConfig();
+        const configRes = await getAiConfig();
         if (configRes.ok && !configRes.data.hasApiKey) {
           onNotify?.('尚未配置 DeepSeek API Key，请在「AI 设置」中填写。', 'warning');
           onOpenAiSettings?.();
@@ -359,10 +363,10 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
       // 优先走磁盘路径（Photo.file 已不再填充）：
       // 主进程读出 base64 后代理请求 DeepSeek，避免渲染进程持有 File 对象
       let result;
-      if (photo.path && window.electronAPI) {
-        const readRes = await window.electronAPI.readFile(photo.path);
-        if (!readRes.ok) {
-          onNotify?.(`读取图片失败：${readRes.error}`, 'error');
+      if (photo.path && hasAiConfigApi()) {
+        const readRes = await readFileAsBase64(photo.path);
+        if (!readRes || !readRes.ok) {
+          onNotify?.(`读取图片失败：${readRes?.error ?? '当前环境不支持读取文件'}`, 'error');
           return;
         }
         const mimeType = photo.type || 'image/jpeg';

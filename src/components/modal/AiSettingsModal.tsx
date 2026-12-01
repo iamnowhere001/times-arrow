@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ModalShell from '@/components/common/ModalShell';
 import type { AiConfigPatch, AiKeySource } from '@/types';
+import { getAiConfig, hasAiConfigApi, setAiConfig, testAiConfig } from '@/services/aiService';
 
 interface AiSettingsModalProps {
   isOpen: boolean;
@@ -81,15 +82,13 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
     setApiKey('');
     setClearKeyOnSave(false);
 
-    const api = window.electronAPI;
-    if (!api?.getAiConfig) {
+    if (!hasAiConfigApi()) {
       setIsLoading(false);
       return;
     }
 
     setIsLoading(true);
-    api
-      .getAiConfig()
+    getAiConfig()
       .then((response) => {
         if (cancelled) return;
         if (!response.ok) {
@@ -119,16 +118,15 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
 
   if (!isOpen) return null;
 
-  const electronReady = Boolean(window.electronAPI?.getAiConfig);
+  const electronReady = hasAiConfigApi();
 
   const handleTest = async () => {
-    const api = window.electronAPI;
-    if (!api?.testAiConfig) return;
+    if (!hasAiConfigApi()) return;
     setIsTesting(true);
     setTestResult(null);
     try {
       // apiKey 留空时主进程会回退到当前生效的密钥，因此不填也能测通
-      const result = await api.testAiConfig({
+      const result = await testAiConfig({
         apiKey: apiKey.trim(),
         baseUrl: baseUrl.trim(),
         model: model.trim(),
@@ -149,8 +147,7 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
   };
 
   const handleSave = async () => {
-    const api = window.electronAPI;
-    if (!api?.setAiConfig) return;
+    if (!hasAiConfigApi()) return;
     setIsSaving(true);
     try {
       // 不带 apiKey 字段 = 保持现有密钥不变。只有明确填了新值或勾选清除才动它，
@@ -162,7 +159,7 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
       if (clearKeyOnSave) patch.apiKey = '';
       else if (apiKey.trim()) patch.apiKey = apiKey.trim();
 
-      const result = await api.setAiConfig(patch);
+      const result = await setAiConfig(patch);
       if (result.ok) {
         setKeySource(result.data.keySource ?? 'none');
         onNotify?.('AI 设置已保存', 'success');

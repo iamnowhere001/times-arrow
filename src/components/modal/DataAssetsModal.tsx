@@ -2,6 +2,18 @@ import React, { useCallback, useEffect, useState } from 'react';
 import ModalShell from '@/components/common/ModalShell';
 import { formatBytes } from '@/lib/format/format';
 import { loadDataHealth, openCrashLogFile } from '@/lib/dataAssets/health';
+import {
+  cancelBackup,
+  exportConfig,
+  getOperationLog,
+  getRelinkCandidates,
+  importConfig,
+  onBackupProgress,
+  relinkSource,
+  startBackup,
+  undoOperation,
+} from '@/services/dataAssetsService';
+import { chooseDirectory } from '@/services/fileService';
 
 type Tab = 'operations' | 'relink' | 'backup' | 'health';
 type Notify = (message: string, type: 'success' | 'info' | 'error' | 'warning') => void;
@@ -45,9 +57,8 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
   const [filter, setFilter] = useState('all');
 
   const loadLog = useCallback(async () => {
-    const api = window.electronAPI;
-    if (!api?.getOperationLog) return;
-    const res = await api.getOperationLog({ offset, limit: PAGE_SIZE, type: filter });
+    const res = await getOperationLog({ offset, limit: PAGE_SIZE, type: filter });
+    if (!res) return;
     if (res.ok) {
       setEntries(res.data.entries);
       setTotal(res.data.total);
@@ -61,9 +72,8 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
   const [orphanCount, setOrphanCount] = useState(0);
 
   const loadCandidates = useCallback(async () => {
-    const api = window.electronAPI;
-    if (!api?.getRelinkCandidates) return;
-    const res = await api.getRelinkCandidates();
+    const res = await getRelinkCandidates();
+    if (!res) return;
     if (res.ok) {
       setCandidates(res.data.sources);
       setOrphanCount(res.data.orphanCount);
@@ -100,7 +110,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
 
   useEffect(() => {
     if (!isOpen) return;
-    return window.electronAPI?.onBackupProgress?.((p) => setProgress(p));
+    return onBackupProgress((p) => setProgress(p));
   }, [isOpen]);
 
   useEffect(() => {
@@ -113,7 +123,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
   if (!isOpen) return null;
 
   const pickDirectory = async (allowCreate: boolean): Promise<string | null> => {
-    const res = await window.electronAPI?.chooseDirectory?.({ allowCreate });
+    const res = await chooseDirectory({ allowCreate });
     if (!res) return null;
     if (!res.ok) {
       onNotify?.(res.error, 'error');
@@ -125,7 +135,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
   const handleExport = async () => {
     setBusy(true);
     try {
-      const res = await window.electronAPI?.exportConfig?.();
+      const res = await exportConfig();
       if (!res) return;
       if (!res.ok) onNotify?.(res.error, 'error');
       else if (res.data) onNotify?.(`配置已导出到 ${res.data.path}（不含 AI 密钥）`, 'success');
@@ -137,7 +147,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
   const handleImport = async () => {
     setBusy(true);
     try {
-      const res = await window.electronAPI?.importConfig?.();
+      const res = await importConfig();
       if (!res) return;
       if (!res.ok) onNotify?.(res.error, 'error');
       else if (res.data) {
@@ -152,7 +162,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
   const handleUndo = async (id: string) => {
     setBusy(true);
     try {
-      const res = await window.electronAPI?.undoOperation?.(id);
+      const res = await undoOperation(id);
       if (!res) return;
       if (res.ok) {
         onNotify?.('已撤销，文件已回到原路径', 'success');
@@ -168,7 +178,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
     if (!newRoot) return;
     setBusy(true);
     try {
-      const res = await window.electronAPI?.relinkSource?.(oldRoot, newRoot);
+      const res = await relinkSource(oldRoot, newRoot);
       if (!res) return;
       if (!res.ok) onNotify?.(res.error, 'error');
       else {
@@ -196,7 +206,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
     setProgress(null);
     setSummary(null);
     try {
-      const res = await window.electronAPI?.startBackup?.(targetDir);
+      const res = await startBackup(targetDir);
       if (!res) return;
       if (!res.ok) onNotify?.(res.error, 'error');
       else {
@@ -598,7 +608,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
               <button
                 className={smallBtn}
                 disabled={!backupRunning}
-                onClick={() => void window.electronAPI?.cancelBackup?.()}
+                onClick={() => void cancelBackup()}
               >
                 取消
               </button>

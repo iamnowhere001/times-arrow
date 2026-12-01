@@ -30,7 +30,7 @@
 │    └─ App.tsx                 组合与视图路由                                     │
 │        ├─ components/*        UI：布局 / 网格 / 整页视图 / 弹窗 / 详情           │
 │        ├─ hooks/*             状态编排：导入、选择、文件操作、筛选、更新…         │
-│        ├─ services/*          跨进程用例：AI 分析（经 IPC 走主进程）              │
+│        ├─ services/*          跨进程用例：AI / 文件 / 数据资产（经 IPC 走主进程）  │
 │        ├─ lib/*               领域与基础设施纯逻辑                               │
 │        ├─ types/*             领域类型 + window.electronAPI 契约                 │
 │        └─ utils/index.ts      纯再导出 barrel（不得加实现）                       │
@@ -58,7 +58,7 @@
 | 组合 | `src/App.tsx` | 组合 hooks、视图路由、跨域连线 | 新业务规则（应下沉到 hook / lib） |
 | UI | `src/components/` | 渲染、交互、可访问性 | 持久化、文件系统、算法 |
 | 编排 | `src/hooks/` | 状态机、副作用、取消、进度 | 直接写 DOM / 直接算领域规则 |
-| 用例 | `src/services/` | 跨进程用例封装（当前只有 AI） | UI 状态、组件 |
+| 用例 | `src/services/` | 跨进程用例封装：AI 分析 / 文件读写 / 数据资产 | UI 状态、组件 |
 | 领域 | `src/lib/` | 纯函数、算法、缓存、持久化、格式 | React、组件、hooks |
 | 契约 | `src/types/` | 领域类型、`IpcResult`、`electronAPI` | 运行时依赖 |
 | 兼容层 | `src/utils/index.ts` | 纯再导出 | 任何实现 |
@@ -87,13 +87,13 @@ electron/main.js ──→ electron/main/*.cjs ──→ electron/lib/*.cjs
 
 | 从 \ 到 | components | hooks | services | lib | types |
 | --- | --- | --- | --- | --- | --- |
-| components | ✅（同域） | ✅ | ✅（仅 `aiService`） | ✅ | ✅ |
+| components | ✅（同域） | ✅ | ✅（按域 service） | ✅ | ✅ |
 | hooks | ❌ | ✅ | ❌ | ✅ | ✅ |
 | services | ❌ | ❌ | ✅ | ✅ | ✅ |
 | lib | ❌ | ❌ | ❌ | ✅（同层跨域） | ✅ |
 | types | ❌ | ❌ | ❌ | ❌ | ✅ |
 
-**守卫**：`tests/main-process/layering.test.cjs`。现有唯一棘轮项是 `src/components` 直连 `window.electronAPI`——额度记在该文件的 `BASELINE`，**只允许下调**，不接受新增文件。
+**守卫**：`tests/main-process/layering.test.cjs`。组件直连 `window.electronAPI` 原是棘轮项，P4 还清后 `BASELINE` 归零，现为硬性断言：**组件不得直连 IPC**，一律经 `services/`；hooks 侧的现有惯例见 §6.2。
 
 ### 2.4 跨进程契约
 
@@ -161,7 +161,8 @@ src/
 │                             缩略图 / 空态）· timeline · map · detail（详情 / QuickLook / 播放器）·
 │                             duplicate · people · about · filter · modal · common · icons
 ├── hooks/                    功能域状态编排（导入 / 选择 / 文件操作 / 筛选 / 更新 / 人脸…）
-├── services/                 aiService（经 IPC 走主进程）
+├── services/                 aiService（分析 + 配置）· fileService（读写 / 选目录 / 访达定位）·
+│                             dataAssetsService（日志 / 重连 / 导入导出 / 备份）——均经 IPC 走主进程
 ├── lib/                      领域与基础设施：about/ album/ cache/ dataAssets/ duplicate/ filter/
 │                             format/ fs/ geo/ grid/ media/ persistence/ platform/ tags/ watcher/
 │                             + concurrency.ts / contextMenuActions.ts / logger.ts
@@ -365,7 +366,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 优先级 | 债务 | 现状 | 目标 | 风险 | 验收 |
 | --- | --- | --- | --- | --- | --- |
 | ~~P1–P3~~ | ~~组合根 / `ImageGrid` / `App.tsx` 过大~~ | ✅ **已完成（2026-11-20）**：`main.js` 只剩装配与生命周期，业务进 `main/*.cjs` 与 `ipc/`；`ImageGrid` 拆为 `VirtualGrid` / `VirtualList` / `ImageCard`；`App.tsx` 抽出 `AppViews` / `AppOverlays` / `useAppMenuEvents` | — | 行为零变化，`verify` + 构建 + 真实冒烟验证 | **图库视图刻意未抽**：与 App 状态六十余处耦合，抽出去只是同规模 props 转发，真正减负要靠「状态下沉」 |
-| P4 | `services/` 只有 AI 一个用例 | 组件直接调 IPC 的额度见 `layering.test.cjs` 的 `BASELINE` | 按域补 service，逐步下调棘轮基线 | 低 | 每次只迁一个域；基线只降不升 |
+| ~~P4~~ | ~~`services/` 只有 AI 一个用例~~ | ✅ **已完成（2026-12-01）**：新增 `fileService` / `dataAssetsService` 并扩展 `aiService`，5 个组件 28 处直连 IPC 全部收拢到用例层 | — | 行为零变化，`verify` 通过 | `layering.test.cjs` 的 `BASELINE` 归零，组件新增直连即失败 |
 | ~~P5~~ | ~~`strictNullChecks` 未开~~ | ✅ **已完成（2026-12-01）**：三个 TS project 全开 `strict`，实测 0 错误；守卫是 `npm run typecheck` |
 | ~~P6~~ | ~~无 CI~~ | ✅ **已收口（2026-12-01）**：无托管 CI（定位不变），但 `verify:ci` 把 `npm ci` → 检查 → 测试 → 构建固化为一条命令，换机可复现 |
 
@@ -382,7 +383,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 
 | 守卫 | 文件 | 锁住什么 |
 | --- | --- | --- |
-| 分层依赖 | `tests/main-process/layering.test.cjs` | hooks ↛ components、lib ↛ 上层、services ↛ UI、types 无运行时依赖、主进程 ↛ src |
+| 分层依赖 | `tests/main-process/layering.test.cjs` | components ↛ `window.electronAPI`、hooks ↛ components、lib ↛ 上层、services ↛ UI、types 无运行时依赖、主进程 ↛ src |
 | IPC 契约 | `tests/main-process/ipc-contract.test.cjs` | preload / d.ts / 调用点 / 注册通道四处一致 |
 | IPC 安全 | `tests/main-process/ipc-security.test.cjs` | 未授权路径被拒、`pm://` 403、五条授权链路、`check-paths` 不授权、体积闸门 |
 | 唯一路径 | `tests/main-process/unique-path.test.cjs` | 并发占位不覆盖 |

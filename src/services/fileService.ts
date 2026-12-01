@@ -1,0 +1,25 @@
+/**
+ * 文件 / 目录相关的跨进程用例。
+ *
+ * 组件不直接碰 window.electronAPI：读写一律经主进程，返回统一的 IpcResult；
+ * 「用户取消」仍是 ok:true + data:null。这里只做薄封装，不新增规则 ——
+ * 路径授权、不覆盖冲突名与原子写盘仍由主进程唯一负责。
+ */
+
+/** 读取磁盘文件为 base64（HEIC 由主进程转 JPEG）；接口不可用时返回 undefined */
+export const readFileAsBase64 = (path: string) => window.electronAPI?.readFile?.(path);
+
+/** 写入文件；同名冲突由主进程追加序号，data.path 是最终落盘路径 */
+export const writeFileUnique = (targetDir: string, fileName: string, base64: string) =>
+  window.electronAPI?.writeFileUnique?.(targetDir, fileName, base64);
+
+/** 选择目标目录；取消是 ok:true + data:null，接口不可用时返回 undefined */
+export const chooseDirectory = (options?: { allowCreate?: boolean }) =>
+  window.electronAPI?.chooseDirectory?.(options);
+
+/** 在访达中定位文件；保持「发后不理」的原语义，失败由主进程记录 */
+export const revealInFolder = (path: string): void => {
+  const api = window.electronAPI;
+  if (!api?.showInFolder) return;
+  void api.showInFolder(path);
+};
