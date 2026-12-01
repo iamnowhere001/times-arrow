@@ -449,6 +449,18 @@ EXIF、dHash、汉明距离、内容指纹这些词只出现在需要解释的�
 | 体积基线 | ✅ `docs/release-baseline.json`，每次出包自动追加并对比上一版 | `npm run baseline` |
 | 批量删除并发回归 | ✅ 代码原本已是 4 路，补测试钉住上限与结果顺序 | `fileOperations.test.ts` |
 | watcher 回环逻辑纯函数化 | ✅ 两层过滤共用一份判定 | `loopFilter.test.ts`（6 项） |
+| v0.7.2 第三批「顺手还债」六项 | ✅ R7-09 / 10 / 11 / 16 / 17 / 19 已并入，见下 | 新增 4 个测试文件，单测 535 项 / 主进程 25 文件 |
+
+#### v0.7.2 第三批并入明细（R7-09 / 10 / 11 / 16 / 17 / 19）
+
+| 编号 | 债务 | 落地 |
+| --- | --- | --- |
+| R7-09 | 批量重命名 `find` 套在 map 里 | `useFileOperations` 两处建 Map 索引，整体 O(n+m) |
+| R7-10 | 操作日志每次追加整文件读回 | `data-assets.cjs` 内存行数 + 串行写队列；并发埋点不丢条目 |
+| R7-11 | 相簿计数 O(相簿 × 照片) 全量重算 | 抽 `src/lib/album/albumCounts.ts`，按对象引用复用单张判定 |
+| R7-16 | 缩略图按 atime 淘汰（macOS noatime 下退化为 FIFO） | `pm://` 命中显式记账，抽 `chooseThumbPruneTargets` 纯函数 |
+| R7-17 | 超过 12 层目录静默跳过 | `skippedDeepDirs` 随结果返回，导入与拖放两处提示 |
+| R7-19 | 弹层入参每次渲染现算，重命名预览反复重探测 | `AppOverlays` 用 `useMemo` 稳定引用 |
 
 **仍留在 v1.0.0**（不为凑版本提前做）：同步解码迁 `utilityProcess`（K3，需要先用 1 万张 fixture 测出收益）、
 7 天连续使用浸泡、发布脚本与 DMG 体积 / 启动时间基线、完整 UI 集成测试（需引入 jsdom，按 `AGENTS.md` §9 先确认依赖）。
