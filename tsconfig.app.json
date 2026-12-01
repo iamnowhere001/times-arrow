@@ -2,6 +2,10 @@
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
     "target": "ES2022",
+    // strict 全开（2026-12-01）：三个 project 实测均为 0 错误。
+    // 此前文档写「strictNullChecks 代价集中在 null 收窄」，那是旧快照；
+    // 现在把它变成机器约束，防止后续改动悄悄退回去。
+    "strict": true,
     "experimentalDecorators": true,
     "useDefineForClassFields": false,
     "module": "ESNext",
