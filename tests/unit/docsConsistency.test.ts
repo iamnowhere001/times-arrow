@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, extname, isAbsolute, resolve } from 'node:path';
 
 /**
@@ -101,7 +101,7 @@ describe('文档一致性', () => {
       'data-model.md',
       'ipc.md',
       'external.md',
-      'archive/todo-completed.md',
+      'archive/CODE_REVIEW.md',
     ]) {
       expect(map, `docs/README.md 未引用 ${doc}`).toContain(doc);
     }
@@ -111,7 +111,6 @@ describe('文档一致性', () => {
       'tests/main-process/run.cjs'
     );
     expect(existsSync(resolve(ROOT, 'tests/main-process/run.cjs'))).toBe(true);
-    expect(statSync(resolve(ROOT, 'docs/archive/todo-completed.md')).isFile()).toBe(true);
   });
 
   /**

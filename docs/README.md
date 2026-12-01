@@ -71,7 +71,7 @@
 | `ROADMAP.md` | 为什么做（§4）、具体任务与状态（§10） | 已交付事实（→ CHANGELOG） | 定位、优先级、版本主题、任务状态变化 |
 | `CHANGELOG.md` | 每个版本交付了什么 | 未交付计划（→ ROADMAP） | 每次发布 |
 | `archive/CODE_REVIEW.md` | 技术审查结论与修复证据（历史快照） | 当前任务状态（→ `ROADMAP.md` §10） | 已归档，只读不改 |
-| `archive/` | 历史记录 | — | 只追加，不修改 |
+| `archive/` | 技术审查历史快照 | — | 只读，不修改 |
 
 ---
 
@@ -102,7 +102,7 @@
 | 你改了 | 必须同步 |
 | --- | --- |
 | 用户能感知的行为 | `README.md` + `CHANGELOG.md` |
-| 任务状态 | `ROADMAP.md` §10（完成后移入 `archive/`） |
+| 任务状态 | `ROADMAP.md` §10（完成后从活跃清单移除，交付事实看 `CHANGELOG.md`） |
 | 方向 / 优先级 | `ROADMAP.md` §4 |
 | 分层 / 目录 / 依赖方向 | `architecture.md` |
 | 身份语义 / 落盘 / 迁移 | `data-model.md` |
@@ -126,8 +126,7 @@ docs/
 ├── quality.md           # 验证基线、测试分层、DoD、棘轮
 ├── decisions.md         # ADR：关键决策与守卫
 └── archive/
-    ├── CODE_REVIEW.md     # 代码审查历史快照（只读）
-    └── todo-completed.md  # TODO 完成存档（只追加）
+    └── CODE_REVIEW.md     # 代码审查历史快照（只读）
 ```
 
-归档件：[`docs/archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md)（审查结论与修复证据）、[`docs/archive/todo-completed.md`](./archive/todo-completed.md)（TODO 完成存档）。
+归档件：[`docs/archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md)（审查结论与修复证据，只读）。
