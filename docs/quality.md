@@ -135,10 +135,10 @@ ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（t
 
 ## 7. 为什么没有 CI
 
-定位是个人自用、仅 macOS 本地运行，且本机 `npm install` 与 Electron 沙箱有环境限制。
+当前仍是 macOS 单平台，且本机 `npm install` 与 Electron 沙箱有环境限制；公开发布后的签名 / 公证脚本也要求本地可复现。
 策略是「一条命令可复现」而不是托管 CI：
 
 - `npm run verify:ci` 把 `npm ci` → typecheck → lint → format → 三层测试 → build 固化成一条命令，
   换一台干净机器就能证明「不是我这儿碰巧能跑」。
 - 不引入第三方 CI 服务；本地发布前仍必须跑 `verify:release`（含真启动冒烟）。
-- 若将来决定对外分发，再重新评估托管 CI —— 那是分发决策的一部分，不单独为了「有 CI」而做。
+- 若公开发布规模扩大、需要多人协作或跨机器复现签名环境，再评估托管 CI —— 那是发布工程的一部分，不单独为了「有 CI」而做。

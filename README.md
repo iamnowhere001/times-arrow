@@ -20,11 +20,11 @@
 | 项目 | 内容 |
 | --- | --- |
 | 名称口径 | 界面显示名「**显影**」（2026-11-30 更名，此前为「时光画框」）；`productName` / `appId` / 数据目录 / DMG 文件名保留 `PhotoMinder` |
-| 定位 | **个人自用**的本地照片 / 视频整理工具，macOS 优先；不对外分发，不做签名 / 公证 |
+| 定位 | **公开发布**的 macOS 本地照片整理工作台；纯本地、无账号、无遥测；签名 / 公证 / 密钥安全按 [`ROADMAP.md`](./ROADMAP.md) v0.7.3 推进 |
 | 隐私与联网 | 全部本地处理。仅三条显式联网通道：AI 分析、可关闭的更新检查、人像模型首次下载；均不上报使用数据 |
 | 技术栈 | Electron 44 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4 |
 | 当前版本 | **v0.7.2**（2026-12-01 发布，tag `v0.7.2`）· 浏览版：文件夹树 · 框选 · 位置条 · 万级库缩略图调度 · HEIC 硬解 · 已交付事实见 [`CHANGELOG.md`](./CHANGELOG.md) |
-| 产品路线 | 定位、优先级与版本退出标准见 [`ROADMAP.md`](./ROADMAP.md) §4；任务清单见同文件 §10 |
+| 产品路线 | 定位、优先级与版本退出标准见 [`ROADMAP.md`](./ROADMAP.md) §4；需求清单见同文件 §10 |
 | 质量护栏 | `npm run verify` 全绿（typecheck / lint / format / test）；测试数量以命令输出为准 · 基线见 [`docs/quality.md`](./docs/quality.md) |
 | 审查报告 | 技术审查结论与 P0 / P1 / P2 修复记录见 [`docs/archive/CODE_REVIEW.md`](./docs/archive/CODE_REVIEW.md) |
 | 协作手册 | AI 代理与新贡献者的操作约束见 [`AGENTS.md`](./AGENTS.md)；文档地图见 [`docs/README.md`](./docs/README.md) |
@@ -280,7 +280,7 @@ npm run verify   # typecheck + lint + format:check + test
 | `DEEPSEEK_BASE_URL` | 可选，默认 `https://api.deepseek.com` |
 | `DEEPSEEK_MODEL` | 可选，默认 `deepseek-flash` |
 
-> **优先级**：应用内设置 > 环境变量（`.env.local` / `.env` / 系统环境变量 / `userData/ai.env`）> 内置默认值；应用内留空的字段自动回退。密钥由主进程读取并代理请求，不进入前端产物；**以明文保存在本机 `ai-config.json`**（自用定位下的既定取舍，见 [`ROADMAP.md`](./ROADMAP.md) §10.5 X1），但「AI 设置」只显示尾号掩码、读不回完整值。未配置时除 AI 分析外所有功能照常可用。
+> **优先级**：应用内设置 > 环境变量（`.env.local` / `.env` / 系统环境变量 / `userData/ai.env`）> 内置默认值；应用内留空的字段自动回退。密钥由主进程读取并代理请求，不进入前端产物；**v0.7.2 仍以明文保存在本机 `ai-config.json`**（公开发布后由 [`ROADMAP.md`](./ROADMAP.md) §10.3 F37 迁移到 `safeStorage`），但「AI 设置」只显示尾号掩码、读不回完整值。未配置时除 AI 分析外所有功能照常可用。
 
 ### 数据存储位置
 
@@ -371,15 +371,15 @@ flowchart LR
 - **重命名遇同名加序号**：默认绝不覆盖 —— 磁盘同名按 `-1`、批内重名按 `_1` 递进；也可改成跳过或整批取消。不做「交换」类批量改名（如 a↔b 会得到 `a` 与 `b-1`），避免丢文件风险。
 - **图库自动恢复**：重启后自动按常驻来源后台重扫，无需确认弹窗。收藏 / 标签 / 时间修正 / AI 结果均按**内容指纹**记录，文件重命名或移动后重新导入即可续上。
 - **配置记录不自动清理**：已不存在文件对应的收藏 / 标签 / AI 结果会保留在配置里，以免误删仍可能重新导入的记录。
-- **时间修正不写回原文件**：只改应用内记录，EXIF 未被改动（真实写回见 [`ROADMAP.md`](./ROADMAP.md) §10.3 F4）。
-- **智能相簿是条件相簿**：只能保存筛选条件，不能手动拖入照片（手动相簿见 [`ROADMAP.md`](./ROADMAP.md) §10.3 F1）。
+- **时间修正不写回原文件**：只改应用内记录，EXIF 未被改动（真实写回见 [`ROADMAP.md`](./ROADMAP.md) §10.5 F62）。
+- **智能相簿是条件相簿**：只能保存筛选条件，不能手动拖入照片（手动相簿见 [`ROADMAP.md`](./ROADMAP.md) §10.4 F1）。
 
 ### 打包、更新与安全
 
 - **打包目前仅 macOS**；删除已用 `shell.trashItem` 支持三端。
-- **安装包未签名 / 未公证**：应用内更新在用户确认后会自行完成「退出 → 备份 → 替换 → 重启」，但替换的是当前 `.app` 所在位置，不会主动改动 `/Applications` 之外的东西；下载地址限定 GitHub Releases 白名单、zip 强制 SHA256 校验。打包只做 ad-hoc 签名，浏览器下载的包带隔离属性，首次启动需右键「打开」放行；若提示「已损坏」（0.6.3 及更早），执行一次 `xattr -cr /Applications/PhotoMinder.app`。
+- **v0.7.2 安装包未签名 / 未公证（v0.7.3 的 P0 项）**：应用内更新在用户确认后会自行完成「退出 → 备份 → 替换 → 重启」，但替换的是当前 `.app` 所在位置，不会主动改动 `/Applications` 之外的东西；下载地址限定 GitHub Releases 白名单、zip 强制 SHA256 校验。打包只做 ad-hoc 签名，浏览器下载的包带隔离属性，首次启动需右键「打开」放行；若提示「已损坏」（0.6.3 及更早），执行一次 `xattr -cr /Applications/PhotoMinder.app`。
 - **更新检查依赖 GitHub 匿名 API**：限流为每 IP 60 次/小时；启动只检查一次，手动检查才会追加。仓库没有 Release 时面板显示「暂无发布」，不视为错误。
-- **AI 密钥以明文落盘**：`ai-config.json` 未用 `safeStorage` 加密（见 [`ROADMAP.md`](./ROADMAP.md) §10.5 X1）。这是「个人自用、单机本地」定位下的既定取舍；已收紧的是读取方向 —— `ai-config-get` 只回 `hasApiKey` + 尾号掩码，渲染层读不回完整值。若日后要分发给他人，此项应重新评估。
+- **AI 密钥仍以明文落盘（v0.7.2 现状）**：`ai-config.json` 尚未用 `safeStorage` 加密；公开发布后这是 P0（见 [`ROADMAP.md`](./ROADMAP.md) §10.3 F37，v0.7.3）。当前已收紧读取方向 —— `ai-config-get` 只回 `hasApiKey` + 尾号掩码，渲染层读不回完整值；完成迁移前不要把 `ai-config.json` 当作安全存储。
 
 ### 功能缺口
 
@@ -387,7 +387,7 @@ flowchart LR
 - **备份是复制不是同步**：只增量复制、不删除目标端多余文件，也不做校验和比对（用体积 + 修改时间判定相同）。
 - **列宽固定**：列表视图不做列宽拖拽，长文件名以省略号截断（悬停看全名）。
 - **框选只在网格**：列表视图是行式布局，拖框没有意义，因此只提供 `Shift` 连选与 `Shift + 方向键`。
-- **尚无**：元数据写入（F4）、基础图片编辑、CI；编号见 [`ROADMAP.md`](./ROADMAP.md) §10。
+- **尚无**：元数据写入（F62，滚动池）、基础图片编辑、托管 CI；编号见 [`ROADMAP.md`](./ROADMAP.md) §10。
 
 ### 实现约束
 
