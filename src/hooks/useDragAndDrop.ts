@@ -277,8 +277,11 @@ export function useDragAndDrop({
                 void watchCurrentDir(dirPath);
                 // 部分子目录 / 文件读取失败时一并说明，避免「悄悄少了几个」
                 const failedCount =
-                  (scanRes.data.failedDirs ?? 0) + (scanRes.data.failedFiles ?? 0);
-                const failNote = failedCount > 0 ? `（${failedCount} 项无法读取已跳过）` : '';
+                  (scanRes.data.failedDirs ?? 0) +
+                  (scanRes.data.failedFiles ?? 0) +
+                  (scanRes.data.skippedDeepDirs ?? 0);
+                const failNote =
+                  failedCount > 0 ? `（${failedCount} 项无法读取或未扫描已跳过）` : '';
                 showToast(
                   added === 0
                     ? `文件夹「${dir.name}」中的内容已在列表中${failNote}`

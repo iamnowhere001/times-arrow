@@ -47,6 +47,7 @@ function registerPmScheme() {
  * @param {object} deps
  * @param {object} deps.logger
  * @param {() => string} deps.getThumbDir 缩略图缓存目录
+ * @param {(key: string) => void} deps.noteThumbAccess 记录一次缩略图访问（LRU 排序依据）
  * @param {() => string} deps.getFaceDir 人像封面目录
  * @param {(p: string) => boolean} deps.isPathAuthorized
  * @param {(p: string) => boolean} deps.isHeicFile
@@ -56,6 +57,7 @@ function registerPmScheme() {
 function createPmProtocol({
   logger,
   getThumbDir,
+  noteThumbAccess,
   getFaceDir,
   isPathAuthorized,
   isHeicFile,
@@ -137,6 +139,8 @@ function createPmProtocol({
 
         if (kind === 'thumb' && payload) {
           const filePath = path.join(getThumbDir(), path.basename(payload));
+          // 记住这次访问：macOS 的 atime 默认不更新，不能拿它当 LRU 依据
+          noteThumbAccess?.(path.basename(payload, '.jpg'));
           const data = await readFile(filePath);
           return new Response(data, {
             headers: {

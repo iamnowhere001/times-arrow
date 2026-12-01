@@ -15,6 +15,17 @@ const unlink = promisify(fs.unlink);
 const readdir = promisify(fs.readdir);
 const stat = promisify(fs.stat);
 
+/**
+ * 纯函数：按最后访问时间挑出要淘汰的文件名。
+ * 保留数量沿用旧行为（超过上限时砍掉一半），不改变缓存容量语义。
+ * 放在 createMediaPipeline 外面，才能被主进程测试直接喂数据。
+ */
+function chooseThumbPruneTargets(items, keepCount) {
+  const sorted = [...items].sort((a, b) => a.accessedAt - b.accessedAt);
+  const removeCount = Math.max(0, sorted.length - Math.max(0, keepCount));
+  return sorted.slice(0, removeCount).map((item) => item.name);
+}
+
 function createMediaPipeline({
   userDataDir,
   nativeImage,
@@ -194,6 +205,20 @@ function createMediaPipeline({
   // pm:///thumb/x 这类「空 host」写法会被 Chromium 折叠成 host=thumb，导致路径解析错位。
   const thumbUrlForKey = (key) => `pm://local/thumb/${key}.jpg`;
 
+  /**
+   * 缩略图的显式访问索引（R7-16）。
+   *
+   * 旧实现按 atime 淘汰，但 macOS 默认以 noatime 挂载，atime 基本不随读取更新 ——
+   * 所谓 LRU 实际退化成「按生成时间 FIFO」，会删掉最常看的那批。
+   * 现在 pm:// 每次吐出缩略图时记一次访问，淘汰排序以它为准；
+   * 索引里没有的旧文件用 mtime 兜底（最坏仍是 FIFO，但至少不再误称 LRU）。
+   */
+  const thumbAccess = new Map();
+
+  function noteThumbAccess(key) {
+    if (typeof key === 'string' && key) thumbAccess.set(key, Date.now());
+  }
+
   async function pruneThumbCache() {
     try {
       const dir = getThumbDir();
@@ -203,17 +228,24 @@ function createMediaPipeline({
         entries.map((name) =>
           statLimiter(async () => {
             try {
+              const key = name.endsWith('.jpg') ? name.slice(0, -4) : name;
               const s = await stat(path.join(dir, name));
-              return { name, atime: s.atimeMs };
+              return { name, accessedAt: thumbAccess.get(key) ?? s.mtimeMs };
             } catch {
               return null;
             }
           })
         )
       );
-      const sorted = withStat.filter(Boolean).sort((a, b) => a.atime - b.atime);
-      const toDelete = sorted.slice(0, Math.floor(sorted.length / 2));
-      await Promise.all(toDelete.map((e) => unlink(path.join(dir, e.name)).catch(() => {})));
+      const existing = withStat.filter(Boolean);
+      // 与旧行为等价：超过上限时删掉访问最久远的一半
+      const toDelete = chooseThumbPruneTargets(existing, Math.ceil(existing.length / 2));
+      await Promise.all(
+        toDelete.map((name) => {
+          thumbAccess.delete(name.endsWith('.jpg') ? name.slice(0, -4) : name);
+          return unlink(path.join(dir, name)).catch(() => {});
+        })
+      );
     } catch (error) {
       logger.warn('Failed to prune thumbnail cache:', error.message);
     }
@@ -545,6 +577,9 @@ function createMediaPipeline({
     // 渲染层据此区分「目录为空」与「部分内容无法读取」
     let failedDirs = 0;
     let failedFiles = 0;
+    // R7-17：超过深度上限的目录过去直接 continue，照片「少了」但扫描报成功。
+    // 现在计数并随结果返回，由界面明确说明「这些目录未扫描」。
+    let skippedDeepDirs = 0;
 
     try {
       // 目录遍历本身是串行的：每层都要先 realpath 去重、再 readdir 才知道下一层。
@@ -552,7 +587,10 @@ function createMediaPipeline({
       /* eslint-disable no-await-in-loop */
       while (stack.length > 0 && !isCancelled()) {
         const { dir, depth } = stack.pop();
-        if (depth > MAX_SCAN_DEPTH) continue;
+        if (depth > MAX_SCAN_DEPTH) {
+          skippedDeepDirs += 1;
+          continue;
+        }
 
         let realDir;
         try {
@@ -615,6 +653,7 @@ function createMediaPipeline({
         files: settled.filter(Boolean),
         ...(failedDirs > 0 ? { failedDirs } : null),
         ...(failedFiles > 0 ? { failedFiles } : null),
+        ...(skippedDeepDirs > 0 ? { skippedDeepDirs } : null),
       };
     } finally {
       if (tracked) activeScans.delete(scanId);
@@ -851,6 +890,7 @@ function createMediaPipeline({
     readHeicAsJpeg,
     getThumbDir,
     pruneThumbCache,
+    noteThumbAccess,
     loadThumbKeys,
     trimHashCache,
     scheduleThumbPrune,
@@ -863,4 +903,4 @@ function createMediaPipeline({
   };
 }
 
-module.exports = { createMediaPipeline };
+module.exports = { createMediaPipeline, chooseThumbPruneTargets };

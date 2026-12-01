@@ -33,6 +33,8 @@ declare global {
     failedDirs?: number;
     /** 无法 stat 的文件数 */
     failedFiles?: number;
+    /** 超过扫描深度上限、未进入的目录数（R7-17） */
+    skippedDeepDirs?: number;
     /** 扫描被用户取消 */
     cancelled?: boolean;
   }

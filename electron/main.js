@@ -146,6 +146,7 @@ const {
 const pmProtocol = createPmProtocol({
   logger,
   getThumbDir,
+  noteThumbAccess: media.noteThumbAccess,
   // 人像封面目录由人像服务创建，但协议注册早于服务装配，这里只做路径推导
   getFaceDir: () => path.join(app.getPath('userData'), 'faces', 'covers'),
   isPathAuthorized,

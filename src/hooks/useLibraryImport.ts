@@ -147,9 +147,11 @@ export function useLibraryImport({
         // 重试重跑整次扫描：importedPathsRef 按路径去重，只会补进此前漏掉的项。
         const failedDirs = scan.failedDirs ?? 0;
         const failedFiles = scan.failedFiles ?? 0;
-        if (failedDirs > 0 || failedFiles > 0) {
+        const skippedDeepDirs = scan.skippedDeepDirs ?? 0;
+        if (failedDirs > 0 || failedFiles > 0 || skippedDeepDirs > 0) {
+          const deepNote = skippedDeepDirs > 0 ? `，${skippedDeepDirs} 个过深目录未扫描` : '';
           showToast(
-            `「${dirName}」有 ${failedDirs} 个子目录 / ${failedFiles} 个文件无法读取，已跳过`,
+            `「${dirName}」有 ${failedDirs} 个子目录 / ${failedFiles} 个文件无法读取${deepNote}，已跳过`,
             'warning',
             {
               label: '重试',
