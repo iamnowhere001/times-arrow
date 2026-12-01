@@ -300,6 +300,13 @@ export function useFileOperations({
     }
 
     const batchId = newBatchId();
+    /**
+     * 一次批量重命名里这两处查找都是 O(n×m)：
+     * 循环内 `photos.find` 取失效条目、收尾时 `updates.find` 套在 `photos.map` 里。
+     * 500 张 × 3 万张库就是上千万次比较 —— 不是「优化」，是目标规模下的卡顿。
+     * 各建一次索引，整体降到 O(n+m)。
+     */
+    const photosById = new Map(photos.map((photo) => [photo.id, photo]));
     const updates: Array<{ id: string; oldPath: string; newPath: string; name: string }> = [];
     const gonePhotos: Photo[] = [];
     const failed: RenamePlanEntry[] = [];
@@ -320,7 +327,7 @@ export function useFileOperations({
           const result = await api.renameFile(entry.oldPath, entry.desiredPath, batchId);
           if (!result.ok) {
             if (isFileGoneError(result.error)) {
-              const photo = photos.find((p) => p.id === entry.photoId);
+              const photo = photosById.get(entry.photoId);
               if (photo) gonePhotos.push(photo);
             } else {
               failed.push(entry);
@@ -353,9 +360,10 @@ export function useFileOperations({
     }
 
     if (updates.length > 0) {
+      const updatesById = new Map(updates.map((update) => [update.id, update]));
       setPhotos((prev) =>
         prev.map((p) => {
-          const update = updates.find((u) => u.id === p.id);
+          const update = updatesById.get(p.id);
           if (!update) return p;
           return {
             ...p,

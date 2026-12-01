@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import { useMemo, type ComponentProps } from 'react';
 import type { LibrarySource, Photo, PhotoFilters, SmartAlbum } from '@/types';
 import type { ContextMenuItem } from '@/types/contextMenu';
 import type { ToastData } from '@/types/toast';
@@ -154,6 +154,18 @@ export default function AppOverlays({
   onQuickLookJump,
   onToggleFavorite,
 }: AppOverlaysProps) {
+  /**
+   * R7-19：这两个数组原先在 JSX 里每次渲染现算，引用每次都变。
+   * RenameModal 的 basePlan 依赖它们做 useMemo，于是 App 任意一个 Toast 消失、
+   * 一次文件监听同步都会让预览失效、重发 probe-rename-targets ——
+   * 用户看到的是「已按磁盘校准 / 未核对磁盘」反复闪。
+   */
+  const renamePhotos = useMemo(
+    () => photos.filter((photo) => selectedIds.has(photo.id)),
+    [photos, selectedIds]
+  );
+  const renameOrder = useMemo(() => Array.from(selectedIds), [selectedIds]);
+
   return (
     <>
       {contextMenu && (
@@ -173,9 +185,9 @@ export default function AppOverlays({
           isOpen={modals.rename.isOpen}
           onClose={modals.rename.close}
           onConfirm={onRenameConfirm}
-          photos={photos.filter((p) => selectedIds.has(p.id))}
+          photos={renamePhotos}
           count={selectedIds.size}
-          selectionOrder={Array.from(selectedIds)}
+          selectionOrder={renameOrder}
           isBusy={isFileOpBusy}
         />
       )}
