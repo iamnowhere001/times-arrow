@@ -19,7 +19,39 @@ const { Menu, app } = require('electron');
  * @param {() => Promise<object | null>} deps.openImportDialog 统一导入对话框
  */
 function createMenu({ win, openImportDialog }) {
+  const isMac = process.platform === 'darwin';
+  const appName = app.name || '显影';
+
+  /**
+   * macOS 的菜单顺序本身是原生感的一部分：
+   * 应用菜单 → 文件 → 编辑 → 显示 → 窗口。
+   * 应用菜单必须叫应用名，⌘, 必须开「设置」，而不是被某个子功能占用。
+   */
   const template = [
+    ...(isMac
+      ? [
+          {
+            label: appName,
+            submenu: [
+              {
+                label: '设置…',
+                accelerator: 'CmdOrCtrl+,',
+                click: () => {
+                  win.send('open-settings');
+                },
+              },
+              { type: 'separator' },
+              { role: 'services', label: '服务' },
+              { type: 'separator' },
+              { role: 'hide', label: `隐藏 ${appName}` },
+              { role: 'hideOthers', label: '隐藏其他' },
+              { role: 'unhide', label: '全部显示' },
+              { type: 'separator' },
+              { role: 'quit', label: `退出 ${appName}` },
+            ],
+          },
+        ]
+      : []),
     {
       label: '文件',
       submenu: [
@@ -49,11 +81,15 @@ function createMenu({ win, openImportDialog }) {
         {
           type: 'separator',
         },
-        {
-          label: '退出',
-          accelerator: 'CmdOrCtrl+Q',
-          click: () => app.quit(),
-        },
+        ...(isMac
+          ? [{ role: 'close', label: '关闭窗口' }]
+          : [
+              {
+                label: '退出',
+                accelerator: 'CmdOrCtrl+Q',
+                click: () => app.quit(),
+              },
+            ]),
       ],
     },
     {
@@ -78,11 +114,26 @@ function createMenu({ win, openImportDialog }) {
       ],
     },
     {
+      label: '显示',
+      submenu: [{ role: 'togglefullscreen', label: '进入全屏' }],
+    },
+    {
       label: '设置',
       submenu: [
+        // macOS 的 ⌘, 已被应用菜单占用；其他平台在这里补一个同样的入口
+        ...(isMac
+          ? []
+          : [
+              {
+                label: '设置…',
+                accelerator: 'CmdOrCtrl+,',
+                click: () => {
+                  win.send('open-settings');
+                },
+              },
+            ]),
         {
           label: 'AI 分析设置…',
-          accelerator: 'CmdOrCtrl+,',
           click: () => {
             // 由渲染进程弹出「AI 设置」弹窗（应用内配置 API Key 等）
             win.send('ai-open-settings');
@@ -97,6 +148,19 @@ function createMenu({ win, openImportDialog }) {
         },
       ],
     },
+    ...(isMac
+      ? [
+          {
+            label: '窗口',
+            submenu: [
+              { role: 'minimize', label: '最小化' },
+              { role: 'zoom', label: '缩放' },
+              { type: 'separator' },
+              { role: 'front', label: '全部置于顶层' },
+            ],
+          },
+        ]
+      : []),
   ];
 
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));

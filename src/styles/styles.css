@@ -44,10 +44,12 @@
      整个界面只在这一处破例，好让时间有重量。 */
   --font-display: 'New York', ui-serif, Georgia, 'Times New Roman', serif;
 
-  /* 与 macOS 一致的「快出慢入」缓动 */
-  --ease-smooth: cubic-bezier(0.19, 1, 0.22, 1);
-  /* 出场（元素进入视线的落位曲线）：快启动、长尾收束 */
-  --ease-entrance: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 与 macOS 一致的「快出慢入」缓动：弹层 / 抽屉 / 悬浮控件统一用这条曲线，
+     起步即跟手、收尾长而轻，避免网页常见的 ease-in-out 拖沓感 */
+  --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
+  /* 出场（元素进入视线的落位曲线）：快启动、长尾收束。
+     与 --ease-smooth 同一档「跟手但不拖沓」，全局弹层 / 抽屉 / 列表切换共用。 */
+  --ease-entrance: cubic-bezier(0.16, 1, 0.3, 1);
   /* 回弹（短距离、有生命感的那一下）：只给「刚刚发生了什么」用 ——
      弹窗落位、Toast 进场、分段控件的滑块。长距离位移不用它，否则会晃。 */
   --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
@@ -184,13 +186,20 @@
   --border-hover: rgba(255, 246, 232, 0.2);
   --border-sidebar-divider: rgba(255, 242, 220, 0.12);
 
-  /* 阴影统一压向暖黑，取消彩色光晕，只保留主色的细描边 + 近距离柔光 */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.22);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
-  --shadow-xl: 0 20px 56px rgba(0, 0, 0, 0.55);
+  /* 阴影统一压向暖黑，取消彩色光晕。
+     每一档都是「贴地接触影 + 弥散环境影」两层，浮层才像悬在界面上方，
+     而不是网页里那种一团均匀的 box-shadow。最外层 0.5px 描边是 macOS
+     浮窗的极细亮边，在暗色玻璃上负责勾出边界。 */
+  --shadow-sm: 0 1px 1px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.24);
+  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.26), 0 6px 18px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.28), 0 14px 34px rgba(0, 0, 0, 0.34);
+  --shadow-xl:
+    0 4px 10px rgba(0, 0, 0, 0.3), 0 24px 56px rgba(0, 0, 0, 0.4),
+    0 0 0 0.5px rgba(255, 246, 232, 0.06);
   /* 最重的一层落影：弹窗 / QuickLook 镀铬。浅色主题在 .light-theme 另给暖棕值 */
-  --shadow-2xl: 0 28px 64px rgba(0, 0, 0, 0.62);
+  --shadow-2xl:
+    0 8px 18px rgba(0, 0, 0, 0.32), 0 36px 88px rgba(0, 0, 0, 0.48),
+    0 0 0 0.5px rgba(255, 246, 232, 0.07);
   --shadow-glow-blue: 0 6px 20px rgba(var(--safelight-rgb), 0.18);
   --shadow-glow-purple: 0 0 24px rgba(180, 131, 60, 0.2);
   --shadow-glow-cyan: 0 0 24px rgba(227, 184, 113, 0.18);
@@ -233,6 +242,8 @@
 }
 
 .light-theme {
+  /* 浅色下纸张本身已经够亮，环境光再压一档，免得发灰 */
+  --ambient-opacity: 0.45;
   /* 相纸：暖白而非中性灰，压印质感来自纸本身，不靠蓝调 */
   --bg-primary: var(--color-paper);
   --bg-secondary: #edeae4;
@@ -302,11 +313,15 @@
   --border-sidebar-divider: rgba(110, 82, 46, 0.16);
   --border-input: rgba(26, 22, 17, 0.13);
 
-  --shadow-sm: 0 1px 2px rgba(26, 22, 17, 0.06), 0 2px 8px rgba(26, 22, 17, 0.06);
-  --shadow-md: 0 4px 16px rgba(26, 22, 17, 0.09);
-  --shadow-lg: 0 12px 32px rgba(26, 22, 17, 0.12);
-  --shadow-xl: 0 20px 56px rgba(26, 22, 17, 0.16);
-  --shadow-2xl: 0 25px 60px rgba(26, 22, 17, 0.2);
+  --shadow-sm: 0 1px 1px rgba(26, 22, 17, 0.05), 0 2px 8px rgba(26, 22, 17, 0.06);
+  --shadow-md: 0 1px 2px rgba(26, 22, 17, 0.06), 0 8px 20px rgba(26, 22, 17, 0.08);
+  --shadow-lg: 0 2px 6px rgba(26, 22, 17, 0.07), 0 16px 36px rgba(26, 22, 17, 0.1);
+  --shadow-xl:
+    0 4px 10px rgba(26, 22, 17, 0.08), 0 28px 64px rgba(26, 22, 17, 0.12),
+    0 0 0 0.5px rgba(26, 22, 17, 0.06);
+  --shadow-2xl:
+    0 8px 18px rgba(26, 22, 17, 0.1), 0 40px 96px rgba(26, 22, 17, 0.16),
+    0 0 0 0.5px rgba(26, 22, 17, 0.07);
   --shadow-glow-blue: 0 6px 18px rgba(166, 99, 21, 0.14);
   --shadow-glow-purple: 0 0 20px rgba(140, 90, 43, 0.16);
   --shadow-glow-cyan: 0 0 20px rgba(138, 106, 42, 0.16);
@@ -333,18 +348,68 @@
   #root {
     height: 100%;
     overflow: hidden;
+    /* 原生毛玻璃：窗口本体透明，背景材质由 BrowserWindow 的 vibrancy 提供。
+       浏览器里没有材质层，由 .app-container 的渐变兜底。 */
+    background: transparent;
   }
 
   body {
     font-family:
-      -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue',
+      -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Helvetica Neue',
       Helvetica, Arial, sans-serif;
-    background: var(--bg-primary);
     color: var(--text-primary);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    /* 计数、时间、EXIF 在纵向对齐时不跳位；正文中文不受影响 */
+    font-variant-numeric: tabular-nums;
     overflow: hidden;
     line-height: 1.5;
+    /* 禁止整页橡皮筋回弹：桌面窗口不该出现网页的 overscroll 行为 */
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    /* 原生应用默认不可选中文本；正文 / 输入框 / 代码用 select-text 显式开启 */
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  input,
+  textarea,
+  select,
+  [contenteditable='true'],
+  pre,
+  code,
+  .select-text {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  /* 图片与链接不产生浏览器拖拽幽灵图；从系统拖入文件仍由 Drop 处理 */
+  img,
+  a {
+    -webkit-user-drag: none;
+  }
+
+  /* 拖拽区内的交互控件永远 no-drag：
+     即便某个组件忘了写 app-no-drag，也不会出现「点按钮却拖动窗口」 */
+  .app-drag
+    :is(a, button, input, textarea, select, label, [role='button'], [contenteditable='true']) {
+    -webkit-app-region: no-drag;
+  }
+
+  /* 按下反馈：只对没有自带 transform 的按钮生效。
+     base 层低于 utilities / 组件类，已有 -translate-* 或 active:scale-* 的元素不受影响。 */
+  :where(button, [role='button']):not(:disabled) {
+    transition: transform 140ms var(--ease-spring);
+  }
+  :where(button, [role='button']):not(:disabled):active {
+    transform: scale(0.98);
+  }
+
+  /* 没有单独写禁用态的按钮也有统一的退让；已有 disabled:opacity-* 的组件优先 */
+  :where(button, [role='button']):disabled {
+    opacity: 0.45;
+    cursor: default;
+    transform: none;
   }
 }
 
@@ -361,10 +426,18 @@
   overflow: hidden;
 }
 
+/* Electron：让窗口的真实材质从侧栏位置透出来，不再用 CSS 渐变冒充桌面。
+   主内容区自己铺底（见 .main-content），毛玻璃只属于侧栏与浮层。 */
+html[data-electron] .app-container {
+  background: transparent;
+}
+
 /* 环境光：暗房里唯一的一盏安全灯，从画面上方洒下来。
    刻意只留这一处光晕 —— 原先「青 + 紫 + 蓝」三处彩色渐变正是界面
-   显得廉价的主要原因，收敛成单一暖色后，视线才会回到照片上。 */
-.app-container::before {
+   显得廉价的主要原因，收敛成单一暖色后，视线才会回到照片上。
+   侧栏与主内容各有一份：侧栏那份透出毛玻璃，主内容那份压在渐变之上。 */
+.app-container::before,
+.main-content::before {
   content: '';
   position: absolute;
   top: 0;
@@ -378,16 +451,30 @@
     transparent 72%
   );
   pointer-events: none;
+  opacity: var(--ambient-opacity, 1);
+  transition: opacity 180ms ease-out;
+}
+
+.app-container::before {
   z-index: 0;
 }
 
-/* 浅色下纸张本身已经够亮，环境光再压一档，免得发灰 */
-.light-theme::before {
-  opacity: 0.45;
+/* 主内容里的光晕必须落到内容之下：
+   negative z-index 在 main-content 自己的堆叠上下文里，只会压在它的背景之上。 */
+.main-content::before {
+  z-index: -1;
 }
 
 .main-content {
-  background: transparent;
+  isolation: isolate;
+  background: linear-gradient(
+    145deg,
+    var(--bg-primary) 0%,
+    var(--bg-secondary) 50%,
+    var(--bg-tertiary) 100%
+  );
+  /* 固定到视口：侧栏与主内容的同一套渐变不会因为分区而错位 */
+  background-attachment: fixed;
   position: relative;
   z-index: 1;
   flex: 1;
@@ -821,44 +908,40 @@
   height: 0;
 }
 
-.custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: var(--scroll-thumb);
-  border-radius: 3px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: var(--scroll-thumb-hover);
-}
-
+/* macOS 风格悬浮细滚动条：
+   - 轨道完全透明，不画网页式的灰色凹槽；
+   - 滑块算上 3px 透明边框只有 3px 可见宽度，接近系统 overlay；
+   - 默认隐形，容器被悬停或正在滚动（.is-scrolling）时才轻柔显现。 */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
 }
 
-::-webkit-scrollbar-track {
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--scroll-thumb);
-  border-radius: 4px;
+  background-color: transparent;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: var(--scroll-thumb-hover);
+*:hover::-webkit-scrollbar-thumb,
+.is-scrolling::-webkit-scrollbar-thumb {
+  background-color: var(--scroll-thumb);
 }
 
-::-webkit-scrollbar-corner {
-  background: transparent;
+*:hover::-webkit-scrollbar-thumb:hover,
+.is-scrolling::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scroll-thumb-hover);
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
 }
 
 ::selection {
@@ -965,20 +1048,26 @@ input[type='range']::-webkit-slider-thumb:hover {
 
 /* ---------- 交互体验优化补充 ---------- */
 
-/* 键盘可达性：所有可交互元素统一焦点环，随主题变量变色 */
+/* 键盘可达性：所有可交互元素统一焦点环，随主题变量变色。
+   不写 border-radius —— 让 outline 跟着元素自己的圆角走，
+   圆形按钮聚焦时不会被强行改成小圆角。 */
 :focus {
   outline: none;
 }
 :focus-visible {
-  outline: 2px solid var(--accent-blue);
+  outline: 2px solid rgba(var(--accent-blue-rgb), 0.85);
   outline-offset: 2px;
-  border-radius: var(--radius-xs);
 }
 button:focus-visible,
 [role='button']:focus-visible,
 input[type='checkbox']:focus-visible,
 input[type='radio']:focus-visible {
   outline-offset: 1px;
+}
+
+/* 窗口失焦：焦点环收掉存在感，和 macOS 原生控件一致 */
+html.window-inactive :focus-visible {
+  outline-color: var(--border-hover);
 }
 
 /* 键盘键位提示（快捷键提示条） */
@@ -1020,6 +1109,21 @@ input[type='radio']:focus-visible {
   transition-property: background-color, border-color, color, fill, box-shadow;
   transition-duration: 240ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 窗口失焦：红绿灯由系统自动降灰，自制 chrome 只做一层很轻的退让。
+   只压装饰光，不压内容 —— 照片与文字在失焦时仍要可读。 */
+.sidebar-aura {
+  transition: opacity 180ms ease-out;
+}
+
+html.window-inactive .sidebar-aura {
+  opacity: 0.72;
+}
+
+html.window-inactive .app-container::before,
+html.window-inactive .main-content::before {
+  opacity: calc(var(--ambient-opacity, 1) * 0.72);
 }
 
 /* 尊重系统的「减少动态效果」偏好 */

@@ -5,7 +5,7 @@ import { useEffect } from 'react';
  *
  * ## 为什么单独一个 hook
  *
- * 这四个订阅散落在 App 里时，读者无法判断「主进程菜单到底能触发哪些动作」——
+ * 这五个订阅散落在 App 里时，读者无法判断「主进程菜单到底能触发哪些动作」——
  * 要通读全部 `useEffect` 才能拼出来。集中之后，**菜单能做什么**在这里一目了然；
  * 主进程侧对应的发送点在 `electron/main/menu.cjs`，两处对照即可核对契约。
  *
@@ -21,12 +21,15 @@ import { useEffect } from 'react';
  */
 export function useAppMenuEvents({
   onImportPaths,
+  onOpenSettings,
   onOpenAiSettings,
   onOpenDataAssets,
   onUndoLastOperation,
 }: {
   /** 「文件 → 导入图片或文件夹…」：主进程弹完选择框后回传分类好的路径 */
   onImportPaths: (picked: PickedPaths) => void;
+  /** 应用菜单「设置…」（⌘,） */
+  onOpenSettings: () => void;
   /** 「设置 → AI 分析设置…」 */
   onOpenAiSettings: () => void;
   /** 「文件 → 数据资产…」 */
@@ -38,6 +41,10 @@ export function useAppMenuEvents({
     if (!window.electronAPI) return;
     return window.electronAPI.onImportPaths(onImportPaths);
   }, [onImportPaths]);
+
+  useEffect(() => {
+    return window.electronAPI?.onOpenSettings?.(onOpenSettings);
+  }, [onOpenSettings]);
 
   useEffect(() => {
     return window.electronAPI?.onOpenAiSettings?.(onOpenAiSettings);

@@ -6,6 +6,7 @@ import { createFsErrorReporter } from '@/lib/fs/ipcGuard';
 import { createUndoActionFactory, undoLastOperation, type UndoDeps } from '@/lib/fs/lastOperation';
 import { useToasts } from '@/hooks/useToasts';
 import { useThemeMode } from '@/hooks/useThemeMode';
+import { useWindowChrome } from '@/hooks/useWindowChrome';
 import { useDuplicateDetection } from '@/hooks/useDuplicateDetection';
 import { useBatchTags } from '@/hooks/useBatchTags';
 import { isPathInLibrary } from '@/lib/persistence/sources';
@@ -95,6 +96,8 @@ const App: React.FC = () => {
   const [isLeftPaneOpen, setIsLeftPaneOpen] = useState(true); // Control sidebar visibility
   // 外观模式（明亮 / 暗黑 / 跟随系统）与系统深浅色监听：见 hooks/useThemeMode
   const { theme, setTheme, isLight } = useThemeMode();
+  // 桌面窗口细节：失焦时柔和降级 + 滚动时才显现的悬浮滚动条（见 hooks/useWindowChrome）
+  useWindowChrome();
 
   // Toast 队列：支持多条同时展示，错误级常驻（见 hooks/useToasts）
   const { toasts, showToast, dismissToast } = useToasts();
@@ -794,6 +797,7 @@ const App: React.FC = () => {
 
   useAppMenuEvents({
     onImportPaths: handleImportPaths,
+    onOpenSettings: handleOpenSettings,
     onOpenAiSettings: handleOpenAiSettings,
     onOpenDataAssets: handleOpenDataAssets,
     onUndoLastOperation: handleUndoLastOperation,
@@ -890,7 +894,7 @@ const App: React.FC = () => {
         />
       )}
       {/* v0.6.2：主内容区用语义化 main，补上此前 Lighthouse 唯一的结构性无障碍缺口 */}
-      <main className="main-content flex-1 flex flex-col bg-transparent">
+      <main className="main-content flex-1 flex flex-col">
         {/* 整页视图（重复检测 / 时光画廊 / 按地点 / 关于更新）由 AppViews 接管。
             图库视图留在下方：它与 App 状态有六十余处直接耦合，抽出去只是一次同规模的
             props 转发，行数不减、维护点翻倍 —— 真正的减负要靠「状态下沉」。 */}

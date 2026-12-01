@@ -263,6 +263,14 @@ export function useKeyboardShortcuts({
         return;
       }
 
+      // ⌘K：对齐 Linear / Raycast 的肌肉记忆，直接进入搜索
+      if (cmd && !e.shiftKey && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        return;
+      }
+
       if (isTextInput) return;
 
       if (cmd && !e.shiftKey && (e.key === 'a' || e.key === 'A')) {

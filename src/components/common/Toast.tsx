@@ -193,7 +193,11 @@ const Toast: React.FC<ToastProps> = ({ message, type = 'info', onClose, duration
             action.onClick();
             dismiss();
           }}
-          className="shrink-0 rounded-lg border border-[var(--border-default)] bg-[var(--bg-glass)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-blue)] transition-colors hover:bg-[var(--bg-glass-hover)]"
+          className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all active:scale-[0.98] ${
+            action.prominent
+              ? 'border border-transparent bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] text-[var(--accent-contrast)] shadow-md shadow-[rgba(var(--accent-blue-rgb),0.3)]'
+              : 'border border-[var(--border-default)] bg-[var(--bg-glass)] text-[var(--accent-blue)] hover:bg-[var(--bg-glass-hover)]'
+          }`}
         >
           {action.label}
         </button>

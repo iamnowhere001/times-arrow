@@ -437,7 +437,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
       className={`h-full overflow-hidden transition-[width] duration-300 ease-entrance ${isDetailsPaneOpen ? 'w-[380px]' : 'w-0'}`}
     >
       <div
-        className={`w-[380px] h-full bg-[var(--bg-elevated)] backdrop-blur-xl border-l border-[var(--border-subtle)] overflow-y-auto custom-scrollbar flex flex-col transition-[opacity,transform] duration-200 ease-entrance ${
+        className={`w-[380px] h-full bg-[var(--bg-elevated)] backdrop-blur-xl border-l border-[var(--border-subtle)] overflow-y-auto custom-scrollbar select-text flex flex-col transition-[opacity,transform] duration-200 ease-entrance ${
           isDetailsPaneOpen ? 'opacity-100 translate-x-0 delay-75' : 'opacity-0 translate-x-3'
         }`}
       >

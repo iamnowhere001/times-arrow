@@ -10,6 +10,8 @@ export type ToastType = 'success' | 'info' | 'error' | 'warning';
 export interface ToastAction {
   label: string;
   onClick: () => void;
+  /** 主操作（如「重启」）：用强调样式，与次级操作（重试 / 查看详情）区分 */
+  prominent?: boolean;
 }
 
 export interface ToastData {

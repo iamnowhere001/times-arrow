@@ -9,10 +9,11 @@
       body {
         /* 原生 SF 字体族：桌面应用里系统字体最不抢戏，让照片主导画面 */
         font-family:
-          -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue',
+          -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Helvetica Neue',
           Helvetica, Arial, sans-serif;
-        /* 由 styles.css 的主题变量驱动（深色 / 浅色自动切换） */
-        background-color: var(--bg-primary);
+        /* 页面不铺底：Electron 里由窗口 vibrancy 提供材质，
+           浏览器里由 .app-container 的渐变兜底 */
+        background-color: transparent;
         overflow: hidden; /* Prevent body scroll, handle in app */
       }
       /* 滚动条样式统一由 styles.css 的全局规则提供（随主题变量变色），此处不再覆盖 */

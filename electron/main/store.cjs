@@ -11,6 +11,21 @@ const unlink = promisify(fs.unlink);
 const copyFile = promisify(fs.copyFile);
 // 原子写必须配 fsync：临时文件写完就 rename，断电后可能得到「名字在、内容空」
 const { writeFileDurable, fsyncDirectory } = require('./fs-ops.cjs');
+const { nativeTheme } = require('electron');
+
+/**
+ * 应用主题是原生外观的唯一来源。
+ *
+ * 侧栏的 vibrancy 材质、红绿灯与原生菜单由 macOS 按窗口 appearance 绘制，
+ * 它们不读渲染层的 `.light-theme` 类。因此主题落盘时必须同时同步给 Electron，
+ * 否则「界面切浅色、玻璃还是深色」会在下一次启动前一直存在。
+ * 测试环境的 electron 桩没有 nativeTheme，这里必须能安全跳过。
+ */
+function applyNativeTheme(theme) {
+  if (!nativeTheme) return;
+  if (theme !== 'dark' && theme !== 'light' && theme !== 'system') return;
+  nativeTheme.themeSource = theme;
+}
 
 function createStore({ userDataDir, logger }) {
   // ---------------------------------------------------------------------------
@@ -266,6 +281,9 @@ function createStore({ userDataDir, logger }) {
       if (!saved) {
         return fail('配置保存失败');
       }
+      // 主题与原生材质必须同步切换（见 applyNativeTheme 的注释）。
+      // 主题存在 preferences.theme 里；同时兼容将来可能出现的顶层写法。
+      applyNativeTheme(patch.theme ?? patch.preferences?.theme);
       return ok(true);
     });
 

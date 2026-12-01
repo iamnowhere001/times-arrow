@@ -143,6 +143,34 @@ export function useUpdateChecker({
     [showToast]
   );
 
+  const install = useCallback(() => {
+    if (installStartingRef.current) return;
+    void (async () => {
+      const api = window.electronAPI;
+      if (!api?.updateInstall) {
+        showToast('当前环境不支持自动安装', 'error');
+        return;
+      }
+      installStartingRef.current = true;
+      setError(null);
+      try {
+        const response = await api.updateInstall();
+        // 成功时应用会在 100ms 后退出，这条 Toast 是最后的反馈
+        if (!response.ok) {
+          installStartingRef.current = false;
+          setError(response.error);
+          showToast(response.error, 'error');
+        } else {
+          showToast('正在安装更新，应用即将退出…', 'info');
+        }
+      } catch (error) {
+        installStartingRef.current = false;
+        setError((error as Error)?.message || '安装更新失败');
+        showToast((error as Error)?.message || '安装更新失败', 'error');
+      }
+    })();
+  }, [showToast]);
+
   // 启动：恢复主进程的下载状态、读取自动检查偏好并安排一次静默检查
   useEffect(() => {
     let cancelled = false;
@@ -231,7 +259,12 @@ export function useUpdateChecker({
         });
         setError(null);
         if (progress.kind === 'zip') {
-          showToast('更新包已下载并校验，可一键安装', 'success');
+          // 参考「新版本就绪，重启打开」：校验通过后主按钮直接安装，常驻直到用户处理
+          showToast('新版本就绪，重启打开', 'success', {
+            label: '重启',
+            onClick: install,
+            prominent: true,
+          });
         } else {
           showToast('更新包已下载，请手动完成安装', 'success', {
             label: '打开安装包',
@@ -268,7 +301,7 @@ export function useUpdateChecker({
       offPanel?.();
       offProgress?.();
     };
-  }, [runCheck, showToast]);
+  }, [runCheck, showToast, install]);
 
   const openPanel = useCallback(() => {
     setIsOpen(true);
@@ -319,34 +352,6 @@ export function useUpdateChecker({
     void (async () => {
       const response = await window.electronAPI?.updateCancelDownload?.();
       if (response && !response.ok) showToast(response.error, 'error');
-    })();
-  }, [showToast]);
-
-  const install = useCallback(() => {
-    if (installStartingRef.current) return;
-    void (async () => {
-      const api = window.electronAPI;
-      if (!api?.updateInstall) {
-        showToast('当前环境不支持自动安装', 'error');
-        return;
-      }
-      installStartingRef.current = true;
-      setError(null);
-      try {
-        const response = await api.updateInstall();
-        // 成功时应用会在 100ms 后退出，这条 Toast 是最后的反馈
-        if (!response.ok) {
-          installStartingRef.current = false;
-          setError(response.error);
-          showToast(response.error, 'error');
-        } else {
-          showToast('正在安装更新，应用即将退出…', 'info');
-        }
-      } catch (error) {
-        installStartingRef.current = false;
-        setError((error as Error)?.message || '安装更新失败');
-        showToast((error as Error)?.message || '安装更新失败', 'error');
-      }
     })();
   }, [showToast]);
 

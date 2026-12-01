@@ -144,7 +144,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setAiConfig: (patch) => ipcRenderer.invoke('ai-config-set', patch),
   /** 用草稿值测试连接（未保存也能先验证） */
   testAiConfig: (draft) => ipcRenderer.invoke('ai-config-test', draft),
-  /** 应用菜单「AI 分析设置…」（⌘,）；返回取消订阅函数 */
+  /** 应用菜单「设置…」（⌘,）；返回取消订阅函数 */
+  onOpenSettings: (callback) => {
+    const listener = () => callback();
+    ipcRenderer.on('open-settings', listener);
+    return () => ipcRenderer.removeListener('open-settings', listener);
+  },
+  /** 应用菜单「AI 分析设置…」；返回取消订阅函数 */
   onOpenAiSettings: (callback) => {
     const listener = () => callback();
     ipcRenderer.on('ai-open-settings', listener);

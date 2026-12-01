@@ -15,7 +15,7 @@
  * 2. **最大化**：最大化 / 全屏时不能把最大化尺寸写进 `windowBounds`，否则退出最大化后
  *    窗口回不到原来的大小。只记一个 `windowMaximized` 标记。
  */
-const { BrowserWindow, screen } = require('electron');
+const { BrowserWindow, screen, nativeTheme } = require('electron');
 const path = require('path');
 const { installNavigationGuards } = require('./navigation.cjs');
 
@@ -126,6 +126,16 @@ function createWindowManager({
 
     const bounds = savedWindowBounds();
     const shouldMaximize = currentConfig().windowMaximized === true;
+    const isMac = process.platform === 'darwin';
+    const isDev = Boolean(process.env.ELECTRON_START_URL);
+
+    // 原生材质（vibrancy / 红绿灯 / 原生控件）跟随应用主题，而不是系统主题：
+    // 用户选了「明亮」时，sidebar 材质也必须是亮的，否则会在深色界面里透出一块白玻璃。
+    // 主题存在 preferences.theme 里（见 useAppConfig 的持久化结构）。
+    const theme = currentConfig().preferences?.theme;
+    if (nativeTheme && (theme === 'dark' || theme === 'light' || theme === 'system')) {
+      nativeTheme.themeSource = theme;
+    }
 
     mainWindow = new BrowserWindow({
       width: bounds?.width ?? DEFAULT_WINDOW_SIZE.width,
@@ -137,7 +147,20 @@ function createWindowManager({
       ...(bounds?.x !== undefined && bounds?.y !== undefined ? { x: bounds.x, y: bounds.y } : {}),
       // macOS：隐藏原生标题栏（含标题文字），仅保留内缩的红绿灯按钮，
       // 窗口拖动由渲染进程中的 -webkit-app-region: drag 区域承担。
-      ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' } : {}),
+      // vibrancy 让侧栏是一块真正的 NSVisualEffectView，而不是 CSS 模拟的磨砂；
+      // trafficLightPosition 把红绿灯垂直居中到 40px 顶带里。
+      ...(isMac
+        ? {
+            titleBarStyle: 'hiddenInset',
+            trafficLightPosition: { x: 18, y: 14 },
+            vibrancy: 'sidebar',
+            visualEffectState: 'active',
+            // 窗口未激活时第一次点击也交给页面：macOS 原生窗口的手感
+            acceptFirstMouse: true,
+          }
+        : {}),
+      // 透明底是 vibrancy 能透出来的前提；非 macOS 用暗房底色避免启动白闪
+      backgroundColor: isMac ? '#00000000' : '#0c0b0a',
       webPreferences: {
         preload: PRELOAD_PATH,
         nodeIntegration: false,
@@ -146,8 +169,27 @@ function createWindowManager({
         // 这三者在沙箱下都可用，无需 Node 完整能力，因此默认开启。
         // 与主进程命令行开关联动，保证两处口径一致。
         sandbox: !sandboxDisabled,
+        // 搜索框 / 重命名输入框不出现浏览器红波浪线
+        spellcheck: false,
+        // 生产包里没有开发者工具；既减少误触，也避免用户被 DevTools 带出「网页感」
+        devTools: isDev,
       },
     });
+
+    // 触控板双指缩放会把整页放大成网页；原生照片应用不会缩放 chrome。
+    mainWindow.webContents.setVisualZoomLevelLimits?.(1, 1)?.catch?.(() => {});
+
+    // 生产环境吞掉 ⌘R / F5：菜单里已经没有 reload role，
+    // 这里再兜一层，避免 Chromium 的默认快捷键在打包后仍然生效。
+    if (!isDev) {
+      mainWindow.webContents.on('before-input-event', (event, input) => {
+        const key = String(input.key || '').toLowerCase();
+        const primary = process.platform === 'darwin' ? input.meta : input.control;
+        if (primary && (key === 'r' || key === 'f5')) {
+          event.preventDefault();
+        }
+      });
+    }
 
     if (shouldMaximize) mainWindow.maximize();
 

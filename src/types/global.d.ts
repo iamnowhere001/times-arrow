@@ -369,7 +369,9 @@ declare global {
       testAiConfig: (
         draft?: import('@/types').AiConfigPatch
       ) => Promise<IpcResult<{ model: string }>>;
-      /** 应用菜单「AI 分析设置…」（⌘,）；返回取消订阅函数 */
+      /** 应用菜单「设置…」（⌘,）；返回取消订阅函数 */
+      onOpenSettings: (callback: () => void) => () => void;
+      /** 应用菜单「AI 分析设置…」；返回取消订阅函数 */
       onOpenAiSettings: (callback: () => void) => () => void;
 
       /** 检查 GitHub Releases 是否有新版本 */

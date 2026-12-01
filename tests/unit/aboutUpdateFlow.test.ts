@@ -149,3 +149,18 @@ describe('关于页更新流程护栏', () => {
     expect(app).toContain("isAboutActive: mainView === 'about' || mainView === 'settings'");
   });
 });
+
+describe('下载完成后的重启提示', () => {
+  it('校验通过的 zip 弹出常驻「重启」主操作，点击直接安装', () => {
+    const hook = read('src/hooks/useUpdateChecker.ts');
+    expect(hook).toContain("showToast('新版本就绪，重启打开', 'success', {");
+    expect(hook).toMatch(/label: '重启',[\s\S]*?onClick: install,[\s\S]*?prominent: true/);
+  });
+
+  it('Toast 主操作按钮有独立强调样式，次级操作保持原样', () => {
+    const toast = read('src/components/common/Toast.tsx');
+    expect(toast).toContain('action.prominent');
+    expect(toast).toContain('var(--accent-contrast)');
+    expect(read('src/types/toast.ts')).toContain('prominent?: boolean');
+  });
+});
