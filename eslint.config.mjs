@@ -52,7 +52,13 @@ export default [
 
   // ------------------------------------------------- 主进程 / 构建（Node CJS）
   {
-    files: ['electron/**/*.{js,cjs}', 'build/**/*.{js,cjs}', 'tests/**/*.cjs', '*.cjs'],
+    files: [
+      'electron/**/*.{js,cjs}',
+      'build/**/*.{js,cjs}',
+      'scripts/**/*.{js,cjs}',
+      'tests/**/*.cjs',
+      '*.cjs',
+    ],
     languageOptions: {
       globals: { ...globals.node },
       sourceType: 'commonjs',
@@ -68,11 +74,15 @@ export default [
     },
   },
 
-  // 配置文件本身（.mjs 就是本文件）
+  // 配置文件与 scripts/ 下的 ESM 脚本（.mjs 就是本文件）
+  // capture-baseline.mjs 这类脚本用 console 输出结果，不是遗留调试
   {
-    files: ['*.mjs'],
+    files: ['*.mjs', 'scripts/**/*.mjs'],
     languageOptions: {
       globals: { ...globals.node },
+    },
+    rules: {
+      'no-console': 'off',
     },
   },
 
