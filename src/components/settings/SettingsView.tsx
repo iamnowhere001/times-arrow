@@ -301,7 +301,7 @@ const SettingRow: React.FC<SettingRowProps> = ({ icon, title, desc, badge, actio
         <span className="text-[13.5px] font-semibold text-[var(--text-primary)]">{title}</span>
         {badge}
       </div>
-      <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-tertiary)]">{desc}</p>
+      <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">{desc}</p>
     </div>
     {action}
   </div>
@@ -373,7 +373,7 @@ const GeneralPanel: React.FC<GeneralPanelProps> = ({
       <span className="mt-0.5 shrink-0 text-[var(--accent-cyan)]">
         <ShieldIcon />
       </span>
-      <p className="text-xs leading-relaxed text-[var(--text-tertiary)]">
+      <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
         照片、标签与人脸特征只留在本机。除你主动触发的 AI
         分析和可关闭的更新检查外，应用不发起任何网络请求。
       </p>

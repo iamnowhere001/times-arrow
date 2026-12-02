@@ -141,7 +141,7 @@ export const WelcomeEmptyState: React.FC<WelcomeEmptyStateProps> = ({
       {title}
     </h1>
     <p
-      className="mb-8 max-w-[420px] text-[13.5px] leading-relaxed text-[var(--text-tertiary)] animate-fadeInUp"
+      className="mb-8 max-w-[420px] text-[13.5px] leading-relaxed text-[var(--text-secondary)] animate-fadeInUp"
       style={{ animationDelay: '120ms' }}
     >
       {description}
@@ -211,7 +211,7 @@ export const QuietEmptyState: React.FC<QuietEmptyStateProps> = ({
         {title}
       </p>
       <p
-        className="mb-6 max-w-[400px] text-[13px] leading-relaxed text-[var(--text-tertiary)] animate-fadeInUp"
+        className="mb-6 max-w-[400px] text-[13px] leading-relaxed text-[var(--text-secondary)] animate-fadeInUp"
         style={{ animationDelay: '120ms' }}
       >
         {description}

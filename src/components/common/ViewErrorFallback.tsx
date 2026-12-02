@@ -28,7 +28,7 @@ export default function ViewErrorFallback({
     <div className="flex-1 flex items-center justify-center p-8 text-center">
       <div>
         <p className="text-sm font-medium text-[var(--text-primary)] mb-1">{title}</p>
-        <p className="text-xs text-[var(--text-tertiary)] mb-4">{description}</p>
+        <p className="text-xs text-[var(--text-secondary)] mb-4">{description}</p>
         {onAction && (
           <button
             onClick={onAction}

@@ -28,7 +28,7 @@ const ShortcutsOverlay: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             <h2 className="text-lg font-semibold text-[var(--text-primary)] tracking-tight">
               快捷键
             </h2>
-            <p className="text-xs text-[var(--text-tertiary)] mt-0.5">
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
               按 <kbd className="kbd">⇧/</kbd> 随时唤出，<kbd className="kbd">Esc</kbd> 关闭；
               也可在「设置 · 快捷键」中查看
             </p>

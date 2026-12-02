@@ -116,5 +116,5 @@ export const summaryLineOf = (options: {
   if (isProcessing) return comparing ? '正在比对分组…' : '正在为图片计算指纹并分组…';
   if (exactOnly) return '只比对内容指纹，不解码图片';
   if (scope === 'selected') return `仅检测选中的 ${selectedCount} 项，全部在本机完成`;
-  return '以感知哈希比对相似图片';
+  return '以感知哈希比对重复照片';
 };

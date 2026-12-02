@@ -41,7 +41,7 @@ const DragOverlay: React.FC<DragOverlayProps> = ({ mounted, active }) => {
         <h3 className="text-2xl font-semibold text-[var(--text-primary)] mb-3 tracking-wide">
           拖放图片或视频到此处
         </h3>
-        <p className="text-sm text-[var(--text-tertiary)]">
+        <p className="text-sm text-[var(--text-secondary)]">
           支持 JPG、PNG、WEBP、HEIC 与 MP4、MOV、WEBM、MKV 等格式
         </p>
       </div>

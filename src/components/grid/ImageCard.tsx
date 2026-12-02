@@ -47,7 +47,7 @@ const OVERLAY_BTN =
 /** 图标盒子统一 16px：几何上对齐，视觉重量再靠 strokeWidth 微调 */
 const OVERLAY_ICON = 'w-4 h-4';
 
-/** 卡片角落与浮层共用的极简相机轮廓 */
+/** 悬停信息条里的极简相机轮廓：只标注「这行是机型」，不承担角标职能 */
 const CameraGlyph = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
   <svg
     className={className}
@@ -256,10 +256,15 @@ const ImageCard = React.memo(
             </button>
           </div>
 
+          {/* 未加载：一张空白的相纸，不转圈。
+              一屏几十张卡片同时旋转，是全应用最吵的画面，也和「界面退后」相反；
+              缩略图请求本身保证会落定（见 useThumbnailSrc），空框只是极短的过程态，
+              真正的「在动」由图片载入后的淡入表达 —— 占位与照片之间是一次交叉淡入。 */}
           {(!loaded || mediaPending) && !loadError && (
-            <div className="absolute inset-0 bg-[rgba(255,255,255,0.03)] animate-pulse flex items-center justify-center">
-              <div className="w-10 h-10 rounded-full border-2 border-[rgba(255,255,255,0.1)] border-t-[var(--accent-blue)] animate-spin"></div>
-            </div>
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-[var(--bg-card)] ring-1 ring-inset ring-[rgba(255,246,232,0.03)]"
+            />
           )}
 
           {loadError && (
@@ -353,29 +358,16 @@ const ImageCard = React.memo(
             </div>
           )}
 
-          {/* 右下角常驻相机图标：仅当照片或视频携带 EXIF 相机信息时微显，悬停提亮并提示机型 */}
-          {cameraLabel && !loadError && loaded && (
-            <div
-              title={cameraLabel}
-              aria-label={`拍摄设备：${cameraLabel}`}
-              className={`absolute bottom-1.5 right-1.5 z-[7] flex items-center justify-center w-6 h-6 rounded-full border transition-all duration-200 ease-entrance ${
-                isSelected
-                  ? 'border-[rgba(255,255,255,0.3)] bg-[rgba(0,0,0,0.6)] text-white'
-                  : 'border-[rgba(255,255,255,0.18)] bg-[rgba(0,0,0,0.44)] text-[rgba(255,255,255,0.72)] group-hover:border-[rgba(255,255,255,0.34)] group-hover:bg-[rgba(0,0,0,0.65)] group-hover:text-white'
-              }`}
-            >
-              <CameraGlyph className="w-3.5 h-3.5" />
-            </div>
-          )}
+          {/* 相机机型只留在下方的悬停信息条里。
+              原先这里还有一个常驻的圆形角标：一屏两百张照片就是两百个图标，
+              与时长角标、文件名条抢同一块视觉预算，而信息是重复的。 */}
 
-          {/* 文件名与相机型号浮层：悬停或选中时贴在图底渐显，左右预留角落图标安全边距 */}
+          {/* 文件名与相机型号浮层：悬停或选中时贴在图底渐显，左侧让开时长角标 */}
           {!loadError && (
             <div
               className={`pointer-events-none absolute inset-x-0 bottom-0 z-[6] ${
                 durationLabel ? 'pl-14' : 'pl-2.5'
-              } ${
-                cameraLabel ? 'pr-9' : 'pr-2.5'
-              } pt-6 pb-1.5 bg-[linear-gradient(to_top,rgba(0,0,0,0.82),rgba(0,0,0,0.48)_58%,transparent)] transition-[opacity,transform] duration-300 ease-entrance ${
+              } pr-2.5 pt-6 pb-1.5 bg-[linear-gradient(to_top,rgba(0,0,0,0.82),rgba(0,0,0,0.48)_58%,transparent)] transition-[opacity,transform] duration-300 ease-entrance ${
                 isSelected
                   ? 'opacity-100 translate-y-0'
                   : 'opacity-0 translate-y-1.5 group-hover:translate-y-0 group-hover:opacity-100'

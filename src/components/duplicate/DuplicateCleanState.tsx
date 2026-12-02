@@ -22,9 +22,9 @@ export default function DuplicateCleanState({ onRecheck }: DuplicateCleanStatePr
             />
           </svg>
         </div>
-        <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-2">未检测到相似图片</h3>
+        <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-2">未检测到重复照片</h3>
         <p className="text-sm text-[var(--text-secondary)] mb-6">
-          当前图库中的图片彼此都不相似。放宽检测参数中的相似度阈值，可以找出更细微的相似图片。
+          当前图库里既没有完全相同的副本，也没有足够相似的照片。放宽检测参数中的相似度阈值，可以找出更细微的重复。
         </p>
         <button
           onClick={onRecheck}

@@ -126,11 +126,14 @@
      否则磨砂栏顶端会压出一条与玻璃不匹配的实色横带 */
   --sidebar-fade: rgba(20, 18, 16, 0.9);
 
-  /* 文字：暖白，避免纯白在暖黑上发青 */
+  /* 文字：暖白，避免纯白在暖黑上发青。
+     tertiary / quaternary 的 α 由 WCAG 实算倒推，不是手感调出来的：
+     本组底色 #0c0b0a 下，0.52 → 5.42:1（辅助标签达标）、0.36 → 3.14:1（仅禁用与占位）。
+     说明性正文一律用 secondary（7.29:1），不要往下借 —— 见 tests/unit/contrast.test.ts。 */
   --text-primary: rgba(250, 247, 242, 0.94);
   --text-secondary: rgba(250, 247, 242, 0.62);
-  --text-tertiary: rgba(250, 247, 242, 0.42);
-  --text-quaternary: rgba(250, 247, 242, 0.28);
+  --text-tertiary: rgba(250, 247, 242, 0.52);
+  --text-quaternary: rgba(250, 247, 242, 0.36);
   --text-group-heading: rgba(248, 240, 226, 0.58);
   --text-accent: var(--color-safelight);
 
@@ -269,10 +272,13 @@
   --bg-modal: rgba(253, 252, 250, 0.97);
   --bg-tooltip: rgba(255, 255, 255, 0.98);
 
+  /* 相纸底 #f5f3ef 上，0.60 → 4.56:1 是正文下限；0.52 → 3.55:1 只够辅助标签；
+     0.40 → 2.51:1 仅用于禁用态与占位符。原先 0.42 / 0.28 分别是 2.66:1 与 1.84:1，
+     空状态说明这类必读文字长期压在 AA 之下。 */
   --text-primary: rgba(26, 22, 17, 0.92);
   --text-secondary: rgba(26, 22, 17, 0.6);
-  --text-tertiary: rgba(26, 22, 17, 0.42);
-  --text-quaternary: rgba(26, 22, 17, 0.28);
+  --text-tertiary: rgba(26, 22, 17, 0.52);
+  --text-quaternary: rgba(26, 22, 17, 0.4);
   --text-group-heading: rgba(66, 51, 34, 0.64);
   --text-accent: #9a5c14;
 

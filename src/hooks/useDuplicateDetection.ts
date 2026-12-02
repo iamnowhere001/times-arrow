@@ -371,14 +371,14 @@ export function useDuplicateDetection(
           imagePhotos.length
         );
 
-        const modeLabel = runExactOnly ? '完全重复' : '相似照片';
+        const modeLabel = runExactOnly ? '完全重复的照片' : '相似照片';
         if (visible.length > 0) {
           const hiddenNote = ignoredCount > 0 ? `（另 ${ignoredCount} 组已标记不是重复）` : '';
           showToast(`找到 ${visible.length} 组${modeLabel}${hiddenNote}`, 'info');
         } else if (ignoredCount > 0) {
           showToast(`找到 ${ignoredCount} 组，均已标记为不是重复`, 'info');
         } else {
-          showToast(runExactOnly ? '未找到完全重复的照片' : '未找到相似照片', 'success');
+          showToast(runExactOnly ? '未找到完全重复的照片' : '未找到重复照片', 'success');
         }
       } catch (error) {
         // 取消是用户主动行为而非故障：静默收尾，不弹错误
@@ -395,7 +395,7 @@ export function useDuplicateDetection(
           return;
         }
         logger.error('Error detecting duplicates:', error);
-        showToast('检测相似照片失败', 'error');
+        showToast('检测重复照片失败', 'error');
       } finally {
         // 无论成功 / 取消 / 失败，本轮使用的参数都要记下来。
         // 否则取消后「参数与上次不同」的条件一直成立，自动重跑 effect 会把用户的取消吞掉，
@@ -434,7 +434,7 @@ export function useDuplicateDetection(
         if (!wasSuperseded && !isOpenRef.current && controller.signal.aborted === false) {
           if (foundGroups > 0) {
             showToast(
-              `后台检测完成：${foundGroups} 组${runExactOnly ? '完全重复' : '相似照片'}`,
+              `后台检测完成：${foundGroups} 组${runExactOnly ? '完全重复的照片' : '相似照片'}`,
               'info',
               {
                 label: '查看',
@@ -667,7 +667,7 @@ export function useDuplicateDetection(
 
     if (failedPhotos.length === 0) {
       showToast(
-        `已将 ${deletedIds.size} 张相似照片移至回收站`,
+        `已将 ${deletedIds.size} 张照片移至回收站`,
         'success',
         makeUndoAction(deletedIds.size > 1 ? '撤销 1 项' : '撤销')
       );

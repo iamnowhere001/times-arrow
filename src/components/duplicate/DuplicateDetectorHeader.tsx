@@ -42,7 +42,7 @@ export default function DuplicateDetectorHeader({
 
           <div className="min-w-0">
             <h1 className="text-[15px] font-semibold text-[var(--text-primary)] leading-tight truncate">
-              相似图片检测
+              重复照片
             </h1>
             <p className="text-xs text-[var(--text-tertiary)] leading-tight truncate">
               {summaryLine}

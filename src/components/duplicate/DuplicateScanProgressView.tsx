@@ -33,7 +33,7 @@ export default function DuplicateScanProgressView({
   const etaText = (() => {
     if (!progress) return '正在估算剩余时间…';
     if (progress.phase === 'comparing') {
-      return compareTotal > 0 && compareDone >= compareTotal ? '即将完成' : '正在归并相似图片…';
+      return compareTotal > 0 && compareDone >= compareTotal ? '即将完成' : '正在归并重复照片…';
     }
     if (progress.processed >= progress.total) return '即将完成';
     if (progress.etaMs && progress.etaMs > 1000)

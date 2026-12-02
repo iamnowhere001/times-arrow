@@ -28,7 +28,7 @@ export default function DuplicateIntroState({
           <DuplicateGlyph />
         </div>
         <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-2">
-          找出图库里的相似图片
+          找出图库里的重复照片
         </h3>
         <p className="text-sm leading-relaxed text-[var(--text-secondary)] mb-6">
           先按内容指纹抓出完全重复的副本，再用感知哈希比对近似照片。全部在本机完成，照片不会离开这台电脑。
