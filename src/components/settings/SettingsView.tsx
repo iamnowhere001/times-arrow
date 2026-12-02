@@ -640,14 +640,6 @@ export default function SettingsView({
           <h1 className="text-[17px] font-semibold tracking-tight text-[var(--text-primary)]">
             设置
           </h1>
-          <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--text-tertiary)]">
-            显影
-            {version && (
-              <span className="font-numeric tabular-nums text-[var(--text-quaternary)]">
-                v{version}
-              </span>
-            )}
-          </p>
         </div>
 
         <div className="shrink-0 px-3 pb-2">

@@ -411,7 +411,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
         {/* ===== 中：搜索（⌘F 聚焦，Esc 清空）+ 筛选 ===== */}
         <div className="flex-1 min-w-0 flex justify-center items-center gap-1.5 px-2">
-          <div className="relative w-full min-w-0 max-w-[420px] group transition-[max-width] duration-300 ease-entrance focus-within:max-w-[460px]">
+          <div className="relative w-full min-w-0 max-w-[300px] group transition-[max-width] duration-300 ease-entrance focus-within:max-w-[340px]">
             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-quaternary)] group-focus-within:text-[var(--accent-cyan)] transition-[color,transform] duration-200 group-focus-within:scale-110">
               <SearchIcon className="w-[15px] h-[15px]" />
             </span>
