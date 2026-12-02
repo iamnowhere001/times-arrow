@@ -1238,6 +1238,7 @@ const App: React.FC = () => {
                 setViewMode={setViewMode}
                 isDetailsPaneOpen={isDetailsPaneOpen}
                 setIsDetailsPaneOpen={setIsDetailsPaneOpen}
+                hasPhotos={photos.length > 0}
                 isLeftPaneOpen={isLeftPaneOpen}
                 setIsLeftPaneOpen={setIsLeftPaneOpen}
                 viewName={libraryViewLabel}
@@ -1352,8 +1353,10 @@ const App: React.FC = () => {
           </>
         )}
       </main>
-      {/* Details Pane：仅图库视图展示，重复检测页把整幅宽度让给分组列表 */}
-      {mainView === 'library' && (
+      {/* Details Pane：仅图库视图展示，重复检测页把整幅宽度让给分组列表。
+          空库时不渲染：首屏唯一的任务是让用户把照片带进来，
+          一块 380px、只写着「选择一张照片查看详情」的面板会把网格挤窄三成。 */}
+      {mainView === 'library' && photos.length > 0 && (
         <ErrorBoundary
           label="详情面板"
           fallback={

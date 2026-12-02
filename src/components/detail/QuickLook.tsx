@@ -13,6 +13,7 @@ import { usePhotoCrossfade } from '@/hooks/usePhotoCrossfade';
 import { usePhotoFullSrc } from '@/hooks/usePhotoFullSrc';
 import { usePhotoZoom } from '@/hooks/usePhotoZoom';
 import { useSlideshow } from '@/hooks/useSlideshow';
+import { cullingProgress } from '@/lib/culling/culling';
 import { revealInFolder } from '@/services/fileService';
 
 interface QuickLookProps {
@@ -631,8 +632,8 @@ const QuickLook: React.FC<QuickLookProps> = ({
           onClick={(e) => e.stopPropagation()}
         >
           <span className="whitespace-nowrap font-numeric text-caption tabular-nums text-[rgba(255,255,255,0.75)]">
-            已看 {Math.min(Math.max(currentIndex ?? -1, -1) + 1, totalCount ?? 0)} /{' '}
-            {totalCount ?? 0}
+            第 {cullingProgress(totalCount ?? 0, currentIndex ?? -1, culling.markedCount).seen} /{' '}
+            {totalCount ?? 0} 张
           </span>
           <span className="h-4 w-px shrink-0 bg-[rgba(255,255,255,0.18)]" />
           <span className="whitespace-nowrap text-caption text-[rgba(255,255,255,0.75)]">

@@ -537,8 +537,8 @@ const Sidebar: React.FC<SidebarProps> = ({
                     />
                   </>
                 ) : (
-                  <p className="px-2 pb-1 pt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-                    导入后解锁：地点 · 人像 · 重复照片
+                  <p className="px-2 pb-1 pt-0.5 text-caption leading-relaxed text-[var(--text-secondary)]">
+                    导入后解锁：按地点 · 人像
                   </p>
                 )}
               </div>
@@ -594,7 +594,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                       <button
                         type="button"
                         onClick={() => setShowAllTags((prev) => !prev)}
-                        className="mt-1 px-2 py-1 text-xs font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors"
+                        className="mt-1 px-2 py-1 text-caption font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors"
                       >
                         {showAllTags ? '收起标签' : `展开全部 ${rankedTags.length} 个标签`}
                       </button>
@@ -628,7 +628,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                     type="button"
                     onClick={onRequestSaveAlbum}
                     title="把当前筛选条件存为相簿，之后一键回到同样的筛选"
-                    className="group/empty mt-0.5 w-full flex items-center gap-2.5 h-8 px-2 rounded-sm border border-dashed border-[var(--border-default)] text-xs text-[var(--text-tertiary)] hover:border-[rgba(var(--accent-blue-rgb),0.3)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-150"
+                    className="group/empty mt-0.5 w-full flex items-center gap-2.5 h-8 px-2 rounded-sm border border-dashed border-[var(--border-default)] text-caption text-[var(--text-tertiary)] hover:border-[rgba(var(--accent-blue-rgb),0.3)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-150"
                   >
                     <span className="shrink-0 flex items-center justify-center w-[18px] transition-colors duration-150 group-hover/empty:text-[var(--accent-cyan)]">
                       <PlusIcon />
@@ -744,7 +744,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                   文件夹
                 </SectionLabel>
                 {directorySources.length === 0 && fileSourceCount === 0 ? (
-                  <p className="px-2 pt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <p className="px-2 pt-0.5 text-caption leading-relaxed text-[var(--text-secondary)]">
                     打开或拖入文件夹，会记在这里。
                   </p>
                 ) : (
@@ -810,6 +810,13 @@ const Sidebar: React.FC<SidebarProps> = ({
                 )}
 
                 <div aria-hidden="true" className={GROUP_DIVIDER} />
+
+                {/* 清理：与「文件夹」分开成独立小节。
+                    重复照片与清空列表都不改变文件夹结构，挂在「文件夹」标题下
+                    会让用户以为它们是文件夹操作。 */}
+                <SectionLabel title="清理重复照片或重新开始；磁盘上的原文件不受影响">
+                  清理
+                </SectionLabel>
 
                 {/* 重复照片：清理动作，归「整理」而不是「回顾」——
                     它不让人重新看照片，而是决定哪些该删。 */}

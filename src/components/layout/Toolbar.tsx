@@ -14,6 +14,8 @@ interface ToolbarProps {
   setViewMode: (mode: ViewMode) => void;
   isDetailsPaneOpen: boolean;
   setIsDetailsPaneOpen: (isOpen: boolean) => void;
+  /** 图库是否有照片：空库时详情面板没有内容可展示，开关一并隐藏 */
+  hasPhotos: boolean;
   isLeftPaneOpen: boolean;
   setIsLeftPaneOpen: (isOpen: boolean) => void;
   /**
@@ -317,6 +319,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
   setViewMode,
   isDetailsPaneOpen,
   setIsDetailsPaneOpen,
+  hasPhotos,
   isLeftPaneOpen,
   setIsLeftPaneOpen,
   viewName,
@@ -514,10 +517,12 @@ const Toolbar: React.FC<ToolbarProps> = ({
           <SortControl sortConfig={sortConfig} onSort={onSort} />
 
           {/* 网格缩放只在网格视图出现；列表视图的行高由内容决定，这个滑块无处可调。
-              窄窗口（< lg）先让位给搜索框：那里连顶栏都要挤成两行，缩放是次要设置 */}
+              窄窗口（< 1200px）先让位给搜索框：默认 1240 窗口刚好放得下，
+              再窄一点点搜索框就会被压成只剩一个图标。网格大小仍可从
+              「显示 → 网格大小」与 ⌘+/− 调整 */}
           {viewMode === 'grid' && (
             <div
-              className="hidden lg:flex items-center gap-2 h-8 pl-2.5 pr-2 rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)]"
+              className="hidden min-[1200px]:flex items-center gap-2 h-8 pl-2.5 pr-2 rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)]"
               title="调整网格大小"
             >
               <ResizeIcon className="w-3.5 h-3.5 text-[var(--text-tertiary)] shrink-0" />
@@ -566,12 +571,14 @@ const Toolbar: React.FC<ToolbarProps> = ({
             />
           </div>
 
-          <ToolButton
-            onClick={() => setIsDetailsPaneOpen(!isDetailsPaneOpen)}
-            icon={<PanelIcon />}
-            title={isDetailsPaneOpen ? '收起详情面板' : '展开详情面板'}
-            active={isDetailsPaneOpen}
-          />
+          {hasPhotos && (
+            <ToolButton
+              onClick={() => setIsDetailsPaneOpen(!isDetailsPaneOpen)}
+              icon={<PanelIcon />}
+              title={isDetailsPaneOpen ? '收起详情面板' : '展开详情面板'}
+              active={isDetailsPaneOpen}
+            />
+          )}
         </div>
       </div>
     </header>
