@@ -72,6 +72,7 @@
 - 产物 `Info.plist`：`CFBundleDisplayName`「显影」、`CFBundleName` `PhotoMinder`、版本 `0.7.3`、`CFBundleIdentifier` `com.photominder.app`；ad-hoc 签名由 `afterPack` 重新执行（`flags=0x2(adhoc)`）；zip 顶层即 `PhotoMinder.app`（更新 helper 依赖此结构）。
 - 资产：DMG `PhotoMinder-0.7.3-arm64.dmg` **89.4MB**（93,756,568 字节），SHA256 `27bdf242…f3d92fcf`；zip `PhotoMinder-0.7.3-arm64.zip` 115.5MB（121,095,101 字节），SHA256 `4e66e659…fe453cf5`；`SHA256SUMS.txt` 随 Release 上传。
 - 体积较 v0.7.2：DMG -0.0%、ZIP +0.0%、dist +1.0%（挑片纯逻辑与进度带），无异常增长；基线条目已写入 `docs/release-baseline.json`。
+- Release：id `466222126`，`/releases/latest` 已指向 `v0.7.3`；DMG / ZIP / `SHA256SUMS.txt` 三件资产上传后，GitHub 记录的 digest 与本地 SHA256 完全一致，v0.7.2 → v0.7.3 的一键安装链路因此可用。
 - 未冒充通过：五个可用性脚本（ROADMAP §6.3）、960×640 窄窗口与深浅主题走查仍属人工项，需在真机上补跑。
 
 ## [0.7.2] — 2026-12-01（已发布，tag `v0.7.2`）
