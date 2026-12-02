@@ -105,15 +105,15 @@ describe('检查时间', () => {
 });
 
 describe('关于页更新流程护栏', () => {
-  it('整页的「检查更新」就地检查，不再中转弹窗', () => {
-    // about 的 props 装配已抽到 AppViews（App 只做状态装配），因此扫这两个文件；
-    // 写法也容忍两种：JSX 属性 `onCheckUpdate={...}` 与对象字面量 `onCheckUpdate: ...`。
-    const wiring = [read('src/App.tsx'), read('src/components/layout/AppViews.tsx')].join('\n');
+  it('关于页的「检查更新」就地检查，不再中转弹窗', () => {
+    // 「关于」只保留设置页一个入口，props 由 App 装配给 SettingsSheet。
+    // 写法容忍两种：JSX 属性 `onCheckUpdate={...}` 与对象字面量 `onCheckUpdate: ...`。
+    const wiring = read('src/App.tsx');
     expect(wiring).toMatch(/onCheckUpdate\s*[:=]\s*\{?\s*updateChecker\.checkNow/);
     expect(wiring).not.toMatch(/onCheckUpdate\s*[:=]\s*\{?\s*updateChecker\.openPanel/);
   });
 
-  it('整页具备完整的下载与安装操作', () => {
+  it('关于页具备完整的下载与安装操作', () => {
     const about = read('src/components/about/AboutView.tsx');
     for (const action of [
       'onStartDownload',
@@ -135,11 +135,18 @@ describe('关于页更新流程护栏', () => {
     expect(read('src/components/about/AboutView.tsx')).toContain('onToggleAutoCheck');
   });
 
-  it('关于页或设置面板在前台时抑制重复 Toast', () => {
+  it('设置面板打开时抑制重复 Toast', () => {
     const app = read('src/App.tsx');
-    // 设置面板内含「关于」页签，更新检查在那里同样就地可见；
-    // P1-7 之后设置不再是整页视图，而是独立开合的面板。
-    expect(app).toContain("isAboutActive: mainView === 'about' || settingsEntry.open");
+    // 「关于」是设置面板里的一个页签；面板打开时更新结果就地可见，不再叠一条 Toast。
+    expect(app).toContain('isAboutActive: settingsEntry.open');
+  });
+
+  it('关于与更新只保留「设置 · 关于」一个表面', () => {
+    // 2026-12-02 收口：删除整页 AboutView 分支与无引用的 UpdateModal。
+    expect(read('src/components/layout/AppViews.tsx')).not.toContain('AboutView');
+    expect(read('src/hooks/useMainViewNavigation.ts')).not.toContain("'about'");
+    expect(read('src/App.tsx')).not.toContain("mainView === 'about'");
+    expect(read('src/components/settings/SettingsView.tsx')).toContain('<AboutView {...about} />');
   });
 });
 

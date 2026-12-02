@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 /**
  * 主视图导航。
  *
- * 六个视图是互斥的整页切换，没有「返回栈」——从任何一个整页视图返回都只回图库。
+ * 五个视图是互斥的整页切换，没有「返回栈」——从任何一个整页视图返回都只回图库。
  * 因此这里只提供三个动作：`goTo(view)`、`backToLibrary()`、以及状态本身。
  *
  * **设置不在其中**（2026-12-02）：它是居中 sheet，不是整页视图。
@@ -11,14 +11,14 @@ import { useCallback, useState } from 'react';
  * 选择态的连续性就断了。设置打开与否是独立状态，见 `App` 的 `settingsEntry.open`。
  *
  * 改造前 App 里有七个 `useCallback(() => setMainView('xxx'), [])` 的单行包装，
- * 其中四个（进入相似检测 / 退出相似检测 / 退出关于页 / 返回图库）语义完全相同，
+ * 其中三个（进入相似检测 / 退出相似检测 / 返回图库）语义完全相同，
  * 只是写给不同调用点的。收在这里之后，调用点直接用 `goTo('duplicates')` 或
  * `backToLibrary`，不需要再维护同义的包装函数。
  *
- * 剩下的三个（侧栏的「时光画廊 / 按地点 / 关于」入口）仍保留在 App：
+ * 剩下的两个（侧栏的「时光画廊 / 按地点」入口）仍保留在 App：
  * Sidebar 是 `React.memo` 的，必须给它稳定引用，内联箭头会破坏 memo。
  */
-export type MainView = 'library' | 'timeline' | 'map' | 'people' | 'duplicates' | 'about';
+export type MainView = 'library' | 'timeline' | 'map' | 'people' | 'duplicates';
 
 export interface MainViewNavigation {
   mainView: MainView;

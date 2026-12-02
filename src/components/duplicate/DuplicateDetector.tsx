@@ -23,6 +23,8 @@ import {
 interface DuplicateDetectorProps {
   /** 返回图库（本页为整页视图，非弹窗） */
   onBack: () => void;
+  /** 整理链路的下一站：退出本页并开始挑片 */
+  onStartCulling: () => void;
   duplicateGroups: DuplicateGroup[];
   onDeleteDuplicates: (photosToDelete: Photo[]) => void;
   isProcessing: boolean;
@@ -69,6 +71,7 @@ interface DuplicateDetectorProps {
  */
 const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   onBack,
+  onStartCulling,
   duplicateGroups,
   onDeleteDuplicates,
   isProcessing,
@@ -470,6 +473,7 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
       <DuplicateDetectorHeader
         onBack={onBack}
         onRecheck={onRecheck}
+        onStartCulling={onStartCulling}
         isLeftPaneOpen={isLeftPaneOpen}
         summaryLine={summaryLine}
         busy={isProcessing || isRepartitioning}

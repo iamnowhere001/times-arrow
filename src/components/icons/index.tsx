@@ -80,6 +80,25 @@ export const FunnelIcon: React.FC<IconProps> = ({ size = 14, strokeWidth = 1.9, 
   </svg>
 );
 
+/** 挑片：一张照片 + 勾，表达「逐张过片、留下好的」。侧栏与顶栏共用 */
+export const CullIcon: React.FC<IconProps> = ({ size = 17, strokeWidth = 1.9, className }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={strokeWidth}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+  >
+    <rect x="3" y="4" width="12" height="12" rx="2" />
+    <path d="m7 10 2.2 2.2L13 7.5" />
+    <path d="M18 8v9a2 2 0 0 1-2 2H7" />
+  </svg>
+);
+
 /** 新增 / 放大：加号。侧栏「添加入口」与地图缩放共用 */
 export const PlusIcon: React.FC<IconProps> = ({ size = 14, strokeWidth = 2.2, className }) => (
   <svg

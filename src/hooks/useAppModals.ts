@@ -59,6 +59,8 @@ export interface AppModals {
   dataAssets: ModalHandle;
   /** 快捷键总览 */
   shortcuts: ModalHandle;
+  /** 挑片结束总结 */
+  cullingSummary: ModalHandle;
   /** 导出 */
   exportModal: ModalHandle;
   /** 工具栏的筛选面板（不是弹窗，但同样是「开 / 关」语义，一并收在这里） */
@@ -75,6 +77,7 @@ export function useAppModals(): AppModals {
     aiSettings: useModalHandle(),
     dataAssets: useModalHandle(),
     shortcuts: useModalHandle(),
+    cullingSummary: useModalHandle(),
     exportModal: useModalHandle(),
     filterPanel: useModalHandle(),
   };

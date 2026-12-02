@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LibraryLocation, LibrarySource, MediaFilter, SmartAlbum } from '@/types';
-import { PlusIcon, RefreshIcon } from '@/components/icons';
+import { CullIcon, PlusIcon, RefreshIcon } from '@/components/icons';
 import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill';
 import { DotPinIcon } from '@/components/common/DotField';
 import { Stat } from '@/components/common/Stat';
@@ -19,7 +19,6 @@ import {
   HeartIcon,
   LivePhotoIcon,
   PeopleIcon,
-  PhotoIcon,
   PhotosIcon,
   SettingsIcon,
   ScreenshotIcon,
@@ -97,6 +96,8 @@ interface SidebarProps {
   isPeopleActive: boolean;
   /** 打开相似照片（整页视图）：与筛选无关，属「视图」而非分类 */
   onCheckDuplicates: () => void;
+  /** 进入挑片：逐张过当前视图，F 收藏 / X 标记待删 */
+  onStartCulling: () => void;
   /** 请求清空照片列表：破坏性操作，由 App 统一弹二次确认。入口在「整理 · 文件夹」末尾 */
   onRequestReset: () => void;
   /** 库中是否有内容：决定「相似照片 / 清空照片列表」是否可用 */
@@ -217,7 +218,60 @@ const SectionLabel: React.FC<{
 );
 
 /**
- * 左栏：按用户任务分为「浏览 / 回顾 / 整理 / 帮助」四组，底部只留外观切换。
+ * 可展开的分段标题：与 SectionLabel 同一套字号与高度，只在行首多一个箭头。
+ *
+ * 用于「智能分类」与「标签与相簿」这类二级入口：默认收起，让侧栏先回答
+ * 「我现在能做什么」；被筛选命中时标题右侧亮一个点，收起也不会丢方位。
+ */
+const DisclosureLabel: React.FC<{
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+  title?: string;
+  active?: boolean;
+}> = ({ open, onToggle, children, action, title, active }) => (
+  <div className="flex items-center justify-between h-5 px-2 mb-0.5">
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      title={title}
+      className="group flex min-w-0 items-center gap-1 rounded-sm outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
+    >
+      <span
+        aria-hidden="true"
+        className={`shrink-0 text-[var(--text-quaternary)] transition-transform duration-150 ${open ? 'rotate-90' : ''}`}
+      >
+        <svg
+          width="10"
+          height="10"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <polyline points="9 5 16 12 9 19" />
+        </svg>
+      </span>
+      <span className="truncate text-micro font-semibold tracking-[0.06em] text-[var(--text-group-heading)] transition-colors group-hover:text-[var(--text-secondary)]">
+        {children}
+      </span>
+      {active && (
+        <span
+          aria-hidden="true"
+          className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-blue)]"
+        />
+      )}
+    </button>
+    {action}
+  </div>
+);
+
+/**
+ * 左栏：按用户任务分为「位置 / 照片 / 视图 / 整理」四组，底部只留设置。
  *
  * 组织原则：
  * 1. 分组名回答「我能做什么」（浏览、回顾、整理、帮助），不回答「这是什么模块」
@@ -263,6 +317,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onSelectPeople,
   isPeopleActive,
   onCheckDuplicates,
+  onStartCulling,
   onRequestReset,
   hasPhotos,
   onOpenSettings,
@@ -319,6 +374,12 @@ const Sidebar: React.FC<SidebarProps> = ({
   const [editingAlbumId, setEditingAlbumId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
   const [showAllTags, setShowAllTags] = useState(false);
+  /** 智能分类默认收起：自拍 / 实况 / 截屏是本地启发式，不该常驻四行 */
+  const [isSmartOpen, setIsSmartOpen] = useState(false);
+  /** 标签与相簿默认收起：它们是「归档」动作，先让侧栏回答「现在能做什么」 */
+  const [isCollectionsOpen, setIsCollectionsOpen] = useState(
+    activeTags.length > 0 || !!activeAlbumId
+  );
   const albumInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (editingAlbumId) albumInputRef.current?.select();
@@ -402,8 +463,10 @@ const Sidebar: React.FC<SidebarProps> = ({
     icon: React.ReactNode;
   };
 
-  // 「图库」：分类入口（所有照片 / 图片 / 收藏夹）
-  const libraryItems: NavItem[] = [
+  // 「照片」：三个入口回答「我现在要看哪一类照片」。
+  // 「图片」与「所有照片」几乎等价，不再单列；智能分类（自拍 / 实况 / 截屏）
+  // 是本地启发式，折进一行可展开的「智能分类」，不再与主入口抢四行。
+  const photoItems: NavItem[] = [
     {
       id: 'all',
       label: '所有照片',
@@ -413,14 +476,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       icon: <PhotosIcon />,
     },
     {
-      id: 'images',
-      label: '图片',
-      category: 'all',
-      filter: 'image',
-      count: counts.images,
-      icon: <PhotoIcon />,
-    },
-    {
       id: 'favorites',
       label: '收藏夹',
       category: 'favorites',
@@ -428,10 +483,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       count: counts.favorites,
       icon: <HeartIcon filled={activeCategory === 'favorites'} />,
     },
-  ];
-
-  // 「媒体类型」：仿 macOS 照片的智能分类，与「图库」共用同一套选中语义
-  const mediaTypeItems: NavItem[] = [
     {
       id: 'videos',
       label: '视频',
@@ -440,6 +491,9 @@ const Sidebar: React.FC<SidebarProps> = ({
       count: counts.videos,
       icon: <VideoIcon />,
     },
+  ];
+
+  const smartItems: NavItem[] = [
     {
       id: 'selfies',
       label: '自拍',
@@ -465,6 +519,22 @@ const Sidebar: React.FC<SidebarProps> = ({
       icon: <ScreenshotIcon />,
     },
   ];
+
+  const smartActive = smartItems.some((item) =>
+    navItemActive(item, activeCategory, mediaFilter, isLocationActive)
+  );
+  const hasSmartItems = smartActive || smartItems.some((item) => item.count > 0);
+
+  // 通过筛选面板选中某个智能分类时自动展开，避免「已经筛了却看不见」。
+  // 用户仍可手动收起；只有 active 变化才会再次展开。
+  useEffect(() => {
+    if (smartActive) setIsSmartOpen(true);
+  }, [smartActive]);
+
+  // 标签 / 相簿被命中时自动展开；否则保持收起，侧栏先回答「现在能做什么」。
+  useEffect(() => {
+    if (activeTags.length > 0 || activeAlbumId) setIsCollectionsOpen(true);
+  }, [activeTags.length, activeAlbumId]);
 
   return (
     <aside
@@ -516,48 +586,135 @@ const Sidebar: React.FC<SidebarProps> = ({
               </h1>
             </div>
 
-            {/* 分组卡 · 浏览：图库与媒体类型同卡承载，以极细暖调分割线区隔 */}
-            <section aria-label="浏览" className={GROUP_CARD}>
-              <div>
-                <SectionLabel title="按全部 / 收藏浏览照片">图库</SectionLabel>
-                <ul className="space-y-0.5">
-                  {libraryItems.map((item) => (
-                    <li key={item.id}>
-                      <NavRow
-                        icon={item.icon}
-                        label={item.label}
-                        count={item.count}
-                        active={navItemActive(item, activeCategory, mediaFilter, isLocationActive)}
-                        onClick={() => onSelectNav(item.category, item.filter)}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div aria-hidden="true" className={GROUP_DIVIDER} />
-
-              <div>
-                <SectionLabel title="只看某一类媒体">媒体类型</SectionLabel>
-                <ul className="space-y-0.5">
-                  {mediaTypeItems.map((item) => (
-                    <li key={item.id}>
-                      <NavRow
-                        icon={item.icon}
-                        label={item.label}
-                        count={item.count}
-                        active={navItemActive(item, activeCategory, mediaFilter, isLocationActive)}
-                        onClick={() => onSelectNav(item.category, item.filter)}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            {/* 分组卡 · 位置：文件夹是这套工作台的骨架。
+                产品不建影子库，所以「我在哪个真实目录」应先于「我要什么分类」；
+                树只展开当前层级，深度浏览交给 Finder。 */}
+            <section aria-label="位置" className={GROUP_CARD}>
+              <SectionLabel title="打开或拖入的文件夹；点文件夹收窄范围，箭头展开子目录">
+                位置
+              </SectionLabel>
+              {directorySources.length === 0 && fileSourceCount === 0 ? (
+                <p className="px-2 pt-0.5 text-caption leading-relaxed text-[var(--text-secondary)]">
+                  打开或拖入文件夹，会记在这里。
+                </p>
+              ) : (
+                <div className="max-h-[42vh] overflow-y-auto overscroll-contain pr-0.5">
+                  {folderTree.length > 0 && (
+                    <FolderTree
+                      tree={folderTree}
+                      location={location}
+                      onSelect={onSelectFolder}
+                      onRescan={onRescanDirectorySource}
+                      onRemove={onRemoveDirectorySource}
+                      onDropFiles={onDropFilesToFolder}
+                    />
+                  )}
+                  {fileSourceCount > 0 && (
+                    <ul className="space-y-0.5">
+                      {/* 单独添加的文件没有目录可聚合，收成一行；点击把所有文件来源补进列表 */}
+                      <li className="group/source relative">
+                        <button
+                          type="button"
+                          onClick={onSelectFileSources}
+                          title={`${fileSourceCount} 个单独添加的文件：${filePreview}${
+                            fileSourceCount > 3 ? ' 等' : ''
+                          }${unavailableFileCount > 0 ? `\n其中 ${unavailableFileCount} 个已不可用` : ''}\n点击再次补进列表`}
+                          className={`${ROW_BASE} h-8 gap-2.5 px-2 group-hover/source:pr-8 group-focus-within/source:pr-8 text-left text-caption ${
+                            unavailableFileCount > 0
+                              ? 'text-[var(--accent-orange)] hover:bg-[rgba(var(--accent-orange-rgb),0.12)]'
+                              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] hover:text-[var(--text-primary)] active:bg-[var(--bg-glass-active)]'
+                          }`}
+                        >
+                          <span
+                            className={`shrink-0 ${unavailableFileCount > 0 ? 'text-[var(--accent-orange)]' : 'text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]'} transition-colors duration-150`}
+                          >
+                            <FileIcon />
+                          </span>
+                          <span className="truncate">单独添加的文件</span>
+                          <span className="ml-auto shrink-0 transition-opacity duration-150 group-hover/source:opacity-0 group-focus-within/source:opacity-0">
+                            {unavailableFileCount > 0 ? (
+                              <WarningIcon />
+                            ) : (
+                              <Stat
+                                value={fileSourceCount}
+                                emphasis="micro"
+                                inheritColor
+                                className="text-[var(--text-tertiary)]"
+                              />
+                            )}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={onRemoveFileSources}
+                          title="移除全部单独添加的文件来源（磁盘文件不会被删除）"
+                          aria-label="移除单独添加的文件来源"
+                          className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-6 h-6 rounded-md opacity-0 pointer-events-none group-hover/source:opacity-100 group-hover/source:pointer-events-auto group-focus-within/source:opacity-100 group-focus-within/source:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto text-[var(--text-tertiary)] hover:text-[var(--accent-pink)] hover:bg-[var(--bg-glass-hover)] transition-opacity duration-150"
+                        >
+                          <RemoveSourceIcon />
+                        </button>
+                      </li>
+                    </ul>
+                  )}
+                </div>
+              )}
             </section>
 
-            {/* 分组卡 · 回顾：整页沉浸式入口，右端箭头表示会离开当前列表 */}
-            <section aria-label="回顾" className={GROUP_CARD}>
-              <SectionLabel title="按时间线、地图或人物重新查看照片">回顾</SectionLabel>
+            {/* 分组卡 · 照片：只看哪一类。智能分类折成一行，默认收起。 */}
+            <section aria-label="照片" className={GROUP_CARD}>
+              <SectionLabel title="按全部、收藏或媒体类型浏览照片">照片</SectionLabel>
+              <ul className="space-y-0.5">
+                {photoItems.map((item) => (
+                  <li key={item.id}>
+                    <NavRow
+                      icon={item.icon}
+                      label={item.label}
+                      count={item.count}
+                      active={navItemActive(item, activeCategory, mediaFilter, isLocationActive)}
+                      onClick={() => onSelectNav(item.category, item.filter)}
+                    />
+                  </li>
+                ))}
+              </ul>
+
+              {hasSmartItems && (
+                <>
+                  <div aria-hidden="true" className={GROUP_DIVIDER} />
+                  <DisclosureLabel
+                    open={isSmartOpen}
+                    onToggle={() => setIsSmartOpen((prev) => !prev)}
+                    title="自拍 / 实况照片 / 截屏：本地启发式分类，点开查看"
+                    active={smartActive}
+                  >
+                    智能分类
+                  </DisclosureLabel>
+                  {isSmartOpen && (
+                    <ul className="space-y-0.5">
+                      {smartItems.map((item) => (
+                        <li key={item.id}>
+                          <NavRow
+                            icon={item.icon}
+                            label={item.label}
+                            count={item.count}
+                            active={navItemActive(
+                              item,
+                              activeCategory,
+                              mediaFilter,
+                              isLocationActive
+                            )}
+                            onClick={() => onSelectNav(item.category, item.filter)}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+            </section>
+
+            {/* 分组卡 · 视图：整页沉浸式入口，右端箭头表示会离开当前列表 */}
+            <section aria-label="视图" className={GROUP_CARD}>
+              <SectionLabel title="按时间线、地图或人物重新查看照片">视图</SectionLabel>
               <div className="space-y-0.5">
                 <NavRow
                   icon={<TimelineIcon />}
@@ -590,296 +747,235 @@ const Sidebar: React.FC<SidebarProps> = ({
                   </>
                 ) : (
                   <p className="px-2 pb-1 pt-0.5 text-caption leading-relaxed text-[var(--text-secondary)]">
-                    导入后解锁：按地点 · 人像
+                    添加照片后解锁：按地点 · 人像
                   </p>
                 )}
               </div>
             </section>
 
-            {/* 分组卡 · 整理：标签、相簿与文件夹来源，卡内以极细暖调分割线串联各子组 */}
+            {/* 分组卡 · 整理：决定留哪些、怎么归档。
+                挑片与重复照片是「清理」动作，标签与相簿是「归档」动作；
+                默认收起后者，让侧栏一屏内先回答「我现在能做什么」。 */}
             <section aria-label="整理" className={GROUP_CARD}>
-              {/* 标签按使用频次排序，点击即筛（与筛选面板共用 filters.tags） */}
-              {rankedTags.length > 0 && (
-                <>
-                  <div>
-                    <SectionLabel title="按使用频次排列，点击即筛选">标签</SectionLabel>
-                    <ul className="space-y-0.5">
-                      {visibleTags.map((item) => {
-                        const active = activeTags.includes(item.name);
-                        return (
-                          <li key={item.name}>
-                            <button
-                              type="button"
-                              onClick={() => onSelectTag(item.name)}
-                              aria-pressed={active}
-                              title={`${item.count} 张照片使用；点击${active ? '取消筛选' : '按此标签筛选'}`}
-                              className={`${ROW_BASE} h-8 gap-2.5 px-2 text-caption ${
-                                active
-                                  ? 'bg-[rgba(var(--accent-blue-rgb),0.15)] text-[var(--accent-blue)] ring-1 ring-inset ring-[rgba(var(--accent-blue-rgb),0.3)]'
-                                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] active:bg-[var(--bg-glass-active)]'
-                              }`}
-                            >
-                              <span
-                                className={`shrink-0 transition-colors duration-150 ${
-                                  active
-                                    ? 'text-[var(--accent-blue)]'
-                                    : 'text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]'
-                                }`}
-                              >
-                                <TagIcon />
-                              </span>
-                              <span className="truncate">{item.name}</span>
-                              <Stat
-                                value={item.count}
-                                emphasis="micro"
-                                inheritColor
-                                className={`ml-auto shrink-0 ${
-                                  active ? 'opacity-90' : 'text-[var(--text-tertiary)]'
-                                }`}
-                              />
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                    {rankedTags.length > 8 && (
-                      <button
-                        type="button"
-                        onClick={() => setShowAllTags((prev) => !prev)}
-                        className="mt-1 px-2 py-1 text-caption font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors"
-                      >
-                        {showAllTags ? '收起标签' : `展开全部 ${rankedTags.length} 个标签`}
-                      </button>
-                    )}
-                  </div>
-                  <div aria-hidden="true" className={GROUP_DIVIDER} />
-                </>
-              )}
-
-              {/* 智能相簿 */}
-              <div>
-                <SectionLabel
-                  title="按自己的规则把照片归组"
-                  action={
-                    <button
-                      type="button"
-                      onClick={onRequestSaveAlbum}
-                      title="把当前筛选条件存为相簿"
-                      aria-label="新建智能相簿"
-                      className="flex items-center justify-center w-6 h-6 -mr-0.5 rounded-md text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-150"
-                    >
-                      <PlusIcon />
-                    </button>
-                  }
-                >
-                  智能相簿
-                </SectionLabel>
-
-                {albums.length === 0 ? (
-                  <button
-                    type="button"
-                    onClick={onRequestSaveAlbum}
-                    title="把当前筛选条件存为相簿，之后一键回到同样的筛选"
-                    className="group/empty mt-0.5 w-full flex items-center gap-2.5 h-8 px-2 rounded-sm border border-dashed border-[var(--border-default)] text-caption text-[var(--text-tertiary)] hover:border-[rgba(var(--accent-blue-rgb),0.3)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-150"
-                  >
-                    <span className="shrink-0 flex items-center justify-center w-[18px] transition-colors duration-150 group-hover/empty:text-[var(--accent-cyan)]">
-                      <PlusIcon />
-                    </span>
-                    <span className="truncate">把当前筛选存为相簿</span>
-                  </button>
-                ) : (
-                  <ul className="space-y-0.5">
-                    {albums.map((album) => {
-                      const active = activeAlbumId === album.id;
-                      const count = albumCounts[album.id] ?? 0;
-                      const editing = editingAlbumId === album.id;
-                      return (
-                        <li key={album.id} className="group/album relative">
-                          {editing ? (
-                            <input
-                              ref={albumInputRef}
-                              type="text"
-                              value={editingName}
-                              onChange={(e) => setEditingName(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  commitRename(album.id);
-                                } else if (e.key === 'Escape') {
-                                  e.preventDefault();
-                                  setEditingAlbumId(null);
-                                }
-                              }}
-                              // 失焦视为放弃，不自动提交：避免 Esc 取消后 blur 又把旧名字写回去
-                              onBlur={() => setEditingAlbumId(null)}
-                              title="Enter 保存 · Esc 取消"
-                              aria-label={`重命名相簿 ${album.name}`}
-                              className="w-full h-8 px-2 rounded-sm bg-[var(--bg-input)] border border-[var(--accent-blue)] text-caption text-[var(--text-primary)] outline-hidden"
-                            />
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => onSelectAlbum(album)}
-                              aria-current={active ? 'page' : undefined}
-                              title={album.name}
-                              className={`${ROW_BASE} h-8 gap-2.5 px-2 group-hover/album:pr-14 group-focus-within/album:pr-14 text-caption ${ROW_STATE(active)}`}
-                            >
-                              <span className={ROW_ICON(active)}>
-                                <AlbumIcon />
-                              </span>
-                              <span className="truncate">{album.name}</span>
-                              <Stat
-                                value={count}
-                                emphasis="micro"
-                                inheritColor
-                                className={`ml-auto shrink-0 transition-opacity duration-150 group-hover/album:opacity-0 group-focus-within/album:opacity-0 ${
-                                  active ? 'opacity-75' : 'text-[var(--text-tertiary)]'
-                                }`}
-                              />
-                            </button>
-                          )}
-                          {!editing && (
-                            <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5 opacity-0 pointer-events-none group-hover/album:opacity-100 group-hover/album:pointer-events-auto group-focus-within/album:opacity-100 group-focus-within/album:pointer-events-auto transition-opacity duration-150">
-                              <button
-                                type="button"
-                                onClick={() => startRename(album)}
-                                title={`重命名相簿「${album.name}」`}
-                                aria-label={`重命名相簿 ${album.name}`}
-                                className={`flex items-center justify-center w-6 h-6 rounded-md transition-colors duration-150 ${
-                                  active
-                                    ? 'text-[var(--accent-contrast)] opacity-80 hover:opacity-100 hover:bg-[var(--accent-contrast-soft)]'
-                                    : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)]'
-                                }`}
-                              >
-                                <svg
-                                  className="w-3.5 h-3.5"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
-                                  strokeWidth="2"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                >
-                                  <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-                                  <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-                                </svg>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => onDeleteAlbum(album.id)}
-                                title={`删除相簿「${album.name}」`}
-                                aria-label={`删除相簿 ${album.name}`}
-                                className={`flex items-center justify-center w-6 h-6 rounded-md transition-colors duration-150 ${
-                                  active
-                                    ? 'text-[var(--accent-contrast)] opacity-80 hover:opacity-100 hover:bg-[var(--accent-contrast-soft)]'
-                                    : 'text-[var(--accent-pink)] hover:bg-[rgba(var(--accent-pink-rgb),0.14)]'
-                                }`}
-                              >
-                                <TrashIcon />
-                              </button>
-                            </div>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
+              <NavRow
+                icon={<CullIcon size={18} strokeWidth={1.8} />}
+                label="挑片"
+                onClick={onStartCulling}
+                disabled={!hasPhotos}
+                title="逐张过片：F 收藏 / X 标记待删 / Z 撤销，⌘⌫ 一次删除"
+              />
+              <NavRow
+                icon={<DuplicateIcon />}
+                label="重复照片"
+                onClick={onCheckDuplicates}
+                disabled={!hasPhotos}
+                chevron
+                title="找出完全相同与相似的照片，逐组比对后清理"
+              />
 
               <div aria-hidden="true" className={GROUP_DIVIDER} />
 
-              {/* 文件夹：常驻来源 + 子目录树（v0.7.2 · F11）。
-                  点击行 = 收窄范围（定位），展开/收起交给行首箭头；
-                  重扫与移除收进悬停动作，否则「点击改语义」后就没法补新文件了。 */}
-              <div>
-                <SectionLabel title="打开或拖入的文件夹；点文件夹收窄范围，箭头展开子目录">
-                  文件夹
-                </SectionLabel>
-                {directorySources.length === 0 && fileSourceCount === 0 ? (
-                  <p className="px-2 pt-0.5 text-caption leading-relaxed text-[var(--text-secondary)]">
-                    打开或拖入文件夹，会记在这里。
-                  </p>
-                ) : (
-                  <>
-                    {folderTree.length > 0 && (
-                      <FolderTree
-                        tree={folderTree}
-                        location={location}
-                        onSelect={onSelectFolder}
-                        onRescan={onRescanDirectorySource}
-                        onRemove={onRemoveDirectorySource}
-                        onDropFiles={onDropFilesToFolder}
-                      />
-                    )}
-                    {fileSourceCount > 0 && (
+              <DisclosureLabel
+                open={isCollectionsOpen}
+                onToggle={() => setIsCollectionsOpen((prev) => !prev)}
+                title="标签与相簿：默认收起，点开查看；+ 新建智能相簿"
+                active={activeTags.length > 0 || !!activeAlbumId}
+                action={
+                  <button
+                    type="button"
+                    onClick={onRequestSaveAlbum}
+                    title="把当前筛选条件存为相簿"
+                    aria-label="新建智能相簿"
+                    className="flex items-center justify-center w-6 h-6 -mr-0.5 rounded-md text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-150"
+                  >
+                    <PlusIcon />
+                  </button>
+                }
+              >
+                标签与相簿
+              </DisclosureLabel>
+
+              {isCollectionsOpen && (
+                <>
+                  {/* 标签按使用频次排序，点击即筛（与筛选面板共用 filters.tags） */}
+                  {rankedTags.length > 0 && (
+                    <>
+                      <div>
+                        <SectionLabel title="按使用频次排列，点击即筛选">标签</SectionLabel>
+                        <ul className="space-y-0.5">
+                          {visibleTags.map((item) => {
+                            const active = activeTags.includes(item.name);
+                            return (
+                              <li key={item.name}>
+                                <button
+                                  type="button"
+                                  onClick={() => onSelectTag(item.name)}
+                                  aria-pressed={active}
+                                  title={`${item.count} 张照片使用；点击${active ? '取消筛选' : '按此标签筛选'}`}
+                                  className={`${ROW_BASE} h-8 gap-2.5 px-2 text-caption ${
+                                    active
+                                      ? 'bg-[rgba(var(--accent-blue-rgb),0.15)] text-[var(--accent-blue)] ring-1 ring-inset ring-[rgba(var(--accent-blue-rgb),0.3)]'
+                                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] active:bg-[var(--bg-glass-active)]'
+                                  }`}
+                                >
+                                  <span
+                                    className={`shrink-0 transition-colors duration-150 ${
+                                      active
+                                        ? 'text-[var(--accent-blue)]'
+                                        : 'text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]'
+                                    }`}
+                                  >
+                                    <TagIcon />
+                                  </span>
+                                  <span className="truncate">{item.name}</span>
+                                  <Stat
+                                    value={item.count}
+                                    emphasis="micro"
+                                    inheritColor
+                                    className={`ml-auto shrink-0 ${
+                                      active ? 'opacity-90' : 'text-[var(--text-tertiary)]'
+                                    }`}
+                                  />
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                        {rankedTags.length > 8 && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAllTags((prev) => !prev)}
+                            className="mt-1 px-2 py-1 text-caption font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors"
+                          >
+                            {showAllTags ? '收起标签' : `展开全部 ${rankedTags.length} 个标签`}
+                          </button>
+                        )}
+                      </div>
+                      <div aria-hidden="true" className={GROUP_DIVIDER} />
+                    </>
+                  )}
+
+                  {/* 智能相簿 */}
+                  <div>
+                    <SectionLabel title="按自己的规则把照片归组">智能相簿</SectionLabel>
+
+                    {albums.length === 0 ? (
+                      <button
+                        type="button"
+                        onClick={onRequestSaveAlbum}
+                        title="把当前筛选条件存为相簿，之后一键回到同样的筛选"
+                        className="group/empty mt-0.5 w-full flex items-center gap-2.5 h-8 px-2 rounded-sm border border-dashed border-[var(--border-default)] text-caption text-[var(--text-tertiary)] hover:border-[rgba(var(--accent-blue-rgb),0.3)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-150"
+                      >
+                        <span className="shrink-0 flex items-center justify-center w-[18px] transition-colors duration-150 group-hover/empty:text-[var(--accent-cyan)]">
+                          <PlusIcon />
+                        </span>
+                        <span className="truncate">把当前筛选存为相簿</span>
+                      </button>
+                    ) : (
                       <ul className="space-y-0.5">
-                        {/* 单独添加的文件没有目录可聚合，收成一行；点击把所有文件来源补进列表 */}
-                        <li className="group/source relative">
-                          <button
-                            type="button"
-                            onClick={onSelectFileSources}
-                            title={`${fileSourceCount} 个单独添加的文件：${filePreview}${
-                              fileSourceCount > 3 ? ' 等' : ''
-                            }${unavailableFileCount > 0 ? `\n其中 ${unavailableFileCount} 个已不可用` : ''}\n点击再次补进列表`}
-                            className={`${ROW_BASE} h-8 gap-2.5 px-2 group-hover/source:pr-8 group-focus-within/source:pr-8 text-left text-caption ${
-                              unavailableFileCount > 0
-                                ? 'text-[var(--accent-orange)] hover:bg-[rgba(var(--accent-orange-rgb),0.12)]'
-                                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] hover:text-[var(--text-primary)] active:bg-[var(--bg-glass-active)]'
-                            }`}
-                          >
-                            <span
-                              className={`shrink-0 ${unavailableFileCount > 0 ? 'text-[var(--accent-orange)]' : 'text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]'} transition-colors duration-150`}
-                            >
-                              <FileIcon />
-                            </span>
-                            <span className="truncate">单独添加的文件</span>
-                            <span className="ml-auto shrink-0 transition-opacity duration-150 group-hover/source:opacity-0 group-focus-within/source:opacity-0">
-                              {unavailableFileCount > 0 ? (
-                                <WarningIcon />
-                              ) : (
-                                <Stat
-                                  value={fileSourceCount}
-                                  emphasis="micro"
-                                  inheritColor
-                                  className="text-[var(--text-tertiary)]"
+                        {albums.map((album) => {
+                          const active = activeAlbumId === album.id;
+                          const count = albumCounts[album.id] ?? 0;
+                          const editing = editingAlbumId === album.id;
+                          return (
+                            <li key={album.id} className="group/album relative">
+                              {editing ? (
+                                <input
+                                  ref={albumInputRef}
+                                  type="text"
+                                  value={editingName}
+                                  onChange={(e) => setEditingName(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      commitRename(album.id);
+                                    } else if (e.key === 'Escape') {
+                                      e.preventDefault();
+                                      setEditingAlbumId(null);
+                                    }
+                                  }}
+                                  // 失焦视为放弃，不自动提交：避免 Esc 取消后 blur 又把旧名字写回去
+                                  onBlur={() => setEditingAlbumId(null)}
+                                  title="Enter 保存 · Esc 取消"
+                                  aria-label={`重命名相簿 ${album.name}`}
+                                  className="w-full h-8 px-2 rounded-sm bg-[var(--bg-input)] border border-[var(--accent-blue)] text-caption text-[var(--text-primary)] outline-hidden"
                                 />
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => onSelectAlbum(album)}
+                                  aria-current={active ? 'page' : undefined}
+                                  title={album.name}
+                                  className={`${ROW_BASE} h-8 gap-2.5 px-2 group-hover/album:pr-14 group-focus-within/album:pr-14 text-caption ${ROW_STATE(active)}`}
+                                >
+                                  <span className={ROW_ICON(active)}>
+                                    <AlbumIcon />
+                                  </span>
+                                  <span className="truncate">{album.name}</span>
+                                  <Stat
+                                    value={count}
+                                    emphasis="micro"
+                                    inheritColor
+                                    className={`ml-auto shrink-0 transition-opacity duration-150 group-hover/album:opacity-0 group-focus-within/album:opacity-0 ${
+                                      active ? 'opacity-75' : 'text-[var(--text-tertiary)]'
+                                    }`}
+                                  />
+                                </button>
                               )}
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={onRemoveFileSources}
-                            title="移除全部单独添加的文件来源（磁盘文件不会被删除）"
-                            aria-label="移除单独添加的文件来源"
-                            className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-6 h-6 rounded-md opacity-0 pointer-events-none group-hover/source:opacity-100 group-hover/source:pointer-events-auto group-focus-within/source:opacity-100 group-focus-within/source:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto text-[var(--text-tertiary)] hover:text-[var(--accent-pink)] hover:bg-[var(--bg-glass-hover)] transition-opacity duration-150"
-                          >
-                            <RemoveSourceIcon />
-                          </button>
-                        </li>
+                              {!editing && (
+                                <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5 opacity-0 pointer-events-none group-hover/album:opacity-100 group-hover/album:pointer-events-auto group-focus-within/album:opacity-100 group-focus-within/album:pointer-events-auto transition-opacity duration-150">
+                                  <button
+                                    type="button"
+                                    onClick={() => startRename(album)}
+                                    title={`重命名相簿「${album.name}」`}
+                                    aria-label={`重命名相簿 ${album.name}`}
+                                    className={`flex items-center justify-center w-6 h-6 rounded-md transition-colors duration-150 ${
+                                      active
+                                        ? 'text-[var(--accent-contrast)] opacity-80 hover:opacity-100 hover:bg-[var(--accent-contrast-soft)]'
+                                        : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)]'
+                                    }`}
+                                  >
+                                    <svg
+                                      className="w-3.5 h-3.5"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      viewBox="0 0 24 24"
+                                      strokeWidth="2"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                    >
+                                      <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+                                      <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                    </svg>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => onDeleteAlbum(album.id)}
+                                    title={`删除相簿「${album.name}」`}
+                                    aria-label={`删除相簿 ${album.name}`}
+                                    className={`flex items-center justify-center w-6 h-6 rounded-md transition-colors duration-150 ${
+                                      active
+                                        ? 'text-[var(--accent-contrast)] opacity-80 hover:opacity-100 hover:bg-[var(--accent-contrast-soft)]'
+                                        : 'text-[var(--accent-pink)] hover:bg-[rgba(var(--accent-pink-rgb),0.14)]'
+                                    }`}
+                                  >
+                                    <TrashIcon />
+                                  </button>
+                                </div>
+                              )}
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
-                  </>
-                )}
+                  </div>
+                </>
+              )}
 
-                <div aria-hidden="true" className={GROUP_DIVIDER} />
+              <div aria-hidden="true" className={GROUP_DIVIDER} />
 
-                {/* 清理：与「文件夹」分开成独立小节。
-                    重复照片与清空列表都不改变文件夹结构，挂在「文件夹」标题下
-                    会让用户以为它们是文件夹操作。 */}
-                <SectionLabel title="清理重复照片或重新开始；磁盘上的原文件不受影响">
-                  清理
-                </SectionLabel>
-
-                {/* 重复照片：清理动作，归「整理」而不是「回顾」——
-                    它不让人重新看照片，而是决定哪些该删。 */}
-                <NavRow
-                  icon={<DuplicateIcon />}
-                  label="重复照片"
-                  onClick={onCheckDuplicates}
-                  chevron
-                  title="找出完全相同与相似的照片，逐组比对后清理"
-                />
-
+              {/* 清空列表：会话操作，放在「整理」末尾；磁盘文件不受影响。 */}
+              <div>
                 {/*
                 清空列表：从底部纯图标带移到这里。
                 它清的正是「列表 + 记住的来源」（N8 语义），与上面几行同属

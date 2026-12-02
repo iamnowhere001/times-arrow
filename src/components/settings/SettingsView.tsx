@@ -21,7 +21,7 @@ import {
  *
  * 侧栏导航走中性灰：选中项是浅灰胶囊、图标裸放不套底框，琥珀只留给内容区的
  * 更新与强调动作 —— 左侧是安静的目录，不该跟右侧争夺注意力。
- * 「关于」直接复用 AboutView 的 embedded 模式，更新全流程仍在原组件里，
+ * 「关于」直接复用 AboutView，更新全流程仍在原组件里，
  * 这里只负责路由与外框，不复制任何更新逻辑。
  */
 
@@ -33,7 +33,7 @@ export type { SettingsTab };
 
 interface SettingsViewProps {
   /** 关于页所需的全部状态与回调（由 useUpdateChecker 提供） */
-  about: Omit<AboutProps, 'onBack' | 'embedded'>;
+  about: AboutProps;
   themeMode: Theme;
   onThemeModeChange: (mode: Theme) => void;
   /** 网格间距：舒适（净 8px）/ 紧凑（净 4px） */
@@ -879,7 +879,7 @@ export default function SettingsView({
               />
             )}
             {tab === 'shortcuts' && <ShortcutsPanel />}
-            {tab === 'about' && <AboutView {...about} embedded onBack={onBack} />}
+            {tab === 'about' && <AboutView {...about} />}
           </div>
         </div>
       </div>

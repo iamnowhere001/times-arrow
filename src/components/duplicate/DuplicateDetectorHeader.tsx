@@ -1,8 +1,10 @@
-import { ChevronLeftIcon, RefreshIcon } from '@/components/icons';
+import { ChevronLeftIcon, CullIcon, RefreshIcon } from '@/components/icons';
 
 interface DuplicateDetectorHeaderProps {
   onBack: () => void;
   onRecheck: () => void;
+  /** 整理链路的下一站：退出重复照片，回到图库逐张挑片 */
+  onStartCulling: () => void;
   isLeftPaneOpen: boolean;
   /** 这一页在做什么：由阶段 / 范围推导，具体数量留给情境条 */
   summaryLine: string;
@@ -21,6 +23,7 @@ interface DuplicateDetectorHeaderProps {
 export default function DuplicateDetectorHeader({
   onBack,
   onRecheck,
+  onStartCulling,
   isLeftPaneOpen,
   summaryLine,
   busy,
@@ -60,6 +63,18 @@ export default function DuplicateDetectorHeader({
           >
             <RefreshIcon />
             重新检测
+          </button>
+          {/* 去重决定「同一张留哪份」，挑片决定「这一批留哪些」；
+              两个动作在同一条整理链路上，出口放在这里，不用回侧栏找。 */}
+          <button
+            type="button"
+            onClick={onStartCulling}
+            disabled={busy}
+            title="回到图库逐张过片；重复照片的清理结果会保留"
+            className="flex items-center gap-1.5 h-9 px-3.5 rounded-xl text-body font-medium text-[var(--accent-blue)] border border-[rgba(var(--accent-blue-rgb),0.28)] bg-[rgba(var(--accent-blue-rgb),0.1)] hover:bg-[rgba(var(--accent-blue-rgb),0.16)] hover:text-[var(--accent-blue)] transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98]"
+          >
+            <CullIcon size={15} strokeWidth={1.9} />
+            去挑片
           </button>
         </div>
       </div>

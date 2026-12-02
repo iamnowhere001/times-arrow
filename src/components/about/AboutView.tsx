@@ -1,5 +1,4 @@
 import React from 'react';
-import { ChevronLeftIcon } from '@/components/icons';
 import { ABOUT_CONTENT, LATEST_RELEASE } from '@/lib/about/aboutContent';
 import {
   formatBytes,
@@ -10,11 +9,12 @@ import {
 import type { UpdateCheckResult, UpdateDownloadState } from '@/types';
 
 /**
- * 「关于与更新」整页视图（v0.6.5，2026-11-30 重排）。
+ * 「关于与更新」设置页（v0.6.5；2026-12-02 收口为唯一入口）。
  *
  * 只消费注入的 props，不直接调用 Electron 暴露的接口：
  * 更新能力全部来自 App 里的 useUpdateChecker，这里只负责呈现与转发。
- * 左栏在此视图不渲染（与时光画廊 / 相似照片一致），所以顶栏固定为红绿灯留 78px。
+ * 它只以「设置 · 关于」的嵌入形态出现，不再有整页视图与自己的返回栏；
+ * 菜单「检查更新…」与常驻胶囊也都落到设置的这个页签。
  *
  * 2026-11-30 重排：版本与更新从页尾提到第二屏 —— 它才是这个页面唯一的「可操作」内容，
  * 其余（功能、特色、技巧、计划、记录）都是说明性材料。品牌区收成一张带承诺的卡，
@@ -31,7 +31,6 @@ interface AboutViewProps {
   lastCheckedAt?: number | null;
   error: string | null;
   download: UpdateDownloadState;
-  onBack: () => void;
   /** 就地检查更新（不再打开面板） */
   onCheckUpdate: () => void;
   onToggleAutoCheck: (enabled: boolean) => void;
@@ -41,8 +40,6 @@ interface AboutViewProps {
   onInstall: () => void;
   onOpenDownload: () => void;
   onRevealDownload: () => void;
-  /** 嵌入「设置 · 关于」时隐藏自己的顶栏（返回按钮由设置页统一提供） */
-  embedded?: boolean;
 }
 
 const CARD = 'rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5';
@@ -114,7 +111,6 @@ const AboutView: React.FC<AboutViewProps> = ({
   lastCheckedAt = null,
   error,
   download,
-  onBack,
   onCheckUpdate,
   onToggleAutoCheck,
   onOpenRelease,
@@ -123,7 +119,6 @@ const AboutView: React.FC<AboutViewProps> = ({
   onInstall,
   onOpenDownload,
   onRevealDownload,
-  embedded = false,
 }) => {
   const version = currentVersion || LATEST_RELEASE.version;
   const isDownloading = download.state === 'downloading';
@@ -184,31 +179,6 @@ const AboutView: React.FC<AboutViewProps> = ({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {!embedded && (
-        <header
-          className="app-drag z-20 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-[78px] pr-4 backdrop-blur-xl"
-          aria-label="关于与更新"
-        >
-          <div className="app-no-drag flex h-[52px] items-center gap-3">
-            <button
-              type="button"
-              onClick={onBack}
-              title="返回图库（Esc）"
-              aria-label="返回图库"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--text-secondary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
-            >
-              <ChevronLeftIcon />
-            </button>
-            <h1 className="truncate text-title font-semibold text-[var(--text-primary)]">
-              关于与更新
-            </h1>
-            <span className="text-xs font-numeric tabular-nums text-[var(--text-tertiary)]">
-              v{version}
-            </span>
-          </div>
-        </header>
-      )}
-
       <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
         <div className="mx-auto w-full max-w-[720px] space-y-8 px-8 py-8">
           {/* 品牌：图标 + 名称 + 版本 + 一句话，居中，与参考的「关于」页同一视线 */}

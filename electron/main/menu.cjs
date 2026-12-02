@@ -103,6 +103,16 @@ function createMenu({ win, openImportDialog }) {
           type: 'separator',
         },
         {
+          label: '挑片…',
+          enabled: state.hasPhotos,
+          click: () => {
+            win.send('menu-command', 'start-culling');
+          },
+        },
+        {
+          type: 'separator',
+        },
+        {
           label: '移到废纸篓',
           // 不注册原生加速键：⌘⌫ 由渲染层统一处理，
           // 否则菜单与网格快捷键会各走一次确认

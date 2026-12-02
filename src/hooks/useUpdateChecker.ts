@@ -29,8 +29,8 @@ const SILENT_CHECK_DELAY = 5_000;
 export interface UseUpdateCheckerParams {
   showToast: (message: string, type?: ToastType, action?: ToastAction) => void;
   /**
-   * 「关于与更新」整页是否在前台：失败 Toast 在这里已就地可见，不再叠一条。
-   * 用 ref 跟踪，避免视图切换重建 runCheck。
+   * 「设置 · 关于」是否打开：失败 Toast 在这里已就地可见，不再叠一条。
+   * 用 ref 跟踪，避免面板开合重建 runCheck。
    */
   isAboutActive?: boolean;
 }
@@ -66,7 +66,7 @@ export function useUpdateChecker({
   const [download, setDownload] = useState<UpdateDownloadState>(EMPTY_DOWNLOAD);
   const [autoCheck, setAutoCheckState] = useState(true);
 
-  /** 关于页在前台时检查结果就地可见，静默检查与手动检查都不再叠 Toast */
+  /** 「设置 · 关于」打开时检查结果就地可见，静默检查与手动检查都不再叠 Toast */
   const isAboutActiveRef = useRef(isAboutActive);
   useEffect(() => {
     isAboutActiveRef.current = isAboutActive;
@@ -257,7 +257,7 @@ export function useUpdateChecker({
         total: progress.total,
         error: message,
       });
-      // 关于页里已经能看到错误时不再叠一条 Toast
+      // 「设置 · 关于」里已经能看到错误时不再叠一条 Toast
       if (!isAboutActiveRef.current) showToast(message, 'error');
     });
 

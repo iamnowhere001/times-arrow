@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildCullingSummary,
   cullingProgress,
   markForDelete,
   pickNextAfterRemoval,
@@ -34,5 +35,42 @@ describe('挑片模式纯逻辑', () => {
   it('找不到未删除项时返回 null', () => {
     expect(pickNextAfterRemoval(['a'], 'a', new Set(['a']))).toBeNull();
     expect(pickNextAfterRemoval([], null, new Set())).toBeNull();
+  });
+
+  it('结束总结把已看、收藏、已删除与待删分开统计', () => {
+    const photos = [
+      { id: 'a', isFavorite: true },
+      { id: 'b', isFavorite: false },
+      { id: 'c', isFavorite: true },
+    ];
+    expect(
+      buildCullingSummary({
+        seenIds: new Set(['a', 'b', 'c']),
+        photos,
+        deletedIds: new Set(['b']),
+        deletedBefore: 2,
+        pendingMarks: 1,
+        total: 10,
+      })
+    ).toEqual({ seen: 3, total: 10, favorites: 2, deleted: 3, pendingMarks: 1 });
+  });
+
+  it('总结不把已删除的收藏算进去，总数不小于已看', () => {
+    expect(
+      buildCullingSummary({
+        seenIds: new Set(['a', 'b']),
+        photos: [{ id: 'a', isFavorite: true }],
+        deletedIds: new Set(['b']),
+        deletedBefore: 0,
+        pendingMarks: -1,
+        total: 1,
+      })
+    ).toEqual({ seen: 2, total: 2, favorites: 1, deleted: 1, pendingMarks: 0 });
+  });
+
+  it('一张都没看时总结为零，由调用方决定不弹窗', () => {
+    expect(
+      buildCullingSummary({ seenIds: new Set(), photos: [], pendingMarks: 0, total: 5 })
+    ).toEqual({ seen: 0, total: 5, favorites: 0, deleted: 0, pendingMarks: 0 });
   });
 });

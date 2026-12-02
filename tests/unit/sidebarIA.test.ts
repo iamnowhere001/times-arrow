@@ -14,33 +14,47 @@ const source = readFileSync(resolve(process.cwd(), 'src/components/layout/Sideba
 describe('侧栏信息架构（静态断言）', () => {
   const groups = [...source.matchAll(/<section aria-label="([^"]+)"/g)].map((m) => m[1]);
 
-  it('三组按用户任务命名，且按使用频率排序', () => {
-    // 2026-11-30：快捷键 / 关于与更新收进「设置」模块，主侧栏不再有「帮助」组
-    expect(groups).toEqual(['浏览', '回顾', '整理']);
+  it('四组按用户任务命名，且按使用频率排序', () => {
+    // 2026-12-02：文件夹上移为「位置」，浏览拆成「照片」与「视图」，
+    // 整理组承载挑片 / 去重 / 标签与相簿。
+    expect(groups).toEqual(['位置', '照片', '视图', '整理']);
   });
 
   it('不再使用按实现模块命名的旧组名', () => {
-    for (const stale of ['视图', '应用', '图库与媒体类型', '个人整理与来源']) {
+    for (const stale of ['应用', '图库与媒体类型', '个人整理与来源']) {
       expect(source).not.toContain(`aria-label="${stale}"`);
     }
   });
 
   it('每个分段标题都有 tooltip 说明其作用', () => {
-    expect(source).toContain('title="按全部 / 收藏浏览照片"');
+    expect(source).toContain('title="打开或拖入的文件夹；点文件夹收窄范围，箭头展开子目录"');
+    expect(source).toContain('title="按全部、收藏或媒体类型浏览照片"');
     expect(source).toContain('title="按时间线、地图或人物重新查看照片"');
     expect(source).toContain('title="按自己的规则把照片归组"');
   });
 
-  it('重复照片属于「整理」而不是「回顾」（2026-12-02）', () => {
-    // 它不让人重新看照片，而是决定哪些该删 —— 归在清理动作那一组
-    const review = source.slice(
-      source.indexOf('aria-label="回顾"'),
+  it('位置是侧栏第一组：文件夹树从「整理」上移（2026-12-02）', () => {
+    const position = source.slice(
+      source.indexOf('aria-label="位置"'),
+      source.indexOf('aria-label="照片"')
+    );
+    expect(position).toContain('<FolderTree');
+    expect(position).toContain('onSelectFolder');
+  });
+
+  it('重复照片与挑片都属于「整理」而不是「视图」', () => {
+    // 它们不让人重新看照片，而是决定哪些该删 / 该留
+    const views = source.slice(
+      source.indexOf('aria-label="视图"'),
       source.indexOf('aria-label="整理"')
     );
     const organize = source.slice(source.indexOf('aria-label="整理"'), source.indexOf('</nav>'));
-    expect(review).not.toContain('onCheckDuplicates');
+    expect(views).not.toContain('onCheckDuplicates');
+    expect(views).not.toContain('onStartCulling');
     expect(organize).toContain('onCheckDuplicates');
     expect(organize).toContain('重复照片');
+    expect(organize).toContain('onStartCulling');
+    expect(organize).toContain('挑片');
   });
 
   it('应用级入口收到底栏「设置」（2026-11-30 从「帮助」组迁出）', () => {
@@ -68,6 +82,8 @@ describe('侧栏信息架构（静态断言）', () => {
       'onSelectTimeline',
       'onSelectMap',
       'onCheckDuplicates',
+      'onStartCulling',
+      'onSelectFolder',
       'onOpenSettings',
       'onSelectNav',
       'onSelectTag',

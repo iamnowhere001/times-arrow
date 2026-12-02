@@ -6,7 +6,6 @@ import DuplicateDetector from '@/components/duplicate/DuplicateDetector';
 import TimelineGallery from '@/components/timeline/TimelineGallery';
 import LocationMap from '@/components/map/LocationMap';
 import PeopleView from '@/components/people/PeopleView';
-import AboutView from '@/components/about/AboutView';
 
 /**
  * 整页视图路由：重复检测 / 时光画廊 / 按地点浏览 / 人像 / 关于更新。
@@ -31,9 +30,8 @@ import AboutView from '@/components/about/AboutView';
  */
 
 type DuplicatesProps = ComponentProps<typeof DuplicateDetector>;
-type AboutProps = ComponentProps<typeof AboutView>;
 
-export type FullPageView = 'duplicates' | 'timeline' | 'map' | 'people' | 'about';
+export type FullPageView = 'duplicates' | 'timeline' | 'map' | 'people';
 
 export interface AppViewsProps {
   view: FullPageView;
@@ -49,9 +47,6 @@ export interface AppViewsProps {
   onMapQuickLook: ComponentProps<typeof LocationMap>['onQuickLook'];
   people: Omit<ComponentProps<typeof PeopleView>, 'onBack' | 'isLeftPaneOpen'>;
   onBackFromPeople: () => void;
-
-  about: Omit<AboutProps, 'onBack'>;
-  onExitAbout: () => void;
 }
 
 export default function AppViews({
@@ -64,8 +59,6 @@ export default function AppViews({
   onMapQuickLook,
   people,
   onBackFromPeople,
-  about,
-  onExitAbout,
 }: AppViewsProps) {
   if (view === 'duplicates') {
     return (
@@ -128,35 +121,20 @@ export default function AppViews({
     );
   }
 
-  if (view === 'people') {
-    return (
-      <ErrorBoundary
-        label="人像"
-        fallback={
-          <ViewErrorFallback
-            title="人像视图出错"
-            description="图库内容仍然完好，可返回图库继续浏览。人像索引不会因此丢失。"
-            onAction={onBackToLibrary}
-          />
-        }
-      >
-        <PeopleView {...people} onBack={onBackFromPeople} isLeftPaneOpen={isLeftPaneOpen} />
-      </ErrorBoundary>
-    );
-  }
-
+  // 人像是最后一个整页视图；FullPageView 的联合类型到此穷尽。
+  // 「关于与更新」已收口到「设置 · 关于」，不再是整页视图。
   return (
     <ErrorBoundary
-      label="关于与更新"
+      label="人像"
       fallback={
         <ViewErrorFallback
-          title="关于页渲染出错"
-          description="图库内容仍然完好，可返回图库继续整理。"
+          title="人像视图出错"
+          description="图库内容仍然完好，可返回图库继续浏览。人像索引不会因此丢失。"
           onAction={onBackToLibrary}
         />
       }
     >
-      <AboutView {...about} onBack={onExitAbout} />
+      <PeopleView {...people} onBack={onBackFromPeople} isLeftPaneOpen={isLeftPaneOpen} />
     </ErrorBoundary>
   );
 }

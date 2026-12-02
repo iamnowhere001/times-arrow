@@ -32,7 +32,9 @@ declare global {
     | 'grid-reset'
     | 'open-shortcuts'
     /** 文件 → 移到废纸篓：与网格上的 Delete 走同一条确认链路 */
-    | 'delete-selection';
+    | 'delete-selection'
+    /** 文件 → 挑片：进入逐张过片 */
+    | 'start-culling';
 
   /** 扫描 / stat 返回的单个文件信息 */
   interface FileInfo {

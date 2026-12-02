@@ -189,7 +189,8 @@ describe('键盘与状态反馈回归', () => {
     const pageViewGuard = source.indexOf('if (isDuplicateDetectorOpen)');
     expect(overlayGuard).toBeGreaterThan(-1);
     expect(overlayGuard).toBeLessThan(pageViewGuard);
-    expect(source.match(/if \(contextMenu \|\| isInteractive\) return;/g)).toHaveLength(3);
+    // 3 个既有的单键分支 + C（挑片）：新增单键入口时必须同时补守卫
+    expect(source.match(/if \(contextMenu \|\| isInteractive\) return;/g)).toHaveLength(4);
   });
 
   it('焦点循环排除 inert 控件，媒体预览可绕开隐藏控制条', () => {

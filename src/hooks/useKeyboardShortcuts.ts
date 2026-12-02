@@ -46,6 +46,8 @@ export interface UseKeyboardShortcutsParams {
   isSaveAlbumModalOpen: boolean;
   isFilterPanelOpen: boolean;
   isClearListConfirmOpen: boolean;
+  /** 挑片总结：打开时主视图快捷键全部让行 */
+  isCullingSummaryOpen: boolean;
   isShortcutsOpen: boolean;
   setIsShortcutsOpen: (open: boolean) => void;
   isDuplicateDetectorOpen: boolean;
@@ -53,8 +55,6 @@ export interface UseKeyboardShortcutsParams {
   isMapOpen: boolean;
   /** 人像页在前台：Esc 返回图库，其余按键让行 */
   isPeopleOpen: boolean;
-  /** 「关于与更新」页在前台：Esc 返回图库，其余按键让行 */
-  isAboutOpen: boolean;
   /** 设置模块在前台：Esc 返回图库，其余按键让行 */
   isSettingsOpen: boolean;
   /** 返回图库（整页视图的 Esc） */
@@ -64,6 +64,8 @@ export interface UseKeyboardShortcutsParams {
   searchInputRef: RefObject<HTMLInputElement | null>;
   handleSelectAllVisible: () => void;
   handleFavoriteSelected: () => void;
+  /** C：进入挑片（逐张过当前视图） */
+  onStartCulling: () => void;
   setIsDeleteModalOpen: (open: boolean) => void;
   /** ⌘Z 在非输入框场景下执行：撤销上一次文件操作（与菜单「编辑 → 撤销」同一条路径） */
   onUndoLastOperation: () => void;
@@ -90,19 +92,20 @@ export function useKeyboardShortcuts({
   isSaveAlbumModalOpen,
   isFilterPanelOpen,
   isClearListConfirmOpen,
+  isCullingSummaryOpen,
   isShortcutsOpen,
   setIsShortcutsOpen,
   isDuplicateDetectorOpen,
   isTimelineOpen,
   isMapOpen,
   isPeopleOpen,
-  isAboutOpen,
   isSettingsOpen,
   onExitToLibrary,
   handleExitDuplicates,
   searchInputRef,
   handleSelectAllVisible,
   handleFavoriteSelected,
+  onStartCulling,
   setIsDeleteModalOpen,
   onUndoLastOperation,
 }: UseKeyboardShortcutsParams): void {
@@ -203,7 +206,8 @@ export function useKeyboardShortcuts({
     isAdjustDateModalOpen ||
     isSaveAlbumModalOpen ||
     isFilterPanelOpen ||
-    isClearListConfirmOpen;
+    isClearListConfirmOpen ||
+    isCullingSummaryOpen;
 
   // 主视图键盘闭环：
   // 空格 / Enter → QuickLook；⌘A → 全选当前视图；⌘⇧F → 批量收藏；⌘F → 聚焦搜索；
@@ -277,15 +281,8 @@ export function useKeyboardShortcuts({
         }
         return;
       }
-      // 关于与更新：Esc 返回图库；其余按键全部让行，避免落到背后的图库
-      if (isAboutOpen) {
-        if (e.key === 'Escape' && !quickLookPhoto) {
-          e.preventDefault();
-          onExitToLibrary();
-        }
-        return;
-      }
-      // 设置模块：同上。内部子页切换用鼠标 / Tab，Esc 统一退出整个模块
+      // 设置模块：Esc 退出；其余按键全部让行，避免落到背后的图库。
+      // 内部子页切换用鼠标 / Tab，Esc 统一退出整个模块。
       if (isSettingsOpen) {
         if (e.key === 'Escape' && !quickLookPhoto) {
           e.preventDefault();
@@ -327,6 +324,15 @@ export function useKeyboardShortcuts({
       }
 
       if (isTextInput) return;
+
+      // C：进入挑片（逐张过片）。单键与 Photo Mechanic 的肌肉记忆一致，
+      // 且不与任何 ⌘ 组合冲突；输入框、弹层与整页视图都已在上方让行。
+      if (!cmd && !e.altKey && !e.shiftKey && (e.key === 'c' || e.key === 'C')) {
+        if (contextMenu || isInteractive) return;
+        e.preventDefault();
+        onStartCulling();
+        return;
+      }
 
       if (cmd && !e.shiftKey && (e.key === 'a' || e.key === 'A')) {
         e.preventDefault();
@@ -405,7 +411,6 @@ export function useKeyboardShortcuts({
     isTimelineOpen,
     isMapOpen,
     isPeopleOpen,
-    isAboutOpen,
     isSettingsOpen,
     isExportModalOpen,
     isShortcutsOpen,
@@ -414,6 +419,7 @@ export function useKeyboardShortcuts({
     isSaveAlbumModalOpen,
     isFilterPanelOpen,
     isClearListConfirmOpen,
+    isCullingSummaryOpen,
     contextMenu,
     visiblePhotos,
     selectedIds,
@@ -422,6 +428,7 @@ export function useKeyboardShortcuts({
     handleExitDuplicates,
     handleFavoriteSelected,
     handleSelectAllVisible,
+    onStartCulling,
     onUndoLastOperation,
     onExitToLibrary,
     searchInputRef,

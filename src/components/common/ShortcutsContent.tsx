@@ -18,6 +18,7 @@ const GROUPS: ShortcutGroup[] = [
       { keys: ['⌘', 'A'], desc: '全选当前视图' },
       { keys: ['⌘', 'F'], desc: '聚焦搜索框' },
       { keys: ['⌘', '⇧', 'F'], desc: '批量收藏 / 取消收藏' },
+      { keys: ['C'], desc: '进入挑片（逐张过片）' },
       { keys: ['⌘', 'O'], desc: '导入图片 / 文件夹' },
       { keys: ['Space'], desc: '打开预览' },
       { keys: ['←', '→', '↑', '↓'], desc: '移动单张选择' },

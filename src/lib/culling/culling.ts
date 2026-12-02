@@ -37,6 +37,52 @@ export function cullingProgress(
   return { seen, total: safeTotal, markedCount: Math.max(0, markedCount) };
 }
 
+export interface CullingSummaryInput {
+  /** 本轮实际看过的照片 id */
+  seenIds: ReadonlySet<string>;
+  /** 当前列表里的照片：只用来统计「看过的里面现在有多少是收藏」 */
+  photos: readonly { id: string; isFavorite: boolean }[];
+  /** 本次提交刚删除的 id：这些照片可能还没从 photos 里移除 */
+  deletedIds?: ReadonlySet<string>;
+  /** 本次提交之前已经删除的数量 */
+  deletedBefore?: number;
+  /** 退出时仍标记待删的数量 */
+  pendingMarks: number;
+  /** 进入挑片时的总数 */
+  total: number;
+}
+
+export interface CullingSummary {
+  seen: number;
+  total: number;
+  favorites: number;
+  deleted: number;
+  pendingMarks: number;
+}
+
+/**
+ * 一轮挑片的结束总结。
+ *
+ * 只回答四个数字：看过多少、其中收藏多少、这次删了多少、还剩多少标记未删。
+ * 收藏按「看过的照片当前是否收藏」算，而不是统计本轮点了多少次 F——
+ * 用户更关心结果，且反复收藏 / 取消不会把数字刷大。
+ */
+export function buildCullingSummary(input: CullingSummaryInput): CullingSummary {
+  const seen = input.seenIds.size;
+  const deletedNow = input.deletedIds?.size ?? 0;
+  const favorites = input.photos.filter(
+    (photo) =>
+      input.seenIds.has(photo.id) && photo.isFavorite && !(input.deletedIds?.has(photo.id) ?? false)
+  ).length;
+  return {
+    seen,
+    total: Math.max(input.total, seen),
+    favorites,
+    deleted: Math.max(0, (input.deletedBefore ?? 0) + deletedNow),
+    pendingMarks: Math.max(0, input.pendingMarks),
+  };
+}
+
 /**
  * 删除后停在下一张：从当前项向下找第一张没被删掉的照片，找不到就绕回开头。
  * 全被删光时返回 null，由调用方退出挑片。
