@@ -278,7 +278,7 @@ export function useFileOperations({
   const undoRenameBatch = async (batchId: string) => {
     const api = window.electronAPI;
     if (!api?.undoRenameBatch) {
-      showToast('当前版本不支持整批撤销，可在数据资产中逐条撤销', 'warning');
+      showToast('当前版本不支持整批撤销，可在数据与备份中逐条撤销', 'warning');
       return;
     }
     let result: Awaited<ReturnType<typeof api.undoRenameBatch>>;

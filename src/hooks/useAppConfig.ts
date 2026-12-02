@@ -66,6 +66,8 @@ export interface UseAppConfigParams {
   setScale: Dispatch<SetStateAction<number>>;
   setIsLeftPaneOpen: Dispatch<SetStateAction<boolean>>;
   setIsDetailsPaneOpen: Dispatch<SetStateAction<boolean>>;
+  setSidebarWidth: Dispatch<SetStateAction<number>>;
+  setDetailsPaneWidth: Dispatch<SetStateAction<number>>;
   setDuplicateSimilarity: Dispatch<SetStateAction<number>>;
   setDuplicateScope: Dispatch<SetStateAction<DuplicateScope>>;
   /** 配置是否已读取完成：完成前不写偏好，避免用默认值覆盖已存配置 */
@@ -80,6 +82,8 @@ export interface UseAppConfigParams {
   mediaFilter: PhotoFilters['mediaFilter'];
   isLeftPaneOpen: boolean;
   isDetailsPaneOpen: boolean;
+  sidebarWidth: number;
+  detailsPaneWidth: number;
 }
 
 export function useAppConfig({
@@ -102,6 +106,8 @@ export function useAppConfig({
   setScale,
   setIsLeftPaneOpen,
   setIsDetailsPaneOpen,
+  setSidebarWidth,
+  setDetailsPaneWidth,
   setDuplicateSimilarity,
   setDuplicateScope,
   isConfigLoaded,
@@ -113,6 +119,8 @@ export function useAppConfig({
   mediaFilter,
   isLeftPaneOpen,
   isDetailsPaneOpen,
+  sidebarWidth,
+  detailsPaneWidth,
 }: UseAppConfigParams): void {
   // 配置 / AI 缓存落盘失败时统一提示：这类失败在界面上没有任何征兆，
   // 不提示的话用户只会在下次启动时发现「收藏、相簿、标签全没了」
@@ -216,6 +224,12 @@ export function useAppConfig({
         if (prefs.mediaFilter) updateFilters({ mediaFilter: prefs.mediaFilter });
         if (typeof prefs.leftPaneOpen === 'boolean') setIsLeftPaneOpen(prefs.leftPaneOpen);
         if (typeof prefs.detailsPaneOpen === 'boolean') setIsDetailsPaneOpen(prefs.detailsPaneOpen);
+        if (typeof prefs.sidebarWidth === 'number' && Number.isFinite(prefs.sidebarWidth)) {
+          setSidebarWidth(Math.min(300, Math.max(220, prefs.sidebarWidth)));
+        }
+        if (typeof prefs.detailsPaneWidth === 'number' && Number.isFinite(prefs.detailsPaneWidth)) {
+          setDetailsPaneWidth(Math.min(480, Math.max(320, prefs.detailsPaneWidth)));
+        }
       }
 
       const duplicate = config.duplicate;
@@ -372,6 +386,8 @@ export function useAppConfig({
           mediaFilter,
           leftPaneOpen: isLeftPaneOpen,
           detailsPaneOpen: isDetailsPaneOpen,
+          sidebarWidth,
+          detailsPaneWidth,
         },
       });
     };
@@ -407,5 +423,7 @@ export function useAppConfig({
     mediaFilter,
     isLeftPaneOpen,
     isDetailsPaneOpen,
+    sidebarWidth,
+    detailsPaneWidth,
   ]);
 }

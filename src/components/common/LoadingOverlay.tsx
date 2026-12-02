@@ -40,7 +40,7 @@ const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
         className="animate-scaleIn w-[300px] rounded-2xl border border-[var(--border-default)] bg-[var(--bg-modal)] p-5 shadow-[var(--shadow-lg)]"
       >
         <div className="flex items-baseline justify-between gap-3">
-          <h3 className="truncate text-[13px] font-semibold tracking-wide text-[var(--text-primary)]">
+          <h3 className="truncate text-body font-semibold tracking-wide text-[var(--text-primary)]">
             {label}
           </h3>
           {hasTotal && (
@@ -66,7 +66,7 @@ const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
         </div>
 
         {(currentFile || hasTotal) && (
-          <div className="mt-2.5 flex items-center justify-between gap-3 text-[11px] text-[var(--text-quaternary)]">
+          <div className="mt-2.5 flex items-center justify-between gap-3 text-micro text-[var(--text-quaternary)]">
             <p className="min-w-0 flex-1 truncate">{currentFile}</p>
             {hasTotal && (
               <span className="shrink-0 font-mono tabular-nums">

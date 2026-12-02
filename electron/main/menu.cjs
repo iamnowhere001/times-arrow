@@ -35,7 +35,17 @@ function createMenu({ win, openImportDialog }) {
   /** 侧栏开关：macOS 沿用系统照片的 ⌃⌘S，其他平台退到 Ctrl+Shift+S */
   const sidebarAccel = isMac ? 'Control+Command+S' : 'Ctrl+Shift+S';
 
-  const template = [
+  /**
+   * 菜单的上下文状态（2026-12-02）。
+   *
+   * 菜单不能只是静态清单：没有选中时「移到废纸篓」不该点得动，
+   * 撤销栈为空时「撤销」必须置灰，标题还应说清撤的是什么。
+   * 状态由渲染层（是否有选中）与主进程（操作日志）共同提供，
+   * 任一变化都重建一次菜单 —— 菜单不是高频交互，重建比逐项 mutate 更不易漏。
+   */
+  const state = { hasSelection: false, hasPhotos: true, canUndo: false, undoLabel: '' };
+
+  const buildTemplate = () => [
     ...(isMac
       ? [
           {
@@ -93,7 +103,21 @@ function createMenu({ win, openImportDialog }) {
           type: 'separator',
         },
         {
-          label: '数据资产…',
+          label: '移到废纸篓',
+          // 不注册原生加速键：⌘⌫ 由渲染层统一处理，
+          // 否则菜单与网格快捷键会各走一次确认
+          accelerator: 'CmdOrCtrl+Backspace',
+          registerAccelerator: false,
+          enabled: state.hasSelection,
+          click: () => {
+            win.send('menu-command', 'delete-selection');
+          },
+        },
+        {
+          type: 'separator',
+        },
+        {
+          label: '数据与备份…',
           accelerator: 'CmdOrCtrl+Shift+D',
           click: () => {
             // 配置导出 / 导入、路径重连、操作日志与撤销、增量备份共用一个入口
@@ -118,10 +142,12 @@ function createMenu({ win, openImportDialog }) {
       label: '编辑',
       submenu: [
         {
-          label: '撤销',
+          // 标题随最近一条操作变化：「撤销重命名」「撤销删除」「撤销移动」
+          label: state.undoLabel ? `撤销${state.undoLabel}` : '撤销',
           accelerator: 'CmdOrCtrl+Z',
           // 不注册为原生加速键：按键落到页面，由渲染层按焦点决定撤销文本还是撤销文件操作
           registerAccelerator: false,
+          enabled: state.canUndo,
           click: () => {
             win.send('undo-request');
           },
@@ -136,6 +162,7 @@ function createMenu({ win, openImportDialog }) {
         {
           label: '撤销上次文件操作',
           accelerator: 'Alt+CmdOrCtrl+Z',
+          enabled: state.canUndo,
           click: () => {
             win.send('undo-last-operation');
           },
@@ -155,6 +182,7 @@ function createMenu({ win, openImportDialog }) {
         {
           label: '显示 / 隐藏详情面板',
           accelerator: 'CmdOrCtrl+I',
+          enabled: state.hasPhotos,
           click: () => {
             win.send('menu-command', 'toggle-details');
           },
@@ -259,7 +287,27 @@ function createMenu({ win, openImportDialog }) {
     },
   ];
 
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  /** 只重建变化过的状态；点击照片导致的选择抖动不会反复重建（渲染层还做了去重） */
+  const update = (next) => {
+    const merged = { ...state };
+    if (typeof next?.hasSelection === 'boolean') merged.hasSelection = next.hasSelection;
+    if (typeof next?.hasPhotos === 'boolean') merged.hasPhotos = next.hasPhotos;
+    if (typeof next?.canUndo === 'boolean') merged.canUndo = next.canUndo;
+    if (typeof next?.undoLabel === 'string') merged.undoLabel = next.undoLabel;
+    if (
+      merged.hasSelection === state.hasSelection &&
+      merged.hasPhotos === state.hasPhotos &&
+      merged.canUndo === state.canUndo &&
+      merged.undoLabel === state.undoLabel
+    ) {
+      return;
+    }
+    Object.assign(state, merged);
+    Menu.setApplicationMenu(Menu.buildFromTemplate(buildTemplate()));
+  };
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate(buildTemplate()));
+  return { update };
 }
 
 module.exports = { createMenu };

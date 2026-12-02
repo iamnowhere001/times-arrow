@@ -110,9 +110,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openCrashLog: () => ipcRenderer.invoke('open-crash-log'),
   /** 数据健康检查：配置备份、orphans、缩略图缓存、崩溃与迁移记录 */
   getDataHealth: () => ipcRenderer.invoke('get-data-health'),
+  /**
+   * 同步菜单上下文：渲染层只报告「是否有选中 / 是否有照片」。
+   * 「能否撤销 / 撤销什么」由主进程从操作日志推导，避免两份状态漂移。
+   */
+  updateMenuState: (state) => ipcRenderer.invoke('update-menu-state', state),
   /** 批量计算内容指纹（标注资产的跨重启身份） */
   computeFileIds: (paths) => ipcRenderer.invoke('compute-file-ids', paths),
-  /** 数据资产：配置导出 / 导入、路径重连、操作日志、增量备份 */
+  /** 数据与备份：配置导出 / 导入、路径重连、操作日志、增量备份 */
   exportConfig: () => ipcRenderer.invoke('export-config'),
   importConfig: () => ipcRenderer.invoke('import-config'),
   getRelinkCandidates: () => ipcRenderer.invoke('get-relink-candidates'),
@@ -123,7 +128,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   undoRenameBatch: (batchId) => ipcRenderer.invoke('undo-rename-batch', batchId),
   startBackup: (targetDir) => ipcRenderer.invoke('start-backup', targetDir),
   cancelBackup: () => ipcRenderer.invoke('cancel-backup'),
-  /** 菜单「数据资产…」与备份进度广播；返回取消订阅函数 */
+  /** 菜单「数据与备份…」与备份进度广播；返回取消订阅函数 */
   onOpenDataAssets: (callback) => {
     const listener = () => callback();
     ipcRenderer.on('open-data-assets', listener);

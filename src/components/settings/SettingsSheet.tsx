@@ -25,7 +25,7 @@ interface SettingsSheetProps extends Omit<SettingsProps, 'onBack' | 'variant'> {
   isOpen: boolean;
   onClose: () => void;
   /**
-   * 面板之上又开了别的弹层（AI 设置 / 数据资产）时暂停自己的 Esc 与焦点陷阱。
+   * 面板之上又开了别的弹层（AI 设置 / 数据与备份）时暂停自己的 Esc 与焦点陷阱。
    * 两个 ModalShell 同时监听捕获阶段的 Esc，先打开的那个会先执行 ——
    * 不暂停的话，在 AI 设置里按一次 Esc 会把设置面板一起关掉。
    */
@@ -41,7 +41,7 @@ const SettingsSheet: React.FC<SettingsSheetProps> = ({
   <ModalShell
     isOpen={isOpen}
     onClose={onClose}
-    /* 80：设置与数据资产同档，都可能在别的弹窗之上打开（如设置里再开 AI 设置） */
+    /* 80：设置与数据与备份同档，都可能在别的弹窗之上打开（如设置里再开 AI 设置） */
     zIndex={80}
     a11yDisabled={suspended}
     ariaLabel="设置"

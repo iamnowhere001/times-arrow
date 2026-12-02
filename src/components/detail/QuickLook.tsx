@@ -661,7 +661,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
       {/* 视频兼容性提示：容器可能不被内置解码器支持时提前给出预期管理 */}
       {isVideo && showCodecHint && (
         <div className="absolute bottom-32 left-0 right-0 flex justify-center z-20 pointer-events-none px-4">
-          <span className="max-w-[min(80vw,520px)] px-3 py-1.5 rounded-full text-[11px] text-center font-medium text-[rgba(255,255,255,0.82)] bg-[var(--bg-elevated)] backdrop-blur-xl border border-[rgba(255,255,255,0.12)] animate-fadeInUp">
+          <span className="max-w-[min(80vw,520px)] px-3 py-1.5 rounded-full text-micro text-center font-medium text-[rgba(255,255,255,0.82)] bg-[var(--bg-elevated)] backdrop-blur-xl border border-[rgba(255,255,255,0.12)] animate-fadeInUp">
             该容器格式可能无法在应用内播放，若没有画面可用「在访达中打开」
           </span>
         </div>

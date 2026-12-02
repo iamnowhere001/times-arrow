@@ -55,10 +55,10 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
       </button>
 
       <div className="flex min-w-0 items-baseline gap-3">
-        <h1 className="truncate text-[17px] font-semibold text-[var(--text-primary)]">时光画廊</h1>
+        <h1 className="truncate text-title font-semibold text-[var(--text-primary)]">时光画廊</h1>
         {total > 0 && (
           /* 一行散文式的统计，不加胶囊边框：标题区安静下来，年份与照片才立得住 */
-          <div className="hidden min-w-0 items-baseline gap-2 text-[11px] text-[var(--text-tertiary)] lg:flex">
+          <div className="hidden min-w-0 items-baseline gap-2 text-micro text-[var(--text-tertiary)] lg:flex">
             {yearsCount > 0 && (
               <>
                 <Stat value={yearsCount} unit="年" emphasis="micro" />
@@ -92,7 +92,7 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
                 type="button"
                 onClick={onJumpThisYear}
                 title="跳到今年的照片"
-                className="h-7 rounded-md border border-[var(--border-subtle)] px-2 text-[11px] font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
+                className="h-7 rounded-md border border-[var(--border-subtle)] px-2 text-micro font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
               >
                 这一年
               </button>
@@ -102,7 +102,7 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
                 type="button"
                 onClick={onJumpToday}
                 title="跳到今天所在的月份"
-                className="h-7 rounded-md border border-[var(--border-subtle)] px-2 text-[11px] font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
+                className="h-7 rounded-md border border-[var(--border-subtle)] px-2 text-micro font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
               >
                 这一天
               </button>
@@ -126,7 +126,7 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
                 aria-checked={active}
                 title={`${opt.label}显示 · ${opt.hint}`}
                 onClick={() => onDensityChange(opt.key)}
-                className={`h-7 rounded-md px-2.5 text-[11px] font-medium transition-colors duration-150 ${
+                className={`h-7 rounded-md px-2.5 text-micro font-medium transition-colors duration-150 ${
                   active
                     ? 'bg-[var(--bg-glass-active)] text-[var(--text-primary)]'
                     : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]'

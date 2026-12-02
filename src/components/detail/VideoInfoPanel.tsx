@@ -52,13 +52,13 @@ export const VideoInfoPanel: React.FC<VideoInfoPanelProps> = ({
       </div>
 
       {videoStatus === 'idle' && !videoDuration && (
-        <p className="mt-3 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
+        <p className="mt-3 text-micro leading-relaxed text-[var(--text-quaternary)]">
           时长与分辨率由播放器首次读取后补上；若长时间停留在「读取中」，可直接在访达中用系统播放器打开。
         </p>
       )}
 
       {playbackUncertain && videoStatus !== 'error' && (
-        <p className="mt-3 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
+        <p className="mt-3 text-micro leading-relaxed text-[var(--text-quaternary)]">
           该容器（{videoExt.toUpperCase()}
           ）能否播放取决于封装内的编码，可能需要在系统播放器中打开。
         </p>
@@ -66,7 +66,7 @@ export const VideoInfoPanel: React.FC<VideoInfoPanelProps> = ({
 
       {videoStatus === 'error' && (
         <div className="mt-3 rounded-lg border border-[rgba(var(--accent-pink-rgb),0.25)] bg-[rgba(var(--accent-pink-rgb),0.08)] p-3">
-          <p className="text-[11px] leading-relaxed text-[var(--accent-pink)]">
+          <p className="text-micro leading-relaxed text-[var(--accent-pink)]">
             无法在应用内解码此视频（编码格式不受支持）。文件本身完好，可用系统播放器打开。
           </p>
           {photo.path && (

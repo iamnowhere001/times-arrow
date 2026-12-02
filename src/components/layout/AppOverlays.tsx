@@ -200,7 +200,7 @@ export default function AppOverlays({
         onNotify={onNotify}
       />
 
-      {/* 数据资产：配置导出导入 / 路径重连 / 操作日志与撤销 / 增量备份 */}
+      {/* 数据与备份：配置导出导入 / 路径重连 / 操作日志与撤销 / 增量备份 */}
       <DataAssetsModal
         isOpen={modals.dataAssets.isOpen}
         onClose={modals.dataAssets.close}

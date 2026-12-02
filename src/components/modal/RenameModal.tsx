@@ -886,7 +886,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                 <p className="text-xs font-medium text-[var(--accent-cyan)]">
                   预览{summaryParts.length > 0 ? `（${summaryParts.join('，')}）` : ''}
                 </p>
-                <p className="text-[11px] text-[var(--text-quaternary)]">
+                <p className="text-micro text-[var(--text-quaternary)]">
                   {isProbing ? '核对磁盘…' : probeResults ? '已按磁盘校准' : '未核对磁盘'}
                 </p>
               </div>
@@ -914,7 +914,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                       >
                         {entry.to || entry.from}
                       </span>
-                      <span className="shrink-0 text-[11px]">{statusBadge(entry)}</span>
+                      <span className="shrink-0 text-micro">{statusBadge(entry)}</span>
                     </div>
                     {(entry.note || entry.reason) && (
                       <p className="text-xs text-[var(--text-quaternary)] mt-0.5 truncate">
@@ -936,7 +936,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                   切换为「自动加序号」或「跳过冲突项」后可继续。
                 </p>
               )}
-              <p className="mt-2.5 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
+              <p className="mt-2.5 text-micro leading-relaxed text-[var(--text-quaternary)]">
                 预览已按当前磁盘状态校准；执行时若文件有变动，仍以实际落盘结果为准。
               </p>
             </>

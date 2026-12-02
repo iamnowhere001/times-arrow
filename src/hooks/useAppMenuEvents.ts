@@ -39,7 +39,7 @@ export function useAppMenuEvents({
   onOpenUpdate: () => void;
   /** 「设置 → AI 分析设置…」 */
   onOpenAiSettings: () => void;
-  /** 「文件 → 数据资产…」 */
+  /** 「文件 → 数据与备份…」 */
   onOpenDataAssets: () => void;
   /** 「编辑 → 撤销上次文件操作」（⌥⌘Z） */
   onUndoLastOperation: () => void;

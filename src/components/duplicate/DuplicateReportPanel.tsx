@@ -97,7 +97,7 @@ export const DuplicateReportPanel = ({
   return (
     <>
       <section className="px-4 py-4">
-        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-quaternary)] mb-3">
+        <h2 className="text-micro font-semibold uppercase tracking-wider text-[var(--text-quaternary)] mb-3">
           本次检测
         </h2>
         {/* 「可释放」仍是本页唯一的 hero：它是最能推动「按下删除」的那个结论 */}
@@ -112,14 +112,14 @@ export const DuplicateReportPanel = ({
         </div>
 
         {report.ignoredGroups > 0 && (
-          <p className="mt-2.5 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
+          <p className="mt-2.5 text-micro leading-relaxed text-[var(--text-quaternary)]">
             已标记 {report.ignoredGroups} 组「不是重复」，当前显示 {report.visibleGroups} 组。
           </p>
         )}
 
         {/* K10：跳过必须能说出原因。以前只写「已跳过不可能相似的图片」，等于什么都没解释 */}
         {(report.identical > 0 || report.skipped > 0 || report.undecodable > 0) && (
-          <div className="mt-2.5 space-y-1 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
+          <div className="mt-2.5 space-y-1 text-micro leading-relaxed text-[var(--text-quaternary)]">
             {report.identical > 0 && (
               <p>{report.identical} 张内容指纹一致，直接归为完全重复（无需解码）。</p>
             )}
@@ -135,7 +135,7 @@ export const DuplicateReportPanel = ({
 
         {report.deletedCount > 0 && (
           <div className="mt-3 rounded-lg border border-[rgba(var(--accent-green-rgb),0.28)] bg-[rgba(var(--accent-green-rgb),0.08)] px-2.5 py-2">
-            <p className="text-[11px] text-[var(--text-secondary)]">本次已清理</p>
+            <p className="text-micro text-[var(--text-secondary)]">本次已清理</p>
             <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <Stat value={report.deletedCount} unit="张" emphasis="micro" />
               <Stat value={formatBytes(report.deletedBytes)} emphasis="micro" />
@@ -143,7 +143,7 @@ export const DuplicateReportPanel = ({
           </div>
         )}
 
-        <p className="mt-4 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
+        <p className="mt-4 text-micro leading-relaxed text-[var(--text-quaternary)]">
           推荐保留项按「拍摄 → 创建 → 修改时间 → 尺寸 → 体积 →
           文件名」排出，与地图和详情页用同一套判断。 删除只会移入系统回收站，随时可以还原。
         </p>
@@ -152,7 +152,7 @@ export const DuplicateReportPanel = ({
       {ignoredGroups.length > 0 && (
         <section className="px-4 py-4 border-t border-[var(--border-subtle)]">
           <div className="flex items-center justify-between gap-2 mb-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-quaternary)]">
+            <h2 className="text-micro font-semibold uppercase tracking-wider text-[var(--text-quaternary)]">
               已忽略
             </h2>
             <StatPill value={ignoredGroups.length} unit="组" />
@@ -203,7 +203,7 @@ export const DuplicateReportPanel = ({
                   );
                 })}
               </ul>
-              <p className="mt-2.5 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
+              <p className="mt-2.5 text-micro leading-relaxed text-[var(--text-quaternary)]">
                 按组内成员的内容指纹记录。增删照片或调整阈值让成员变化后，这组会重新出现。
               </p>
             </>

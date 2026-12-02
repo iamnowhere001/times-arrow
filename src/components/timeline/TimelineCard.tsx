@@ -102,7 +102,7 @@ const TimelineCard = memo(function TimelineCard({
 
       {/* 悬停 / 聚焦信息层：文件名 + 拍摄日 */}
       <span className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-end bg-gradient-to-t from-black/72 via-black/10 to-transparent p-2.5 text-left opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
-        <span className="truncate text-[11px] font-medium text-white/95">{photo.name}</span>
+        <span className="truncate text-micro font-medium text-white/95">{photo.name}</span>
         {dateLabel && (
           <span className="font-numeric text-xs tabular-nums text-white/65">{dateLabel}</span>
         )}

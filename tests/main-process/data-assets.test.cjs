@@ -149,6 +149,37 @@ const settleStartup = () => new Promise((resolve) => setTimeout(resolve, 250));
   );
 
   // -------------------------------------------------------------------------
+  // 6b. 撤销移动：原位置空闲时移回；被占用时明确拒绝（绝不覆盖）
+  // -------------------------------------------------------------------------
+  const moveSrc = tempDir('pm-move-src-');
+  const moveDst = tempDir('pm-move-dst-');
+  const movedFile = path.join(moveSrc, 'moved.jpg');
+  fs.writeFileSync(movedFile, 'move-content');
+  await call('authorize-paths', [moveSrc, moveDst]);
+
+  const moved = await call('move-files', [movedFile], moveDst);
+  check('移动成功', moved.ok === true && moved.data.results[0]?.success === true);
+  const logMove = await call('get-operation-log', { offset: 0, limit: 20, type: 'move' });
+  const moveEntry = logMove.data.entries[0];
+  const undoMove = await call('undo-operation', moveEntry.id);
+  check('撤销移动成功', undoMove.ok === true, undoMove.ok ? '' : undoMove.error);
+  check(
+    '文件回到原目录',
+    fs.existsSync(movedFile) && !fs.existsSync(path.join(moveDst, 'moved.jpg'))
+  );
+
+  const movedAgain = await call('move-files', [movedFile], moveDst);
+  check('再次移动成功', movedAgain.ok === true && movedAgain.data.results[0]?.success === true);
+  fs.writeFileSync(movedFile, 'occupied');
+  const logMove2 = await call('get-operation-log', { offset: 0, limit: 20, type: 'move' });
+  const undoBlocked = await call('undo-operation', logMove2.data.entries[0].id);
+  check(
+    '原位置被占用时拒绝撤销，避免覆盖',
+    undoBlocked.ok === false && /同名/.test(undoBlocked.error),
+    undoBlocked.ok ? 'unexpected ok' : undoBlocked.error
+  );
+
+  // -------------------------------------------------------------------------
   // 7. 路径重连：orphans 按新前缀续接
   // -------------------------------------------------------------------------
   const oldRoot = path.join(libDir, 'moved-away');

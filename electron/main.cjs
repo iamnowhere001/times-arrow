@@ -288,7 +288,34 @@ const updater = createUpdater({
   send: (channel, payload) => win.send(channel, payload),
 });
 updater.registerUpdaterIpc({ handle, ok });
-const { recordOperation } = createDataAssets({
+
+/**
+ * 应用菜单的上下文状态。
+ *
+ * 两路来源：渲染层报告「是否有选中」，主进程从操作日志推导「能否撤销 / 撤销什么」。
+ * 两路都只更新同一份菜单状态；appMenu 在 ready 才创建，之前的调用静默跳过。
+ */
+let appMenu = null;
+async function refreshMenuState(extra = {}) {
+  if (!appMenu) return;
+  const undo = await dataAssets.getUndoState().catch(() => ({ canUndo: false, undoLabel: '' }));
+  appMenu.update({ ...extra, ...undo });
+}
+
+/**
+ * 批量操作会逐条写日志；合并到一次刷新，避免 30 个文件触发 30 次读日志 + 重建菜单。
+ */
+let menuRefreshTimer = null;
+function scheduleMenuRefresh() {
+  if (menuRefreshTimer) clearTimeout(menuRefreshTimer);
+  menuRefreshTimer = setTimeout(() => {
+    menuRefreshTimer = null;
+    void refreshMenuState();
+  }, 180);
+  menuRefreshTimer.unref?.();
+}
+
+const dataAssets = createDataAssets({
   handle,
   ok,
   fail,
@@ -298,6 +325,19 @@ const { recordOperation } = createDataAssets({
   store,
   userDataDir: app.getPath('userData'),
   send: (channel, payload) => win.send(channel, payload),
+  // 操作日志一变，菜单的「撤销」可用性/标题立即跟上
+  onOperationLogged: () => {
+    scheduleMenuRefresh();
+  },
+});
+const { recordOperation } = dataAssets;
+
+handle('update-menu-state', async (event, state) => {
+  await refreshMenuState({
+    hasSelection: state?.hasSelection === true,
+    hasPhotos: state?.hasPhotos !== false,
+  });
+  return ok(true);
 });
 
 // 文件类通道必须在操作日志装配之后注册：重命名 / 删除 / 移动 / 导出都要写
@@ -319,7 +359,8 @@ app.on('ready', () => {
   // CSP 必须在创建窗口之前装好：晚于首次导航就会漏掉第一个文档
   cspInstaller.install();
   pruneThumbCache().then(loadThumbKeys);
-  installAppMenu({ win, openImportDialog });
+  appMenu = installAppMenu({ win, openImportDialog });
+  void refreshMenuState();
   startMemoryWatchdog({ logger, win, trimHashCache, scheduleThumbPrune });
   // 配置里含窗口尺寸与最大化状态：先读完再建窗口，避免启动时窗口跳一下。
   // AI 配置也一并预读：resolveAiConfig 走内存缓存，首次分析时才不会漏掉应用内设置。

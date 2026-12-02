@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import BatchTagsPanel, { type BatchTagsPanelProps } from './BatchTagsPanel';
 import { AnalyzePanel } from './AnalyzePanel';
 import { FileInfoPanel } from './FileInfoPanel';
@@ -24,6 +24,9 @@ interface DetailsPaneProps {
   onUpdatePhoto: (id: string, data: Partial<Photo>) => void;
   onRenamePhoto?: (id: string, newName: string) => void;
   isDetailsPaneOpen: boolean;
+  /** 详情面板宽度（320–480，可拖拽左缘调整） */
+  width: number;
+  onWidthChange: (width: number) => void;
   /** 通知回调（替代 alert） */
   onNotify?: (message: string, type: 'success' | 'info' | 'error' | 'warning') => void;
   /** 打开「AI 分析设置」弹窗（配置 DeepSeek API Key 等） */
@@ -42,6 +45,8 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
   onUpdatePhoto,
   onRenamePhoto,
   isDetailsPaneOpen,
+  width,
+  onWidthChange,
   onNotify,
   onOpenAiSettings,
   batchTags,
@@ -58,6 +63,51 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
   const [previewData, setPreviewData] = useState<ExportPreviewData | null>(null);
   const [isGeneratingPreview, setIsGeneratingPreview] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  /** 拖拽中关闭宽度过渡，让边界与指针完全同步 */
+  const [isResizing, setIsResizing] = useState(false);
+
+  const beginResize = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (!isDetailsPaneOpen) return;
+      event.preventDefault();
+      const startX = event.clientX;
+      const startWidth = width;
+      setIsResizing(true);
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+
+      const onMove = (moveEvent: PointerEvent) => {
+        // 左缘向左拖 = 变宽
+        onWidthChange(Math.min(480, Math.max(320, startWidth + (startX - moveEvent.clientX))));
+      };
+      const onUp = () => {
+        setIsResizing(false);
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp, { once: true });
+    },
+    [isDetailsPaneOpen, width, onWidthChange]
+  );
+
+  const resizeByKeyboard = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        onWidthChange(Math.min(480, width + 8));
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        onWidthChange(Math.max(320, width - 8));
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        onWidthChange(380);
+      }
+    },
+    [width, onWidthChange]
+  );
 
   const [tagInput, setTagInput] = useState('');
   /** 视频解码状态：元数据读取成功 / 失败（失败时给出外部播放器兜底） */
@@ -229,15 +279,35 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
     document.body.removeChild(link);
   };
 
+  /** 左缘拖拽条：两个分支共用，避免抽屉开合时它忽隐忽现 */
+  const resizeHandle = isDetailsPaneOpen ? (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="调整详情面板宽度"
+      aria-valuenow={width}
+      aria-valuemin={320}
+      aria-valuemax={480}
+      tabIndex={0}
+      onPointerDown={beginResize}
+      onDoubleClick={() => onWidthChange(380)}
+      onKeyDown={resizeByKeyboard}
+      title="拖拽调整详情面板宽度（双击复位）"
+      className="absolute left-0 top-0 z-30 h-full w-1.5 -translate-x-1/2 cursor-col-resize bg-transparent transition-colors duration-150 hover:bg-[rgba(var(--accent-blue-rgb),0.2)] focus-visible:bg-[rgba(var(--accent-blue-rgb),0.24)] focus-visible:outline-none"
+    />
+  ) : null;
+
   if (selectedPhotos.length === 0) {
     return (
       // 抽屉式收展：外层只过渡宽度并裁掉溢出，内层保持固定宽度，
       // 内容因此是「滑出去」而不是被挤扁
       <div
-        className={`h-full overflow-hidden transition-[width] duration-300 ease-entrance ${isDetailsPaneOpen ? 'w-[380px]' : 'w-0'}`}
+        style={{ width: isDetailsPaneOpen ? width : 0 }}
+        className={`relative h-full overflow-hidden ${isResizing ? '' : 'transition-[width] duration-300 ease-entrance'}`}
       >
         <div
-          className={`w-[380px] h-full bg-[var(--bg-elevated)] backdrop-blur-xl border-l border-[var(--border-subtle)] p-6 flex flex-col items-center justify-center text-center transition-[opacity,transform] duration-200 ease-entrance ${
+          style={{ width }}
+          className={`h-full bg-[var(--bg-elevated)] backdrop-blur-xl border-l border-[var(--border-subtle)] p-6 flex flex-col items-center justify-center text-center transition-[opacity,transform] duration-200 ease-entrance ${
             isDetailsPaneOpen ? 'opacity-100 translate-x-0 delay-75' : 'opacity-0 translate-x-3'
           }`}
         >
@@ -258,6 +328,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
           </div>
           <p className="text-[var(--text-tertiary)] font-medium">选择一张照片查看详情</p>
         </div>
+        {resizeHandle}
       </div>
     );
   }
@@ -268,10 +339,12 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
     <div
       inert={!isDetailsPaneOpen}
       aria-hidden={!isDetailsPaneOpen}
-      className={`h-full overflow-hidden transition-[width] duration-300 ease-entrance ${isDetailsPaneOpen ? 'w-[380px]' : 'w-0'}`}
+      style={{ width: isDetailsPaneOpen ? width : 0 }}
+      className={`relative h-full overflow-hidden ${isResizing ? '' : 'transition-[width] duration-300 ease-entrance'}`}
     >
       <div
-        className={`w-[380px] h-full bg-[var(--bg-elevated)] backdrop-blur-xl border-l border-[var(--border-subtle)] overflow-y-auto custom-scrollbar select-text flex flex-col transition-[opacity,transform] duration-200 ease-entrance ${
+        style={{ width }}
+        className={`h-full bg-[var(--bg-elevated)] backdrop-blur-xl border-l border-[var(--border-subtle)] overflow-y-auto custom-scrollbar select-text flex flex-col transition-[opacity,transform] duration-200 ease-entrance ${
           isDetailsPaneOpen ? 'opacity-100 translate-x-0 delay-75' : 'opacity-0 translate-x-3'
         }`}
       >
@@ -498,6 +571,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
           </div>
         )}
       </div>
+      {resizeHandle}
     </div>
   );
 };

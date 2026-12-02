@@ -100,12 +100,15 @@ const App: React.FC = () => {
     (open: boolean) => (open ? modals.filterPanel.open() : modals.filterPanel.close()),
     [modals.filterPanel]
   );
-  // 调整日期 / 存为相簿 / 清空列表 / AI 设置 / 数据资产 / 快捷键总览的开关已收进 modals
+  // 调整日期 / 存为相簿 / 清空列表 / AI 设置 / 数据与备份 / 快捷键总览的开关已收进 modals
   // 常驻来源的状态与增删（sources / unavailableSourcePaths / 启动自动恢复）见 hooks/useLibrarySources
   /** 配置是否已读取完成：完成前不写偏好，避免用默认值覆盖已存配置 */
   const [isConfigLoaded, setIsConfigLoaded] = useState(false);
   // 拖拽状态（isDraggingFile / 遮罩进出场）见 hooks/useDragAndDrop
   const [isDetailsPaneOpen, setIsDetailsPaneOpen] = useState(true); // Control details pane visibility
+  // 侧栏与详情面板的宽度：macOS 工作台惯例是可拖拽，默认值即当前固定值
+  const [sidebarWidth, setSidebarWidth] = useState(244);
+  const [detailsPaneWidth, setDetailsPaneWidth] = useState(380);
   // 左栏承载分类导航（含图片 / 视频筛选）与文件夹来源，默认展开
   const [isLeftPaneOpen, setIsLeftPaneOpen] = useState(true); // Control sidebar visibility
   // 外观模式（明亮 / 暗黑 / 跟随系统）与系统深浅色监听：见 hooks/useThemeMode
@@ -145,7 +148,7 @@ const App: React.FC = () => {
 
   // v0.6.2 批次 2：现场撤销（成功 Toast 按钮与「编辑 → 撤销上次文件操作」共用同一条链路）。
   // IPC 不回传 operation id，所以只撤日志里最近一条未撤销记录；批量场景由调用点
-  // 把按钮写成「撤销 1 项」，失败一律给「在数据资产中查看」出口。
+  // 把按钮写成「撤销 1 项」，失败一律给「在数据与备份中查看」出口。
   const undoDeps = useMemo(
     () => ({
       api: (window.electronAPI ?? undefined) as unknown as UndoDeps['api'],
@@ -233,6 +236,19 @@ const App: React.FC = () => {
     handleClearSelection,
     removeIdsFromSelection,
   } = useSelection({ photos, visiblePhotos });
+
+  /**
+   * 菜单上下文：只在「是否有选中」变化时通知主进程。
+   * 撤销状态不在这里传 —— 主进程直接读操作日志，避免两份状态漂移。
+   */
+  const hasSelectionForMenu = selectedIds.size > 0;
+  const hasPhotosForMenu = photos.length > 0;
+  useEffect(() => {
+    void window.electronAPI?.updateMenuState?.({
+      hasSelection: hasSelectionForMenu,
+      hasPhotos: hasPhotosForMenu,
+    });
+  }, [hasSelectionForMenu, hasPhotosForMenu]);
 
   /**
    * 「全选 / 取消全选」按钮的当前态：只统计当前视图内的照片。
@@ -498,6 +514,8 @@ const App: React.FC = () => {
     setScale,
     setIsLeftPaneOpen,
     setIsDetailsPaneOpen,
+    setSidebarWidth,
+    setDetailsPaneWidth,
     setDuplicateSimilarity,
     setDuplicateScope,
     isConfigLoaded,
@@ -509,6 +527,8 @@ const App: React.FC = () => {
     mediaFilter,
     isLeftPaneOpen,
     isDetailsPaneOpen,
+    sidebarWidth,
+    detailsPaneWidth,
   });
 
   // 视频元数据回写（延迟合并落盘）与视图偏好落盘已随 hooks/useAppConfig 一并迁出
@@ -946,9 +966,12 @@ const App: React.FC = () => {
         case 'open-shortcuts':
           modals.shortcuts.set(true);
           break;
+        case 'delete-selection':
+          modals.deleteConfirm.open();
+          break;
       }
     },
-    [modals.shortcuts]
+    [modals.shortcuts, modals.deleteConfirm]
   );
   /** 地图照片条 → QuickLook：翻页范围限定在该地点的照片内 */
   const handleMapQuickLook = useCallback((photo: Photo, scope: Photo[]) => {
@@ -1039,7 +1062,7 @@ const App: React.FC = () => {
     onUndoLastOperation: handleUndoLastOperation,
   });
 
-  // 应用菜单 → 渲染层的事件桥（导入 / AI 设置 / 数据资产 / 撤销），见 hooks/useAppMenuEvents。
+  // 应用菜单 → 渲染层的事件桥（导入 / AI 设置 / 数据与备份 / 撤销），见 hooks/useAppMenuEvents。
   // 三个入口包一层 useCallback：内联箭头会让订阅每次渲染重建，漏掉时会累积多个监听。
   const handleImportPaths = useCallback(
     (picked: PickedPaths) => {
@@ -1103,6 +1126,8 @@ const App: React.FC = () => {
           它们的照片集合与图库不同一份，保留左栏会同时高亮两个条目并误导点击 */}
       {mainView === 'library' && (
         <Sidebar
+          width={sidebarWidth}
+          onWidthChange={setSidebarWidth}
           counts={counts}
           activeCategory={activeCategory}
           mediaFilter={mediaFilter}
@@ -1366,6 +1391,8 @@ const App: React.FC = () => {
           }
         >
           <DetailsPane
+            width={detailsPaneWidth}
+            onWidthChange={setDetailsPaneWidth}
             selectedPhotos={selectedPhotos}
             batchTags={{
               rankedTags,

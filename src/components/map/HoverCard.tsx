@@ -51,10 +51,10 @@ export default function HoverCard({ hover, viewport }: HoverCardProps) {
         </div>
         <div className="border-t border-[var(--border-subtle)] px-3 py-1.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-[11.5px] font-medium text-[var(--text-secondary)]">
+            <span className="truncate text-micro font-medium text-[var(--text-secondary)]">
               {hover.placeHint}
             </span>
-            <span className="shrink-0 text-[10.5px] text-[var(--text-quaternary)]">
+            <span className="shrink-0 text-micro text-[var(--text-quaternary)]">
               {hover.photos.length} 张
             </span>
           </div>

@@ -106,6 +106,9 @@ interface SidebarProps {
   /** 常驻更新胶囊：点开「设置 · 关于」，就绪时直接安装 */
   updatePill?: UpdatePillState;
   isOpen: boolean;
+  /** 侧栏宽度（220–300，可拖拽右缘调整） */
+  width: number;
+  onWidthChange: (width: number) => void;
 }
 
 /**
@@ -265,7 +268,53 @@ const Sidebar: React.FC<SidebarProps> = ({
   onOpenSettings,
   updatePill,
   isOpen,
+  width,
+  onWidthChange,
 }) => {
+  /** 拖拽中关闭宽度过渡，否则指针跟手、边界却在 300ms 后才追上 */
+  const [isResizing, setIsResizing] = useState(false);
+
+  const beginResize = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (!isOpen) return;
+      event.preventDefault();
+      const startX = event.clientX;
+      const startWidth = width;
+      setIsResizing(true);
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+
+      const onMove = (moveEvent: PointerEvent) => {
+        onWidthChange(Math.min(300, Math.max(220, startWidth + (moveEvent.clientX - startX))));
+      };
+      const onUp = () => {
+        setIsResizing(false);
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp, { once: true });
+    },
+    [isOpen, width, onWidthChange]
+  );
+
+  const resizeByKeyboard = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        onWidthChange(Math.max(220, width - 8));
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        onWidthChange(Math.min(300, width + 8));
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        onWidthChange(244);
+      }
+    },
+    [width, onWidthChange]
+  );
   /** 相簿内联重命名（v0.6.2 · K26）：编辑态只在侧栏，查重与落盘交给 hook */
   const [editingAlbumId, setEditingAlbumId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
@@ -421,7 +470,8 @@ const Sidebar: React.FC<SidebarProps> = ({
     <aside
       inert={!isOpen}
       aria-hidden={!isOpen}
-      className={`${isOpen ? 'w-[244px]' : 'w-0 border-0'} sidebar-glass isolate relative border-r border-[var(--border-subtle)] h-full select-none transition-[width] duration-300 ease-entrance overflow-hidden shrink-0`}
+      style={{ width: isOpen ? width : 0 }}
+      className={`${isOpen ? '' : 'border-0'} sidebar-glass isolate relative border-r border-[var(--border-subtle)] h-full select-none ${isResizing ? '' : 'transition-[width] duration-300 ease-entrance'} overflow-hidden shrink-0`}
     >
       {/*
         玻璃底光层：只在本栏内部、垫在所有内容之下（-z-10 配合 isolate）。
@@ -431,8 +481,10 @@ const Sidebar: React.FC<SidebarProps> = ({
       <div aria-hidden="true" className="sidebar-aura -z-10" />
 
       {/* 抽屉式收展：内层锁定 244px 宽，收起时整块滑出而不挤压内部文字换行 */}
+      {/* 抽屉式收展：内层锁定当前宽度，收起时整块滑出而不挤压内部文字换行 */}
       <div
-        className={`w-[244px] h-full flex flex-col transition-[opacity,transform] duration-200 ease-entrance ${isOpen ? 'opacity-100 translate-x-0 delay-75' : 'opacity-0 -translate-x-3'}`}
+        style={{ width }}
+        className={`h-full flex flex-col transition-[opacity,transform] duration-200 ease-entrance ${isOpen ? 'opacity-100 translate-x-0 delay-75' : 'opacity-0 -translate-x-3'}`}
       >
         {/*
           顶带只留红绿灯与拖拽区。
@@ -906,6 +958,25 @@ const Sidebar: React.FC<SidebarProps> = ({
           </button>
         </div>
       </div>
+
+      {/* 右缘拖拽条：默认透明，悬停 / 聚焦时亮成一条细线。
+          双击复位到 244px；方向键每次 8px，Home 复位 —— 不靠鼠标也能调。 */}
+      {isOpen && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="调整侧栏宽度"
+          aria-valuenow={width}
+          aria-valuemin={220}
+          aria-valuemax={300}
+          tabIndex={0}
+          onPointerDown={beginResize}
+          onDoubleClick={() => onWidthChange(244)}
+          onKeyDown={resizeByKeyboard}
+          title="拖拽调整侧栏宽度（双击复位）"
+          className="absolute right-0 top-0 z-30 h-full w-1.5 cursor-col-resize bg-transparent transition-colors duration-150 hover:bg-[rgba(var(--accent-blue-rgb),0.2)] focus-visible:bg-[rgba(var(--accent-blue-rgb),0.24)] focus-visible:outline-none"
+        />
+      )}
     </aside>
   );
 };

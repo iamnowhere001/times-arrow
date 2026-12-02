@@ -153,17 +153,17 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
     <div className="mx-auto mb-6 w-full max-w-[560px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[13px] font-medium text-[var(--text-primary)]">
+          <p className="text-body font-medium text-[var(--text-primary)]">
             正在识别人像 · {scanPercent}%
           </p>
-          <p className="mt-0.5 truncate text-[11px] text-[var(--text-tertiary)]">
+          <p className="mt-0.5 truncate text-micro text-[var(--text-tertiary)]">
             {scan.current || '正在准备模型…'}（{scan.done}/{scan.total}）
           </p>
         </div>
         <button
           type="button"
           onClick={cancelScan}
-          className="shrink-0 rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+          className="shrink-0 rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-micro text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
         >
           取消
         </button>
@@ -183,15 +183,15 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--bg-input)] text-[var(--text-secondary)]">
           <PeopleGlyph className="h-6 w-6" />
         </div>
-        <h2 className="mt-5 text-[19px] font-semibold text-[var(--text-primary)]">本地人像识别</h2>
-        <p className="mt-2 text-[13px] leading-6 text-[var(--text-secondary)]">
+        <h2 className="mt-5 text-title font-semibold text-[var(--text-primary)]">本地人像识别</h2>
+        <p className="mt-2 text-body leading-6 text-[var(--text-secondary)]">
           自动把照片里的人物聚到一起。识别模型只在首次使用时下载（约
           15MB），之后所有推理都在本机完成， 照片不会离开这台 Mac。
         </p>
 
         {downloading ? (
           <div className="mt-6">
-            <div className="flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
+            <div className="flex items-center justify-between text-caption text-[var(--text-secondary)]">
               <span>正在下载模型…</span>
               <span className="font-numeric tabular-nums">{model?.percent ?? 0}%</span>
             </div>
@@ -204,7 +204,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
             <button
               type="button"
               onClick={cancelModelDownload}
-              className="mt-4 text-[12px] text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-secondary)]"
+              className="mt-4 text-caption text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-secondary)]"
             >
               取消下载
             </button>
@@ -214,11 +214,11 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
             <button
               type="button"
               onClick={() => void downloadModel()}
-              className="rounded-xl bg-[var(--accent-blue)] px-4 py-2 text-[13px] font-medium text-[var(--accent-contrast)] transition-opacity hover:opacity-90 active:scale-[0.99]"
+              className="rounded-xl bg-[var(--accent-blue)] px-4 py-2 text-body font-medium text-[var(--accent-contrast)] transition-opacity hover:opacity-90 active:scale-[0.99]"
             >
               下载并启用模型
             </button>
-            <span className="text-[11px] text-[var(--text-tertiary)]">
+            <span className="text-micro text-[var(--text-tertiary)]">
               {modelState === 'error' ? '上次下载失败，可重试' : '仅支持 macOS Apple Silicon'}
             </span>
           </div>
@@ -229,7 +229,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
 
   const loadingState = (
     <div role="status" aria-live="polite" className="mx-auto max-w-[720px] py-16">
-      <div className="mb-6 flex items-center justify-center gap-2 text-[13px] text-[var(--text-tertiary)]">
+      <div className="mb-6 flex items-center justify-center gap-2 text-body text-[var(--text-tertiary)]">
         <span className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--border-default)] border-t-[var(--accent-blue)]" />
         正在读取人像数据…
       </div>
@@ -315,11 +315,11 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
               onChange={(event) => setDraftName(event.target.value)}
               onBlur={() => void commitRename()}
               onKeyDown={handleRenameKeyDown}
-              className="h-8 min-w-0 flex-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1.5 text-[13px] text-[var(--text-primary)] outline-none focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)]"
+              className="h-8 min-w-0 flex-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1.5 text-body text-[var(--text-primary)] outline-none focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)]"
             />
           ) : (
             <>
-              <p className="min-w-0 flex-1 truncate text-[13px] font-medium text-[var(--text-primary)]">
+              <p className="min-w-0 flex-1 truncate text-body font-medium text-[var(--text-primary)]">
                 {displayName(person)}
               </p>
               {!selectionMode && (
@@ -336,7 +336,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
             </>
           )}
         </div>
-        <p className="mt-0.5 px-1 text-[11px] text-[var(--text-tertiary)]">
+        <p className="mt-0.5 px-1 text-micro text-[var(--text-tertiary)]">
           {person.photoCount} 张照片 · {person.faceCount} 张人脸
         </p>
       </div>
@@ -370,14 +370,14 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
               onChange={(event) => setDraftName(event.target.value)}
               onBlur={() => void commitRename()}
               onKeyDown={handleRenameKeyDown}
-              className="h-8 min-w-0 max-w-[240px] rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 text-[14px] text-[var(--text-primary)] outline-none focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)]"
+              className="h-8 min-w-0 max-w-[240px] rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 text-body text-[var(--text-primary)] outline-none focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)]"
             />
           ) : (
-            <h1 className="truncate text-[17px] font-semibold text-[var(--text-primary)]">
+            <h1 className="truncate text-title font-semibold text-[var(--text-primary)]">
               {displayName(selectedPerson)}
             </h1>
           )}
-          <span className="hidden text-[11px] text-[var(--text-tertiary)] sm:inline">
+          <span className="hidden text-micro text-[var(--text-tertiary)] sm:inline">
             {selectedPerson.photoCount} 张照片
           </span>
         </div>
@@ -385,7 +385,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
           <button
             type="button"
             onClick={() => startRename(selectedPerson)}
-            className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+            className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-micro font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
           >
             重命名
           </button>
@@ -409,9 +409,9 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
           <ChevronLeftIcon />
         </button>
         <div className="flex min-w-0 items-baseline gap-3">
-          <h1 className="truncate text-[17px] font-semibold text-[var(--text-primary)]">人像</h1>
+          <h1 className="truncate text-title font-semibold text-[var(--text-primary)]">人像</h1>
           {people.length > 0 && (
-            <span className="hidden text-[11px] text-[var(--text-tertiary)] sm:inline">
+            <span className="hidden text-micro text-[var(--text-tertiary)] sm:inline">
               {people.length} 位人物 · {totalFaces} 张人脸
             </span>
           )}
@@ -422,7 +422,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
               <button
                 type="button"
                 onClick={() => (selectionMode ? exitSelection() : setSelectionMode(true))}
-                className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                className={`rounded-lg border px-2.5 py-1 text-micro font-medium transition-colors ${
                   selectionMode
                     ? 'border-[var(--accent-blue)] text-[var(--accent-blue)]'
                     : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]'
@@ -435,7 +435,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
               type="button"
               disabled={scanning}
               onClick={() => void startScan(true)}
-              className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
+              className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-micro font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
             >
               重新识别
             </button>
@@ -452,7 +452,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
       <div className="custom-scrollbar flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-[1280px] px-5 py-7 sm:px-7 md:px-10">
           {error && (
-            <div className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-[var(--color-signal-danger)]/40 bg-[var(--color-signal-danger)]/10 px-4 py-3 text-[12px] text-[var(--color-signal-danger)]">
+            <div className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-[var(--color-signal-danger)]/40 bg-[var(--color-signal-danger)]/10 px-4 py-3 text-caption text-[var(--color-signal-danger)]">
               <span className="min-w-0">{error}</span>
               <button
                 type="button"
@@ -465,7 +465,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
             </div>
           )}
           {notice && (
-            <div className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-[12px] text-[var(--text-secondary)]">
+            <div className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-caption text-[var(--text-secondary)]">
               <span className="min-w-0">{notice}</span>
               <button
                 type="button"
@@ -499,7 +499,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
                 ))}
               </div>
             ) : (
-              <p className="py-20 text-center text-[13px] text-[var(--text-tertiary)]">
+              <p className="py-20 text-center text-body text-[var(--text-tertiary)]">
                 这位人物的照片已不在当前图库中
               </p>
             )
@@ -514,16 +514,16 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
                   <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--bg-input)] text-[var(--text-tertiary)]">
                     <PeopleGlyph className="h-6 w-6" />
                   </div>
-                  <h2 className="mt-5 text-[17px] font-semibold text-[var(--text-primary)]">
+                  <h2 className="mt-5 text-title font-semibold text-[var(--text-primary)]">
                     还没有识别过人像
                   </h2>
-                  <p className="mt-2 text-[13px] leading-6 text-[var(--text-secondary)]">
+                  <p className="mt-2 text-body leading-6 text-[var(--text-secondary)]">
                     扫描当前图库，按人物自动整理照片。首次扫描会为每张照片建立索引，之后新增照片可以继续增量识别。
                   </p>
                   <button
                     type="button"
                     onClick={() => void startScan(false)}
-                    className="mt-6 rounded-xl bg-[var(--accent-blue)] px-4 py-2 text-[13px] font-medium text-[var(--accent-contrast)] transition-opacity hover:opacity-90 active:scale-[0.99]"
+                    className="mt-6 rounded-xl bg-[var(--accent-blue)] px-4 py-2 text-body font-medium text-[var(--accent-contrast)] transition-opacity hover:opacity-90 active:scale-[0.99]"
                   >
                     开始识别
                   </button>
@@ -537,14 +537,14 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
 
                   {selectionMode ? (
                     <div className="sticky bottom-4 mt-8 flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 shadow-[var(--shadow-lg)]">
-                      <span className="text-[12px] text-[var(--text-secondary)]">
+                      <span className="text-caption text-[var(--text-secondary)]">
                         已选 {selectedIds.length} 位人物，合并到其中命名的那位
                       </span>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={exitSelection}
-                          className="rounded-lg px-2.5 py-1 text-[12px] text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-secondary)]"
+                          className="rounded-lg px-2.5 py-1 text-caption text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-secondary)]"
                         >
                           取消
                         </button>
@@ -552,14 +552,14 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
                           type="button"
                           disabled={selectedIds.length < 2 || busy}
                           onClick={() => void handleMerge()}
-                          className="rounded-lg bg-[var(--accent-blue)] px-3 py-1.5 text-[12px] font-medium text-[var(--accent-contrast)] transition-opacity hover:opacity-90 disabled:opacity-40"
+                          className="rounded-lg bg-[var(--accent-blue)] px-3 py-1.5 text-caption font-medium text-[var(--accent-contrast)] transition-opacity hover:opacity-90 disabled:opacity-40"
                         >
                           合并所选
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <div className="mt-10 flex items-center justify-center gap-4 text-[11px] text-[var(--text-tertiary)]">
+                    <div className="mt-10 flex items-center justify-center gap-4 text-micro text-[var(--text-tertiary)]">
                       <span>识别在本机完成，不会上传照片</span>
                       {confirmClear ? (
                         <span className="flex items-center gap-2">

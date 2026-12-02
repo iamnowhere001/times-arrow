@@ -39,7 +39,7 @@ export default function LocationMapHeader({
         </button>
 
         <div className="flex min-w-0 items-center gap-2.5">
-          <h1 className="truncate text-[17px] font-semibold text-[var(--text-primary)]">
+          <h1 className="truncate text-title font-semibold text-[var(--text-primary)]">
             按地点浏览
           </h1>
           {!isEmpty && (
@@ -52,7 +52,7 @@ export default function LocationMapHeader({
               />
               <Stat value={photoCount} unit="张照片" emphasis="micro" />
               {missingCount > 0 && (
-                <span className="text-[11px] text-[var(--text-quaternary)]">
+                <span className="text-micro text-[var(--text-quaternary)]">
                   · 另有 {missingCount} 张未记录地点
                 </span>
               )}

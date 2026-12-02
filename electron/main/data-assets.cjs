@@ -9,7 +9,7 @@
 /* eslint-disable no-await-in-loop */
 
 /**
- * 「数据资产」专项的主进程 IPC 集合。
+ * 「数据与备份」专项的主进程 IPC 集合。
  *
  * 一组能力，一个共同目标：用户的标注与文件不该因为路径变化或误操作而丢失。
  * 集中在同一模块里，是为了让所有「接收渲染层路径」的入口集中做白名单校验 ——
@@ -23,6 +23,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { computeFileFingerprints } = require('../lib/fingerprint.cjs');
+const { moveAcrossDevices } = require('./fs-ops.cjs');
 const { CONFIG_VERSION } = require('./migrations.cjs');
 
 const STORE_CONFIG = 'config.json';
@@ -70,6 +71,7 @@ function createDataAssets({
   store,
   userDataDir,
   send,
+  onOperationLogged,
 }) {
   const { readStore, mergeStore } = store;
   const logPath = path.join(userDataDir, LOG_FILE);
@@ -125,6 +127,12 @@ function createDataAssets({
       // 队列不能被上一次失败卡死：失败只影响调用方拿到的返回值
       logWriteChain = task.catch(() => {});
       await task;
+      // 日志变了，菜单里的「撤销」可用性与标题要跟着变（失败不影响文件操作）
+      try {
+        onOperationLogged?.();
+      } catch {
+        // 菜单刷新失败不能冒泡成文件操作失败
+      }
       return true;
     } catch (error) {
       // 日志写失败绝不能阻断已完成的文件操作
@@ -273,7 +281,56 @@ function createDataAssets({
       return ok({ path: op.from });
     }
 
+    if (op.type === 'move') {
+      if (!isPathAuthorized(op.from) || !isPathAuthorized(op.to)) {
+        return fail('路径不在当前会话的授权范围内，请先重新导入该目录');
+      }
+      if (!fs.existsSync(op.to)) return fail('移动后的文件已不在原处，无法自动移回');
+      // 原文件夹被删掉时不重建目录：凭空复活一个空目录比明确失败更让人困惑
+      if (!fs.existsSync(path.dirname(op.from))) {
+        return fail('原文件夹已不存在，无法自动移回');
+      }
+      // 与重命名同一套「绝不覆盖」口径：原位置已有同名文件就停手
+      if (fs.existsSync(op.from)) {
+        return fail('原位置已有同名文件，为避免覆盖未自动移回');
+      }
+      try {
+        await fs.promises.rename(op.to, op.from);
+      } catch (error) {
+        if (error.code === 'EXDEV') {
+          const moved = await moveAcrossDevices(op.to, op.from);
+          if (moved.partial) {
+            return fail(`已复制回原位置，但未能删除目标副本：${moved.error}`);
+          }
+        } else {
+          return fail(`自动移回失败：${error.message}`);
+        }
+      }
+      await appendOperation({ type: 'undo', target: id, result: 'moved-back' });
+      return ok({ path: op.from });
+    }
+
     return fail(`${op.type} 类型的操作暂不支持自动撤销，请按日志里的路径手工处理`);
+  }
+
+  /** 自动撤销支持的类型：菜单据此决定「撤销」是否可用 */
+  const UNDOABLE_TYPES = new Set(['rename', 'delete', 'move']);
+  const UNDO_LABELS = { rename: '重命名', delete: '删除', move: '移动' };
+
+  /**
+   * 菜单状态的唯一来源。
+   *
+   * 操作日志是主进程的资产（渲染层只读），所以「有没有可撤销的操作」也由这里算，
+   * 避免渲染层再维护一份可能漂移的镜像。只取最近一条：撤销栈本来就只做单级。
+   */
+  async function getUndoState() {
+    const { entries } = await listOperations({ offset: 0, limit: 1, type: 'all' });
+    const latest = entries[0];
+    const undoable = Boolean(latest && !latest.undone && UNDOABLE_TYPES.has(latest.type));
+    return {
+      canUndo: undoable,
+      undoLabel: undoable ? (UNDO_LABELS[latest.type] ?? '') : '',
+    };
   }
 
   // -------------------------------------------------------------------------
@@ -542,7 +599,7 @@ function createDataAssets({
     return ok(true);
   });
 
-  return { recordOperation };
+  return { recordOperation, getUndoState };
 }
 
 module.exports = { createDataAssets };

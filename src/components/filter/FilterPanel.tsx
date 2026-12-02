@@ -55,7 +55,7 @@ const SectionTitle: React.FC<{ children: React.ReactNode; extra?: React.ReactNod
   extra,
 }) => (
   <div className="flex items-center justify-between mb-2">
-    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-quaternary)]">
+    <h3 className="text-micro font-semibold uppercase tracking-wider text-[var(--text-quaternary)]">
       {children}
     </h3>
     {extra}
@@ -169,7 +169,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
             aria-label="结束日期"
           />
         </div>
-        <p className="mt-1.5 text-[11px] text-[var(--text-quaternary)]">
+        <p className="mt-1.5 text-micro text-[var(--text-quaternary)]">
           按拍摄时间；缺失时用修改时间。
         </p>
       </section>
@@ -178,7 +178,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
       <section className="pt-4 border-t border-[var(--border-subtle)]">
         <SectionTitle>相机 / 机型</SectionTitle>
         {options.cameras.length === 0 ? (
-          <p className="text-[11px] text-[var(--text-quaternary)]">图库暂无相机信息</p>
+          <p className="text-micro text-[var(--text-quaternary)]">图库暂无相机信息</p>
         ) : (
           <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto custom-scrollbar">
             {options.cameras.map((camera) => (
@@ -215,7 +215,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
       <section className="pt-4 border-t border-[var(--border-subtle)]">
         <SectionTitle>标签</SectionTitle>
         {options.tags.length === 0 ? (
-          <p className="text-[11px] text-[var(--text-quaternary)]">
+          <p className="text-micro text-[var(--text-quaternary)]">
             还没有标签；在详情面板添加后即可筛选。
           </p>
         ) : (
@@ -264,7 +264,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
               </Chip>
             ))}
           </div>
-          <p className="mt-1.5 text-[11px] text-[var(--text-quaternary)]">
+          <p className="mt-1.5 text-micro text-[var(--text-quaternary)]">
             仅对视频生效；时长在加载后显示。
           </p>
         </section>

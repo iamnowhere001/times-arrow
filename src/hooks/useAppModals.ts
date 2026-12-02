@@ -55,7 +55,7 @@ export interface AppModals {
   clearList: ModalHandle;
   /** AI 分析设置 */
   aiSettings: ModalHandle;
-  /** 数据资产（配置导出导入 / 路径重连 / 操作日志 / 备份） */
+  /** 数据与备份（配置导出导入 / 路径重连 / 操作日志 / 备份） */
   dataAssets: ModalHandle;
   /** 快捷键总览 */
   shortcuts: ModalHandle;

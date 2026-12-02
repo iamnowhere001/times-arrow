@@ -188,7 +188,7 @@ function createHealthCheck({ store, media, userDataDir, crashReporter, logger, t
       }
     }
     if (orphanCount > 0) {
-      warnings.push(`有 ${orphanCount} 条标注等待路径重连（数据资产 → 路径重连）`);
+      warnings.push(`有 ${orphanCount} 条标注等待路径重连（数据与备份 → 路径重连）`);
     }
     if (corrupt.length > 0) {
       warnings.push(

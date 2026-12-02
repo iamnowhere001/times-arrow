@@ -140,7 +140,7 @@ describe('排版与圆角阶梯（P2-1 / P2-2）', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('显式 px 字号总量棘轮：只减不增（当前基线 133）', () => {
+  it('显式 px 字号总量棘轮：只减不增（当前基线 5）', () => {
     let total = 0;
     const collect = (dir: string) => {
       for (const entry of readdirSync(resolve(process.cwd(), dir), { withFileTypes: true })) {
@@ -153,8 +153,10 @@ describe('排版与圆角阶梯（P2-1 / P2-2）', () => {
       }
     };
     collect('src/components');
-    // 新增代码请用 text-micro / text-caption / …；确需迁移时可以下调这个数字
-    expect(total).toBeLessThanOrEqual(133);
+    // 新增代码请用 text-micro / text-caption / …；确需迁移时可以下调这个数字。
+    // 2026-12-02 第二轮走查后只剩 5 处：年份的 44/56/68（展示型大字）与视频
+    // 控件里 2 个 8px 角标，均不属于正文排版阶梯。
+    expect(total).toBeLessThanOrEqual(5);
   });
 });
 

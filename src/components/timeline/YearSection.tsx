@@ -54,7 +54,7 @@ const YearSectionBase: React.FC<YearSectionProps> = ({
           {group.year}
         </span>
         <div className="flex min-w-0 flex-col gap-1 pb-1.5">
-          <span className="truncate text-[12px] font-medium text-[var(--text-secondary)]">
+          <span className="truncate text-caption font-medium text-[var(--text-secondary)]">
             {monthSpan}
           </span>
           <span className="font-numeric text-xs tabular-nums text-[var(--text-quaternary)]">

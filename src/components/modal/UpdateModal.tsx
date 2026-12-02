@@ -79,7 +79,7 @@ export function UpdateModal({
           </span>
         </div>
 
-        <p className="text-[11px] text-[var(--text-quaternary)]">
+        <p className="text-micro text-[var(--text-quaternary)]">
           自动检查可在「关于与更新」页设置。
         </p>
 
@@ -109,7 +109,7 @@ export function UpdateModal({
                 style={{ width: `${Math.max(download.percent, 2)}%` }}
               />
             </div>
-            <p className="mt-2 text-[11px] text-[var(--text-quaternary)]">
+            <p className="mt-2 text-micro text-[var(--text-quaternary)]">
               下载期间可以取消；已下载的部分会被清理，不会留下半截文件。
             </p>
           </div>
@@ -122,7 +122,7 @@ export function UpdateModal({
                 ? '更新包已下载并通过校验。点击「安装并重启」后应用会退出，自动替换完成后重新打开。'
                 : '更新包已下载完成。请打开安装包，把「显影」拖入「应用程序」覆盖旧版本，然后退出并重新打开。'}
             </p>
-            <p className="text-[11px] leading-relaxed text-[var(--text-tertiary)]">
+            <p className="text-micro leading-relaxed text-[var(--text-tertiary)]">
               更新包未做代码签名：首次启动如被系统拦截，请在「应用程序」中右键应用选择「打开」。
             </p>
             {download.filePath && (
@@ -142,7 +142,7 @@ export function UpdateModal({
                   {checkResult?.latestVersion}
                 </span>
               </span>
-              <span className="text-[11px] text-[var(--text-quaternary)]">
+              <span className="text-micro text-[var(--text-quaternary)]">
                 {[formatPublishedAt(checkResult?.publishedAt), assetSize]
                   .filter(Boolean)
                   .join(' · ')}

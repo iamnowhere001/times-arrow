@@ -76,7 +76,7 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, onClose, actions }) => 
                 }
               }}
               disabled={action.disabled}
-              className={`mx-1 flex w-[calc(100%-8px)] items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium transition-colors duration-150
+              className={`mx-1 flex w-[calc(100%-8px)] items-center gap-2.5 rounded-lg px-3 py-2 text-left text-body font-medium transition-colors duration-150
                 ${
                   action.disabled
                     ? 'cursor-default text-[var(--text-quaternary)]'

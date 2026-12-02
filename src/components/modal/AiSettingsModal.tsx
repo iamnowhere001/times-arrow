@@ -230,7 +230,7 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
         <div>
           <div className="flex items-baseline justify-between mb-1.5">
             <label className="block text-xs font-medium text-[var(--text-tertiary)]">API Key</label>
-            <span className="text-[11px] text-[var(--text-quaternary)]">不修改请留空</span>
+            <span className="text-micro text-[var(--text-quaternary)]">不修改请留空</span>
           </div>
           <div className="relative">
             <input
@@ -258,7 +258,7 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
             </button>
           </div>
           {hasApiKey && keySource === 'settings' && (
-            <label className="mt-2 flex items-center gap-2 text-[11px] text-[var(--text-tertiary)] cursor-pointer">
+            <label className="mt-2 flex items-center gap-2 text-micro text-[var(--text-tertiary)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={clearKeyOnSave}
@@ -272,7 +272,7 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
               清除已保存的密钥，回退到环境变量
             </label>
           )}
-          <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
+          <p className="mt-1.5 text-micro leading-relaxed text-[var(--text-quaternary)]">
             留空表示保持现有密钥不变。密钥以明文保存在本机{' '}
             <code className="font-mono">userData/ai-config.json</code>，
             仅由主进程读取并代理请求；界面只显示尾号掩码，不会读回完整密钥。
@@ -315,7 +315,7 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
             spellCheck={false}
             className="w-full px-4 py-2.5 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-xl text-sm font-mono text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all disabled:opacity-60"
           />
-          <p className="mt-1.5 text-[11px] text-[var(--text-quaternary)]">
+          <p className="mt-1.5 text-micro text-[var(--text-quaternary)]">
             需要支持图像输入的模型，默认 {defaults.model}。
           </p>
         </div>

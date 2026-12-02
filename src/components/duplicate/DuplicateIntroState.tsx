@@ -39,7 +39,7 @@ export default function DuplicateIntroState({
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               {lastScanDescription}
             </p>
-            <p className="mt-1 text-[11px] text-[var(--text-quaternary)]">
+            <p className="mt-1 text-micro text-[var(--text-quaternary)]">
               结果按内容指纹保存，重启后也能接回；照片被删或改名会影响对应组。
             </p>
           </div>

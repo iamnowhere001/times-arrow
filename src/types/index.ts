@@ -176,6 +176,9 @@ export interface ViewPreferences {
   mediaFilter?: MediaFilter;
   leftPaneOpen?: boolean;
   detailsPaneOpen?: boolean;
+  /** 侧栏宽度（220–300）与详情面板宽度（320–480） */
+  sidebarWidth?: number;
+  detailsPaneWidth?: number;
 }
 
 /** 重复检测参数 */

@@ -53,7 +53,7 @@ const APP_ICON = new URL('../../../build/icon-source.svg', import.meta.url).href
 /** 行卡片：左侧标题 + 说明，右侧一个动作，参照「关于」页的更新列表样式 */
 const ROW_CARD = 'rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5';
 const ROW_ACTION =
-  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[9px] border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-[11px] font-medium text-[var(--text-primary)] transition-all duration-150 outline-hidden hover:border-[rgba(var(--accent-blue-rgb),0.35)] hover:bg-[rgba(var(--accent-blue-rgb),0.1)] hover:text-[var(--accent-blue)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[9px] border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-micro font-medium text-[var(--text-primary)] transition-all duration-150 outline-hidden hover:border-[rgba(var(--accent-blue-rgb),0.35)] hover:bg-[rgba(var(--accent-blue-rgb),0.1)] hover:text-[var(--accent-blue)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] disabled:cursor-not-allowed disabled:opacity-50';
 
 /** 更新记录里标出当前版本 */
 const BADGE_SUCCESS =
@@ -66,8 +66,8 @@ const Section: React.FC<{ title: string; hint?: string; children: React.ReactNod
 }) => (
   <section className="space-y-3">
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">{title}</h2>
-      {hint && <span className="text-[11px] text-[var(--text-tertiary)]">{hint}</span>}
+      <h2 className="text-title font-semibold text-[var(--text-primary)]">{title}</h2>
+      {hint && <span className="text-micro text-[var(--text-tertiary)]">{hint}</span>}
     </div>
     {children}
   </section>
@@ -199,7 +199,7 @@ const AboutView: React.FC<AboutViewProps> = ({
             >
               <ChevronLeftIcon />
             </button>
-            <h1 className="truncate text-[17px] font-semibold text-[var(--text-primary)]">
+            <h1 className="truncate text-title font-semibold text-[var(--text-primary)]">
               关于与更新
             </h1>
             <span className="text-xs font-numeric tabular-nums text-[var(--text-tertiary)]">
@@ -218,10 +218,10 @@ const AboutView: React.FC<AboutViewProps> = ({
               alt=""
               className="h-[72px] w-[72px] rounded-[18px] shadow-[0_6px_22px_-8px_rgba(0,0,0,0.5)]"
             />
-            <h2 className="mt-3 text-[19px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+            <h2 className="mt-3 text-display-sm font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
               {ABOUT_CONTENT.appName}
             </h2>
-            <p className="mt-0.5 text-[12px] text-[var(--text-tertiary)]">版本 {version}</p>
+            <p className="mt-0.5 text-caption text-[var(--text-tertiary)]">版本 {version}</p>
             <p className="mt-3 max-w-[56ch] text-xs leading-relaxed text-[var(--text-secondary)]">
               {ABOUT_CONTENT.subtitle} · {ABOUT_CONTENT.tagline}
             </p>
@@ -232,13 +232,11 @@ const AboutView: React.FC<AboutViewProps> = ({
             <div className={ROW_CARD}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[13px] font-medium text-[var(--text-primary)]">
-                    {updateTitle}
-                  </p>
+                  <p className="text-body font-medium text-[var(--text-primary)]">{updateTitle}</p>
                   <p
                     role="status"
                     aria-live="polite"
-                    className="mt-1 max-w-[56ch] text-[11px] leading-relaxed text-[var(--text-tertiary)]"
+                    className="mt-1 max-w-[56ch] text-micro leading-relaxed text-[var(--text-tertiary)]"
                   >
                     {error || updateDetail}
                   </p>
@@ -294,7 +292,7 @@ const AboutView: React.FC<AboutViewProps> = ({
                 </p>
               )}
               {hasUpdate && checkResult?.releaseNotes && !isDownloading && !isDownloaded && (
-                <pre className="m-0 mt-3 max-h-36 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 font-sans text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                <pre className="m-0 mt-3 max-h-36 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 font-sans text-micro leading-relaxed text-[var(--text-secondary)]">
                   {checkResult.releaseNotes}
                 </pre>
               )}
@@ -303,10 +301,10 @@ const AboutView: React.FC<AboutViewProps> = ({
             {/* 自动检查开关与发布页：同一组行卡片里，不再另起大面板 */}
             <div className={`${ROW_CARD} flex items-center justify-between gap-4`}>
               <div className="min-w-0">
-                <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                <p className="text-body font-medium text-[var(--text-primary)]">
                   启动后自动检查更新
                 </p>
-                <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-tertiary)]">
+                <p className="mt-1 text-micro leading-relaxed text-[var(--text-tertiary)]">
                   静默进行，只有发现新版本才更新胶囊；关掉后只有手动检查。
                 </p>
               </div>
@@ -314,8 +312,8 @@ const AboutView: React.FC<AboutViewProps> = ({
             </div>
             <div className={`${ROW_CARD} flex items-center justify-between gap-4`}>
               <div className="min-w-0">
-                <p className="text-[13px] font-medium text-[var(--text-primary)]">发布说明</p>
-                <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-tertiary)]">
+                <p className="text-body font-medium text-[var(--text-primary)]">发布说明</p>
+                <p className="mt-1 text-micro leading-relaxed text-[var(--text-tertiary)]">
                   在 GitHub Releases 查看完整更新记录与安装包。
                 </p>
               </div>
@@ -324,7 +322,7 @@ const AboutView: React.FC<AboutViewProps> = ({
               </button>
             </div>
 
-            <p className="px-1 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
+            <p className="px-1 text-micro leading-relaxed text-[var(--text-quaternary)]">
               {checkedHint ? `${checkedHint} · ` : ''}
               更新包未签名、未公证：zip 下载后校验 SHA256 再自动替换，首次启动如被 Gatekeeper
               拦截，请在应用上右键选择「打开」。
@@ -338,11 +336,11 @@ const AboutView: React.FC<AboutViewProps> = ({
                 key={item.title}
                 className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-3"
               >
-                <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--text-primary)]">
+                <div className="flex items-center gap-1.5 text-caption font-semibold text-[var(--text-primary)]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-blue)]" />
                   {item.title}
                 </div>
-                <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--text-tertiary)]">
+                <p className="mt-1 text-micro leading-relaxed text-[var(--text-tertiary)]">
                   {item.description}
                 </p>
               </li>
@@ -355,10 +353,10 @@ const AboutView: React.FC<AboutViewProps> = ({
               {ABOUT_CONTENT.features.map((item, index) => (
                 <div key={item.title} className={CARD}>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-[12px] font-numeric tabular-nums text-[var(--text-quaternary)]">
+                    <span className="text-caption font-numeric tabular-nums text-[var(--text-quaternary)]">
                       {String(index + 1).padStart(2, '0')}
                     </span>
-                    <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                    <span className="text-body font-semibold text-[var(--text-primary)]">
                       {item.title}
                     </span>
                   </div>
@@ -377,7 +375,7 @@ const AboutView: React.FC<AboutViewProps> = ({
                 <div key={item.title} className={`${CARD} flex gap-3`}>
                   <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-blue)]" />
                   <div className="min-w-0">
-                    <div className="text-[13px] font-semibold text-[var(--text-primary)]">
+                    <div className="text-body font-semibold text-[var(--text-primary)]">
                       {item.title}
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-[var(--text-tertiary)]">
@@ -394,7 +392,7 @@ const AboutView: React.FC<AboutViewProps> = ({
             <ul className="grid gap-2.5 sm:grid-cols-2">
               {ABOUT_CONTENT.tips.map((item) => (
                 <li key={item.title} className={CARD}>
-                  <div className="text-[12.5px] font-medium text-[var(--text-primary)]">
+                  <div className="text-caption font-medium text-[var(--text-primary)]">
                     {item.title}
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-[var(--text-tertiary)]">
@@ -411,11 +409,11 @@ const AboutView: React.FC<AboutViewProps> = ({
               {roadmap.map((item) => (
                 <div key={item.version} className={CARD}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                    <span className="text-body font-semibold text-[var(--text-primary)]">
                       {item.version} · {item.theme}
                     </span>
                     <span
-                      className={`rounded-full border px-2 py-0.5 text-[11px] ${STATUS_CLASS[item.status] ?? STATUS_CLASS['计划中']}`}
+                      className={`rounded-full border px-2 py-0.5 text-micro ${STATUS_CLASS[item.status] ?? STATUS_CLASS['计划中']}`}
                     >
                       {item.status}
                     </span>
@@ -444,10 +442,10 @@ const AboutView: React.FC<AboutViewProps> = ({
                       }`}
                     />
                     <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="text-[13px] font-semibold font-numeric tabular-nums text-[var(--text-primary)]">
+                      <span className="text-body font-semibold font-numeric tabular-nums text-[var(--text-primary)]">
                         v{release.version}
                       </span>
-                      <span className="text-[12px] font-numeric tabular-nums text-[var(--text-quaternary)]">
+                      <span className="text-caption font-numeric tabular-nums text-[var(--text-quaternary)]">
                         {release.date}
                       </span>
                       {current && <span className={BADGE_SUCCESS}>当前版本</span>}

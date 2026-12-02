@@ -64,7 +64,7 @@ const YearRailBase: React.FC<YearRailProps> = ({
               >
                 <span className="flex items-baseline justify-between gap-1">
                   <span
-                    className={`font-numeric text-[13px] font-semibold tabular-nums transition-colors ${
+                    className={`font-numeric text-body font-semibold tabular-nums transition-colors ${
                       active
                         ? 'text-[var(--accent-blue)]'
                         : 'text-[var(--text-tertiary)] group-hover:text-[var(--text-secondary)]'

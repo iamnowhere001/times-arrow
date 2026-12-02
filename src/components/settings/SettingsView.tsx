@@ -39,7 +39,7 @@ interface SettingsViewProps {
   /** 网格间距：舒适（净 8px）/ 紧凑（净 4px） */
   gridDensity: GridDensity;
   onGridDensityChange: (density: GridDensity) => void;
-  /** 打开数据资产弹窗（配置导入导出 / 备份 / 操作日志） */
+  /** 打开数据与备份弹窗（配置导入导出 / 备份 / 操作日志） */
   onOpenDataAssets: () => void;
   /** 打开 AI 设置弹窗 */
   onOpenAiSettings: () => void;
@@ -172,7 +172,7 @@ const SEARCH_ENTRIES: SearchEntry[] = [
     tab: 'general',
     label: '数据与备份',
     meta: '导入导出 · 备份 · 重连 · 日志',
-    keywords: '数据 备份 导入 导出 配置 路径 重连 操作日志 撤销 数据资产',
+    keywords: '数据 备份 导入 导出 配置 路径 重连 操作日志 撤销 数据与备份',
   },
   {
     tab: 'general',
@@ -361,7 +361,7 @@ const GeneralPanel: React.FC<GeneralPanelProps> = ({
         desc="导入导出配置、路径重连、操作日志与本地增量备份。"
         action={
           <button type="button" onClick={onOpenDataAssets} className={ROW_ACTION}>
-            打开数据资产
+            打开数据与备份
           </button>
         }
       />

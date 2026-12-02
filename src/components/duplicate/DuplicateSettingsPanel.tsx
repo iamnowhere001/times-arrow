@@ -35,7 +35,7 @@ export default function DuplicateSettingsPanel({
   return (
     <aside className="hidden lg:flex w-72 xl:w-80 shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-elevated)] backdrop-blur-xl overflow-y-auto custom-scrollbar">
       <section className="px-4 py-4 border-b border-[var(--border-subtle)]">
-        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-quaternary)] mb-3">
+        <h2 className="text-micro font-semibold uppercase tracking-wider text-[var(--text-quaternary)] mb-3">
           检测参数
         </h2>
 
@@ -83,7 +83,7 @@ export default function DuplicateSettingsPanel({
             <span className="block text-xs font-medium text-[var(--text-secondary)]">
               只找完全重复
             </span>
-            <span className="block mt-0.5 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
+            <span className="block mt-0.5 text-micro leading-relaxed text-[var(--text-quaternary)]">
               不解码图片，只比对内容指纹：同一份文件的不同副本，秒级出结果。
             </span>
           </span>
@@ -114,7 +114,7 @@ export default function DuplicateSettingsPanel({
               </button>
             ))}
           </div>
-          <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
+          <p className="mt-2 text-micro leading-relaxed text-[var(--text-quaternary)]">
             {scope === 'selected'
               ? selectedCount >= 2
                 ? `当前选中 ${selectedCount} 项，回到图库可改选；视频与隐藏项不参与检测。`

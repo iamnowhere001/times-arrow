@@ -1,12 +1,12 @@
 import type { ToastAction, ToastType } from '@/types/toast';
 
 /**
- * v0.6.2 批次 2：把「撤销」从数据资产面板搬到操作现场。
+ * v0.6.2 批次 2：把「撤销」从数据与备份面板搬到操作现场。
  *
  * 已确认的现实口径：文件操作是逐文件埋点、IPC 不回传 operation id，所以
  * 现场撤销只能取日志里**最近一条**未撤销记录，不承诺「撤销整批」。
  * 因此这里把范围写在按钮文案里（批量场景传「撤销 1 项」），失败一律给
- * 「在数据资产中查看」出口，绝不静默假装成功。
+ * 「在数据与备份中查看」出口，绝不静默假装成功。
  *
  * 纯函数，不读 window：调用方注入 api / showToast / openDataAssets，便于测试。
  */
@@ -39,8 +39,8 @@ export interface UndoDeps {
   openDataAssets: () => void;
 }
 
-/** 主进程只实现了这两类的自动撤销；移动 / 导出只记日志 */
-export const UNDOABLE_TYPES = new Set(['rename', 'delete']);
+/** 主进程实现了重命名 / 删除 / 移动三类的自动撤销；导出只记日志 */
+export const UNDOABLE_TYPES = new Set(['rename', 'delete', 'move']);
 
 export function describeOperation(type: string): string {
   switch (type) {
@@ -57,9 +57,9 @@ export function describeOperation(type: string): string {
   }
 }
 
-/** 失败 / 受限场景的统一出口：数据资产面板保留完整日志，可逐条撤销 */
+/** 失败 / 受限场景的统一出口：数据与备份面板保留完整日志，可逐条撤销 */
 export function dataAssetsAction(openDataAssets: () => void): ToastAction {
-  return { label: '在数据资产中查看', onClick: openDataAssets };
+  return { label: '在数据与备份中查看', onClick: openDataAssets };
 }
 
 export async function undoLastOperation({
@@ -68,7 +68,7 @@ export async function undoLastOperation({
   openDataAssets,
 }: UndoDeps): Promise<boolean> {
   if (!api?.getOperationLog || !api?.undoOperation) {
-    showToast('无法读取操作日志，请在数据资产中查看', 'error', dataAssetsAction(openDataAssets));
+    showToast('无法读取操作日志，请在数据与备份中查看', 'error', dataAssetsAction(openDataAssets));
     return false;
   }
 
@@ -100,7 +100,7 @@ export async function undoLastOperation({
   }
   if (entry.undone) {
     showToast(
-      '最近一次操作已撤销；更早的记录可在数据资产中逐条撤销',
+      '最近一次操作已撤销；更早的记录可在数据与备份中逐条撤销',
       'warning',
       dataAssetsAction(openDataAssets)
     );
@@ -108,7 +108,7 @@ export async function undoLastOperation({
   }
   if (!UNDOABLE_TYPES.has(entry.type)) {
     showToast(
-      `最近一次是${describeOperation(entry.type)}，暂不支持自动撤销；记录可在数据资产中查看`,
+      `最近一次是${describeOperation(entry.type)}，暂不支持自动撤销；记录可在数据与备份中查看`,
       'warning',
       dataAssetsAction(openDataAssets)
     );

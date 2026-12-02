@@ -76,7 +76,7 @@ export const TagEditor: React.FC<TagEditorProps> = ({
           添加
         </button>
       </div>
-      <p className="mt-2 text-[11px] text-[var(--text-quaternary)]">
+      <p className="mt-2 text-micro text-[var(--text-quaternary)]">
         标签会参与搜索，也可在筛选面板中按标签过滤。
       </p>
     </div>

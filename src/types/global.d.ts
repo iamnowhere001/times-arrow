@@ -30,7 +30,9 @@ declare global {
     | 'grid-larger'
     | 'grid-smaller'
     | 'grid-reset'
-    | 'open-shortcuts';
+    | 'open-shortcuts'
+    /** 文件 → 移到废纸篓：与网格上的 Delete 走同一条确认链路 */
+    | 'delete-selection';
 
   /** 扫描 / stat 返回的单个文件信息 */
   interface FileInfo {
@@ -58,7 +60,7 @@ declare global {
     cancelled?: boolean;
   }
 
-  /** 操作日志条目（数据资产面板） */
+  /** 操作日志条目（数据与备份面板） */
   interface OperationEntry {
     id: string;
     at: number;
@@ -337,6 +339,11 @@ declare global {
       openCrashLog: () => Promise<IpcResult<boolean>>;
       /** 数据健康检查：配置备份、orphans、缩略图缓存、崩溃与迁移记录 */
       getDataHealth: () => Promise<IpcResult<DataHealthReport>>;
+      /** 同步菜单上下文（是否有选中 / 是否有照片）；撤销状态由主进程从操作日志推导 */
+      updateMenuState: (state: {
+        hasSelection: boolean;
+        hasPhotos: boolean;
+      }) => Promise<IpcResult<boolean>>;
       /** 批量计算内容指纹；未授权路径不出现在结果里 */
       computeFileIds: (paths: string[]) => Promise<IpcResult<Record<string, string>>>;
       /** 配置导出 / 导入（导出不含 AI 密钥） */

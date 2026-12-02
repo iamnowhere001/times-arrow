@@ -43,10 +43,12 @@ interface ToolbarProps {
   /**
    * 排序与网格缩放 —— 浏览设置。
    * 原先以浮动胶囊压在网格第一行照片上：既遮内容，又只有滚到顶才看得见。
-   * 它们属于「怎么看」，和视图切换同级，因此常驻顶栏右区。
+   * 它们属于「怎么看」，和视图切换同级，因此常驻顶栏右区；缩放做成紧凑滑杆，
+   * 最小窗口下也不收起，靠搜索框让出宽度而不是直接消失。
    */
   sortConfig: SortConfig;
   onSort: (key: SortKey) => void;
+  /** 网格大小（0.5–2.0），与「显示 → 网格大小」共用同一份状态 */
   scale: number;
   onScaleChange: (scale: number) => void;
   /**
@@ -148,7 +150,7 @@ const PanelIcon = () => (
   </svg>
 );
 
-/** 网格缩放：对角双向箭头（原先在网格浮层里，随排序一起迁到顶栏） */
+/** 网格缩放：对角双向箭头，标识右区的滑杆调整的是缩略图大小 */
 const ResizeIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
   <svg
     className={className}
@@ -414,7 +416,8 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
         {/* ===== 中：搜索（⌘F 聚焦，Esc 清空）+ 筛选 ===== */}
         <div className="flex-1 min-w-0 flex justify-center items-center gap-1.5 px-2">
-          <div className="relative w-full min-w-0 max-w-[300px] group transition-[max-width] duration-300 ease-entrance focus-within:max-w-[340px]">
+          {/* 缩放控件常驻右区后，搜索框至少留 140px：窄窗先让它缩短，而不是被挤到只剩图标 */}
+          <div className="relative w-full min-w-[140px] max-w-[300px] group transition-[max-width] duration-300 ease-entrance focus-within:max-w-[340px]">
             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-quaternary)] group-focus-within:text-[var(--accent-cyan)] transition-[color,transform] duration-200 group-focus-within:scale-110">
               <SearchIcon className="w-[15px] h-[15px]" />
             </span>
@@ -512,35 +515,38 @@ const Toolbar: React.FC<ToolbarProps> = ({
         </div>
 
         {/* ===== 右：浏览设置与视图控制 ===== */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           {/* 排序：紧凑下拉（当前字段 + 方向），不再用 5 个横排按钮 */}
           <SortControl sortConfig={sortConfig} onSort={onSort} />
 
-          {/* 网格缩放只在网格视图出现；列表视图的行高由内容决定，这个滑块无处可调。
-              窄窗口（< 1200px）先让位给搜索框：默认 1240 窗口刚好放得下，
-              再窄一点点搜索框就会被压成只剩一个图标。网格大小仍可从
-              「显示 → 网格大小」与 ⌘+/− 调整 */}
-          {viewMode === 'grid' && (
-            <div
-              className="hidden min-[1200px]:flex items-center gap-2 h-8 pl-2.5 pr-2 rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)]"
-              title="调整网格大小"
+          {/* 网格大小：滑杆 + 百分比常驻顶栏，和「显示 → 网格大小」共用同一份状态。
+              百分比本身是复位按钮（点一下回到 100%）；列表视图下也允许调整，
+              切回网格时立即生效，因此没有任何宽度断点会把它藏起来。 */}
+          <div
+            className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] pl-2 pr-1.5"
+            title="网格大小（⌘+ / ⌘− / ⌘0）"
+          >
+            <ResizeIcon className="h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
+            <input
+              type="range"
+              min="0.5"
+              max="2"
+              step="0.1"
+              value={scale}
+              onChange={(e) => onScaleChange(parseFloat(e.target.value))}
+              className="w-12 xl:w-16 cursor-pointer appearance-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+              aria-label="网格大小"
+            />
+            <button
+              type="button"
+              onClick={() => onScaleChange(1)}
+              title="恢复 100% 网格大小"
+              aria-label={`网格大小 ${Math.round(scale * 100)}%，点击恢复 100%`}
+              className="w-9 shrink-0 text-right font-numeric text-xs tabular-nums text-[var(--text-tertiary)] transition-colors hover:text-[var(--accent-blue)]"
             >
-              <ResizeIcon className="w-3.5 h-3.5 text-[var(--text-tertiary)] shrink-0" />
-              <input
-                type="range"
-                min="0.5"
-                max="2"
-                step="0.1"
-                value={scale}
-                onChange={(e) => onScaleChange(parseFloat(e.target.value))}
-                className="w-12 xl:w-16 2xl:w-20 appearance-none cursor-pointer rounded-full accent-[var(--accent-blue)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
-                aria-label="网格大小"
-              />
-              <span className="w-9 text-right font-mono text-xs tabular-nums text-[var(--text-tertiary)]">
-                {Math.round(scale * 100)}%
-              </span>
-            </div>
-          )}
+              {Math.round(scale * 100)}%
+            </button>
+          </div>
 
           <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-[var(--border-subtle)]" />
 

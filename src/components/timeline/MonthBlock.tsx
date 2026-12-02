@@ -88,7 +88,7 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
           }}
         />
         <span className="inline-flex h-7 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)] pl-3 pr-2 shadow-[var(--shadow-sm)]">
-          <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+          <span className="text-body font-semibold text-[var(--text-primary)]">
             {MONTH_LABELS[month.month]}
           </span>
           <span className="h-3 w-px bg-[var(--border-default)]" aria-hidden />

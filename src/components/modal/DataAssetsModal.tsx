@@ -41,7 +41,7 @@ const primaryBtn =
   'px-4 py-2 text-sm font-medium rounded-xl text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] disabled:opacity-50 disabled:cursor-not-allowed';
 
 /**
- * 「数据资产」面板（菜单：文件 → 数据资产…，⌘⇧D）。
+ * 「数据与备份」面板（菜单：文件 → 数据与备份…，⌘⇧D）。
  *
  * 把四件容易散落各处的收口集中到一个入口：配置导出 / 导入、路径重连、
  * 操作日志与撤销、按原目录增量备份。所有动作都走主进程 IPC，面板只负责展示与确认。
@@ -235,12 +235,12 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
       onClose={onClose}
       zIndex={80}
       a11yDisabled={busy || backupRunning}
-      ariaLabel="数据资产"
+      ariaLabel="数据与备份"
       panelClassName="bg-[var(--bg-elevated)] rounded-2xl shadow-2xl w-[680px] max-w-[92vw] max-h-[86vh] overflow-hidden border border-[var(--border-default)] animate-scaleIn flex flex-col"
     >
       <div className="px-6 py-5 border-b border-[var(--border-subtle)] flex items-start justify-between gap-4">
         <div>
-          <h3 className="text-lg font-semibold text-[var(--text-primary)]">数据资产</h3>
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">数据与备份</h3>
           <p className="text-sm text-[var(--text-tertiary)] mt-1">
             配置、路径、操作记录与备份。所有处理都在本机完成。
           </p>
@@ -302,14 +302,14 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
               <div key={e.id} className={card}>
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="shrink-0 px-2 py-0.5 rounded-md text-[11px] bg-[var(--bg-glass-hover)] text-[var(--text-secondary)]">
+                    <span className="shrink-0 px-2 py-0.5 rounded-md text-micro bg-[var(--bg-glass-hover)] text-[var(--text-secondary)]">
                       {TYPE_LABEL[e.type] ?? e.type}
                     </span>
-                    <span className="text-[11px] text-[var(--text-quaternary)] shrink-0">
+                    <span className="text-micro text-[var(--text-quaternary)] shrink-0">
                       {fmtTime(e.at)}
                     </span>
                     {e.undone && (
-                      <span className="text-[11px] text-[var(--text-quaternary)]">已撤销</span>
+                      <span className="text-micro text-[var(--text-quaternary)]">已撤销</span>
                     )}
                   </div>
                   {(e.type === 'rename' || e.type === 'delete') && !e.undone && (
@@ -345,7 +345,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
                 下一页
               </button>
             </div>
-            <p className="text-[11px] leading-relaxed text-[var(--text-quaternary)]">
+            <p className="text-micro leading-relaxed text-[var(--text-quaternary)]">
               撤销支持最近的重命名与删除。删除的文件需仍在系统回收站中；macOS
               上按文件名、体积与修改时间三重校验后取回，找不到或原位置已有同名文件时会明确提示，不会覆盖。
             </p>
@@ -373,7 +373,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
                     <p className="text-xs font-mono text-[var(--text-secondary)] break-all">
                       {s.path}
                     </p>
-                    <p className="mt-1 text-[11px] text-[var(--text-quaternary)]">
+                    <p className="mt-1 text-micro text-[var(--text-quaternary)]">
                       {s.available ? '可用' : '不可用（目录可能已被移动或卷未挂载）'}
                     </p>
                   </div>
@@ -428,7 +428,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
                       {health.warnings.map((warning) => (
                         <li
                           key={warning}
-                          className="text-[11px] leading-relaxed text-[var(--text-secondary)]"
+                          className="text-micro leading-relaxed text-[var(--text-secondary)]"
                         >
                           · {warning}
                         </li>
@@ -440,11 +440,11 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
                 <div className={card}>
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-xs font-medium text-[var(--text-secondary)]">配置与备份</p>
-                    <p className="text-[11px] text-[var(--text-quaternary)]">
+                    <p className="text-micro text-[var(--text-quaternary)]">
                       结构版本 v{health.config.version}
                     </p>
                   </div>
-                  <div className="mt-2 space-y-1.5 text-[11px] text-[var(--text-tertiary)]">
+                  <div className="mt-2 space-y-1.5 text-micro text-[var(--text-tertiary)]">
                     <p>
                       config.json：
                       {health.config.exists
@@ -472,7 +472,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
                   </div>
                 </div>
 
-                <div className={`${card} grid grid-cols-2 gap-x-4 gap-y-3 text-[11px]`}>
+                <div className={`${card} grid grid-cols-2 gap-x-4 gap-y-3 text-micro`}>
                   <div>
                     <p className="text-[var(--text-quaternary)]">待路径重连</p>
                     <p className="mt-1 text-sm font-semibold tabular-nums text-[var(--text-primary)]">
@@ -484,7 +484,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
                     <p className="mt-1 text-sm font-semibold tabular-nums text-[var(--text-primary)]">
                       {health.thumbCache.files} 个 · {formatBytes(health.thumbCache.bytes)}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[var(--text-quaternary)]">
+                    <p className="mt-0.5 text-micro text-[var(--text-quaternary)]">
                       上限 {health.thumbCache.limit} 个，超过时启动自动修剪
                     </p>
                   </div>
@@ -493,7 +493,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
                     <p className="mt-1 text-sm font-semibold tabular-nums text-[var(--text-primary)]">
                       {health.operationLog.entries} 条
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[var(--text-quaternary)]">
+                    <p className="mt-0.5 text-micro text-[var(--text-quaternary)]">
                       {health.operationLog.lastAt
                         ? `最近 ${fmtTime(health.operationLog.lastAt)}`
                         : '还没有文件操作记录'}
@@ -504,7 +504,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
                     <p className="mt-1 text-sm font-semibold tabular-nums text-[var(--text-primary)]">
                       {health.crashLog.entries} 条
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[var(--text-quaternary)]">
+                    <p className="mt-0.5 text-micro text-[var(--text-quaternary)]">
                       {health.crashLog.lastAt
                         ? `最近 ${fmtTime(health.crashLog.lastAt)}`
                         : '没有异常记录'}
@@ -525,7 +525,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
                     最近一次启动迁移
                   </p>
                   {health.migration ? (
-                    <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-tertiary)]">
+                    <p className="mt-2 text-micro leading-relaxed text-[var(--text-tertiary)]">
                       {fmtTime(health.migration.at)} ·{' '}
                       {health.migration.error
                         ? `失败：${health.migration.error}`
@@ -534,7 +534,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
                           : '无需迁移（配置已是当前结构）'}
                     </p>
                   ) : (
-                    <p className="mt-2 text-[11px] text-[var(--text-tertiary)]">还没有迁移记录。</p>
+                    <p className="mt-2 text-micro text-[var(--text-tertiary)]">还没有迁移记录。</p>
                   )}
                 </div>
               </>
@@ -618,9 +618,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
       </div>
 
       <div className="px-6 py-4 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3">
-        <p className="text-[11px] text-[var(--text-quaternary)]">
-          导出文件不含 AI 设置里的 API Key
-        </p>
+        <p className="text-micro text-[var(--text-quaternary)]">导出文件不含 AI 设置里的 API Key</p>
         <button onClick={onClose} disabled={backupRunning} className={smallBtn}>
           关闭
         </button>
