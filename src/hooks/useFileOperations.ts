@@ -28,6 +28,7 @@ import {
 } from '@/lib/fs/renamePlan';
 import type { FsErrorReporter } from '@/lib/fs/ipcGuard';
 import { ToastAction, type ToastType } from '@/types/toast';
+import { markTrashExplained, shouldExplainTrash } from '@/lib/fs/trashNotice';
 
 export interface UseFileOperationsParams {
   photos: Photo[];
@@ -512,8 +513,12 @@ export function useFileOperations({
     if (retryPhotos.length === 0) {
       // 全部条目都已失效：reportGone 的提示已经说明，不再补一条误导性的「已删除 0 张」
       if (deletedIds.size === 0) return;
+      // 首次删除补齐一句「去了哪里、怎么找回」；之后只保留简短结果
+      const explain = shouldExplainTrash();
+      if (explain) markTrashExplained();
+      const message = `已将 ${deletedIds.size - pathlessRemoved} 张照片移至回收站${pathlessNote}`;
       showToast(
-        `已将 ${deletedIds.size - pathlessRemoved} 张照片移至回收站${pathlessNote}`,
+        explain ? `${message}，可在「编辑 → 撤销」找回` : message,
         'success',
         makeUndoAction(deletedIds.size > 1 ? '撤销 1 项' : '撤销')
       );

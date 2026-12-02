@@ -10,6 +10,7 @@ import {
   GRID_GAP,
   type GridRow,
 } from '@/lib/grid/justifiedLayout';
+import { DEFAULT_GRID_DENSITY, GRID_GAP_BY_DENSITY } from '@/lib/grid/gridDensity';
 import { makePhoto } from './fixtures';
 
 /**
@@ -93,17 +94,23 @@ describe('justified 行布局几何', () => {
     }
   });
 
-  it('相邻图片净留白 4px（间距 2 + 两侧内边距各 1）', () => {
-    expect(GRID_GAP + CARD_PADDING * 2).toBe(4);
+  it('两档净留白：紧凑 4px / 舒适 8px，默认舒适', () => {
+    // P2-4：净留白 = 行内 gap + 卡片两侧内边距
+    expect(GRID_GAP_BY_DENSITY.compact + CARD_PADDING * 2).toBe(4);
+    expect(GRID_GAP_BY_DENSITY.comfortable + CARD_PADDING * 2).toBe(8);
+    expect(DEFAULT_GRID_DENSITY).toBe('comfortable');
     expect(CARD_CHROME_HEIGHT).toBe(CARD_PADDING * 2);
+    // 兼容常量仍是紧凑档，未被误改成舒适档
+    expect(GRID_GAP).toBe(GRID_GAP_BY_DENSITY.compact);
 
-    const layout = buildGridLayout(mixedItems(), 900, 260);
+    const gap = GRID_GAP_BY_DENSITY.comfortable;
+    const layout = buildGridLayout(mixedItems(), 900, 260, gap);
     const row = layout.rows.find((r) => r.cells.length > 1);
     expect(row).toBeDefined();
     if (!row) return;
-    expect(row.cells[1].left - (row.cells[0].left + row.cells[0].width)).toBeCloseTo(GRID_GAP, 5);
+    expect(row.cells[1].left - (row.cells[0].left + row.cells[0].width)).toBeCloseTo(gap, 5);
     expect(layout.rows[1].top - (layout.rows[0].top + layout.rows[0].height)).toBeCloseTo(
-      CARD_CHROME_HEIGHT + GRID_GAP,
+      CARD_CHROME_HEIGHT + gap,
       5
     );
   });
@@ -146,7 +153,7 @@ describe('布局常量与渲染层的一致性（静态断言）', () => {
   it('CARD_PADDING 与 ImageCard 的 className 内边距一致', () => {
     const paddingClass: Record<number, string> = { 1: 'p-px', 2: 'p-0.5', 4: 'p-1' };
     expect(paddingClass[CARD_PADDING]).toBeDefined();
-    expect(readGrid()).toContain(`items-center ${paddingClass[CARD_PADDING]} rounded-[3px]`);
+    expect(readGrid()).toContain(`items-center ${paddingClass[CARD_PADDING]} rounded-xs`);
   });
 
   it('滚动容器扣掉横向 padding 后再铺行，并显式关掉横向滚动', () => {

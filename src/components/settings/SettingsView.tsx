@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ComponentProps } from 'react';
-import { ChevronLeftIcon } from '@/components/icons';
 import ShortcutsContent from '@/components/common/ShortcutsContent';
 import AboutView from '@/components/about/AboutView';
+import type { GridDensity } from '@/lib/grid/gridDensity';
 import {
   InfoIcon,
   KeyboardIcon,
@@ -36,6 +36,9 @@ interface SettingsViewProps {
   about: Omit<AboutProps, 'onBack' | 'embedded'>;
   themeMode: Theme;
   onThemeModeChange: (mode: Theme) => void;
+  /** 网格间距：舒适（净 8px）/ 紧凑（净 4px） */
+  gridDensity: GridDensity;
+  onGridDensityChange: (density: GridDensity) => void;
   /** 打开数据资产弹窗（配置导入导出 / 备份 / 操作日志） */
   onOpenDataAssets: () => void;
   /** 打开 AI 设置弹窗 */
@@ -53,9 +56,8 @@ interface SettingsViewProps {
    * - `page`：占满主内容区的整页（历史形态，保留给需要独占视野的场景）；
    * - `sheet`：居中面板（默认，见 SettingsSheet）。
    *
-   * 两种形态的差别只有三处：标题栏是否可拖动窗口、底部出口写「返回图库」还是
-   * 「完成」、以及面板右上角有没有关闭按钮。内容区完全一致 —— 分叉到这里为止，
-   * 再多就会出现「同一个设置在两个形态下行为不同」。
+   * 两种形态的差别只有两处：标题栏是否可拖动窗口、以及面板右上角有没有关闭按钮。
+   * 内容区完全一致 —— 分叉到这里为止，再多就会出现「同一个设置在两个形态下行为不同」。
    */
   variant?: 'page' | 'sheet';
 }
@@ -64,7 +66,7 @@ interface SettingsViewProps {
 /* 外观片段：与设置页共用的小控件                                       */
 /* ------------------------------------------------------------------ */
 
-const CARD = 'overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)]';
+const CARD = 'overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)]';
 
 const PAGE = 'mx-auto w-full max-w-[760px] px-8 py-8';
 
@@ -73,9 +75,9 @@ const ROW_ACTION =
   'inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-all duration-150 outline-hidden hover:border-[rgba(var(--accent-blue-rgb),0.35)] hover:bg-[rgba(var(--accent-blue-rgb),0.1)] hover:text-[var(--accent-blue)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
 
 const BADGE_ACCENT =
-  'inline-flex items-center rounded-full border border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.12)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--accent-blue)]';
+  'inline-flex items-center rounded-full border border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.12)] px-1.5 py-0.5 text-micro font-medium text-[var(--accent-blue)]';
 const BADGE_MUTED =
-  'inline-flex items-center rounded-full border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10.5px] font-numeric tabular-nums font-medium text-[var(--text-tertiary)]';
+  'inline-flex items-center rounded-full border border-[var(--border-subtle)] px-1.5 py-0.5 text-micro font-numeric tabular-nums font-medium text-[var(--text-tertiary)]';
 
 const Glyph: React.FC<{ size?: number; strokeWidth?: number; children: React.ReactNode }> = ({
   size = 16,
@@ -191,6 +193,12 @@ const SEARCH_ENTRIES: SearchEntry[] = [
     keywords: '外观 主题 浅色 深色 暗黑 明亮 跟随系统 颜色',
   },
   {
+    tab: 'appearance',
+    label: '网格间距',
+    meta: '舒适 · 紧凑',
+    keywords: '网格 间距 留白 密度 紧凑 舒适 照片 大小',
+  },
+  {
     tab: 'shortcuts',
     label: '快捷键',
     meta: '主视图 · 预览 · 播放',
@@ -277,7 +285,7 @@ const MiniPreview: React.FC<{ tone: 'light' | 'dark' }> = ({ tone }) => {
         <div className={`h-1.5 w-2/5 rounded-full ${line}`} />
         <div className="grid grid-cols-3 gap-1.5">
           {[0, 1, 2].map((index) => (
-            <div key={index} className={`aspect-square rounded-[4px] ${tile}`} />
+            <div key={index} className={`aspect-square rounded-xs ${tile}`} />
           ))}
         </div>
         <div className={`h-1 w-3/4 rounded-full ${lineSoft}`} />
@@ -292,10 +300,10 @@ const MiniPreview: React.FC<{ tone: 'light' | 'dark' }> = ({ tone }) => {
 
 const PageHeading: React.FC<{ title: string; desc: React.ReactNode }> = ({ title, desc }) => (
   <div className="mb-6">
-    <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+    <h2 className="text-display-sm font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
       {title}
     </h2>
-    <p className="mt-1.5 max-w-[58ch] text-[13px] leading-relaxed text-[var(--text-secondary)]">
+    <p className="mt-1.5 max-w-[58ch] text-body leading-relaxed text-[var(--text-secondary)]">
       {desc}
     </p>
   </div>
@@ -311,12 +319,12 @@ interface SettingRowProps {
 
 const SettingRow: React.FC<SettingRowProps> = ({ icon, title, desc, badge, action }) => (
   <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3 px-5 py-4 transition-colors duration-150 hover:bg-[var(--bg-glass)]">
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[rgba(var(--accent-blue-rgb),0.18)] bg-[rgba(var(--accent-blue-rgb),0.1)] text-[var(--accent-blue)]">
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[rgba(var(--accent-blue-rgb),0.18)] bg-[rgba(var(--accent-blue-rgb),0.1)] text-[var(--accent-blue)]">
       {icon}
     </span>
     <div className="min-w-0 flex-1 basis-[240px]">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[13.5px] font-semibold text-[var(--text-primary)]">{title}</span>
+        <span className="text-body font-semibold text-[var(--text-primary)]">{title}</span>
         {badge}
       </div>
       <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">{desc}</p>
@@ -387,7 +395,7 @@ const GeneralPanel: React.FC<GeneralPanelProps> = ({
       />
     </div>
 
-    <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-glass)] px-4 py-3">
+    <div className="mt-5 flex items-start gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-glass)] px-4 py-3">
       <span className="mt-0.5 shrink-0 text-[var(--accent-cyan)]">
         <ShieldIcon />
       </span>
@@ -402,9 +410,22 @@ const GeneralPanel: React.FC<GeneralPanelProps> = ({
 interface AppearancePanelProps {
   themeMode: Theme;
   onThemeModeChange: (mode: Theme) => void;
+  gridDensity: GridDensity;
+  onGridDensityChange: (density: GridDensity) => void;
 }
 
-const AppearancePanel: React.FC<AppearancePanelProps> = ({ themeMode, onThemeModeChange }) => {
+/** 网格间距只给两档：再多就又变成「每个组件自己判断 11 还是 12」 */
+const DENSITY_OPTIONS: { id: GridDensity; label: string; desc: string }[] = [
+  { id: 'comfortable', label: '舒适', desc: '照片之间净留白 8px，浏览时更有呼吸' },
+  { id: 'compact', label: '紧凑', desc: '净留白 4px，同一屏看到更多照片' },
+];
+
+const AppearancePanel: React.FC<AppearancePanelProps> = ({
+  themeMode,
+  onThemeModeChange,
+  gridDensity,
+  onGridDensityChange,
+}) => {
   // 单选组的方向键：与原生 radio 一致，移动即选中；焦点跟着落到新选项上
   const handleThemeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -427,8 +448,8 @@ const AppearancePanel: React.FC<AppearancePanelProps> = ({ themeMode, onThemeMod
 
       <section className={`${CARD} p-5`}>
         <div className="mb-4 flex items-baseline justify-between gap-3">
-          <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">主题模式</h3>
-          <span className="text-[11px] text-[var(--text-quaternary)]">方向键切换</span>
+          <h3 className="text-body font-semibold text-[var(--text-primary)]">主题模式</h3>
+          <span className="text-micro text-[var(--text-quaternary)]">方向键切换</span>
         </div>
         <div
           role="radiogroup"
@@ -449,7 +470,7 @@ const AppearancePanel: React.FC<AppearancePanelProps> = ({ themeMode, onThemeMod
                 onClick={() => {
                   if (!active) onThemeModeChange(option.id);
                 }}
-                className={`rounded-xl border p-3 text-left transition-all duration-200 outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] ${
+                className={`rounded-lg border p-3 text-left transition-all duration-200 outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] ${
                   active
                     ? 'border-[rgba(var(--accent-blue-rgb),0.45)] bg-[rgba(var(--accent-blue-rgb),0.07)] shadow-[0_10px_28px_-20px_rgba(var(--accent-blue-rgb),0.9)]'
                     : 'border-[var(--border-subtle)] hover:border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)]'
@@ -467,7 +488,7 @@ const AppearancePanel: React.FC<AppearancePanelProps> = ({ themeMode, onThemeMod
                     {option.icon}
                   </span>
                   <span
-                    className={`text-[13px] font-medium ${
+                    className={`text-body font-medium ${
                       active ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
                     }`}
                   >
@@ -483,7 +504,57 @@ const AppearancePanel: React.FC<AppearancePanelProps> = ({ themeMode, onThemeMod
                     <CheckIcon />
                   </span>
                 </span>
-                <span className="mt-1 block text-[11.5px] leading-relaxed text-[var(--text-tertiary)]">
+                <span className="mt-1 block text-micro leading-relaxed text-[var(--text-tertiary)]">
+                  {option.desc}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className={`${CARD} p-5`}>
+        <div className="mb-4 flex items-baseline justify-between gap-3">
+          <h3 className="text-body font-semibold text-[var(--text-primary)]">网格间距</h3>
+          <span className="text-micro text-[var(--text-quaternary)]">只影响网格视图</span>
+        </div>
+        <div role="radiogroup" aria-label="网格间距" className="grid gap-3 sm:grid-cols-2">
+          {DENSITY_OPTIONS.map((option) => {
+            const active = gridDensity === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => {
+                  if (!active) onGridDensityChange(option.id);
+                }}
+                className={`rounded-lg border p-3 text-left transition-all duration-200 outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] ${
+                  active
+                    ? 'border-[rgba(var(--accent-blue-rgb),0.45)] bg-[rgba(var(--accent-blue-rgb),0.07)] shadow-[0_10px_28px_-20px_rgba(var(--accent-blue-rgb),0.9)]'
+                    : 'border-[var(--border-subtle)] hover:border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)]'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <span
+                    className={`text-body font-medium ${
+                      active ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {option.label}
+                  </span>
+                  <span
+                    className={`ml-auto flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ${
+                      active
+                        ? 'border-transparent bg-[var(--accent-blue)] text-[var(--accent-contrast)]'
+                        : 'border-[var(--border-default)] text-transparent'
+                    }`}
+                  >
+                    <CheckIcon />
+                  </span>
+                </span>
+                <span className="mt-1 block text-micro leading-relaxed text-[var(--text-tertiary)]">
                   {option.desc}
                 </span>
               </button>
@@ -511,7 +582,7 @@ const ShortcutsPanel: React.FC = () => {
 
       <section className={`${CARD} px-5 py-4`}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">全部操作</h3>
+          <h3 className="text-body font-semibold text-[var(--text-primary)]">全部操作</h3>
           <SearchField
             value={query}
             onChange={setQuery}
@@ -565,7 +636,7 @@ const SearchField: React.FC<SearchFieldProps> = ({
       }}
       placeholder={placeholder}
       aria-label={ariaLabel}
-      className="h-8 w-full rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-glass)] pl-8 pr-7 text-[12.5px] text-[var(--text-primary)] outline-hidden transition-colors duration-150 placeholder:text-[var(--text-quaternary)] hover:border-[var(--border-default)] focus:border-[rgba(var(--accent-blue-rgb),0.45)] focus:bg-[var(--bg-input)]"
+      className="h-8 w-full rounded-sm border border-[var(--border-subtle)] bg-[var(--bg-glass)] pl-8 pr-7 text-caption text-[var(--text-primary)] outline-hidden transition-colors duration-150 placeholder:text-[var(--text-quaternary)] hover:border-[var(--border-default)] focus:border-[rgba(var(--accent-blue-rgb),0.45)] focus:bg-[var(--bg-input)]"
     />
     {value && (
       <button
@@ -588,6 +659,8 @@ export default function SettingsView({
   about,
   themeMode,
   onThemeModeChange,
+  gridDensity,
+  onGridDensityChange,
   onOpenDataAssets,
   onOpenAiSettings,
   onBack,
@@ -657,7 +730,7 @@ export default function SettingsView({
         aria-label="设置导航"
       >
         <div className={`shrink-0 px-5 pb-3 pt-6 ${isSheet ? '' : 'app-drag'}`}>
-          <h1 className="text-[17px] font-semibold tracking-tight text-[var(--text-primary)]">
+          <h1 className="text-title font-semibold tracking-tight text-[var(--text-primary)]">
             设置
           </h1>
         </div>
@@ -674,7 +747,7 @@ export default function SettingsView({
         <nav className="min-h-0 flex-1 overflow-y-auto custom-scrollbar px-2.5 py-1.5">
           {trimmedQuery ? (
             <div aria-label="搜索结果">
-              <p className="px-2 pb-1.5 text-[11px] font-medium tracking-[0.06em] text-[var(--text-group-heading)]">
+              <p className="px-2 pb-1.5 text-micro font-medium tracking-[0.06em] text-[var(--text-group-heading)]">
                 搜索结果
               </p>
               {results.length === 0 ? (
@@ -688,17 +761,17 @@ export default function SettingsView({
                       <button
                         type="button"
                         onClick={() => goToTab(entry.tab)}
-                        className="group flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left transition-colors duration-150 outline-hidden hover:bg-[var(--bg-sidebar-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
+                        className="group flex w-full items-center gap-2 rounded-sm px-2.5 py-2 text-left transition-colors duration-150 outline-hidden hover:bg-[var(--bg-sidebar-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
                       >
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13px] font-medium text-[var(--text-primary)]">
+                          <span className="block truncate text-body font-medium text-[var(--text-primary)]">
                             {entry.label}
                           </span>
-                          <span className="mt-0.5 block truncate text-[11px] text-[var(--text-tertiary)]">
+                          <span className="mt-0.5 block truncate text-micro text-[var(--text-tertiary)]">
                             {entry.meta}
                           </span>
                         </span>
-                        <span className="shrink-0 text-[10.5px] text-[var(--text-quaternary)]">
+                        <span className="shrink-0 text-micro text-[var(--text-quaternary)]">
                           {TAB_LABEL[entry.tab]}
                         </span>
                       </button>
@@ -722,7 +795,7 @@ export default function SettingsView({
                     title={item.hint}
                     onClick={() => setTab(item.id)}
                     onKeyDown={handleNavKeyDown}
-                    className={`group mb-0.5 flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] font-medium transition-colors duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] ${
+                    className={`group mb-0.5 flex w-full items-center gap-2.5 rounded-sm px-2.5 py-2 text-body font-medium transition-colors duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] ${
                       active
                         ? 'bg-[var(--bg-glass-active)] font-semibold text-[var(--text-primary)]'
                         : 'text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]'
@@ -751,19 +824,6 @@ export default function SettingsView({
             </div>
           )}
         </nav>
-
-        <div className="shrink-0 border-t border-[var(--border-subtle)] px-2.5 py-2.5">
-          <button
-            type="button"
-            onClick={onBack}
-            title={isSheet ? '关闭设置（Esc）' : '返回图库（Esc）'}
-            className="flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] font-medium text-[var(--text-secondary)] transition-all duration-150 outline-hidden hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
-          >
-            {isSheet ? <CloseGlyph /> : <ChevronLeftIcon />}
-            {isSheet ? '完成' : '返回图库'}
-            <kbd className="kbd ml-auto">Esc</kbd>
-          </button>
-        </div>
       </aside>
 
       {/* 右侧内容区 */}
@@ -773,14 +833,14 @@ export default function SettingsView({
             isSheet ? 'pr-3' : 'app-drag pr-4'
           }`}
         >
-          <div className="app-no-drag flex min-w-0 items-center gap-2 text-[13px]">
+          <div className="app-no-drag flex min-w-0 items-center gap-2 text-body">
             <span className="text-[var(--text-tertiary)]">设置</span>
             <span className="text-[var(--text-quaternary)]">/</span>
             <span className="truncate font-medium text-[var(--text-primary)]">
               {TAB_LABEL[tab]}
             </span>
           </div>
-          {/* sheet 形态补一个右上角关闭：面板没有标题栏，光靠左下角「完成」不够近 */}
+          {/* sheet 形态补一个右上角关闭：面板没有标题栏，这是最直接的出口（Esc 仍然可用） */}
           {isSheet && (
             <button
               type="button"
@@ -811,7 +871,12 @@ export default function SettingsView({
               />
             )}
             {tab === 'appearance' && (
-              <AppearancePanel themeMode={themeMode} onThemeModeChange={onThemeModeChange} />
+              <AppearancePanel
+                themeMode={themeMode}
+                onThemeModeChange={onThemeModeChange}
+                gridDensity={gridDensity}
+                onGridDensityChange={onGridDensityChange}
+              />
             )}
             {tab === 'shortcuts' && <ShortcutsPanel />}
             {tab === 'about' && <AboutView {...about} embedded onBack={onBack} />}

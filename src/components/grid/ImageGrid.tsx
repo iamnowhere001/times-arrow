@@ -11,7 +11,7 @@ import { Photo, ViewMode, SortConfig, SortKey, SortDirection } from '@/types';
 import type { ImageGridHandle } from '@/types/grid';
 // 时间语义统一入口：不要在这里内联 `dateTaken || lastModified`
 import { photoTakenTime } from '@/lib/media/photoTime';
-import { GRID_GAP } from '@/lib/grid/justifiedLayout';
+import { GRID_GAP_BY_DENSITY, type GridDensity } from '@/lib/grid/gridDensity';
 import { prefetchThumbnails } from '@/lib/cache/thumbCache';
 import { isVideoPhoto } from '@/utils';
 // 空状态：首屏单独设计，其余五种共用模板但区分语气（K27）
@@ -44,6 +44,8 @@ interface ImageGridProps {
   onClearSelection: () => void;
   viewMode: ViewMode;
   scale: number;
+  /** 网格间距两档：舒适（净 8px）/ 紧凑（净 4px），见 lib/grid/gridDensity */
+  gridDensity: GridDensity;
   sortConfig: SortConfig;
   onSort: (key: SortKey) => void;
   onToggleFavorite: (id: string) => void;
@@ -164,6 +166,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
       onClearSelection,
       viewMode,
       scale,
+      gridDensity,
       sortConfig,
       onSort,
       onToggleFavorite,
@@ -597,7 +600,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
             ref={virtualGridRef}
             items={photos}
             targetRowHeight={targetRowHeight}
-            gap={GRID_GAP}
+            gap={GRID_GAP_BY_DENSITY[gridDensity]}
             onBlankClick={handleBlankClick}
             onContainerContextMenu={(e) => onContextMenu?.(e)}
             onMarqueeSelect={onMarqueeSelect}

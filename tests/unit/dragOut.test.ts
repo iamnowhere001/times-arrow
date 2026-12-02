@@ -1,11 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import {
-  clearInternalDrag,
-  isInternalDrag,
-  markInternalDragStart,
-} from '@/lib/drag/internalDrag';
+import { clearInternalDrag, isInternalDrag, markInternalDragStart } from '@/lib/drag/internalDrag';
 
 /**
  * 拖出闭环护栏（P1-1 · 2026-12-02）。
@@ -115,7 +111,9 @@ describe('拖出链路接线（静态断言）', () => {
   });
 
   it('侧栏树只接内部拖拽，并把落点交给移动逻辑', () => {
-    expect(tree).toContain("if (!isInternalDrag() || !e.dataTransfer.types.includes('Files')) return;");
+    expect(tree).toContain(
+      "if (!isInternalDrag() || !e.dataTransfer.types.includes('Files')) return;"
+    );
     expect(tree).toContain('onDropFiles(paths, dir)');
     // 读完落点立刻清标志，不必等超时
     expect(tree).toContain('clearInternalDrag()');

@@ -305,7 +305,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                       <label className="text-xs font-semibold text-[var(--text-secondary)] block">
                         导出与压缩
                       </label>
-                      <p className="text-[11px] text-[var(--text-quaternary)] mt-0.5">
+                      <p className="text-micro text-[var(--text-quaternary)] mt-0.5">
                         转换格式或降低体积后另存
                       </p>
                     </div>
@@ -318,7 +318,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                       className="shrink-0 group flex items-center gap-2"
                     >
                       <span
-                        className={`text-[11px] font-medium transition-colors ${
+                        className={`text-micro font-medium transition-colors ${
                           isExportMode
                             ? 'text-[var(--accent-cyan)]'
                             : 'text-[var(--text-quaternary)] group-hover:text-[var(--text-tertiary)]'
@@ -433,7 +433,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                       {previewError && (
                         <p
                           role="alert"
-                          className="text-[11px] leading-5 text-[var(--color-signal-danger)]"
+                          className="text-micro leading-5 text-[var(--color-signal-danger)]"
                         >
                           {previewError}
                         </p>

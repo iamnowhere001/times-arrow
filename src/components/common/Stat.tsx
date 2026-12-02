@@ -18,18 +18,18 @@ import React from 'react';
 export type StatEmphasis = 'hero' | 'inline' | 'micro';
 
 const NUMBER_SIZE: Record<StatEmphasis, string> = {
-  hero: 'text-[22px] font-semibold leading-none tracking-[-0.01em]',
-  inline: 'text-[13px] font-semibold',
-  micro: 'text-[11.5px] font-medium',
+  hero: 'text-display-sm font-semibold leading-none tracking-[-0.01em]',
+  inline: 'text-body font-semibold',
+  micro: 'text-micro font-medium',
 };
 
 const NUMBER_COLOR = 'text-[var(--text-primary)]';
 
 /** 单位比数字低一档：数字是主角，单位只是它的量纲 */
 const UNIT_SIZE: Record<StatEmphasis, string> = {
-  hero: 'text-[12px] font-medium',
-  inline: 'text-[11.5px] font-medium',
-  micro: 'text-[11px] font-medium',
+  hero: 'text-caption font-medium',
+  inline: 'text-micro font-medium',
+  micro: 'text-micro font-medium',
 };
 
 const UNIT_COLOR = 'text-[var(--text-tertiary)]';

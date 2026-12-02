@@ -108,17 +108,17 @@ const SortControl: React.FC<SortControlProps> = ({ sortConfig, onSort }) => {
         aria-haspopup="menu"
         aria-expanded={isOpen}
         title={`排序：${current.label}（${directionLabel}）`}
-        className={`flex h-8 items-center gap-1.5 rounded-[10px] border px-2 transition-all duration-200 active:scale-[0.97] ${
+        className={`flex h-8 items-center gap-1.5 rounded-md border px-2 transition-all duration-200 active:scale-[0.97] ${
           isOpen
             ? 'border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.15)] text-[var(--accent-blue)]'
             : 'border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]'
         }`}
       >
         <SortIcon />
-        <span className="hidden max-w-[64px] truncate text-[13px] font-medium xl:inline">
+        <span className="hidden max-w-[64px] truncate text-body font-medium xl:inline">
           {current.label}
         </span>
-        <span className="text-[11px] font-semibold">{directionIcon}</span>
+        <span className="text-micro font-semibold">{directionIcon}</span>
         <ChevronDown />
       </button>
 
@@ -128,7 +128,7 @@ const SortControl: React.FC<SortControlProps> = ({ sortConfig, onSort }) => {
           aria-label="排序方式"
           className="animate-popIn absolute right-0 top-full z-50 mt-1.5 w-44 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-tooltip)] p-1 shadow-2xl backdrop-blur-xl"
         >
-          <div className="px-2 pb-1.5 pt-1 text-[11px] font-semibold tracking-wide text-[var(--text-quaternary)]">
+          <div className="px-2 pb-1.5 pt-1 text-micro font-semibold tracking-wide text-[var(--text-quaternary)]">
             排序方式
           </div>
           {SORT_OPTIONS.map((opt) => {
@@ -143,14 +143,14 @@ const SortControl: React.FC<SortControlProps> = ({ sortConfig, onSort }) => {
                   if (!active) onSort(opt.key);
                   setIsOpen(false);
                 }}
-                className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] transition-colors duration-150 ${
+                className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-body transition-colors duration-150 ${
                   active
                     ? 'bg-[rgba(var(--accent-blue-rgb),0.14)] font-medium text-[var(--accent-blue)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <span className="flex-1">{opt.label}</span>
-                {active && <span className="text-[11px] font-semibold">{directionIcon}</span>}
+                {active && <span className="text-micro font-semibold">{directionIcon}</span>}
               </button>
             );
           })}
@@ -163,7 +163,7 @@ const SortControl: React.FC<SortControlProps> = ({ sortConfig, onSort }) => {
               onSort(sortConfig.key);
               setIsOpen(false);
             }}
-            className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+            className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-body text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
           >
             <SwapIcon />
             反转排序方向

@@ -67,6 +67,29 @@
   --animate-overlayIn: overlayIn 180ms ease-out both;
   /* 空状态插画的呼吸：位移只有 3px、周期 6s，用来证明界面「醒着」而不是在催促 */
   --animate-float: float 6s ease-in-out infinite;
+
+  /* 排版阶梯（P2-1）：6 级，主界面只用这些档位。
+     此前 18 种显式字号由每个组件独立判断，累积成「说不清哪里不对」的漂移；
+     这里把「标题 / 大数字 / 正文 / 说明 / 辅助 / 微标」固定成可数的六档，
+     新增代码用 text-micro / text-caption / … 工具类，不再写 text-[11px]。
+     取值保持与现有最常用字号一致，迁移时不改变视觉重量。 */
+  --text-micro: 11px;
+  --text-caption: 12px;
+  --text-body: 13px;
+  --text-title: 17px;
+  --text-display-sm: 22px;
+  --text-display: 26px;
+
+  /* 圆角阶梯（P2-2）：4 / 8 / 12 / 16 四档 + 胶囊。
+     收敛后 rounded-sm / md / lg 与四档一一对应，rounded-xl / 2xl 退到 16，
+     不再出现 18 / 20 / 24 混用；胶囊形状只留给状态标记。 */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 16px;
+  --radius-2xl: 16px;
+  --radius-full: 9999px;
 }
 
 /* 无原生标题栏（macOS hiddenInset）时：标记可拖动窗口的区域；
@@ -216,14 +239,6 @@
   /* 顶部工具带：只留一条贴近的柔和落差 + 一道极细的顶缘高光。
      原先的 shadow-lg 在暖色玻璃上是一团横向灰雾，顶带看起来是「脏」而不是「浮起」。 */
   --shadow-toolbar: 0 1px 0 rgba(255, 246, 232, 0.03), 0 8px 20px -16px rgba(0, 0, 0, 0.7);
-
-  --radius-xs: 4px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --radius-2xl: 24px;
-  --radius-full: 9999px;
 
   /* 降低饱和度补偿，玻璃不再「奶」 */
   --blur-glass: blur(18px) saturate(140%);

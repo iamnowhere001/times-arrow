@@ -268,13 +268,13 @@ const ContextBar: React.FC<ContextBarProps> = ({
       {inSelectMode ? (
         <div className="flex shrink-0 items-center gap-2">
           <span className="flex h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-blue)] shadow-[0_0_0_3px_rgba(var(--accent-blue-rgb),0.2)]" />
-          <span className="whitespace-nowrap text-[13px] font-semibold text-[var(--text-primary)]">
+          <span className="whitespace-nowrap text-body font-semibold text-[var(--text-primary)]">
             已选 {selectedCount} 项
           </span>
           {/* 选中后仍要说清「这些是在哪个范围里选的」，否则用户只看到数量 */}
           {context.location && (
             <span
-              className="hidden max-w-[220px] items-center gap-1 truncate rounded-md bg-[var(--bg-input)] px-1.5 py-1 text-[11px] text-[var(--text-tertiary)] lg:flex"
+              className="hidden max-w-[220px] items-center gap-1 truncate rounded-md bg-[var(--bg-input)] px-1.5 py-1 text-micro text-[var(--text-tertiary)] lg:flex"
               title={`当前范围：${context.location.label}`}
             >
               <FolderGlyph />
@@ -350,7 +350,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
       ) : (
         <div className="flex min-w-0 items-baseline gap-2">
           <span
-            className="truncate text-[13px] font-semibold text-[var(--text-primary)]"
+            className="truncate text-body font-semibold text-[var(--text-primary)]"
             title={viewTitle}
           >
             {viewTitle}
@@ -369,7 +369,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
           {/* 筛选仍在生效时给一个不打断的提示：避免「怎么只剩这几张」的疑问 */}
           {context.active && (
             <span
-              className="hidden items-center gap-1 rounded-md bg-[var(--bg-input)] px-1.5 py-1 text-[11px] text-[var(--text-tertiary)] lg:flex"
+              className="hidden items-center gap-1 rounded-md bg-[var(--bg-input)] px-1.5 py-1 text-micro text-[var(--text-tertiary)] lg:flex"
               title={context.chips.map((chip) => chip.label).join(' · ')}
             >
               <FunnelIcon size={11} />
@@ -377,7 +377,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
             </span>
           )}
 
-          <div className="flex items-center gap-0.5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-input)] p-0.5">
+          <div className="flex items-center gap-0.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] p-0.5">
             <BarAction
               onClick={onSelectAll}
               icon={allVisibleSelected ? <CloseIcon /> : <CheckIcon />}

@@ -23,14 +23,26 @@ type SettingsProps = ComponentProps<typeof SettingsView>;
 interface SettingsSheetProps extends Omit<SettingsProps, 'onBack' | 'variant'> {
   isOpen: boolean;
   onClose: () => void;
+  /**
+   * 面板之上又开了别的弹层（AI 设置 / 数据资产）时暂停自己的 Esc 与焦点陷阱。
+   * 两个 ModalShell 同时监听捕获阶段的 Esc，先打开的那个会先执行 ——
+   * 不暂停的话，在 AI 设置里按一次 Esc 会把设置面板一起关掉。
+   */
+  suspended?: boolean;
 }
 
-const SettingsSheet: React.FC<SettingsSheetProps> = ({ isOpen, onClose, ...settings }) => (
+const SettingsSheet: React.FC<SettingsSheetProps> = ({
+  isOpen,
+  onClose,
+  suspended = false,
+  ...settings
+}) => (
   <ModalShell
     isOpen={isOpen}
     onClose={onClose}
     /* 80：设置与数据资产同档，都可能在别的弹窗之上打开（如设置里再开 AI 设置） */
     zIndex={80}
+    a11yDisabled={suspended}
     ariaLabel="设置"
     panelClassName="bg-[var(--bg-modal)] backdrop-blur-xl rounded-2xl shadow-2xl w-[720px] max-w-[92vw] h-[560px] max-h-[86vh] overflow-hidden border border-[var(--border-default)] animate-scaleIn flex flex-col"
   >

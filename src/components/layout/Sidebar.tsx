@@ -112,11 +112,11 @@ interface SidebarProps {
  * 一行只有一套走法。全栏共用这三个片段拼行，
  * 保证「导航行 / 相簿行 / 最近打开行」只是同一件事的不同密度，而不是三种控件。
  */
-const GROUP_CARD = 'rounded-xl bg-[var(--bg-sidebar-group)] p-1';
+const GROUP_CARD = 'rounded-lg bg-[var(--bg-sidebar-group)] p-1';
 const GROUP_DIVIDER = 'my-1.5 mx-1 border-t border-[var(--border-sidebar-divider)]';
 
 const ROW_BASE =
-  'group w-full flex items-center rounded-[9px] font-medium transition-all duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
+  'group w-full flex items-center rounded-sm font-medium transition-all duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
 const ROW_STATE = (active: boolean, disabled?: boolean) =>
   active
     ? 'bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-deep))] text-[var(--accent-contrast)] shadow-[0_4px_14px_-4px_rgba(var(--accent-blue-rgb),0.45)] ring-1 ring-inset ring-[rgba(255,255,255,0.14)]'
@@ -164,7 +164,7 @@ const NavRow: React.FC<NavRowProps> = ({
       disabled={disabled}
       aria-current={active ? 'page' : undefined}
       title={title}
-      className={`${ROW_BASE} h-8 gap-2 px-2 text-[13px] ${ROW_STATE(!!active, disabled)}`}
+      className={`${ROW_BASE} h-8 gap-2 px-2 text-body ${ROW_STATE(!!active, disabled)}`}
     >
       <span className={ROW_ICON(!!active, isZero && !active)}>{icon}</span>
       <span className={`truncate ${isZero && !active ? 'text-[var(--text-tertiary)]' : ''}`}>
@@ -205,7 +205,7 @@ const SectionLabel: React.FC<{
   <div className="flex items-center justify-between h-5 px-2 mb-0.5">
     <h2
       title={title}
-      className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-group-heading)] transition-colors"
+      className="text-micro font-semibold tracking-[0.06em] text-[var(--text-group-heading)] transition-colors"
     >
       {children}
     </h2>
@@ -459,7 +459,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             在 244px 宽的栏里每天重复一次定位说明，只是噪音。
           */}
             <div className="app-drag px-1.5">
-              <h1 className="w-fit truncate text-[16px] font-semibold tracking-tight bg-gradient-to-r from-[var(--accent-yellow)] via-[var(--accent-blue)] to-[var(--accent-purple)] bg-clip-text text-transparent">
+              <h1 className="w-fit truncate text-title font-semibold tracking-tight bg-gradient-to-r from-[var(--accent-yellow)] via-[var(--accent-blue)] to-[var(--accent-purple)] bg-clip-text text-transparent">
                 显影
               </h1>
             </div>
@@ -561,7 +561,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                               onClick={() => onSelectTag(item.name)}
                               aria-pressed={active}
                               title={`${item.count} 张照片使用；点击${active ? '取消筛选' : '按此标签筛选'}`}
-                              className={`${ROW_BASE} h-8 gap-2.5 px-2 text-[12.5px] ${
+                              className={`${ROW_BASE} h-8 gap-2.5 px-2 text-caption ${
                                 active
                                   ? 'bg-[rgba(var(--accent-blue-rgb),0.15)] text-[var(--accent-blue)] ring-1 ring-inset ring-[rgba(var(--accent-blue-rgb),0.3)]'
                                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] active:bg-[var(--bg-glass-active)]'
@@ -628,7 +628,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                     type="button"
                     onClick={onRequestSaveAlbum}
                     title="把当前筛选条件存为相簿，之后一键回到同样的筛选"
-                    className="group/empty mt-0.5 w-full flex items-center gap-2.5 h-8 px-2 rounded-[9px] border border-dashed border-[var(--border-default)] text-xs text-[var(--text-tertiary)] hover:border-[rgba(var(--accent-blue-rgb),0.3)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-150"
+                    className="group/empty mt-0.5 w-full flex items-center gap-2.5 h-8 px-2 rounded-sm border border-dashed border-[var(--border-default)] text-xs text-[var(--text-tertiary)] hover:border-[rgba(var(--accent-blue-rgb),0.3)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-150"
                   >
                     <span className="shrink-0 flex items-center justify-center w-[18px] transition-colors duration-150 group-hover/empty:text-[var(--accent-cyan)]">
                       <PlusIcon />
@@ -662,7 +662,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                               onBlur={() => setEditingAlbumId(null)}
                               title="Enter 保存 · Esc 取消"
                               aria-label={`重命名相簿 ${album.name}`}
-                              className="w-full h-8 px-2 rounded-[9px] bg-[var(--bg-input)] border border-[var(--accent-blue)] text-[12.5px] text-[var(--text-primary)] outline-hidden"
+                              className="w-full h-8 px-2 rounded-sm bg-[var(--bg-input)] border border-[var(--accent-blue)] text-caption text-[var(--text-primary)] outline-hidden"
                             />
                           ) : (
                             <button
@@ -670,7 +670,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                               onClick={() => onSelectAlbum(album)}
                               aria-current={active ? 'page' : undefined}
                               title={album.name}
-                              className={`${ROW_BASE} h-8 gap-2.5 px-2 group-hover/album:pr-14 group-focus-within/album:pr-14 text-[12.5px] ${ROW_STATE(active)}`}
+                              className={`${ROW_BASE} h-8 gap-2.5 px-2 group-hover/album:pr-14 group-focus-within/album:pr-14 text-caption ${ROW_STATE(active)}`}
                             >
                               <span className={ROW_ICON(active)}>
                                 <AlbumIcon />
@@ -769,7 +769,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                             title={`${fileSourceCount} 个单独添加的文件：${filePreview}${
                               fileSourceCount > 3 ? ' 等' : ''
                             }${unavailableFileCount > 0 ? `\n其中 ${unavailableFileCount} 个已不可用` : ''}\n点击再次补进列表`}
-                            className={`${ROW_BASE} h-8 gap-2.5 px-2 group-hover/source:pr-8 group-focus-within/source:pr-8 text-left text-[12.5px] ${
+                            className={`${ROW_BASE} h-8 gap-2.5 px-2 group-hover/source:pr-8 group-focus-within/source:pr-8 text-left text-caption ${
                               unavailableFileCount > 0
                                 ? 'text-[var(--accent-orange)] hover:bg-[rgba(var(--accent-orange-rgb),0.12)]'
                                 : 'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] hover:text-[var(--text-primary)] active:bg-[var(--bg-glass-active)]'
@@ -836,7 +836,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                       ? '清空列表中的全部照片并重置筛选与缓存；磁盘上的原文件不会被删除'
                       : '列表为空'
                   }
-                  className={`${ROW_BASE} h-8 gap-2.5 px-2 text-[12.5px] ${
+                  className={`${ROW_BASE} h-8 gap-2.5 px-2 text-caption ${
                     hasPhotos
                       ? 'text-[var(--text-secondary)] hover:bg-[rgba(var(--accent-pink-rgb),0.1)] hover:text-[var(--accent-pink)]'
                       : 'text-[var(--text-quaternary)] cursor-not-allowed'
@@ -890,7 +890,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={onOpenSettings}
             title="通用、外观、快捷键与关于"
-            className="flex w-full items-center gap-2.5 rounded-[9px] px-3 py-2 text-[13px] font-medium text-[var(--text-secondary)] transition-all duration-150 hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] active:scale-[0.99] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
+            className="flex w-full items-center gap-2.5 rounded-sm px-3 py-2 text-body font-medium text-[var(--text-secondary)] transition-all duration-150 hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] active:scale-[0.99] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
           >
             <span className="shrink-0 text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]">
               <SettingsIcon />

@@ -50,7 +50,7 @@ const idleRowClass =
   'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] hover:text-[var(--text-primary)] active:bg-[var(--bg-glass-active)]';
 
 const ROW_SHAPE =
-  'w-full flex items-center rounded-[9px] text-[13px] font-medium transition-all duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
+  'w-full flex items-center rounded-sm text-body font-medium transition-all duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
 
 const Chevron: React.FC<{
   expanded: boolean;
@@ -111,7 +111,7 @@ const LeafSpacer: React.FC = () => <span className="h-5 w-5 shrink-0" aria-hidde
 const DropHighlight: React.FC = () => (
   <span
     aria-hidden="true"
-    className="pointer-events-none absolute inset-0 rounded-[9px] bg-[rgba(var(--accent-blue-rgb),0.14)] ring-2 ring-inset ring-[var(--accent-blue)]"
+    className="pointer-events-none absolute inset-0 rounded-sm bg-[rgba(var(--accent-blue-rgb),0.14)] ring-2 ring-inset ring-[var(--accent-blue)]"
   />
 );
 

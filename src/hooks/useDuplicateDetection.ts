@@ -52,6 +52,7 @@ import {
 } from '@/lib/duplicate/snapshot';
 import { logger } from '@/lib/logger';
 import { movePhotosToTrash } from '@/lib/fs/fileOperations';
+import { markTrashExplained, shouldExplainTrash } from '@/lib/fs/trashNotice';
 import { ToastAction, type ToastType } from '@/types/toast';
 
 export interface UseDuplicateDetectionParams {
@@ -666,8 +667,12 @@ export function useDuplicateDetection(
     }
 
     if (failedPhotos.length === 0) {
+      // 与图库删除共用同一条「首次删除」信任说明（见 lib/fs/trashNotice）
+      const explain = shouldExplainTrash();
+      if (explain) markTrashExplained();
+      const message = `已将 ${deletedIds.size} 张照片移至回收站`;
       showToast(
-        `已将 ${deletedIds.size} 张照片移至回收站`,
+        explain ? `${message}，可在「编辑 → 撤销」找回` : message,
         'success',
         makeUndoAction(deletedIds.size > 1 ? '撤销 1 项' : '撤销')
       );

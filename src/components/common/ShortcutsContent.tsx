@@ -31,6 +31,18 @@ const GROUPS: ShortcutGroup[] = [
     ],
   },
   {
+    title: '视图与菜单',
+    rows: [
+      { keys: ['⌃', '⌘', 'S'], desc: '显示 / 隐藏侧栏' },
+      { keys: ['⌘', 'I'], desc: '显示 / 隐藏详情面板' },
+      { keys: ['⌘', '+'], desc: '放大网格' },
+      { keys: ['⌘', '−'], desc: '缩小网格' },
+      { keys: ['⌘', '0'], desc: '网格恢复实际大小' },
+      { keys: ['⌘', ','], desc: '打开设置' },
+      { keys: ['⌘', '⇧', 'D'], desc: '数据资产（配置 / 重连 / 日志 / 备份）' },
+    ],
+  },
+  {
     title: '预览（QuickLook）',
     rows: [
       { keys: ['→', 'PgDn'], desc: '下一张' },
@@ -110,7 +122,7 @@ const ShortcutsContent: React.FC<{ compact?: boolean; query?: string }> = ({
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
       {groups.map((g) => (
         <section key={g.title} className="min-w-0">
-          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1.5">
+          <h3 className="text-micro font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1.5">
             {g.title}
           </h3>
           <div>
@@ -121,7 +133,7 @@ const ShortcutsContent: React.FC<{ compact?: boolean; query?: string }> = ({
                   compact ? 'py-2.5' : 'py-2'
                 }`}
               >
-                <span className="text-[13px] text-[var(--text-secondary)]">{r.desc}</span>
+                <span className="text-body text-[var(--text-secondary)]">{r.desc}</span>
                 <span className="flex items-center gap-1 shrink-0">
                   {r.keys.map((k, n) => (
                     <React.Fragment key={n}>

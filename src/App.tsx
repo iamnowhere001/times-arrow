@@ -39,6 +39,7 @@ import { useFileOpFeedback } from '@/hooks/useFileOpFeedback';
 import { useFileOperations } from '@/hooks/useFileOperations';
 import { useIngestPipeline } from '@/hooks/useIngestPipeline';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { useGridDensity } from '@/hooks/useGridDensity';
 import { useLibraryDerived } from '@/hooks/useLibraryDerived';
 import { useLibraryImport } from '@/hooks/useLibraryImport';
 import { useLibrarySources } from '@/hooks/useLibrarySources';
@@ -50,6 +51,7 @@ import { useSmartAlbums } from '@/hooks/useSmartAlbums';
 import { useUpdateChecker } from '@/hooks/useUpdateChecker';
 import { useWatcherSync } from '@/hooks/useWatcherSync';
 import type { UpdatePillState } from '@/components/common/UpdatePill';
+import SettingsSheet from '@/components/settings/SettingsSheet';
 import type { SettingsTab } from '@/components/settings/SettingsView';
 
 /** 主内容区的顶层视图：图库 / 时光画廊 / 按地点浏览 / 重复图片检测（整页视图，而非弹窗） */
@@ -59,6 +61,8 @@ const App: React.FC = () => {
   // Default to dateTaken desc so the grouped view is active by default for new users
   const [sortConfig, setSortConfig] = useState<SortConfig>({ key: 'dateTaken', direction: 'desc' });
   const [scale, setScale] = useState(1);
+  // 网格间距：舒适（净 8px）/ 紧凑（净 4px），默认舒适（P2-4）
+  const { gridDensity, setGridDensity } = useGridDensity();
   // 十个弹层 / 面板的开关集中管理：加一个弹窗只改 useAppModals，这里零改动
   const modals = useAppModals();
   // 筛选 / 搜索 / 侧栏分类 / 位置：同一份视图上下文（见 hooks/useLibraryFilters）
@@ -830,6 +834,20 @@ const App: React.FC = () => {
   }, []);
 
   /**
+   * Esc 的出口。
+   *
+   * 设置是盖在照片上的面板，Esc 只应收起它，不能把用户从当前整页视图（重复照片 /
+   * 时光画廊）踢回图库；没有设置面板时才是「返回图库」。
+   */
+  const handleExitToLibrary = useCallback(() => {
+    if (settingsEntry.open) {
+      handleCloseSettings();
+      return;
+    }
+    backToLibrary();
+  }, [backToLibrary, handleCloseSettings, settingsEntry.open]);
+
+  /**
    * 「显示」「帮助」里的视图类命令。
    *
    * 网格缩放与顶栏滑杆共用同一份 scale 状态（0.5–2.0，步长 0.1），
@@ -947,7 +965,7 @@ const App: React.FC = () => {
     isPeopleOpen,
     isAboutOpen,
     isSettingsOpen,
-    onExitToLibrary: backToLibrary,
+    onExitToLibrary: handleExitToLibrary,
     handleExitDuplicates,
     searchInputRef,
     handleSelectAllVisible,
@@ -1223,6 +1241,7 @@ const App: React.FC = () => {
                 onClearSelection={handleClearSelection}
                 viewMode={viewMode}
                 scale={scale}
+                gridDensity={gridDensity}
                 sortConfig={sortConfig}
                 onSort={(key) => handleSortChange(key)}
                 onToggleFavorite={toggleFavorite}
@@ -1296,6 +1315,38 @@ const App: React.FC = () => {
           />
         </ErrorBoundary>
       )}
+      {/* 设置：居中面板，不替换主内容区（P1-7） */}
+      <SettingsSheet
+        isOpen={settingsEntry.open}
+        onClose={handleCloseSettings}
+        suspended={modals.aiSettings.isOpen || modals.dataAssets.isOpen}
+        about={{
+          currentVersion: updateChecker.currentVersion,
+          autoCheck: updateChecker.autoCheck,
+          isChecking: updateChecker.isChecking,
+          checkResult: updateChecker.checkResult,
+          lastCheckedAt: updateChecker.lastCheckedAt,
+          error: updateChecker.error,
+          download: updateChecker.download,
+          onCheckUpdate: updateChecker.checkNow,
+          onToggleAutoCheck: updateChecker.setAutoCheck,
+          onOpenRelease: updateChecker.openReleasePage,
+          onStartDownload: updateChecker.startDownload,
+          onCancelDownload: updateChecker.cancelDownload,
+          onInstall: updateChecker.install,
+          onOpenDownload: updateChecker.openDownloaded,
+          onRevealDownload: updateChecker.revealDownloaded,
+        }}
+        themeMode={theme}
+        onThemeModeChange={setTheme}
+        gridDensity={gridDensity}
+        onGridDensityChange={setGridDensity}
+        onOpenDataAssets={handleOpenDataAssets}
+        onOpenAiSettings={handleOpenAiSettings}
+        hasUpdate={updateChecker.checkResult?.status === 'available'}
+        initialTab={settingsEntry.tab}
+        entryKey={settingsEntry.seq}
+      />
       {/* 全部弹层与浮层：右键菜单 / Toast / 业务弹窗 / 全屏预览，见 AppOverlays */}
       <AppOverlays
         modals={modals}

@@ -1,5 +1,4 @@
-import React from 'react';
-import { LandDotField } from '@/components/common/DotField';
+import React, { useState } from 'react';
 import { Stat } from '@/components/common/Stat';
 // 种类定义与判定都在 lib 里（见 libraryViewState.ts），组件只负责按种类挑图形与语气
 import type { EmptyKind } from '@/lib/filter/libraryViewState';
@@ -14,11 +13,13 @@ export type { EmptyKind };
  * 一整屏、且尚未被任何内容占据的画布 —— 它值得被单独设计一次。
  *
  * 于是这里分成两种：
- *   - `WelcomeEmptyState`：首屏。用点阵世界地图作主视觉（K30 的视觉资产），
- *     标题 + 说明 + 能力要点 + 一个主行动，把它当成封面而不是提示框；
+ *   - `WelcomeEmptyState`：首屏。主视觉是一叠照片，下面是一个真正可投放的区域，
+ *     再跟三条信任要点 —— 它回答「我该做什么」，而不是「我的照片在哪」；
  *   - `QuietEmptyState`：其余五种。保持克制（一个小图形 + 一行结论 + 一个出口），
  *     但按 `kind` 区分语气 —— 搜索与筛选是「没找到」，隐藏与收藏是「这里还空着」，
  *     两者不该用同一种颜色说话。
+ *
+ * 点阵地图（K30）留给「按地点」视图：在首屏用掉之后，那个视图的辨识度就弱了一半。
  */
 
 /** 语气色：图形的底色与描边。冷 = 没找到；暖 = 还没开始；粉 = 与收藏有关 */
@@ -104,62 +105,148 @@ interface WelcomeEmptyStateProps {
   onImport?: () => void;
 }
 
+/** 三条信任要点的小图标：图形固定 12px，颜色交给所在行 */
+const TrustGlyph: React.FC<{ kind: 'shield' | 'trash' | 'lock' }> = ({ kind }) => {
+  const common = {
+    width: 12,
+    height: 12,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.9,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+  };
+  switch (kind) {
+    case 'shield':
+      return (
+        <svg {...common}>
+          <path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" />
+          <path d="M9.5 12l1.8 1.8 3.4-3.6" />
+        </svg>
+      );
+    case 'trash':
+      return (
+        <svg {...common}>
+          <path d="M4 7h16" />
+          <path d="M9 7V4h6v3" />
+          <path d="M6 7l1 13h10l1-13" />
+        </svg>
+      );
+    case 'lock':
+      return (
+        <svg {...common}>
+          <rect x="5" y="10" width="14" height="10" rx="2" />
+          <path d="M8 10V7a4 4 0 018 0v3" />
+        </svg>
+      );
+  }
+};
+
 /**
- * 首屏空状态。
+ * 一叠照片：首屏的回答是「你可以开始整理」，不是「你的照片在地图哪里」。
+ * 三层错位相纸 + 极淡的琥珀画面，保持暗房色板，不引入新的饱和度。
+ */
+const PhotoStack: React.FC = () => (
+  <div aria-hidden="true" className="relative mb-8 h-[128px] w-[196px] animate-fadeInUp">
+    <div className="absolute left-1 top-5 h-[92px] w-[128px] -rotate-6 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-[var(--shadow-photo)]" />
+    <div className="absolute right-1 top-3 h-[92px] w-[128px] rotate-6 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-[var(--shadow-photo)]" />
+    <div className="absolute left-1/2 top-5 h-[104px] w-[146px] -translate-x-1/2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-glass)] p-1.5 shadow-[var(--shadow-photo-hover)]">
+      <div className="relative h-full w-full overflow-hidden rounded-sm bg-[linear-gradient(140deg,rgba(var(--accent-blue-rgb),0.26),rgba(var(--accent-blue-rgb),0.05))]">
+        <span className="absolute right-2 top-2 h-3 w-3 rounded-full bg-[rgba(var(--accent-blue-rgb),0.55)]" />
+        <span className="absolute -bottom-3 -left-2 h-12 w-16 rotate-12 rounded-[40%] bg-[rgba(var(--accent-blue-rgb),0.18)]" />
+        <span className="absolute -bottom-4 left-8 h-12 w-20 -rotate-6 rounded-[40%] bg-[rgba(var(--accent-blue-rgb),0.12)]" />
+      </div>
+    </div>
+    <div className="absolute inset-x-8 bottom-0 h-3 rounded-full bg-[rgba(0,0,0,0.18)] blur-md" />
+  </div>
+);
+
+/**
+ * 首屏空状态（P1-5 · 2026-12-02）。
  *
- * 主视觉是点阵世界地图 —— 它同时是「按地点浏览」底图的语言（K30），
- * 因此首屏不只是一次性插画：它预告了这个应用会把照片落到地图上去。
- * 点阵用极淡的琥珀，不抢标题，也不做动画（首屏已经有一次交错入场）。
- *
- * 只留标题、一句说明与一个主行动：能力要点此前排成一排胶囊，但每一句都在
- * 重复说明里的同一件事，删掉后封面反而更安静。
+ * 三件事按顺序回答第一次打开应用时的三个念头：
+ *   1. 我能做什么 —— 一叠照片 + 一个虚线投放区；
+ *   2. 拖进来会怎样 —— 投放区本身就是落点，拖拽经过时整块亮起；
+ *   3. 它会不会动我的文件 —— 底部三条信任要点，用 11px 横排，不占额外高度。
  */
 export const WelcomeEmptyState: React.FC<WelcomeEmptyStateProps> = ({
   title,
   description,
   onImport,
-}) => (
-  <div className="flex flex-col items-center text-center">
-    {/* 点阵地图：裁掉南极那块实心白，构图更接近常见世界地图 */}
-    <div className="relative mb-8 w-full max-w-[440px] animate-fadeInUp">
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-32 bg-[radial-gradient(ellipse_at_center,rgba(var(--accent-blue-rgb),0.10)_0%,transparent_70%)] blur-2xl"
-      />
-      <LandDotField
-        cols={104}
-        latRange={{ north: 83, south: -56 }}
-        className="relative w-full text-[var(--accent-blue)]"
-        opacity={0.34}
-      />
-    </div>
+}) => {
+  const [isDragOver, setIsDragOver] = useState(false);
 
-    <h1
-      className="mb-2.5 text-[26px] font-semibold tracking-[-0.01em] text-[var(--text-primary)] animate-fadeInUp"
-      style={{ animationDelay: '60ms' }}
-    >
-      {title}
-    </h1>
-    <p
-      className="mb-8 max-w-[420px] text-[13.5px] leading-relaxed text-[var(--text-secondary)] animate-fadeInUp"
-      style={{ animationDelay: '120ms' }}
-    >
-      {description}
-    </p>
+  return (
+    <div className="flex flex-col items-center text-center">
+      <PhotoStack />
 
-    {onImport && (
-      <div className="animate-fadeInUp" style={{ animationDelay: '180ms' }}>
-        <button
-          type="button"
-          onClick={onImport}
-          className="rounded-xl bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] px-6 py-2.5 text-sm font-semibold text-[var(--accent-contrast)] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.25)] transition-all duration-200 hover:brightness-110 active:scale-[0.98]"
+      <h1
+        className="mb-2.5 text-display font-semibold tracking-[-0.01em] text-[var(--text-primary)] animate-fadeInUp"
+        style={{ animationDelay: '60ms' }}
+      >
+        {title}
+      </h1>
+      <p
+        className="mb-7 max-w-[420px] text-body leading-relaxed text-[var(--text-secondary)] animate-fadeInUp"
+        style={{ animationDelay: '120ms' }}
+      >
+        {description}
+      </p>
+
+      {onImport && (
+        <div
+          className="flex w-full max-w-[420px] flex-col items-center animate-fadeInUp"
+          style={{ animationDelay: '180ms' }}
         >
-          导入照片或文件夹
-        </button>
-      </div>
-    )}
-  </div>
-);
+          <div
+            onDragOver={(event) => {
+              event.preventDefault();
+              setIsDragOver(true);
+            }}
+            onDragLeave={(event) => {
+              if (event.currentTarget.contains(event.relatedTarget as Node)) return;
+              setIsDragOver(false);
+            }}
+            onDrop={() => setIsDragOver(false)}
+            className={`flex w-full flex-col items-center rounded-lg border border-dashed px-6 py-5 transition-colors duration-200 ${
+              isDragOver
+                ? 'border-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.1)]'
+                : 'border-[var(--border-default)] bg-[var(--bg-glass)]'
+            }`}
+          >
+            <p className="text-body font-medium text-[var(--text-secondary)]">
+              {isDragOver ? '松开即可导入' : '把照片或文件夹拖到这里'}
+            </p>
+            <button
+              type="button"
+              onClick={onImport}
+              className="mt-3 rounded-md bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] px-6 py-2.5 text-body font-semibold text-[var(--accent-contrast)] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.25)] transition-all duration-200 hover:brightness-110 active:scale-[0.98]"
+            >
+              导入照片或文件夹
+            </button>
+          </div>
+
+          <ul className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-micro text-[var(--text-secondary)]">
+            <li className="flex items-center gap-1.5">
+              <TrustGlyph kind="shield" />
+              <span>不改动原文件</span>
+            </li>
+            <li className="flex items-center gap-1.5">
+              <TrustGlyph kind="trash" />
+              <span>删除进系统回收站</span>
+            </li>
+            <li className="flex items-center gap-1.5">
+              <TrustGlyph kind="lock" />
+              <span>全部本地，不上传</span>
+            </li>
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+};
 
 /* ------------------------------------------------------------------ */
 /* 其余五种：克制，但区分语气                                            */
@@ -195,7 +282,7 @@ export const QuietEmptyState: React.FC<QuietEmptyStateProps> = ({
   return (
     <div className="flex flex-col items-center text-center">
       <div
-        className={`mb-6 flex h-16 w-16 items-center justify-center rounded-2xl border animate-fadeInUp ${TONE_CLASS[tone]}`}
+        className={`mb-6 flex h-16 w-16 items-center justify-center rounded-lg border animate-fadeInUp ${TONE_CLASS[tone]}`}
       >
         {/* 静态插画在整屏空白里会显得「页面卡住了」，给它 3px / 6s 的呼吸；
             减小动态效果的偏好由全局降级兜住 */}
@@ -205,13 +292,13 @@ export const QuietEmptyState: React.FC<QuietEmptyStateProps> = ({
       </div>
 
       <p
-        className="mb-2.5 text-[17px] font-semibold text-[var(--text-primary)] animate-fadeInUp"
+        className="mb-2.5 text-title font-semibold text-[var(--text-primary)] animate-fadeInUp"
         style={{ animationDelay: '60ms' }}
       >
         {title}
       </p>
       <p
-        className="mb-6 max-w-[400px] text-[13px] leading-relaxed text-[var(--text-secondary)] animate-fadeInUp"
+        className="mb-6 max-w-[400px] text-body leading-relaxed text-[var(--text-secondary)] animate-fadeInUp"
         style={{ animationDelay: '120ms' }}
       >
         {description}
@@ -232,7 +319,7 @@ export const QuietEmptyState: React.FC<QuietEmptyStateProps> = ({
             <button
               type="button"
               onClick={onShowAll}
-              className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-glass)] px-5 py-2.5 text-sm font-medium text-[var(--text-primary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] active:scale-[0.98]"
+              className="rounded-md border border-[var(--border-default)] bg-[var(--bg-glass)] px-5 py-2.5 text-sm font-medium text-[var(--text-primary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] active:scale-[0.98]"
             >
               {showAllLabel}
             </button>
@@ -241,7 +328,7 @@ export const QuietEmptyState: React.FC<QuietEmptyStateProps> = ({
             <button
               type="button"
               onClick={onClearSearch}
-              className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-glass)] px-5 py-2.5 text-sm font-medium text-[var(--text-primary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] active:scale-[0.98]"
+              className="rounded-md border border-[var(--border-default)] bg-[var(--bg-glass)] px-5 py-2.5 text-sm font-medium text-[var(--text-primary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] active:scale-[0.98]"
             >
               清除搜索
             </button>

@@ -237,7 +237,8 @@ export function useKeyboardShortcuts({
           (focusTarget.tagName === 'INPUT' ||
             focusTarget.tagName === 'TEXTAREA' ||
             focusTarget.isContentEditable);
-        if (!inEditableField) {
+        // 设置面板打开时不撤销背后的文件操作 —— 面板里没有可撤销的文件动作
+        if (!inEditableField && !isSettingsOpen) {
           e.preventDefault();
           onUndoLastOperation();
           return;

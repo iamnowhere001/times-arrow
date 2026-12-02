@@ -146,14 +146,14 @@ function createMenu({ win, openImportDialog }) {
       label: '显示',
       submenu: [
         {
-          label: '显示侧栏',
+          label: '显示 / 隐藏侧栏',
           accelerator: sidebarAccel,
           click: () => {
             win.send('menu-command', 'toggle-sidebar');
           },
         },
         {
-          label: '显示详情面板',
+          label: '显示 / 隐藏详情面板',
           accelerator: 'CmdOrCtrl+I',
           click: () => {
             win.send('menu-command', 'toggle-details');
@@ -165,7 +165,7 @@ function createMenu({ win, openImportDialog }) {
           submenu: [
             {
               label: '放大',
-              accelerator: 'CmdOrCtrl+=',
+              accelerator: 'CmdOrCtrl+Plus',
               click: () => {
                 win.send('menu-command', 'grid-larger');
               },

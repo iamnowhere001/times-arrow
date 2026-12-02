@@ -96,6 +96,68 @@ describe('字号下限（D14）', () => {
   });
 });
 
+describe('排版与圆角阶梯（P2-1 / P2-2）', () => {
+  it('@theme 定义了 6 级字号与 4 档圆角', () => {
+    const expected: Record<string, string> = {
+      '--text-micro': '11px',
+      '--text-caption': '12px',
+      '--text-body': '13px',
+      '--text-title': '17px',
+      '--text-display-sm': '22px',
+      '--text-display': '26px',
+      '--radius-xs': '4px',
+      '--radius-sm': '8px',
+      '--radius-md': '12px',
+      '--radius-lg': '16px',
+    };
+    for (const [token, value] of Object.entries(expected)) {
+      expect(tokenValue(themeBlock, token), `${token} 应在 @theme 定义`).toBe(value);
+    }
+    // 旧的大圆角档位退到 16，避免 18 / 20 / 24 混用
+    expect(tokenValue(themeBlock, '--radius-xl')).toBe('16px');
+    expect(tokenValue(themeBlock, '--radius-2xl')).toBe('16px');
+  });
+
+  it('主界面不再写显式 px 字号（统一走 text-* 阶梯）', () => {
+    const primarySurfaces = [
+      'src/components/layout/Sidebar.tsx',
+      'src/components/layout/Toolbar.tsx',
+      'src/components/layout/ContextBar.tsx',
+      'src/components/layout/FolderTree.tsx',
+      'src/components/layout/SortControl.tsx',
+      'src/components/grid/ImageGrid.tsx',
+      'src/components/grid/ImageCard.tsx',
+      'src/components/grid/EmptyStates.tsx',
+      'src/components/detail/DetailsPane.tsx',
+      'src/components/common/Stat.tsx',
+      'src/components/common/UpdatePill.tsx',
+      'src/components/common/ShortcutsContent.tsx',
+      'src/components/settings/SettingsView.tsx',
+    ];
+    const offenders = primarySurfaces.filter((file) =>
+      /text-\[\d+(?:\.\d+)?px\]/.test(readFileSync(resolve(process.cwd(), file), 'utf8'))
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('显式 px 字号总量棘轮：只减不增（当前基线 133）', () => {
+    let total = 0;
+    const collect = (dir: string) => {
+      for (const entry of readdirSync(resolve(process.cwd(), dir), { withFileTypes: true })) {
+        const rel = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) collect(rel);
+        else if (entry.name.endsWith('.tsx')) {
+          const source = readFileSync(resolve(process.cwd(), rel), 'utf8');
+          total += (source.match(/text-\[\d+(?:\.\d+)?px\]/g) ?? []).length;
+        }
+      }
+    };
+    collect('src/components');
+    // 新增代码请用 text-micro / text-caption / …；确需迁移时可以下调这个数字
+    expect(total).toBeLessThanOrEqual(133);
+  });
+});
+
 describe('弹层基座统一（D17）', () => {
   it('10 个 Modal 全部接入 ModalShell，基座保留 a11y 接线与 role=dialog / aria-modal', () => {
     const dir = resolve(process.cwd(), 'src/components/modal');

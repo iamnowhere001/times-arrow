@@ -135,10 +135,11 @@ describe('关于页更新流程护栏', () => {
     expect(read('src/components/about/AboutView.tsx')).toContain('onToggleAutoCheck');
   });
 
-  it('关于页或设置模块在前台时抑制重复 Toast', () => {
+  it('关于页或设置面板在前台时抑制重复 Toast', () => {
     const app = read('src/App.tsx');
-    // 设置模块内含「关于」子页，更新检查在那里同样就地可见
-    expect(app).toContain("isAboutActive: mainView === 'about' || mainView === 'settings'");
+    // 设置面板内含「关于」页签，更新检查在那里同样就地可见；
+    // P1-7 之后设置不再是整页视图，而是独立开合的面板。
+    expect(app).toContain("isAboutActive: mainView === 'about' || settingsEntry.open");
   });
 });
 
@@ -164,5 +165,21 @@ describe('常驻更新入口（替代提示框）', () => {
       expect(about).toContain(label);
     }
     expect(about).toContain("new URL('../../../build/icon-source.svg', import.meta.url)");
+  });
+});
+
+describe('设置以面板打开（P1-7）', () => {
+  it('设置不再是整页视图，由 SettingsSheet 盖在图库上', () => {
+    const app = read('src/App.tsx');
+    expect(app).toContain('<SettingsSheet');
+    expect(app).toContain('isOpen={settingsEntry.open}');
+    expect(read('src/components/layout/AppViews.tsx')).not.toContain('SettingsView');
+    expect(read('src/hooks/useMainViewNavigation.ts')).not.toContain("'settings'");
+  });
+
+  it('Esc 只收起面板，不把用户从当前整页视图带回图库', () => {
+    const app = read('src/App.tsx');
+    expect(app).toContain('onExitToLibrary: handleExitToLibrary');
+    expect(app).toContain('if (settingsEntry.open) {');
   });
 });

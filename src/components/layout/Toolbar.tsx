@@ -231,7 +231,7 @@ const ToolButton: React.FC<ToolButtonProps> = ({
   const showTooltip = highlighted && !disabled;
   /** 顶带统一一条 40px 的高度，控件随之收成 28 / 32 两档 */
   const dim = size === 'sm' ? 'w-7 h-7' : 'w-8 h-8';
-  const radius = size === 'sm' ? 'rounded-lg' : 'rounded-[10px]';
+  const radius = size === 'sm' ? 'rounded-lg' : 'rounded-md';
   const tint = !disabled && !active && !danger && highlighted ? hoverColor : undefined;
 
   return (
@@ -288,7 +288,7 @@ const ActionButton: React.FC<{
     onClick={onClick}
     title={title}
     aria-label={title}
-    className="flex items-center justify-center w-8 h-8 rounded-[10px] shrink-0 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] active:bg-[var(--bg-glass-active)] active:scale-[0.97] transition-[color,background-color,transform] duration-200"
+    className="flex items-center justify-center w-8 h-8 rounded-md shrink-0 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] active:bg-[var(--bg-glass-active)] active:scale-[0.97] transition-[color,background-color,transform] duration-200"
   >
     <span className="shrink-0 flex items-center justify-center">{icon}</span>
   </button>
@@ -367,7 +367,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
             title={isLeftPaneOpen ? '隐藏侧边栏' : '显示侧边栏'}
             aria-label={isLeftPaneOpen ? '隐藏侧边栏' : '显示侧边栏'}
             aria-expanded={isLeftPaneOpen}
-            className="flex items-center justify-center w-8 h-8 rounded-[10px] bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] hover:border-[var(--border-hover)] active:scale-[0.97] transition-all duration-200 shrink-0"
+            className="flex items-center justify-center w-8 h-8 rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] hover:border-[var(--border-hover)] active:scale-[0.97] transition-all duration-200 shrink-0"
           >
             <SidebarIcon />
           </button>
@@ -381,7 +381,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
             <>
               <div className="flex min-w-0 shrink items-baseline gap-1.5">
                 <span
-                  className="truncate text-[13px] font-semibold text-[var(--text-primary)]"
+                  className="truncate text-body font-semibold text-[var(--text-primary)]"
                   title={viewName}
                 >
                   {viewName}
@@ -432,7 +432,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
                   searchInputRef.current?.blur();
                 }
               }}
-              className="w-full h-8 pl-9 pr-8 xl:pr-14 rounded-[10px] bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[13px] text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden transition-[background-color,border-color,box-shadow] duration-200 focus:bg-[var(--bg-glass)] focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)] hover:border-[var(--border-hover)]"
+              className="w-full h-8 pl-9 pr-8 xl:pr-14 rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)] text-body text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden transition-[background-color,border-color,box-shadow] duration-200 focus:bg-[var(--bg-glass)] focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)] hover:border-[var(--border-hover)]"
               placeholder="搜索照片、相机、格式…"
               aria-label="搜索照片"
             />
@@ -478,7 +478,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
               aria-label="筛选条件"
               aria-expanded={isFilterOpen}
               aria-controls="advanced-filters"
-              className={`relative flex items-center justify-center w-8 h-8 rounded-[10px] border border-transparent transition-all duration-200 ${
+              className={`relative flex items-center justify-center w-8 h-8 rounded-md border border-transparent transition-all duration-200 ${
                 advancedFilterCount > 0 || isFilterOpen
                   ? SOFT_ACTIVE
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] active:bg-[var(--bg-glass-active)]'
@@ -517,7 +517,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
               窄窗口（< lg）先让位给搜索框：那里连顶栏都要挤成两行，缩放是次要设置 */}
           {viewMode === 'grid' && (
             <div
-              className="hidden lg:flex items-center gap-2 h-8 pl-2.5 pr-2 rounded-[10px] bg-[var(--bg-input)] border border-[var(--border-subtle)]"
+              className="hidden lg:flex items-center gap-2 h-8 pl-2.5 pr-2 rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)]"
               title="调整网格大小"
             >
               <ResizeIcon className="w-3.5 h-3.5 text-[var(--text-tertiary)] shrink-0" />
@@ -539,7 +539,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
           <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-[var(--border-subtle)]" />
 
-          <div className="relative flex items-center gap-0.5 h-8 p-0.5 rounded-[10px] bg-[var(--bg-input)] border border-[var(--border-subtle)]">
+          <div className="relative flex items-center gap-0.5 h-8 p-0.5 rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)]">
             {/* 分段滑轨：选中态是一块会滑过去的琥珀底，而不是两个各自淡入的背景。
                 几何与按钮同档（28×28 / 圆角 8 / 间距 2），切换时只有一块色在移动。 */}
             <span

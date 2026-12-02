@@ -159,12 +159,12 @@ const ImageCard = React.memo(
         draggable={!isExiting}
         onDragStart={(e) => onDragOut(photo, e)}
         style={enterDelay !== undefined ? { animationDelay: `${enterDelay}ms` } : undefined}
-        className={`group relative flex flex-col items-center p-px rounded-[3px] cursor-pointer w-full h-full transition-[transform,opacity,background-color,box-shadow] duration-300 ease-entrance ${enterDelay !== undefined ? 'animate-fadeInUp ' : ''}${
+        className={`group relative flex flex-col items-center p-px rounded-xs cursor-pointer w-full h-full transition-[transform,opacity,background-color,box-shadow] duration-300 ease-entrance ${enterDelay !== undefined ? 'animate-fadeInUp ' : ''}${
           isExiting
             ? 'opacity-0 scale-[0.92] pointer-events-none'
             : isSelected
-              ? 'shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.2)] hover:-translate-y-0.5'
-              : 'hover:bg-[var(--bg-glass)] hover:-translate-y-0.5'
+              ? 'shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.2)]'
+              : 'hover:bg-[var(--bg-glass)]'
         }`}
       >
         <div
@@ -248,7 +248,7 @@ const ImageCard = React.memo(
                   ? 'border-[rgba(var(--accent-pink-rgb),0.55)] bg-[rgba(var(--accent-pink-rgb),0.25)] text-[var(--accent-pink)] shadow-lg shadow-[rgba(var(--accent-pink-rgb),0.25)] hover:bg-[rgba(var(--accent-pink-rgb),0.35)]'
                   : isSelected
                     ? 'opacity-100 hover:border-white hover:bg-[rgba(0,0,0,0.65)]'
-                    : '-translate-y-1 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 hover:border-white hover:bg-[rgba(0,0,0,0.65)]'
+                    : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:border-white hover:bg-[rgba(0,0,0,0.65)]'
               }`}
               title="收藏"
               aria-label="收藏"
