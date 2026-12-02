@@ -21,7 +21,7 @@
 | 当前版本 | **v0.7.3**（2026-12-02 发布，tag `v0.7.3`）· 挑片版：全屏审片 · 键盘标记 · 一次删除 · 进度带；顺带收掉设计审查的首屏与降噪两批 · 已交付事实见 [`CHANGELOG.md`](./CHANGELOG.md) |
 | 产品路线 | 定位、优先级与版本退出标准见 [`ROADMAP.md`](./ROADMAP.md) §4；需求清单见同文件 §10 |
 | 质量护栏 | `npm run verify` 全绿（typecheck / lint / format / test）；测试数量以命令输出为准 · 基线见 [`docs/quality.md`](./docs/quality.md) |
-| 审查报告 | 技术审查结论与 P0 / P1 / P2 修复记录见 [`docs/archive/CODE_REVIEW.md`](./docs/archive/CODE_REVIEW.md) |
+| 审查报告 | 技术审查核心结论与历史取舍见 [`docs/archive/CODE_REVIEW.md`](./docs/archive/CODE_REVIEW.md) |
 | 协作手册 | AI 代理与新贡献者的操作约束见 [`AGENTS.md`](./AGENTS.md)；文档地图见 [`docs/README.md`](./docs/README.md) |
 
 ### 三条底线
@@ -405,7 +405,7 @@ flowchart LR
 ### 实现约束
 
 - 开发环境、lint 分层、沙箱限制与验证命令统一见 [`docs/quality.md`](./docs/quality.md)，不在本文件复述。
-- 已知技术债（批量删除仍串行、部分同形图标未合并、`strictNullChecks` 未开等）见 [`docs/architecture.md`](./docs/architecture.md) §7 与 [`docs/archive/CODE_REVIEW.md`](./docs/archive/CODE_REVIEW.md) §3。
+- 已知技术债（批量删除仍串行、部分同形图标未合并等）见 [`docs/architecture.md`](./docs/architecture.md) §7 与 [`ROADMAP.md`](./ROADMAP.md) §10；历史取舍见 [`docs/archive/CODE_REVIEW.md`](./docs/archive/CODE_REVIEW.md) §3。
 
 ---
 

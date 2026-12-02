@@ -139,7 +139,7 @@
 
 1. 读相关文档与代码，确认「唯一入口」在哪；不确定就查 `docs/tasks/` 与 `docs/README.md` 的按任务阅读矩阵。
 2. 用 `grep` / `glob` 找现有测试与同类实现，不要另起一套。
-3. 触及路径授权、数据模型 / 迁移、文件写盘、IPC 契约、安全边界任一项，先看 `docs/archive/CODE_REVIEW.md` 对应附录。
+3. 触及路径授权、数据模型 / 迁移、文件写盘、IPC 契约、安全边界任一项，先看 §4 的不变式、`docs/architecture.md` §6 与 `docs/archive/CODE_REVIEW.md` 中记录的「刻意保留的边界」。
 
 ### 5.3 改动中
 
@@ -220,7 +220,7 @@
 | 打包 / 体积 | `package.json` 的 `build` 字段、`build/afterPack.js`、`build/recompressDmg.js` |
 | 应用菜单能触发什么 | `electron/main/menu.cjs`（发送端）+ `src/hooks/useAppMenuEvents.ts`（订阅端），两处对照 |
 | 加一个弹窗 / 改整页视图 | 开关加在 `src/hooks/useAppModals.ts`；渲染加在 `src/components/layout/AppOverlays.tsx` 或 `AppViews.tsx` |
-| 安全边界 | `electron/main/authorization.cjs`、`electron/lib/csp.cjs`、`docs/archive/CODE_REVIEW.md` 附录 A / B |
+| 安全边界 | `electron/main/authorization.cjs`、`electron/lib/csp.cjs`、`docs/architecture.md` §4.6、`docs/decisions.md` ADR-004 / ADR-005 / ADR-017 |
 
 **新增一类东西**（整页视图 / hook / IPC 通道 / 持久化字段 / 纯逻辑与测试 / 主进程测试 / 文件操作 / 主题）的分步清单，见 [`docs/architecture.md`](./docs/architecture.md) §6。
 

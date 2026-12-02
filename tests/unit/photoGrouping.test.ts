@@ -177,7 +177,7 @@ describe('sortPhotosByTimeline', () => {
   });
 
   /**
-   * ⚠️ 文档与实现不一致（已在 CODE_REVIEW 记录，待产品决定）：
+   * ⚠️ 文档与实现不一致（见 `docs/archive/CODE_REVIEW.md` §3，待产品决定）：
    * 函数注释写的是「缺失时间戳的条目排到末尾」，但实现用 `dateTaken || lastModified || 0`，
    * 缺失时取 0（= 1970-01-01），升序下会排到**最前**。
    *

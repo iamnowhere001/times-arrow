@@ -79,7 +79,7 @@
 | `README.md` | 用户能做什么、怎么用、边界在哪 | 技术实现（→ docs/） | 功能 / 快捷键 / 配置 / 已知限制变化 |
 | `ROADMAP.md` | 为什么做（§4）、具体任务与状态（§10） | 已交付事实（→ CHANGELOG） | 定位、优先级、版本主题、任务状态变化 |
 | `CHANGELOG.md` | 每个版本交付了什么 | 未交付计划（→ ROADMAP） | 每次发布 |
-| `archive/CODE_REVIEW.md` | 技术审查结论与修复证据（历史快照） | 当前任务状态（→ `ROADMAP.md` §10） | 已归档，只读不改 |
+| `archive/CODE_REVIEW.md` | 技术审查核心结论与历史取舍（历史快照） | 当前任务状态（→ `ROADMAP.md` §10） | 已归档，只读不改 |
 | `archive/` | 技术审查历史快照 | — | 只读，不修改 |
 
 ---
@@ -141,4 +141,4 @@ docs/
     └── CODE_REVIEW.md     # 代码审查历史快照（只读）
 ```
 
-归档件：[`docs/archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md)（审查结论与修复证据，只读）。
+归档件：[`docs/archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md)（审查核心结论与历史取舍，只读）。

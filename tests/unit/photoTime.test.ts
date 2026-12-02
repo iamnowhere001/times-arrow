@@ -55,7 +55,7 @@ describe('photoOriginalTime（3 级：拍摄 → 创建 → 修改）', () => {
   });
 
   /**
-   * ⚠️ 这里记录一条**容易被误解**的限制（已在 CODE_REVIEW 附录 C 记录）：
+   * ⚠️ 这里记录一条**容易被误解**的限制：
    *
    * 回退链 `dateTaken || dateCreated || lastModified` **无法区分「共享 EXIF 拍摄时间的拷贝」** ——
    * 两张拷贝的拍摄时间相同，链式求值在第一步就返回了，`dateCreated` 根本没被用到。
