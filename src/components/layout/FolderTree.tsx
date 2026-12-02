@@ -43,7 +43,7 @@ const idleRowClass =
   'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] hover:text-[var(--text-primary)] active:bg-[var(--bg-glass-active)]';
 
 const ROW_SHAPE =
-  'w-full flex items-center rounded-[9px] font-medium transition-all duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
+  'w-full flex items-center rounded-[9px] text-[13px] font-medium transition-all duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
 
 const Chevron: React.FC<{
   expanded: boolean;
@@ -91,16 +91,8 @@ const IndentGuides: React.FC<{ depth: number }> = ({ depth }) => (
   </>
 );
 
-/** 叶子节点没有箭头，用一个点占位，保证图标列在各级对齐 */
-const LeafDot: React.FC<{ active: boolean }> = ({ active }) => (
-  <span className="flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden="true">
-    <span
-      className={`h-1 w-1 rounded-full ${
-        active ? 'bg-[var(--accent-contrast)] opacity-60' : 'bg-[var(--text-quaternary)]'
-      }`}
-    />
-  </span>
-);
+/** 叶子节点没有箭头，留一段等宽空位，保证文件夹图标在各级对齐 */
+const LeafSpacer: React.FC = () => <span className="h-5 w-5 shrink-0" aria-hidden="true" />;
 
 const FolderTree: React.FC<FolderTreeProps> = ({
   tree,
@@ -175,7 +167,7 @@ const FolderTree: React.FC<FolderTreeProps> = ({
                 label={isOpen ? `收起「${node.name}」` : `展开「${node.name}」`}
               />
             ) : (
-              <LeafDot active={active} />
+              <LeafSpacer />
             )}
             <button
               type="button"
@@ -230,7 +222,7 @@ const FolderTree: React.FC<FolderTreeProps> = ({
                 label={isOpen ? `收起「${source.name}」` : `展开「${source.name}」`}
               />
             ) : (
-              <LeafDot active={active} />
+              <LeafSpacer />
             )}
             <button
               type="button"
