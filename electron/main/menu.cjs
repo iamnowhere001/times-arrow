@@ -142,7 +142,7 @@ function createMenu({ win, openImportDialog }) {
         {
           label: '检查更新…',
           click: () => {
-            // 由渲染进程弹出更新面板：查看版本、更新说明与下载进度
+            // 渲染进程跳到「设置 · 关于」：更新状态就地展示，不再弹面板
             win.send('update-open-panel');
           },
         },

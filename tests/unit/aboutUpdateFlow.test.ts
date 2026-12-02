@@ -81,13 +81,8 @@ describe('更新状态文案', () => {
     expect(getUpdateStatusText(base)).toContain('尚未检查更新');
   });
 
-  it('整页与弹窗共用同一份状态文案', () => {
-    for (const file of [
-      'src/components/about/AboutView.tsx',
-      'src/components/modal/UpdateModal.tsx',
-    ]) {
-      expect(read(file)).toContain('getUpdateStatusText(');
-    }
+  it('关于页用同一份状态文案', () => {
+    expect(read('src/components/about/AboutView.tsx')).toContain('getUpdateStatusText(');
   });
 });
 
@@ -136,10 +131,7 @@ describe('关于页更新流程护栏', () => {
     expect(about).not.toContain('ABOUT_CONTENT.roadmap.map');
   });
 
-  it('自动检查开关只在整页出现，菜单面板不重复', () => {
-    const modal = read('src/components/modal/UpdateModal.tsx');
-    expect(modal).not.toContain('onToggleAutoCheck');
-    expect(modal).not.toContain('type="checkbox"');
+  it('自动检查开关只在关于页出现', () => {
     expect(read('src/components/about/AboutView.tsx')).toContain('onToggleAutoCheck');
   });
 
@@ -150,17 +142,27 @@ describe('关于页更新流程护栏', () => {
   });
 });
 
-describe('下载完成后的重启提示', () => {
-  it('校验通过的 zip 弹出常驻「重启」主操作，点击直接安装', () => {
+describe('常驻更新入口（替代提示框）', () => {
+  it('校验通过的 zip 让胶囊变成「重启更新」，点击直接安装', () => {
+    const app = read('src/App.tsx');
+    expect(app).toMatch(/\? '重启更新'/);
+    expect(app).toMatch(/onClick: canInstall \? updateChecker\.install : openUpdatePage/);
     const hook = read('src/hooks/useUpdateChecker.ts');
-    expect(hook).toContain("showToast('新版本就绪，重启打开', 'success', {");
-    expect(hook).toMatch(/label: '重启',[\s\S]*?onClick: install,[\s\S]*?prominent: true/);
+    expect(hook).not.toContain("showToast('新版本就绪，重启打开'");
   });
 
-  it('Toast 主操作按钮有独立强调样式，次级操作保持原样', () => {
-    const toast = read('src/components/common/Toast.tsx');
-    expect(toast).toContain('action.prominent');
-    expect(toast).toContain('var(--accent-contrast)');
-    expect(read('src/types/toast.ts')).toContain('prominent?: boolean');
+  it('菜单「检查更新…」跳到设置 · 关于，而不是打开弹窗', () => {
+    const menuEvents = read('src/hooks/useAppMenuEvents.ts');
+    expect(menuEvents).toContain('onOpenUpdatePanel?.(onOpenUpdate)');
+    expect(read('src/App.tsx')).toContain('onOpenUpdate: openUpdatePage');
+    expect(read('src/components/layout/AppOverlays.tsx')).not.toContain('UpdateModal');
+  });
+
+  it('更新卡片包含下载、取消、安装与发布页出口', () => {
+    const about = read('src/components/about/AboutView.tsx');
+    for (const label of ['下载更新', '取消下载', '重启以更新', '打开发布页']) {
+      expect(about).toContain(label);
+    }
+    expect(about).toContain("new URL('../../../build/icon-source.svg', import.meta.url)");
   });
 });

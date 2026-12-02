@@ -4,6 +4,7 @@ import { countAdvancedFilters } from '@/lib/filter/filters';
 import { isElectronRuntime } from '@/lib/platform/runtime';
 import FilterPanel from '@/components/filter/FilterPanel';
 import SortControl from '@/components/layout/SortControl';
+import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill';
 import { FunnelIcon } from '@/components/icons';
 
 interface ToolbarProps {
@@ -52,6 +53,8 @@ interface ToolbarProps {
    * 不隔离的话按 Delete 会在面板之上再叠一个「移至回收站」确认框。
    */
   onFilterOpenChange?: (isOpen: boolean) => void;
+  /** 左栏收起时补位显示的更新胶囊（展开时由侧栏顶带承担） */
+  updatePill?: UpdatePillState;
 }
 
 const ImageIcon = () => (
@@ -331,6 +334,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
   scale,
   onScaleChange,
   onFilterOpenChange,
+  updatePill,
 }) => {
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const setFilterOpen = useCallback(
@@ -400,6 +404,9 @@ const Toolbar: React.FC<ToolbarProps> = ({
             icon={<ImageIcon />}
             title="导入图片、视频或文件夹（可批量多选）"
           />
+
+          {/* 左栏收起后侧栏顶带一起消失，更新胶囊在这里补位，保证入口常驻 */}
+          {!isLeftPaneOpen && updatePill && <UpdatePill {...updatePill} />}
         </div>
 
         {/* ===== 中：搜索（⌘F 聚焦，Esc 清空）+ 筛选 ===== */}

@@ -1,7 +1,8 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ComponentProps } from 'react';
-import { ChevronLeftIcon, RefreshIcon } from '@/components/icons';
+import { ChevronLeftIcon } from '@/components/icons';
 import ShortcutsContent from '@/components/common/ShortcutsContent';
+import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill';
 import AboutView from '@/components/about/AboutView';
 import {
   InfoIcon,
@@ -29,6 +30,8 @@ type Theme = 'dark' | 'light' | 'system';
 type AboutProps = ComponentProps<typeof AboutView>;
 type SettingsTab = 'general' | 'appearance' | 'shortcuts' | 'about';
 
+export type { SettingsTab };
+
 interface SettingsViewProps {
   /** 关于页所需的全部状态与回调（由 useUpdateChecker 提供） */
   about: Omit<AboutProps, 'onBack' | 'embedded'>;
@@ -39,14 +42,14 @@ interface SettingsViewProps {
   /** 打开 AI 设置弹窗 */
   onOpenAiSettings: () => void;
   onBack: () => void;
-  /** 有新版本可用（顶栏按钮高亮） */
+  /** 有新版本可用（侧栏「关于」上的小圆点） */
   hasUpdate: boolean;
-  /** 更新包已下载且校验通过（顶栏按钮变为「安装并重启」） */
-  canInstall: boolean;
-  /** 顶栏「更新」按钮：无更新时检查，有更新时跳到关于页 */
-  onUpdateClick: () => void;
-  /** 顶栏「安装并重启」 */
-  onInstall: () => void;
+  /** 顶栏常驻更新胶囊：更新入口不再是提示框 */
+  updatePill: UpdatePillState;
+  /** 从菜单 / 胶囊进入时直接落在「关于」页 */
+  initialTab?: SettingsTab;
+  /** 每次进入递增，确保已在设置页时再次点胶囊也能重新落位 */
+  entryKey?: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -574,22 +577,18 @@ export default function SettingsView({
   onOpenAiSettings,
   onBack,
   hasUpdate,
-  canInstall,
-  onUpdateClick,
-  onInstall,
+  updatePill,
+  initialTab = 'general',
+  entryKey = 0,
 }: SettingsViewProps) {
-  const [tab, setTab] = useState<SettingsTab>('general');
+  const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [query, setQuery] = useState('');
   const handleOpenAbout = useCallback(() => setTab('about'), []);
 
-  // 「更新」按钮：有包就跳到关于页就地查看/安装，没有就立即检查一次
-  const handleUpdateButton = useCallback(() => {
-    if (hasUpdate || about.error) {
-      setTab('about');
-      return;
-    }
-    onUpdateClick();
-  }, [hasUpdate, about.error, onUpdateClick]);
+  // 从菜单 / 胶囊进入时由 App 指定落点；同一实例里再次点击也要跳回关于页
+  useEffect(() => {
+    setTab(initialTab);
+  }, [entryKey, initialTab]);
 
   const trimmedQuery = query.trim().toLowerCase();
   const results = useMemo(() => {
@@ -633,16 +632,6 @@ export default function SettingsView({
   );
 
   const version = about.currentVersion;
-  const isDownloading = about.download.state === 'downloading';
-  const updateLabel = canInstall
-    ? '安装并重启'
-    : isDownloading
-      ? `下载中 ${about.download.percent}%`
-      : hasUpdate
-        ? '查看更新'
-        : about.isChecking
-          ? '检查中…'
-          : '检查更新';
 
   return (
     <div className="flex h-full min-h-0">
@@ -780,32 +769,7 @@ export default function SettingsView({
             </span>
           </div>
           <div className="app-no-drag flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={canInstall ? onInstall : handleUpdateButton}
-              disabled={about.isChecking}
-              title={
-                canInstall
-                  ? '安装已下载的更新并重启'
-                  : hasUpdate
-                    ? '查看新版本详情'
-                    : '从 GitHub Releases 检查新版本'
-              }
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-150 outline-hidden disabled:cursor-default disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] ${
-                canInstall
-                  ? 'bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-deep))] text-[var(--accent-contrast)] shadow-[0_6px_18px_-10px_rgba(var(--accent-blue-rgb),0.9)] hover:opacity-90'
-                  : hasUpdate
-                    ? 'border border-[rgba(var(--accent-blue-rgb),0.35)] bg-[rgba(var(--accent-blue-rgb),0.12)] text-[var(--accent-blue)] hover:bg-[rgba(var(--accent-blue-rgb),0.18)]'
-                    : 'border border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {about.isChecking ? (
-                <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
-              ) : (
-                <RefreshIcon size={13} strokeWidth={2} />
-              )}
-              {updateLabel}
-            </button>
+            <UpdatePill {...updatePill} />
           </div>
         </header>
 

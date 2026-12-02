@@ -41,8 +41,6 @@ export interface UseKeyboardShortcutsParams {
   isDeleteModalOpen: boolean;
   isExportModalOpen: boolean;
   isAiSettingsOpen: boolean;
-  /** 检查更新面板打开时同样让行，避免在面板背后触发 Delete / ⌘A */
-  isUpdateModalOpen: boolean;
   isAdjustDateModalOpen: boolean;
   isSaveAlbumModalOpen: boolean;
   isFilterPanelOpen: boolean;
@@ -54,7 +52,7 @@ export interface UseKeyboardShortcutsParams {
   isMapOpen: boolean;
   /** 人像页在前台：Esc 返回图库，其余按键让行 */
   isPeopleOpen: boolean;
-  /** 「关于与更新」页在前台（更新弹窗打开时由调用方置 false，让 Esc 先关弹窗） */
+  /** 「关于与更新」页在前台：Esc 返回图库，其余按键让行 */
   isAboutOpen: boolean;
   /** 设置模块在前台：Esc 返回图库，其余按键让行 */
   isSettingsOpen: boolean;
@@ -85,7 +83,6 @@ export function useKeyboardShortcuts({
   isDeleteModalOpen,
   isExportModalOpen,
   isAiSettingsOpen,
-  isUpdateModalOpen,
   isAdjustDateModalOpen,
   isSaveAlbumModalOpen,
   isFilterPanelOpen,
@@ -199,7 +196,6 @@ export function useKeyboardShortcuts({
     isDeleteModalOpen ||
     isExportModalOpen ||
     isAiSettingsOpen ||
-    isUpdateModalOpen ||
     isAdjustDateModalOpen ||
     isSaveAlbumModalOpen ||
     isFilterPanelOpen ||
@@ -385,7 +381,6 @@ export function useKeyboardShortcuts({
     isExportModalOpen,
     isShortcutsOpen,
     isAiSettingsOpen,
-    isUpdateModalOpen,
     isAdjustDateModalOpen,
     isSaveAlbumModalOpen,
     isFilterPanelOpen,

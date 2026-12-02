@@ -3,7 +3,6 @@ import type { Photo, PhotoFilters, SmartAlbum } from '@/types';
 import type { ContextMenuItem } from '@/types/contextMenu';
 import type { ToastData } from '@/types/toast';
 import type { AppModals } from '@/hooks/useAppModals';
-import type { useUpdateChecker } from '@/hooks/useUpdateChecker';
 import ContextMenu from '@/components/common/ContextMenu';
 import ToastStack from '@/components/layout/ToastStack';
 import QuickLook from '@/components/detail/QuickLook';
@@ -11,7 +10,6 @@ import RenameModal from '@/components/modal/RenameModal';
 import DeleteConfirmModal from '@/components/modal/DeleteConfirmModal';
 import ClearListConfirmModal from '@/components/modal/ClearListConfirmModal';
 import AiSettingsModal from '@/components/modal/AiSettingsModal';
-import UpdateModal from '@/components/modal/UpdateModal';
 import DataAssetsModal from '@/components/modal/DataAssetsModal';
 import ExportModal from '@/components/modal/ExportModal';
 import AdjustDateModal from '@/components/modal/AdjustDateModal';
@@ -33,9 +31,8 @@ import ShortcutsOverlay from '@/components/common/ShortcutsOverlay';
  * 十个本地开关走 `modals`（见 hooks/useAppModals），不再逐个作为 props 传递 ——
  * 它们没有业务含义，只有 open / close，传一个对象就够了。
  *
- * 两个例外刻意保留为独立 props，因为它们不属于本地 state：
- * - `updateChecker.isOpen` 由 useUpdateChecker 拥有；
- * - 关闭导出要顺带清空 `exportTargets`，带副作用。
+ * 一个例外刻意保留为独立 prop：关闭导出要顺带清空 `exportTargets`，带副作用。
+ * 更新不再是弹层 —— 入口是常驻胶囊，内容在「设置 · 关于」页就地展示。
  *
  * ## 什么不该放在这里
  *
@@ -82,9 +79,6 @@ export interface AppOverlaysProps {
   onApplyDateAdjustment: AdjustDateApply;
   selectedPhotos: Photo[];
 
-  // 检查更新与下载（开关与状态都在 useUpdateChecker 里）
-  updateChecker: ReturnType<typeof useUpdateChecker>;
-
   // 导出：关闭时要清空 exportTargets，副作用留在 App
   onCloseExport: () => void;
   exportTargets: Photo[];
@@ -121,7 +115,6 @@ export default function AppOverlays({
   albums,
   onApplyDateAdjustment,
   selectedPhotos,
-  updateChecker,
   onCloseExport,
   exportTargets,
   onExportFinish,
@@ -196,24 +189,6 @@ export default function AppOverlays({
         isOpen={modals.aiSettings.isOpen}
         onClose={modals.aiSettings.close}
         onNotify={onNotify}
-      />
-
-      {/* 检查更新：GitHub Releases 检查 / 下载校验 / 一键安装（见 hooks/useUpdateChecker） */}
-      <UpdateModal
-        isOpen={updateChecker.isOpen}
-        onClose={updateChecker.closePanel}
-        currentVersion={updateChecker.currentVersion}
-        checkResult={updateChecker.checkResult}
-        isChecking={updateChecker.isChecking}
-        error={updateChecker.error}
-        download={updateChecker.download}
-        onCheck={updateChecker.checkNow}
-        onDownload={updateChecker.startDownload}
-        onCancelDownload={updateChecker.cancelDownload}
-        onInstall={updateChecker.install}
-        onOpenDownload={updateChecker.openDownloaded}
-        onRevealDownload={updateChecker.revealDownloaded}
-        onOpenRelease={updateChecker.openReleasePage}
       />
 
       {/* 数据资产：配置导出导入 / 路径重连 / 操作日志与撤销 / 增量备份 */}

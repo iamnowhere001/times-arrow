@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronLeftIcon } from '@/components/icons';
+import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill';
 import { ABOUT_CONTENT, LATEST_RELEASE } from '@/lib/about/aboutContent';
 import {
   formatBytes,
@@ -41,20 +42,23 @@ interface AboutViewProps {
   onInstall: () => void;
   onOpenDownload: () => void;
   onRevealDownload: () => void;
+  /** 顶栏常驻更新胶囊；弹出式更新面板已移除 */
+  updatePill?: UpdatePillState;
   /** 嵌入「设置 · 关于」时隐藏自己的顶栏（返回按钮由设置页统一提供） */
   embedded?: boolean;
 }
 
 const CARD = 'rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5';
 
-/** 页内操作按钮：比弹窗里的按钮收一档，与本页卡片密度一致 */
-const ACTION_PRIMARY =
-  'inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.14)] px-3 py-1.5 text-xs font-medium text-[var(--accent-blue)] transition-colors duration-150 hover:bg-[rgba(var(--accent-blue-rgb),0.22)] disabled:cursor-not-allowed disabled:opacity-50';
-const ACTION_SECONDARY =
-  'inline-flex items-center justify-center rounded-[10px] border border-[var(--border-default)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]';
+/** 品牌图标：直接引用唯一的图标源文件，不在渲染层复制一份 SVG */
+const APP_ICON = new URL('../../../build/icon-source.svg', import.meta.url).href;
 
-const BADGE_ACCENT =
-  'rounded-full border border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.12)] px-2 py-0.5 text-xs text-[var(--accent-blue)]';
+/** 行卡片：左侧标题 + 说明，右侧一个动作，参照「关于」页的更新列表样式 */
+const ROW_CARD = 'rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5';
+const ROW_ACTION =
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[9px] border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-[11px] font-medium text-[var(--text-primary)] transition-all duration-150 outline-hidden hover:border-[rgba(var(--accent-blue-rgb),0.35)] hover:bg-[rgba(var(--accent-blue-rgb),0.1)] hover:text-[var(--accent-blue)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] disabled:cursor-not-allowed disabled:opacity-50';
+
+/** 更新记录里标出当前版本 */
 const BADGE_SUCCESS =
   'rounded-full border border-[rgba(var(--accent-green-rgb),0.3)] bg-[rgba(var(--accent-green-rgb),0.12)] px-2 py-0.5 text-xs text-[var(--accent-green)]';
 
@@ -122,6 +126,7 @@ const AboutView: React.FC<AboutViewProps> = ({
   onInstall,
   onOpenDownload,
   onRevealDownload,
+  updatePill,
   embedded = false,
 }) => {
   const version = currentVersion || LATEST_RELEASE.version;
@@ -132,7 +137,7 @@ const AboutView: React.FC<AboutViewProps> = ({
   const assetSize = formatBytes(checkResult?.asset?.size ?? 0);
   const isUpToDate = checkResult?.status === 'up-to-date';
 
-  // 一句话说清当前处在更新流程的哪一步，文案与弹窗共用同一入口
+  // 一句话说清当前处在更新流程的哪一步，状态文案全应用只此一份
   const statusText = getUpdateStatusText({
     isChecking,
     isDownloading,
@@ -150,6 +155,32 @@ const AboutView: React.FC<AboutViewProps> = ({
         ? `最近检查：${formatCheckedAt(lastCheckedAt)}`
         : '当前结果来自上次启动，本次尚未重新检查'
       : '';
+
+  // 更新卡片的标题与说明：状态机只在这里收口一次，胶囊与下面各行共用同一份判断
+  const updateVersion = checkResult?.latestVersion ?? download.version ?? '';
+  const updateTitle = isChecking
+    ? '正在检查更新…'
+    : isDownloading
+      ? `正在下载 ${updateVersion}`
+      : isDownloaded
+        ? `${updateVersion || '新版本'} 已准备好`
+        : hasUpdate
+          ? `新版本 ${updateVersion} 可用`
+          : isUpToDate
+            ? '已是最新版本'
+            : checkResult?.status === 'no-release'
+              ? '暂无可用版本'
+              : '检查更新';
+  const updateDetail = isDownloading
+    ? `${download.percent}% · ${formatBytes(download.received)} / ${formatBytes(download.total)} · 下载后可取消`
+    : isDownloaded
+      ? canInstall
+        ? '重启后完成更新，打开的照片库会先保存。'
+        : '更新包已下载完成，请打开安装包手动完成安装。'
+      : hasUpdate
+        ? [formatPublishedAt(checkResult?.publishedAt), assetSize].filter(Boolean).join(' · ') ||
+          '点击查看发布说明'
+        : statusText;
 
   const releases = ABOUT_CONTENT.releases;
   // 已发布版本由下方「更新记录」呈现，这里只回答「往哪去」
@@ -178,222 +209,150 @@ const AboutView: React.FC<AboutViewProps> = ({
             <span className="text-xs font-numeric tabular-nums text-[var(--text-tertiary)]">
               v{version}
             </span>
+            {updatePill && <UpdatePill {...updatePill} className="ml-auto" />}
           </div>
         </header>
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
-        <div className="mx-auto w-full max-w-[860px] space-y-8 px-8 py-8">
-          {/* 品牌与承诺：只回答「这是什么、守住什么」，动作留给下一屏 */}
-          <section className="relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-6 py-6">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full"
-              style={{
-                background:
-                  'radial-gradient(circle, rgba(var(--accent-blue-rgb), 0.16) 0%, transparent 70%)',
-              }}
+        <div className="mx-auto w-full max-w-[720px] space-y-8 px-8 py-8">
+          {/* 品牌：图标 + 名称 + 版本 + 一句话，居中，与参考的「关于」页同一视线 */}
+          <section className="flex flex-col items-center px-6 text-center">
+            <img
+              src={APP_ICON}
+              alt=""
+              className="h-[72px] w-[72px] rounded-[18px] shadow-[0_6px_22px_-8px_rgba(0,0,0,0.5)]"
             />
-            <div className="relative">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="text-[26px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-                  {ABOUT_CONTENT.appName}
-                </h2>
-              </div>
-              <p className="mt-1 text-[13.5px] text-[var(--text-secondary)]">
-                {ABOUT_CONTENT.subtitle}
-              </p>
-              <p className="mt-3 max-w-[64ch] text-xs leading-relaxed text-[var(--text-tertiary)]">
-                {ABOUT_CONTENT.tagline}
-              </p>
-
-              <ul className="mt-5 grid gap-2.5 sm:grid-cols-3">
-                {ABOUT_CONTENT.promises.map((item) => (
-                  <li
-                    key={item.title}
-                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-glass)] px-3.5 py-3"
-                  >
-                    <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--text-primary)]">
-                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-blue)]" />
-                      {item.title}
-                    </div>
-                    <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--text-tertiary)]">
-                      {item.description}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <h2 className="mt-3 text-[19px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+              {ABOUT_CONTENT.appName}
+            </h2>
+            <p className="mt-0.5 text-[12px] text-[var(--text-tertiary)]">版本 {version}</p>
+            <p className="mt-3 max-w-[56ch] text-xs leading-relaxed text-[var(--text-secondary)]">
+              {ABOUT_CONTENT.subtitle} · {ABOUT_CONTENT.tagline}
+            </p>
           </section>
 
-          {/* 版本与更新：页面唯一的操作区，上移到品牌区之后 */}
-          <Section title="版本与更新" hint="检查、下载与安装都在此处完成">
-            <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4">
+          {/* 版本与更新：一行一张卡，左侧说明、右侧动作，检查 / 下载 / 安装都在此处完成 */}
+          <section aria-label="版本与更新" className="space-y-2.5">
+            <div className={ROW_CARD}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-numeric text-[20px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
-                      v{version}
-                    </span>
-                    <span className="text-[11px] text-[var(--text-quaternary)]">当前版本</span>
-                    {hasUpdate && (
-                      <span className={BADGE_ACCENT}>有新版本 {checkResult?.latestVersion}</span>
-                    )}
-                    {isDownloaded && <span className={BADGE_SUCCESS}>更新包已就绪</span>}
-                    {isUpToDate && <span className={BADGE_SUCCESS}>已是最新</span>}
-                  </div>
+                  <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                    {updateTitle}
+                  </p>
                   <p
                     role="status"
                     aria-live="polite"
-                    className="mt-1.5 max-w-[52ch] text-xs leading-relaxed text-[var(--text-tertiary)]"
+                    className="mt-1 max-w-[56ch] text-[11px] leading-relaxed text-[var(--text-tertiary)]"
                   >
-                    {statusText}
+                    {error || updateDetail}
                   </p>
-                  {checkedHint && (
-                    <p className="mt-1 text-[11px] text-[var(--text-quaternary)]">{checkedHint}</p>
-                  )}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={onCheckUpdate}
-                    disabled={isChecking || isDownloading}
-                    className={ACTION_PRIMARY}
-                  >
-                    {isChecking && (
-                      <span className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                    )}
-                    {isChecking ? '检查中…' : '检查更新'}
-                  </button>
-                  <button type="button" onClick={onOpenRelease} className={ACTION_SECONDARY}>
-                    打开发布页
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-3 px-5 py-4">
-                {/* 唯一的自动检查开关：菜单面板不再重复这一项 */}
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-[12.5px] font-medium text-[var(--text-primary)]">
-                      启动后自动检查更新
-                    </p>
-                    <p className="mt-0.5 text-[11.5px] leading-relaxed text-[var(--text-tertiary)]">
-                      静默进行，只有发现新版本才提示；关掉后只有手动检查。
-                    </p>
-                  </div>
-                  <AutoCheckSwitch checked={autoCheck} onChange={onToggleAutoCheck} />
-                </div>
-
-                {error && (
-                  <div className="rounded-xl border border-[rgba(var(--accent-pink-rgb),0.3)] bg-[rgba(var(--accent-pink-rgb),0.1)] px-4 py-3">
-                    <p className="text-xs leading-relaxed text-[var(--accent-pink)]">{error}</p>
-                  </div>
-                )}
-
-                {isDownloading && (
-                  <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-4 py-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="text-[var(--text-secondary)]">
-                        正在下载更新包
-                        {download.version ? ` ${download.version}` : ''}
-                      </span>
-                      <span className="font-numeric tabular-nums text-[var(--text-tertiary)]">
-                        {download.percent}%
-                        {download.total > 0
-                          ? ` · ${formatBytes(download.received)} / ${formatBytes(download.total)}`
-                          : ''}
-                      </span>
-                    </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-[var(--bg-elevated)]">
-                      <div
-                        className="h-full rounded-full bg-[var(--accent-blue)] transition-[width] duration-200"
-                        style={{ width: `${Math.max(download.percent, 2)}%` }}
-                      />
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[11px] text-[var(--text-quaternary)]">
-                        下载期间可以取消；已下载的部分会被清理，不会留下半截文件。
-                      </p>
-                      <button type="button" onClick={onCancelDownload} className={ACTION_SECONDARY}>
-                        取消下载
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {!isDownloading && isDownloaded && (
-                  <div className="space-y-2 rounded-xl border border-[rgba(var(--accent-green-rgb),0.3)] bg-[rgba(var(--accent-green-rgb),0.1)] px-4 py-3">
-                    <p className="text-xs leading-relaxed text-[var(--accent-green)]">
-                      {canInstall
-                        ? '更新包已下载并通过校验。点击「安装并重启」后应用会退出，自动替换完成后重新打开。'
-                        : '更新包已下载完成。请打开安装包，把「显影」拖入「应用程序」覆盖旧版本，然后退出并重新打开。'}
-                    </p>
-                    {download.filePath && (
-                      <p className="break-all font-mono text-xs leading-relaxed text-[var(--text-quaternary)]">
-                        {download.filePath}
-                      </p>
-                    )}
-                    <div className="flex flex-wrap items-center gap-2">
+                  {isDownloading ? (
+                    <button type="button" onClick={onCancelDownload} className={ROW_ACTION}>
+                      取消下载
+                    </button>
+                  ) : isDownloaded ? (
+                    <>
                       {canInstall ? (
-                        <button type="button" onClick={onInstall} className={ACTION_PRIMARY}>
-                          安装并重启
+                        <button type="button" onClick={onInstall} className={ROW_ACTION}>
+                          重启以更新
                         </button>
                       ) : (
-                        <button type="button" onClick={onOpenDownload} className={ACTION_PRIMARY}>
+                        <button type="button" onClick={onOpenDownload} className={ROW_ACTION}>
                           打开安装包
                         </button>
                       )}
-                      <button type="button" onClick={onRevealDownload} className={ACTION_SECONDARY}>
+                      <button type="button" onClick={onRevealDownload} className={ROW_ACTION}>
                         在访达中显示
                       </button>
-                    </div>
-                  </div>
-                )}
+                    </>
+                  ) : hasUpdate && checkResult?.asset ? (
+                    <button type="button" onClick={onStartDownload} className={ROW_ACTION}>
+                      {download.state === 'error' ? '重试下载' : '下载更新'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={onCheckUpdate}
+                      disabled={isChecking}
+                      className={ROW_ACTION}
+                    >
+                      {isChecking ? '检查中…' : '检查更新'}
+                    </button>
+                  )}
+                </div>
+              </div>
 
-                {!isDownloading && !isDownloaded && hasUpdate && (
-                  <div className="space-y-3 rounded-xl border border-[rgba(var(--accent-blue-rgb),0.3)] bg-[rgba(var(--accent-blue-rgb),0.06)] px-4 py-3">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="text-[13px] text-[var(--text-secondary)]">
-                        发现新版本{' '}
-                        <span className="font-mono text-[var(--text-primary)]">
-                          {checkResult?.latestVersion}
-                        </span>
-                      </span>
-                      <span className="text-[11px] text-[var(--text-quaternary)]">
-                        {[formatPublishedAt(checkResult?.publishedAt), assetSize]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    </div>
-                    {checkResult?.releaseNotes ? (
-                      <pre className="m-0 max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-4 py-3 font-sans text-xs leading-relaxed text-[var(--text-secondary)]">
-                        {checkResult.releaseNotes}
-                      </pre>
-                    ) : (
-                      <p className="text-xs text-[var(--text-quaternary)]">
-                        该版本没有填写更新说明。
-                      </p>
-                    )}
-                    {checkResult?.asset ? (
-                      <button type="button" onClick={onStartDownload} className={ACTION_PRIMARY}>
-                        {download.state === 'error' ? '重试下载' : '下载更新包'}
-                      </button>
-                    ) : (
-                      <p className="text-xs leading-relaxed text-[var(--accent-pink)]">
-                        该版本没有提供安装包，请通过「打开发布页」手动下载。
-                      </p>
-                    )}
-                  </div>
-                )}
+              {isDownloading && download.total > 0 && (
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--bg-input)]">
+                  <div
+                    className="h-full rounded-full bg-[var(--accent-blue)] transition-[width] duration-200"
+                    style={{ width: `${Math.max(download.percent, 2)}%` }}
+                  />
+                </div>
+              )}
+              {isDownloaded && download.filePath && (
+                <p className="mt-2 break-all font-mono text-xs leading-relaxed text-[var(--text-quaternary)]">
+                  {download.filePath}
+                </p>
+              )}
+              {hasUpdate && checkResult?.releaseNotes && !isDownloading && !isDownloaded && (
+                <pre className="m-0 mt-3 max-h-36 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 font-sans text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                  {checkResult.releaseNotes}
+                </pre>
+              )}
+            </div>
 
-                <p className="border-t border-[var(--border-subtle)] pt-3 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
-                  更新包未签名、未公证：zip 包下载后会校验 SHA256 再自动替换，首次启动如被
-                  Gatekeeper 拦截，请在应用上右键选择「打开」。
+            {/* 自动检查开关与发布页：同一组行卡片里，不再另起大面板 */}
+            <div className={`${ROW_CARD} flex items-center justify-between gap-4`}>
+              <div className="min-w-0">
+                <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                  启动后自动检查更新
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-tertiary)]">
+                  静默进行，只有发现新版本才更新胶囊；关掉后只有手动检查。
                 </p>
               </div>
+              <AutoCheckSwitch checked={autoCheck} onChange={onToggleAutoCheck} />
             </div>
-          </Section>
+            <div className={`${ROW_CARD} flex items-center justify-between gap-4`}>
+              <div className="min-w-0">
+                <p className="text-[13px] font-medium text-[var(--text-primary)]">发布说明</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-tertiary)]">
+                  在 GitHub Releases 查看完整更新记录与安装包。
+                </p>
+              </div>
+              <button type="button" onClick={onOpenRelease} className={ROW_ACTION}>
+                打开发布页
+              </button>
+            </div>
+
+            <p className="px-1 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
+              {checkedHint ? `${checkedHint} · ` : ''}
+              更新包未签名、未公证：zip 下载后校验 SHA256 再自动替换，首次启动如被 Gatekeeper
+              拦截，请在应用上右键选择「打开」。
+            </p>
+          </section>
+
+          {/* 三条承诺收进一句小字，保持「关于」页以更新为唯一操作 */}
+          <ul className="grid gap-2.5 sm:grid-cols-3">
+            {ABOUT_CONTENT.promises.map((item) => (
+              <li
+                key={item.title}
+                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-3"
+              >
+                <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--text-primary)]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-blue)]" />
+                  {item.title}
+                </div>
+                <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--text-tertiary)]">
+                  {item.description}
+                </p>
+              </li>
+            ))}
+          </ul>
 
           {/* 能做什么 */}
           <Section title="主要功能" hint={`${ABOUT_CONTENT.features.length} 项`}>

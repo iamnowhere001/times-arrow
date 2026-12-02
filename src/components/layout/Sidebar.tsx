@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LibraryLocation, LibrarySource, MediaFilter, SmartAlbum } from '@/types';
 import { PlusIcon, RefreshIcon } from '@/components/icons';
+import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill';
 import { DotPinIcon } from '@/components/common/DotField';
 import { Stat } from '@/components/common/Stat';
 import { navItemActive } from '@/lib/filter/viewContext';
@@ -100,6 +101,8 @@ interface SidebarProps {
   hasPhotos: boolean;
   /** 打开设置模块（通用 / 外观 / 快捷键 / 关于），从底栏进入 */
   onOpenSettings: () => void;
+  /** 常驻更新胶囊：点开「设置 · 关于」，就绪时直接安装 */
+  updatePill?: UpdatePillState;
   isOpen: boolean;
 }
 
@@ -259,6 +262,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onRequestReset,
   hasPhotos,
   onOpenSettings,
+  updatePill,
   isOpen,
 }) => {
   /** 相簿内联重命名（v0.6.2 · K26）：编辑态只在侧栏，查重与落盘交给 hook */
@@ -436,9 +440,12 @@ const Sidebar: React.FC<SidebarProps> = ({
           高度仍与右邻 Toolbar 对齐（40px），红绿灯才不会错位。
         */}
         <div
-          aria-hidden="true"
-          className={`app-drag h-10 shrink-0 ${hasMacTrafficLights ? 'pl-[78px]' : ''}`}
-        />
+          className={`app-drag flex h-10 shrink-0 items-center justify-end gap-2 pr-3 ${
+            hasMacTrafficLights ? 'pl-[78px]' : ''
+          }`}
+        >
+          {updatePill && <UpdatePill {...updatePill} />}
+        </div>
 
         <div className="relative min-h-0 flex-1">
           <nav

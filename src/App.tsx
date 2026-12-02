@@ -49,6 +49,8 @@ import { useSelection } from '@/hooks/useSelection';
 import { useSmartAlbums } from '@/hooks/useSmartAlbums';
 import { useUpdateChecker } from '@/hooks/useUpdateChecker';
 import { useWatcherSync } from '@/hooks/useWatcherSync';
+import type { UpdatePillState } from '@/components/common/UpdatePill';
+import type { SettingsTab } from '@/components/settings/SettingsView';
 
 /** 主内容区的顶层视图：图库 / 时光画廊 / 按地点浏览 / 重复图片检测（整页视图，而非弹窗） */
 const App: React.FC = () => {
@@ -112,8 +114,20 @@ const App: React.FC = () => {
   // 主内容区当前视图：重复检测是独立整页，而非弹窗。导航动作见 hooks/useMainViewNavigation
   const { mainView, goTo, backToLibrary } = useMainViewNavigation();
 
-  // 更新检查与应用内下载：启动后静默检查一次，菜单「检查更新…」打开面板（见 hooks/useUpdateChecker）
-  // 关于页在前台时把标志传进去：结果就地可见，避免再叠一层「查看更新」Toast
+  // 设置页落点：更新入口直接进「关于」，普通设置入口仍从「通用」开始。
+  // seq 让「已在设置里又点胶囊」也重新落位，单靠 tab 值相同不会触发 SSE。
+  const [settingsEntry, setSettingsEntry] = useState<{ tab: SettingsTab; seq: number }>({
+    tab: 'general',
+    seq: 0,
+  });
+
+  // 更新检查与应用内下载：启动后静默检查一次，入口是常驻胶囊 + 关于页卡片（见 hooks/useUpdateChecker）
+  // 关于页在前台时把标志传进去：结果就地可见，失败不再叠一条 Toast
+  const openUpdatePage = useCallback(() => {
+    setSettingsEntry((current) => ({ tab: 'about', seq: current.seq + 1 }));
+    goTo('settings');
+  }, [goTo]);
+
   const updateChecker = useUpdateChecker({
     showToast,
     isAboutActive: mainView === 'about' || mainView === 'settings',
@@ -761,7 +775,10 @@ const App: React.FC = () => {
   const handleSelectTimeline = useCallback(() => goTo('timeline'), [goTo]);
   const handleSelectMap = useCallback(() => goTo('map'), [goTo]);
   const handleSelectPeople = useCallback(() => goTo('people'), [goTo]);
-  const handleOpenSettings = useCallback(() => goTo('settings'), [goTo]);
+  const handleOpenSettings = useCallback(() => {
+    setSettingsEntry((current) => ({ tab: 'general', seq: current.seq + 1 }));
+    goTo('settings');
+  }, [goTo]);
   /** 地图照片条 → QuickLook：翻页范围限定在该地点的照片内 */
   const handleMapQuickLook = useCallback((photo: Photo, scope: Photo[]) => {
     setQuickLookScope(scope);
@@ -772,6 +789,36 @@ const App: React.FC = () => {
   const handleCheckDuplicatesClick = useCallback(() => {
     void handleCheckDuplicates();
   }, [handleCheckDuplicates]);
+
+  /**
+   * 更新胶囊的状态集中在这里：下载就绪 → 直接安装；其余 → 进「设置 · 关于」看卡片。
+   * 检查中只转圈不弹窗；下载中仍可点进去取消。
+   */
+  const updatePill = useMemo<UpdatePillState>(() => {
+    const download = updateChecker.download;
+    const canInstall =
+      download.state === 'done' &&
+      (download.kind ?? updateChecker.checkResult?.asset?.kind) === 'zip';
+    const isDownloading = download.state === 'downloading';
+    const label = canInstall
+      ? '重启更新'
+      : isDownloading
+        ? `下载中 ${download.percent}%`
+        : updateChecker.isChecking
+          ? '检查中…'
+          : '更新';
+    return {
+      label,
+      title: canInstall
+        ? '安装已下载的更新并重启'
+        : isDownloading
+          ? '查看更新下载进度'
+          : '查看应用更新',
+      busy: updateChecker.isChecking,
+      ready: canInstall,
+      onClick: canInstall ? updateChecker.install : openUpdatePage,
+    };
+  }, [openUpdatePage, updateChecker]);
 
   // 侧栏分类选择与媒体类型已随 hooks/useLibraryFilters 一并迁出
 
@@ -800,7 +847,6 @@ const App: React.FC = () => {
     isDeleteModalOpen: modals.deleteConfirm.isOpen,
     isExportModalOpen: modals.exportModal.isOpen,
     isAiSettingsOpen: modals.aiSettings.isOpen,
-    isUpdateModalOpen: updateChecker.isOpen,
     isAdjustDateModalOpen: modals.adjustDate.isOpen,
     isSaveAlbumModalOpen: modals.saveAlbum.isOpen,
     isFilterPanelOpen: modals.filterPanel.isOpen,
@@ -811,8 +857,8 @@ const App: React.FC = () => {
     isTimelineOpen,
     isMapOpen,
     isPeopleOpen,
-    isAboutOpen: isAboutOpen && !updateChecker.isOpen,
-    isSettingsOpen: isSettingsOpen && !updateChecker.isOpen,
+    isAboutOpen,
+    isSettingsOpen,
     onExitToLibrary: backToLibrary,
     handleExitDuplicates,
     searchInputRef,
@@ -837,6 +883,7 @@ const App: React.FC = () => {
   useAppMenuEvents({
     onImportPaths: handleImportPaths,
     onOpenSettings: handleOpenSettings,
+    onOpenUpdate: openUpdatePage,
     onOpenAiSettings: handleOpenAiSettings,
     onOpenDataAssets: handleOpenDataAssets,
     onUndoLastOperation: handleUndoLastOperation,
@@ -912,6 +959,7 @@ const App: React.FC = () => {
           onRequestReset={handleRequestClearList}
           hasPhotos={photos.length > 0}
           onOpenSettings={handleOpenSettings}
+          updatePill={updatePill}
           isOpen={isLeftPaneOpen}
         />
       )}
@@ -990,6 +1038,7 @@ const App: React.FC = () => {
               onInstall: updateChecker.install,
               onOpenDownload: updateChecker.openDownloaded,
               onRevealDownload: updateChecker.revealDownloaded,
+              updatePill,
             }}
             onExitAbout={backToLibrary}
             settings={{
@@ -1015,11 +1064,9 @@ const App: React.FC = () => {
               onOpenDataAssets: handleOpenDataAssets,
               onOpenAiSettings: handleOpenAiSettings,
               hasUpdate: updateChecker.checkResult?.status === 'available',
-              canInstall:
-                updateChecker.download.state === 'done' &&
-                (updateChecker.download.kind ?? updateChecker.checkResult?.asset?.kind) === 'zip',
-              onUpdateClick: updateChecker.checkNow,
-              onInstall: updateChecker.install,
+              updatePill,
+              initialTab: settingsEntry.tab,
+              entryKey: settingsEntry.seq,
             }}
             onExitSettings={backToLibrary}
           />
@@ -1058,6 +1105,7 @@ const App: React.FC = () => {
                 scale={scale}
                 onScaleChange={setScale}
                 onFilterOpenChange={handleFilterOpenChange}
+                updatePill={updatePill}
               />
             </ErrorBoundary>
             <ContextBar
@@ -1200,7 +1248,6 @@ const App: React.FC = () => {
         albums={albums}
         onApplyDateAdjustment={handleApplyDateAdjustment}
         selectedPhotos={selectedPhotos}
-        updateChecker={updateChecker}
         onCloseExport={handleCloseExport}
         exportTargets={exportTargets}
         onExportFinish={handleExportFinish}

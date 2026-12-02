@@ -1,11 +1,12 @@
 /**
- * 更新检查、下载与自动安装（v0.7.0）。
+ * 更新检查、下载与自动安装（v0.7.3）。
  *
  * 职责边界：
  *  - 检查 / 下载 / 安装 / 打开安装包全部由主进程执行，这里只维护界面状态；
- *  - 启动后 5s 静默检查一次（可在面板关闭），有新版本才提示；
- *  - 下载进度通过主进程事件推送，面板关掉再打开也能从 update-status 恢复；
- *  - 带有校验和的 zip 可一键安装（主进程退出后由 helper 替换并重启）。
+ *  - 启动后 5s 静默检查一次（可在设置里关闭），结果直接更新常驻胶囊与「关于」页；
+ *  - 下载进度通过主进程事件推送，页面切走再回来也能从 update-status 恢复；
+ *  - 带有校验和的 zip 可一键安装（主进程退出后由 helper 替换并重启）；
+ *  - 不弹更新提示框：胶囊 + About 页的卡片就是全部反馈（失败仍走 Toast）。
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -28,17 +29,13 @@ const SILENT_CHECK_DELAY = 5_000;
 export interface UseUpdateCheckerParams {
   showToast: (message: string, type?: ToastType, action?: ToastAction) => void;
   /**
-   * 「关于与更新」整页是否在前台。
-   * 整页会就地展示检查结果，此时再弹「发现新版本 / 查看更新」Toast 属于重复打扰，
-   * 点进去还会再开一次面板 —— 用 ref 跟踪，避免视图切换重建 runCheck。
+   * 「关于与更新」整页是否在前台：失败 Toast 在这里已就地可见，不再叠一条。
+   * 用 ref 跟踪，避免视图切换重建 runCheck。
    */
   isAboutActive?: boolean;
 }
 
 export interface UseUpdateCheckerResult {
-  isOpen: boolean;
-  openPanel: () => void;
-  closePanel: () => void;
   currentVersion: string;
   checkResult: UpdateCheckResult | null;
   /** 本次会话最近一次成功检查的时间；从主进程恢复的结果不带时间戳 */
@@ -61,7 +58,6 @@ export function useUpdateChecker({
   showToast,
   isAboutActive = false,
 }: UseUpdateCheckerParams): UseUpdateCheckerResult {
-  const [isOpen, setIsOpen] = useState(false);
   const [currentVersion, setCurrentVersion] = useState('');
   const [checkResult, setCheckResult] = useState<UpdateCheckResult | null>(null);
   const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null);
@@ -70,11 +66,6 @@ export function useUpdateChecker({
   const [download, setDownload] = useState<UpdateDownloadState>(EMPTY_DOWNLOAD);
   const [autoCheck, setAutoCheckState] = useState(true);
 
-  /** 事件回调里判断「面板是否打开」，避免把已经显示在面板里的错误重复弹 Toast */
-  const isOpenRef = useRef(false);
-  useEffect(() => {
-    isOpenRef.current = isOpen;
-  }, [isOpen]);
   /** 关于页在前台时检查结果就地可见，静默检查与手动检查都不再叠 Toast */
   const isAboutActiveRef = useRef(isAboutActive);
   useEffect(() => {
@@ -105,7 +96,7 @@ export function useUpdateChecker({
             logger.warn('静默检查更新失败:', response.error);
           } else {
             setError(response.error);
-            if (!isOpenRef.current && !isAboutActiveRef.current) showToast(response.error, 'error');
+            if (!isAboutActiveRef.current) showToast(response.error, 'error');
           }
           return;
         }
@@ -113,27 +104,15 @@ export function useUpdateChecker({
         setCheckResult(response.data);
         setCurrentVersion(response.data.currentVersion);
         setLastCheckedAt(Date.now());
-        if (response.data.status === 'available') {
-          // 面板或关于页已打开时结果就在眼前，不再叠 Toast
-          if (!isOpenRef.current && !isAboutActiveRef.current) {
-            showToast(`发现新版本 ${response.data.latestVersion}`, 'info', {
-              label: '查看更新',
-              onClick: () => setIsOpen(true),
-            });
-          }
-        } else if (!silent && !isOpenRef.current && !isAboutActiveRef.current) {
-          showToast(
-            response.data.status === 'up-to-date' ? '已是最新版本' : 'GitHub 上还没有发布版本',
-            'info'
-          );
-        }
+        // 有新版本 / 已是最新：常驻胶囊与 About 页就地表达，不弹 Toast。
+        // 手动检查失败才提示，且 About 页可见时也不重复弹。
       } catch (err) {
         const message = (err as Error)?.message || '检查更新失败';
         if (silent) {
           logger.warn('静默检查更新失败:', message);
         } else {
           setError(message);
-          if (!isOpenRef.current && !isAboutActiveRef.current) showToast(message, 'error');
+          if (!isAboutActiveRef.current) showToast(message, 'error');
         }
       } finally {
         checkInFlightRef.current = false;
@@ -230,8 +209,8 @@ export function useUpdateChecker({
     const api = window.electronAPI;
     if (!api) return;
 
+    // 菜单导航由 useAppMenuEvents 负责；这里只借同一条事件刷新一次状态
     const offPanel = api.onOpenUpdatePanel?.(() => {
-      setIsOpen(true);
       void runCheck(false);
     });
 
@@ -258,23 +237,8 @@ export function useUpdateChecker({
           filePath: progress.filePath,
         });
         setError(null);
-        if (progress.kind === 'zip') {
-          // 参考「新版本就绪，重启打开」：校验通过后主按钮直接安装，常驻直到用户处理
-          showToast('新版本就绪，重启打开', 'success', {
-            label: '重启',
-            onClick: install,
-            prominent: true,
-          });
-        } else {
-          showToast('更新包已下载，请手动完成安装', 'success', {
-            label: '打开安装包',
-            onClick: () => {
-              void api.updateOpenDownload?.().then((res) => {
-                if (res && !res.ok) showToast(res.error, 'error');
-              });
-            },
-          });
-        }
+        // 校验通过后胶囊变成「重启更新」、About 页出现就绪卡片；
+        // 不再弹 Toast —— 状态一直摆在界面上，不需要催一次。
         return;
       }
 
@@ -293,23 +257,15 @@ export function useUpdateChecker({
         total: progress.total,
         error: message,
       });
-      // 面板或关于页里已经能看到错误时不再叠一条 Toast
-      if (!isOpenRef.current && !isAboutActiveRef.current) showToast(message, 'error');
+      // 关于页里已经能看到错误时不再叠一条 Toast
+      if (!isAboutActiveRef.current) showToast(message, 'error');
     });
 
     return () => {
       offPanel?.();
       offProgress?.();
     };
-  }, [runCheck, showToast, install]);
-
-  const openPanel = useCallback(() => {
-    setIsOpen(true);
-    // 已经从静默检查拿到「有新版本」时直接展示，避免重复请求
-    if (checkResult?.status !== 'available') void runCheck(false);
-  }, [checkResult, runCheck]);
-
-  const closePanel = useCallback(() => setIsOpen(false), []);
+  }, [runCheck, showToast]);
 
   const checkNow = useCallback(() => {
     void runCheck(false);
@@ -386,9 +342,6 @@ export function useUpdateChecker({
   }, []);
 
   return {
-    isOpen,
-    openPanel,
-    closePanel,
     currentVersion,
     checkResult,
     lastCheckedAt,

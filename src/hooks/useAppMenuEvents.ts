@@ -22,6 +22,7 @@ import { useEffect } from 'react';
 export function useAppMenuEvents({
   onImportPaths,
   onOpenSettings,
+  onOpenUpdate,
   onOpenAiSettings,
   onOpenDataAssets,
   onUndoLastOperation,
@@ -30,6 +31,8 @@ export function useAppMenuEvents({
   onImportPaths: (picked: PickedPaths) => void;
   /** 应用菜单「设置…」（⌘,） */
   onOpenSettings: () => void;
+  /** 「设置 → 检查更新…」：进「设置 · 关于」，不再弹更新面板 */
+  onOpenUpdate: () => void;
   /** 「设置 → AI 分析设置…」 */
   onOpenAiSettings: () => void;
   /** 「文件 → 数据资产…」 */
@@ -45,6 +48,10 @@ export function useAppMenuEvents({
   useEffect(() => {
     return window.electronAPI?.onOpenSettings?.(onOpenSettings);
   }, [onOpenSettings]);
+
+  useEffect(() => {
+    return window.electronAPI?.onOpenUpdatePanel?.(onOpenUpdate);
+  }, [onOpenUpdate]);
 
   useEffect(() => {
     return window.electronAPI?.onOpenAiSettings?.(onOpenAiSettings);
