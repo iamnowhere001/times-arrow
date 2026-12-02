@@ -13,10 +13,11 @@ import SettingsView from '@/components/settings/SettingsView';
  *
  * **为什么是 sheet 而不是独立窗口**：独立 `BrowserWindow` 要额外处理跨窗口状态
  * 同步（主题一改两个窗口都得跟着变）、窗口位置记忆、关闭时机，收益却只是
- * 「能同时看照片和设置」。720×560 的居中面板已经够放下四页签，代价小得多。
+ * 「能同时看照片和设置」。840×600 的居中面板已经够放下四页签，代价小得多。
  *
- * 尺寸按内容定：左侧 248px 导航 + 右侧 472px 内容。高度 560 让「通用」页
- * 四组设置一屏看完，不出现滚动条 —— 设置页一旦要滚，用户就开始找不到东西。
+ * 尺寸按内容定：左侧 248px 导航 + 右侧 592px 内容。宽度给足让「外观」页的
+ * 三张主题卡片不再挤，高度 600 让「通用」页四组设置一屏看完，不出现滚动条
+ * —— 设置页一旦要滚，用户就开始找不到东西。
  */
 type SettingsProps = ComponentProps<typeof SettingsView>;
 
@@ -44,7 +45,7 @@ const SettingsSheet: React.FC<SettingsSheetProps> = ({
     zIndex={80}
     a11yDisabled={suspended}
     ariaLabel="设置"
-    panelClassName="bg-[var(--bg-modal)] backdrop-blur-xl rounded-2xl shadow-2xl w-[720px] max-w-[92vw] h-[560px] max-h-[86vh] overflow-hidden border border-[var(--border-default)] animate-scaleIn flex flex-col"
+    panelClassName="bg-[var(--bg-modal)] backdrop-blur-xl rounded-2xl shadow-2xl w-[840px] max-w-[92vw] h-[600px] max-h-[86vh] overflow-hidden border border-[var(--border-default)] animate-scaleIn flex flex-col"
   >
     <ErrorBoundary
       label="设置"
