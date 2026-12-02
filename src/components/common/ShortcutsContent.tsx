@@ -57,6 +57,17 @@ const GROUPS: ShortcutGroup[] = [
     ],
   },
   {
+    title: '挑片模式',
+    rows: [
+      { keys: ['←', '→'], desc: '上一张 / 下一张' },
+      { keys: ['F'], desc: '收藏 / 取消收藏' },
+      { keys: ['X'], desc: '标记待删并前进' },
+      { keys: ['Z'], desc: '撤销当前待删标记' },
+      { keys: ['⌘', '⌫'], desc: '删除全部标记' },
+      { keys: ['Esc'], desc: '退出挑片' },
+    ],
+  },
+  {
     title: '视频播放',
     rows: [
       { keys: ['Space', 'K'], desc: '播放 / 暂停' },

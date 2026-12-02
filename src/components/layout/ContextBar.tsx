@@ -44,6 +44,8 @@ interface ContextBarProps {
   onMoveSelected?: () => void;
   onExportSelected?: () => void;
   onShowDeleteConfirm: () => void;
+  /** 进入挑片模式：有选择时从所选第一张开始，逐张过完当前视图 */
+  onStartCulling?: () => void;
 }
 
 const CloseIcon = ({ size = 12 }: { size?: number }) => (
@@ -76,6 +78,16 @@ const barIcon = (path: React.ReactNode) => (
     {path}
   </svg>
 );
+
+/** 挑片：一张照片加一个勾，和「删除 / 移动」区分开 */
+const CullIcon = () =>
+  barIcon(
+    <>
+      <rect x="3" y="4" width="12" height="12" rx="2" />
+      <path d="m7 10 2.2 2.2L13 7.5" />
+      <path d="M18 8v9a2 2 0 0 1-2 2H7" />
+    </>
+  );
 
 const CheckIcon = () => (
   <svg
@@ -238,6 +250,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
   onMoveSelected,
   onExportSelected,
   onShowDeleteConfirm,
+  onStartCulling,
 }) => {
   const context = buildViewContext({
     filters,
@@ -384,6 +397,15 @@ const ContextBar: React.FC<ContextBarProps> = ({
               label={allVisibleSelected ? '取消全选' : '全选'}
               title={allVisibleSelected ? '取消全选（⌘A）' : '全选当前视图（⌘A）'}
             />
+            {onStartCulling && (
+              <BarAction
+                onClick={onStartCulling}
+                icon={<CullIcon />}
+                label="挑片"
+                title="从所选第一张开始，逐张过片：收藏 / 标记待删，再一次删除"
+                tone="blue"
+              />
+            )}
             <BarAction
               onClick={onFavoriteSelected}
               icon={<HeartIcon />}
@@ -466,7 +488,21 @@ const ContextBar: React.FC<ContextBarProps> = ({
             清除全部
           </button>
         </div>
-      ) : null}
+      ) : (
+        <div className="flex shrink-0 items-center gap-1">
+          {onStartCulling && visibleCount > 0 && (
+            <button
+              type="button"
+              onClick={onStartCulling}
+              title="逐张过片：收藏 / 标记待删，再一次删除"
+              className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-[var(--accent-blue)] transition-colors duration-200 hover:bg-[rgba(var(--accent-blue-rgb),0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+            >
+              <CullIcon />
+              挑片
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 };

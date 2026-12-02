@@ -78,6 +78,8 @@ export interface FileOperationsResult {
   handleBatchRename: (plan: RenamePlan) => Promise<void>;
   /** 删除确认框的提交（移至回收站） */
   handleConfirmDelete: () => Promise<void>;
+  /** 挑片模式：删除指定的整组照片，复用删除确认同一条回收站链路 */
+  handleDeleteTargets: (targets: Photo[]) => Promise<TrashResult>;
   /** 批量移动入口：先选目标文件夹（macOS 面板里可直接新建文件夹），再执行移动 */
   handleMoveSelected: (targets?: Photo[]) => void;
   /**
@@ -87,6 +89,15 @@ export interface FileOperationsResult {
    */
   handleMoveToFolder: (targets: Photo[], targetDir: string) => Promise<void>;
 }
+
+/** 没有任何条目被处理时的空结果；挑片模式用它判断「这一批什么都没发生」 */
+const EMPTY_TRASH_RESULT: TrashResult = {
+  deletedIds: new Set(),
+  failedPhotos: [],
+  errors: [],
+  gonePhotos: [],
+  pathlessRemoved: 0,
+};
 
 export function useFileOperations({
   photos,
@@ -465,11 +476,11 @@ export function useFileOperations({
   };
 
   /** 执行删除并反馈结果；失败项可在 Toast 上点「重试」再删一次 */
-  const runDelete = async (targets: Photo[]) => {
-    if (targets.length === 0) return;
+  const runDelete = async (targets: Photo[]): Promise<TrashResult> => {
+    if (targets.length === 0) return EMPTY_TRASH_RESULT;
     if (!window.electronAPI) {
       showToast('电子 API 不可用，无法执行删除操作', 'error');
-      return;
+      return EMPTY_TRASH_RESULT;
     }
 
     // 回环防护：删除会让 watcher 看到一波 removed，登记后由双保险过滤掉
@@ -512,7 +523,7 @@ export function useFileOperations({
 
     if (retryPhotos.length === 0) {
       // 全部条目都已失效：reportGone 的提示已经说明，不再补一条误导性的「已删除 0 张」
-      if (deletedIds.size === 0) return;
+      if (deletedIds.size === 0) return trash;
       // 首次删除补齐一句「去了哪里、怎么找回」；之后只保留简短结果
       const explain = shouldExplainTrash();
       if (explain) markTrashExplained();
@@ -522,7 +533,7 @@ export function useFileOperations({
         'success',
         makeUndoAction(deletedIds.size > 1 ? '撤销 1 项' : '撤销')
       );
-      return;
+      return trash;
     }
 
     retryErrors.forEach((error) => logger.error('删除失败：', error));
@@ -542,6 +553,23 @@ export function useFileOperations({
       );
     } else {
       showToast(`删除失败：${detail}`, 'error', retryAction);
+    }
+    return trash;
+  };
+
+  /**
+   * 挑片模式的删除入口：目标由调用方给定（标记集合），不再读 selectedIds。
+   * 与删除确认框共用同一个 runDelete，回收站、失败分流、进度与撤销 Toast 完全一致。
+   */
+  const handleDeleteTargets = async (targets: Photo[]): Promise<TrashResult> => {
+    if (targets.length === 0) return EMPTY_TRASH_RESULT;
+    if (fileOpLockRef.current) return EMPTY_TRASH_RESULT;
+    fileOpLockRef.current = true;
+    try {
+      return await runDelete(targets);
+    } finally {
+      fileOpLockRef.current = false;
+      flushPendingWatcherEvents();
     }
   };
 
@@ -828,6 +856,7 @@ export function useFileOperations({
     handleRenamePhoto,
     handleBatchRename,
     handleConfirmDelete,
+    handleDeleteTargets,
     handleMoveSelected,
     handleMoveToFolder,
   };

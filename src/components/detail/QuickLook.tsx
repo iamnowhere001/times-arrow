@@ -34,6 +34,19 @@ interface QuickLookProps {
    * 由调用方按当前翻页范围给出（通常只有前后各一张）。
    */
   preloadSources?: string[];
+  /**
+   * 挑片模式：只多出「标记待删」这一层会话状态。
+   * 不传时 QuickLook 的行为与界面完全不变。
+   */
+  culling?: {
+    /** 当前这张是否已标记待删 */
+    marked: boolean;
+    /** 本轮已标记的总数 */
+    markedCount: number;
+    onMark: () => void;
+    onUnmark: () => void;
+    onCommit: () => void;
+  };
 }
 
 /**
@@ -59,6 +72,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
   totalCount,
   onToggleFavorite,
   preloadSources,
+  culling,
 }) => {
   // 大图加载状态：按 photo.id 记录，避免上一张的 load 事件误判当前这张（HEIC / 大图解码较慢）
   const [mediaStatus, setMediaStatus] = useState<{ id: string; state: 'ready' | 'error' } | null>(
@@ -171,6 +185,18 @@ const QuickLook: React.FC<QuickLookProps> = ({
   /* ------------------------------ 键盘 ------------------------------ */
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
+      // 挑片：⌘⌫ 必须走文件删除，不能被下面「修饰键留给系统」的守卫吞掉
+      if (
+        culling &&
+        (e.metaKey || e.ctrlKey) &&
+        !e.shiftKey &&
+        !e.altKey &&
+        e.key === 'Backspace'
+      ) {
+        e.preventDefault();
+        culling.onCommit();
+        return;
+      }
       // 带修饰键的组合留给系统 / 应用级快捷键：否则 ⌘F 会被当成「收藏」、
       // ⌘R 旋转图片、⌘0 重置缩放，与系统习惯直接冲突
       if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
@@ -259,6 +285,15 @@ const QuickLook: React.FC<QuickLookProps> = ({
         case 'F':
           toggleFavorite();
           break;
+        // 挑片模式：X 标记当前并前进，Z 撤销当前标记；都不带修饰键，避免和全局快捷键抢
+        case 'x':
+        case 'X':
+          if (culling && !e.metaKey && !e.ctrlKey && !e.altKey) culling.onMark();
+          break;
+        case 'z':
+        case 'Z':
+          if (culling && !e.metaKey && !e.ctrlKey && !e.altKey) culling.onUnmark();
+          break;
         case ' ':
           e.preventDefault();
           if (isVideo) videoHandle?.togglePlay();
@@ -280,6 +315,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
       isVideo,
       resetViewAll,
       toggleSlideshow,
+      culling,
     ]
   );
 
@@ -441,6 +477,16 @@ const QuickLook: React.FC<QuickLookProps> = ({
         </button>
       )}
 
+      {/* 挑片：当前这张已标记待删时给一个明确的状态，而不是只靠按键记忆 */}
+      {culling?.marked && (
+        <div
+          className="absolute left-6 top-20 z-30 flex items-center gap-1.5 rounded-full border border-[rgba(var(--accent-pink-rgb),0.5)] bg-[rgba(var(--accent-pink-rgb),0.2)] px-3 py-1 text-caption font-semibold text-[var(--accent-pink)] backdrop-blur-xl"
+          title="这张已标记待删，按 Z 可撤销"
+        >
+          待删
+        </div>
+      )}
+
       {/* 媒体区 */}
       <div
         className="flex-1 relative flex items-center justify-center w-full h-full overflow-hidden"
@@ -576,6 +622,39 @@ const QuickLook: React.FC<QuickLookProps> = ({
           }}
           onReset={resetViewAll}
         />
+      )}
+
+      {/* 挑片进度带：键盘工作流的主反馈，不随鼠标闲置隐藏 */}
+      {culling && (
+        <div
+          className="absolute bottom-24 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-[rgba(255,255,255,0.12)] bg-[var(--bg-elevated)] px-3 py-2 shadow-2xl backdrop-blur-xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <span className="whitespace-nowrap font-numeric text-caption tabular-nums text-[rgba(255,255,255,0.75)]">
+            已看 {Math.min(Math.max(currentIndex ?? -1, -1) + 1, totalCount ?? 0)} /{' '}
+            {totalCount ?? 0}
+          </span>
+          <span className="h-4 w-px shrink-0 bg-[rgba(255,255,255,0.18)]" />
+          <span className="whitespace-nowrap text-caption text-[rgba(255,255,255,0.75)]">
+            标记删除{' '}
+            <span className="font-numeric font-semibold text-[var(--accent-pink)]">
+              {culling.markedCount}
+            </span>
+          </span>
+          <span className="hidden items-center gap-1 text-micro text-[rgba(255,255,255,0.5)] lg:flex">
+            <kbd className="kbd">X</kbd> 标记 <kbd className="kbd">Z</kbd> 撤销{' '}
+            <kbd className="kbd">F</kbd> 收藏
+          </span>
+          <button
+            type="button"
+            onClick={culling.onCommit}
+            disabled={culling.markedCount === 0}
+            title="删除全部标记（⌘⌫）"
+            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--accent-pink)] px-2.5 py-1.5 text-caption font-semibold text-[var(--accent-contrast)] transition-all hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            删除标记 <span className="font-numeric">⌘⌫</span>
+          </button>
+        </div>
       )}
 
       {/* 视频兼容性提示：容器可能不被内置解码器支持时提前给出预期管理 */}

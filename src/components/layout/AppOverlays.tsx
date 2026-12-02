@@ -94,6 +94,14 @@ export interface AppOverlaysProps {
   onQuickLookPrev: () => void;
   onQuickLookJump: (photo: Photo) => void;
   onToggleFavorite: (id: string) => void;
+  /** 挑片模式：不传时 QuickLook 保持原样 */
+  culling?: {
+    marked: boolean;
+    markedCount: number;
+    onMark: () => void;
+    onUnmark: () => void;
+    onCommit: () => void;
+  };
 }
 
 export default function AppOverlays({
@@ -127,6 +135,7 @@ export default function AppOverlays({
   onQuickLookPrev,
   onQuickLookJump,
   onToggleFavorite,
+  culling,
 }: AppOverlaysProps) {
   /**
    * R7-19：这两个数组原先在 JSX 里每次渲染现算，引用每次都变。
@@ -241,6 +250,7 @@ export default function AppOverlays({
           totalCount={quickLookList.length}
           onToggleFavorite={onToggleFavorite}
           preloadSources={quickLookPreloadSources}
+          culling={culling}
         />
       )}
     </>

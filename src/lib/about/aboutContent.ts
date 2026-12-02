@@ -178,12 +178,18 @@ export const ABOUT_CONTENT: AboutContent = {
     },
     {
       version: 'v0.7.3',
+      theme: '挑片版',
+      summary: '全屏审片、键盘标记、一次删除：补上「这 500 张留哪些」的产品闭环。',
+      status: '进行中',
+    },
+    {
+      version: 'v0.8.0',
       theme: '公开发布信任版',
       summary: '签名、公证、密钥安全、首次启动、诊断与恢复：让陌生人敢下载、敢把库交给它。',
       status: '计划中',
     },
     {
-      version: 'v0.7.4',
+      version: 'v0.8.1',
       theme: '整理补完版',
       summary: '手动相簿、未整理收件箱与标签管理：把「组织」层补齐。',
       status: '计划中',

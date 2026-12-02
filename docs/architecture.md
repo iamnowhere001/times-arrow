@@ -164,7 +164,7 @@ src/
 ├── hooks/                    功能域状态编排（导入 / 选择 / 文件操作 / 筛选 / 更新 / 人脸…）
 ├── services/                 aiService（分析 + 配置）· fileService（读写 / 选目录 / 访达定位）·
 │                             dataAssetsService（日志 / 重连 / 导入导出 / 备份）——均经 IPC 走主进程
-├── lib/                      领域与基础设施：about/ album/ cache/ dataAssets/ drag/ duplicate/ filter/
+├── lib/                      领域与基础设施：about/ album/ cache/ culling/ dataAssets/ drag/ duplicate/ filter/
 │                             format/ fs/ geo/ grid/ heic/ media/ persistence/ platform/ tags/ watcher/
 │                             + concurrency.ts / contextMenuActions.ts / logger.ts
 ├── types/                    index.ts（领域类型）+ global.d.ts（IPC 契约）
@@ -286,6 +286,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 内容指纹 | `electron/lib/fingerprint.cjs` | 主进程测试 | 渲染层只持有 `fileId`，不重算 |
 | 感知哈希 | `electron/lib/dhash.cjs` | `tests/unit/dhash.test.ts` | 主进程与渲染层共用唯一实现；渲染层只在主进程解不了时降级使用 |
 | 搜索匹配 | `matchesSearch`（`src/lib/filter/filters.ts`） | `tests/unit/filters.test.ts` | 内部用 `WeakMap` 预小写索引；相机标识整体入索引，不拆成厂商 / 机型两段 |
+| 挑片标记 | `src/lib/culling/culling.ts` | `tests/unit/culling.test.ts` | 标记只存会话内；增删返回新 Set，进度与「删除后下一张」都是纯函数，落盘仍走文件操作唯一链路 |
 | 进程内缓存 | `createLruCache`（`src/lib/cache/cacheManager.ts`） | 单测 | 不写「普通 Map + 满了 `clear()`」；跨天失效（`dateKeyCache`）与容量淘汰是两回事，前者该 clear |
 | IPC 返回 | `IpcResult<T>`（`src/types/global.d.ts`） | `ipc-contract.test.cjs` | 注册走 `handle()`；「用户取消」是 `ok:true` + `data:null`，不是失败 |
 | CSP | `electron/lib/csp.cjs` | Electron 冒烟 | 响应头与构建期 `<meta>` 共用同一份字符串 |

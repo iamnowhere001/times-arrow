@@ -4,6 +4,7 @@ import { installMemoryPressureListener, startHeapWatch } from '@/lib/cache/cache
 import { buildContextMenuActions } from '@/lib/contextMenuActions';
 import { createFsErrorReporter } from '@/lib/fs/ipcGuard';
 import { createUndoActionFactory, undoLastOperation, type UndoDeps } from '@/lib/fs/lastOperation';
+import { markForDelete, pickNextAfterRemoval, unmarkForDelete } from '@/lib/culling/culling';
 import { useToasts } from '@/hooks/useToasts';
 import { useThemeMode } from '@/hooks/useThemeMode';
 import { useWindowChrome } from '@/hooks/useWindowChrome';
@@ -639,6 +640,10 @@ const App: React.FC = () => {
     duplicateGroups,
   });
 
+  // 挑片模式：标记只存会话内；删除仍走 useFileOperations 的回收站链路
+  const [isCulling, setIsCulling] = useState(false);
+  const [cullingMarkedIds, setCullingMarkedIds] = useState<Set<string>>(new Set());
+
   // 清空列表：跨域复位清单（照片 / 选择 / 预览 / 筛选 / 来源 / 缓存 / 监听）见 hooks/useClearLibrary
   const { handleRequestClearList, handleConfirmClearList, handleClearList } = useClearLibrary({
     photos,
@@ -700,6 +705,7 @@ const App: React.FC = () => {
     handleRenamePhoto,
     handleBatchRename,
     handleConfirmDelete,
+    handleDeleteTargets,
     handleMoveSelected,
     handleMoveToFolder,
   } = useFileOperations({
@@ -724,6 +730,65 @@ const App: React.FC = () => {
     isTargetInLibrary,
     makeUndoAction,
   });
+
+  /**
+   * 进入挑片：过当前视图；有选中时直接从所选第一张开始。
+   * 不固定翻页快照，收藏与删除都按最新的 photos 状态反映。
+   */
+  const handleStartCulling = useCallback(() => {
+    const selected =
+      selectedIds.size > 0 ? photos.filter((photo) => selectedIds.has(photo.id)) : [];
+    const start =
+      selected.length > 0 && visiblePhotos.some((photo) => photo.id === selected[0].id)
+        ? selected[0]
+        : visiblePhotos[0];
+    if (!start) return;
+    setCullingMarkedIds(new Set());
+    setIsCulling(true);
+    setQuickLookPhoto(start);
+  }, [photos, selectedIds, setQuickLookPhoto, visiblePhotos]);
+
+  const handleCloseQuickLook = useCallback(() => {
+    setIsCulling(false);
+    setCullingMarkedIds(new Set());
+    setQuickLookPhoto(null);
+  }, [setQuickLookPhoto]);
+
+  /** X：标记当前并前进（到末尾就停在最后一张） */
+  const handleCullingMark = useCallback(() => {
+    if (!quickLookPhoto) return;
+    setCullingMarkedIds((prev) => markForDelete(prev, quickLookPhoto.id));
+    if (quickLookIndex >= 0 && quickLookIndex < quickLookList.length - 1) handleQuickLookNext();
+  }, [handleQuickLookNext, quickLookIndex, quickLookList.length, quickLookPhoto]);
+
+  /** Z：撤销当前这张的待删标记 */
+  const handleCullingUnmark = useCallback(() => {
+    if (!quickLookPhoto) return;
+    setCullingMarkedIds((prev) => unmarkForDelete(prev, quickLookPhoto.id));
+  }, [quickLookPhoto]);
+
+  /** ⌘⌫：一次删除全部标记；失败项保留标记，全部删完则退出挑片 */
+  const handleCullingCommit = useCallback(async () => {
+    if (!quickLookPhoto || cullingMarkedIds.size === 0) return;
+    const targets = quickLookList.filter((photo) => cullingMarkedIds.has(photo.id));
+    if (targets.length === 0) return;
+    const result = await handleDeleteTargets(targets);
+    const remaining = result.failedPhotos.filter((photo) => cullingMarkedIds.has(photo.id));
+    setCullingMarkedIds(new Set(remaining.map((photo) => photo.id)));
+    const nextId = pickNextAfterRemoval(
+      quickLookList.map((photo) => photo.id),
+      quickLookPhoto.id,
+      result.deletedIds
+    );
+    const next = nextId ? (quickLookList.find((photo) => photo.id === nextId) ?? null) : null;
+    if (next) {
+      setQuickLookPhoto(next);
+    } else {
+      setIsCulling(false);
+      setCullingMarkedIds(new Set());
+      setQuickLookPhoto(null);
+    }
+  }, [cullingMarkedIds, handleDeleteTargets, quickLookList, quickLookPhoto, setQuickLookPhoto]);
 
   // handleBatchRename（批量重命名）已迁至 hooks/useFileOperations
 
@@ -1218,6 +1283,7 @@ const App: React.FC = () => {
               onMoveSelected={() => handleMoveSelected()}
               onExportSelected={handleExportSelected}
               onShowDeleteConfirm={modals.deleteConfirm.open}
+              onStartCulling={handleStartCulling}
             />
             <ErrorBoundary
               label="图库"
@@ -1371,7 +1437,7 @@ const App: React.FC = () => {
         exportTargets={exportTargets}
         onExportFinish={handleExportFinish}
         quickLookPhoto={quickLookPhoto}
-        onCloseQuickLook={() => setQuickLookPhoto(null)}
+        onCloseQuickLook={handleCloseQuickLook}
         quickLookList={quickLookList}
         quickLookIndex={quickLookIndex}
         quickLookPreloadSources={quickLookPreloadSources}
@@ -1379,6 +1445,19 @@ const App: React.FC = () => {
         onQuickLookPrev={handleQuickLookPrev}
         onQuickLookJump={setQuickLookPhoto}
         onToggleFavorite={toggleFavorite}
+        culling={
+          isCulling
+            ? {
+                marked: quickLookPhoto ? cullingMarkedIds.has(quickLookPhoto.id) : false,
+                markedCount: cullingMarkedIds.size,
+                onMark: handleCullingMark,
+                onUnmark: handleCullingUnmark,
+                onCommit: () => {
+                  void handleCullingCommit();
+                },
+              }
+            : undefined
+        }
       />
     </div>
   );
