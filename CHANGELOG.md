@@ -65,6 +65,15 @@
 - **卡片悬停只留一处位移**：去掉整卡上浮与收藏按钮的入场位移，保留图片 1.04 缩放、落影加深与文件名渐显。
 - **统一「重复照片」口径**：侧栏、整页标题、扫描说明与提示文案原先混用「相似照片 / 相似图片检测 / 重复照片」，统一为「重复照片」；检测模式仍区分「完全重复」与「相似」。
 
+### 发布验证（2026-12-02）
+
+- `npm run release:build` 全绿：干净安装（`npm ci`）→ typecheck / lint / format:check → 主进程 26 文件 26 项 → 单测 43 文件 640 项 → `build`；恢复演练 20 项通过。
+- Electron 真启动冒烟：CSP 违规 0、控制台错误 0，`electronAPI` 可用，首屏渲染完成（`#root` 约 29KB）。本机 Chromium 沙箱初始化被拒，按既有逃生口带 `PHOTOMINDER_DISABLE_SANDBOX=1` 运行，见 [`docs/quality.md`](./docs/quality.md) §5。
+- 产物 `Info.plist`：`CFBundleDisplayName`「显影」、`CFBundleName` `PhotoMinder`、版本 `0.7.3`、`CFBundleIdentifier` `com.photominder.app`；ad-hoc 签名由 `afterPack` 重新执行（`flags=0x2(adhoc)`）；zip 顶层即 `PhotoMinder.app`（更新 helper 依赖此结构）。
+- 资产：DMG `PhotoMinder-0.7.3-arm64.dmg` **89.4MB**（93,756,568 字节），SHA256 `27bdf242…f3d92fcf`；zip `PhotoMinder-0.7.3-arm64.zip` 115.5MB（121,095,101 字节），SHA256 `4e66e659…fe453cf5`；`SHA256SUMS.txt` 随 Release 上传。
+- 体积较 v0.7.2：DMG -0.0%、ZIP +0.0%、dist +1.0%（挑片纯逻辑与进度带），无异常增长；基线条目已写入 `docs/release-baseline.json`。
+- 未冒充通过：五个可用性脚本（ROADMAP §6.3）、960×640 窄窗口与深浅主题走查仍属人工项，需在真机上补跑。
+
 ## [0.7.2] — 2026-12-01（已发布，tag `v0.7.2`）
 
 主题：**浏览版** —— 看得清、找得到、看得顺。
