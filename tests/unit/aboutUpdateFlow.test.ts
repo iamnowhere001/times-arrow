@@ -144,10 +144,17 @@ describe('关于页更新流程护栏', () => {
 });
 
 describe('常驻更新入口（替代提示框）', () => {
-  it('校验通过的 zip 让胶囊变成「重启更新」，点击直接安装', () => {
+  it('只在检查到新版本时出现，点击直接下载，就绪后变「重启更新」', () => {
     const app = read('src/App.tsx');
     expect(app).toMatch(/\? '重启更新'/);
-    expect(app).toMatch(/onClick: canInstall \? updateChecker\.install : openUpdatePage/);
+    // 没有新版本时返回 undefined，顶部不出现入口
+    expect(app).toMatch(
+      /if \(!hasUpdate && !isDownloading && !canInstall && !isDone\) return undefined/
+    );
+    expect(app).toMatch(/checkResult\?\.status === 'available'/);
+    // 有新版本时点击直接开始下载；下载中展示百分比与进度填充
+    expect(app).toContain('updateChecker.startDownload');
+    expect(app).toMatch(/progress: isDownloading \? download\.percent : undefined/);
     const hook = read('src/hooks/useUpdateChecker.ts');
     expect(hook).not.toContain("showToast('新版本就绪，重启打开'");
   });

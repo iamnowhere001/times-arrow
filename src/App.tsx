@@ -985,32 +985,53 @@ const App: React.FC = () => {
   }, [handleCheckDuplicates]);
 
   /**
-   * 更新胶囊的状态集中在这里：下载就绪 → 直接安装；其余 → 进「设置 · 关于」看卡片。
-   * 检查中只转圈不弹窗；下载中仍可点进去取消。
+   * 更新胶囊：只在检查到新版本后才出现（已是最新 / 检查中都不占位）。
+   * 点击直接开始下载；下载中显示百分比与进度填充；就绪后变「重启更新」并直接安装。
    */
-  const updatePill = useMemo<UpdatePillState>(() => {
+  const updatePill = useMemo<UpdatePillState | undefined>(() => {
     const download = updateChecker.download;
-    const canInstall =
-      download.state === 'done' &&
-      (download.kind ?? updateChecker.checkResult?.asset?.kind) === 'zip';
+    const hasUpdate = updateChecker.checkResult?.status === 'available';
     const isDownloading = download.state === 'downloading';
+    const isDone = download.state === 'done';
+    const canInstall =
+      isDone && (download.kind ?? updateChecker.checkResult?.asset?.kind) === 'zip';
+    // 没有新版本、也没在下载 / 已就绪时，顶部不出现任何更新入口
+    if (!hasUpdate && !isDownloading && !canInstall && !isDone) return undefined;
+
+    const latestVersion = updateChecker.checkResult?.latestVersion;
     const label = canInstall
       ? '重启更新'
       : isDownloading
         ? `下载中 ${download.percent}%`
-        : updateChecker.isChecking
-          ? '检查中…'
+        : isDone
+          ? '打开安装包'
           : '更新';
+    const onClick = canInstall
+      ? updateChecker.install
+      : isDownloading
+        ? openUpdatePage
+        : isDone
+          ? updateChecker.openDownloaded
+          : updateChecker.checkResult?.asset
+            ? updateChecker.startDownload
+            : updateChecker.openReleasePage;
     return {
       label,
       title: canInstall
         ? '安装已下载的更新并重启'
         : isDownloading
-          ? '查看更新下载进度'
-          : '查看应用更新',
+          ? `正在下载更新 ${download.percent}% · 点击查看进度`
+          : isDone
+            ? '打开已下载的安装包，手动拖入「应用程序」'
+            : updateChecker.checkResult?.asset
+              ? latestVersion
+                ? `下载新版本 v${latestVersion}`
+                : '下载新版本'
+              : '该版本没有可下载的安装包，前往发布页',
       busy: updateChecker.isChecking,
       ready: canInstall,
-      onClick: canInstall ? updateChecker.install : openUpdatePage,
+      progress: isDownloading ? download.percent : undefined,
+      onClick,
     };
   }, [openUpdatePage, updateChecker]);
 

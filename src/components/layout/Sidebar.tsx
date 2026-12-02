@@ -103,7 +103,7 @@ interface SidebarProps {
   hasPhotos: boolean;
   /** 打开设置模块（通用 / 外观 / 快捷键 / 关于），从底栏进入 */
   onOpenSettings: () => void;
-  /** 常驻更新胶囊：点开「设置 · 关于」，就绪时直接安装 */
+  /** 更新入口：仅在检查到新版本 / 下载中 / 已就绪时出现 */
   updatePill?: UpdatePillState;
   isOpen: boolean;
   /** 侧栏宽度（220–300，可拖拽右缘调整） */

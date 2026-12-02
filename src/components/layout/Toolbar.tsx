@@ -61,7 +61,8 @@ interface ToolbarProps {
   updatePill?: UpdatePillState;
 }
 
-const ImageIcon = () => (
+/** macOS 风格的「添加」：文件夹 + 加号（导入文件与文件夹共用一个入口） */
+const FolderPlusIcon = () => (
   <svg
     width="18"
     height="18"
@@ -72,9 +73,8 @@ const ImageIcon = () => (
     strokeLinecap="round"
     strokeLinejoin="round"
   >
-    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-    <circle cx="8.5" cy="8.5" r="1.5"></circle>
-    <polyline points="21 15 16 10 5 21"></polyline>
+    <path d="M3.5 7.5a2 2 0 0 1 2-2h3.8l1.9 2.2h7.3a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.5z"></path>
+    <path d="M8.5 13.5v4M6.5 15.5h4"></path>
   </svg>
 );
 
@@ -363,16 +363,15 @@ const Toolbar: React.FC<ToolbarProps> = ({
         {/* ===== 左：主要导航与常用操作 ===== */}
         {/* 分组本身允许收缩（按钮各自 shrink-0）：收起左栏后这里要容纳视图名，窄窗口靠它截断 */}
         <div className="flex min-w-0 items-center gap-1.5">
-          {/* 侧边栏开关：常驻浅色圆角底（参照系统照片应用），收起后紧邻红绿灯。
-              与搜索框共用同一档容器语言（32px 高 / 10px 圆角 / 输入底色），
-              整条顶带才像同一套零件拼出来的 */}
+          {/* 侧边栏开关：裸图标（与参考稿一致），靠悬停底色与 Tooltip 识别。
+              不再常驻输入框式底座，避免和搜索框抢同一档视觉重量 */}
           <button
             type="button"
             onClick={() => setIsLeftPaneOpen(!isLeftPaneOpen)}
             title={isLeftPaneOpen ? '隐藏侧边栏' : '显示侧边栏'}
             aria-label={isLeftPaneOpen ? '隐藏侧边栏' : '显示侧边栏'}
             aria-expanded={isLeftPaneOpen}
-            className="flex items-center justify-center w-8 h-8 rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] hover:border-[var(--border-hover)] active:scale-[0.97] transition-all duration-200 shrink-0"
+            className="flex items-center justify-center w-8 h-8 rounded-md shrink-0 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] active:bg-[var(--bg-glass-active)] active:scale-[0.97] transition-[color,background-color,transform] duration-200"
           >
             <SidebarIcon />
           </button>
@@ -406,8 +405,8 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
           <ActionButton
             onClick={onImport}
-            icon={<ImageIcon />}
-            title="导入图片、视频或文件夹（可批量多选）"
+            icon={<FolderPlusIcon />}
+            title="添加图片、视频或文件夹（可批量多选）"
           />
 
           {/* 左栏收起后侧栏顶带一起消失，更新胶囊在这里补位，保证入口常驻 */}
