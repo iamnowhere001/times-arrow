@@ -17,7 +17,9 @@ import { useEffect } from 'react';
  * 2. 依赖写真实用到的回调。这些回调在 App 里都是 `useCallback` 包裹的稳定引用，
  *    因此不会因为父组件重渲染而反复订阅。
  *
- * 注意：`⌘Z` 仍归 Chromium 原生文本撤销，「撤销上次文件操作」用的是 `⌥⌘Z`。
+ * 注意：`⌘Z` 的键盘事件由菜单让给页面（`registerAccelerator: false`），
+ * 由 `useKeyboardShortcuts` 按焦点分流；这里的 `onUndoRequest` 只负责
+ * 「菜单项被点击」这条路径，两条路径最终调用同一个撤销函数。
  */
 export function useAppMenuEvents({
   onImportPaths,
@@ -26,19 +28,25 @@ export function useAppMenuEvents({
   onOpenAiSettings,
   onOpenDataAssets,
   onUndoLastOperation,
+  onUndoRequest,
+  onMenuCommand,
 }: {
   /** 「文件 → 导入图片或文件夹…」：主进程弹完选择框后回传分类好的路径 */
   onImportPaths: (picked: PickedPaths) => void;
-  /** 应用菜单「设置…」（⌘,） */
-  onOpenSettings: () => void;
+  /** 应用菜单「设置…」（⌘,）：tab 指定落在哪一页（缺省为通用） */
+  onOpenSettings: (tab?: SettingsTabPayload) => void;
   /** 「设置 → 检查更新…」：进「设置 · 关于」，不再弹更新面板 */
   onOpenUpdate: () => void;
   /** 「设置 → AI 分析设置…」 */
   onOpenAiSettings: () => void;
   /** 「文件 → 数据资产…」 */
   onOpenDataAssets: () => void;
-  /** 「编辑 → 撤销上次文件操作」 */
+  /** 「编辑 → 撤销上次文件操作」（⌥⌘Z） */
   onUndoLastOperation: () => void;
+  /** 「编辑 → 撤销」（⌘Z）被点击：与键盘同一条分流逻辑 */
+  onUndoRequest: () => void;
+  /** 「显示」与「帮助」里的视图类命令（侧栏 / 详情 / 网格大小 / 快捷键总览） */
+  onMenuCommand: (command: MenuCommand) => void;
 }): void {
   useEffect(() => {
     if (!window.electronAPI) return;
@@ -65,4 +73,14 @@ export function useAppMenuEvents({
     if (!window.electronAPI) return;
     return window.electronAPI.onUndoLastOperation?.(onUndoLastOperation);
   }, [onUndoLastOperation]);
+
+  useEffect(() => {
+    if (!window.electronAPI) return;
+    return window.electronAPI.onUndoRequest?.(onUndoRequest);
+  }, [onUndoRequest]);
+
+  useEffect(() => {
+    if (!window.electronAPI) return;
+    return window.electronAPI.onMenuCommand?.(onMenuCommand);
+  }, [onMenuCommand]);
 }

@@ -24,6 +24,8 @@ const GROUPS: ShortcutGroup[] = [
       { keys: ['Home', 'End'], desc: '跳到第一张 / 最后一张' },
       { keys: ['⇧', '点击'], desc: '连选区间' },
       { keys: ['⌘', '点击'], desc: '加选 / 减选单张' },
+      { keys: ['⌘', 'Z'], desc: '撤销上一次文件操作（输入框内为文本撤销）' },
+      { keys: ['⌥', '⌘', 'Z'], desc: '撤销上一次文件操作（显式入口）' },
       { keys: ['⌘', '⌫', 'Delete'], desc: '删除选中项' },
       { keys: ['Esc'], desc: '关闭菜单 / 清除选择' },
     ],

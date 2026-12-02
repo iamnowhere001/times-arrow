@@ -7,7 +7,6 @@ import TimelineGallery from '@/components/timeline/TimelineGallery';
 import LocationMap from '@/components/map/LocationMap';
 import PeopleView from '@/components/people/PeopleView';
 import AboutView from '@/components/about/AboutView';
-import SettingsView from '@/components/settings/SettingsView';
 
 /**
  * 整页视图路由：重复检测 / 时光画廊 / 按地点浏览 / 人像 / 关于更新。
@@ -18,6 +17,9 @@ import SettingsView from '@/components/settings/SettingsView';
  * 有六十余处直接耦合，抽出去只能变成一次同规模的 props 转发，行数不减、
  * 维护点翻倍。真正的减负要靠「状态下沉」（把图库那批状态收进独立的 hook），
  * 那是一次结构性改动，不在本批次范围内。
+ *
+ * 设置也不在这里（2026-12-02）：它已改为居中 sheet（见 `settings/SettingsSheet`），
+ * 打开设置不再替换主内容区，用户整理到一半去改主题，回来还在原处。
  *
  * 这五个视图的共同点才是路由该管的事：各自接管整个主内容区、
  * 自带返回入口、共享同一份「渲染出错时回到图库」兜底。
@@ -30,9 +32,8 @@ import SettingsView from '@/components/settings/SettingsView';
 
 type DuplicatesProps = ComponentProps<typeof DuplicateDetector>;
 type AboutProps = ComponentProps<typeof AboutView>;
-type SettingsProps = ComponentProps<typeof SettingsView>;
 
-export type FullPageView = 'duplicates' | 'timeline' | 'map' | 'people' | 'about' | 'settings';
+export type FullPageView = 'duplicates' | 'timeline' | 'map' | 'people' | 'about';
 
 export interface AppViewsProps {
   view: FullPageView;
@@ -51,8 +52,6 @@ export interface AppViewsProps {
 
   about: Omit<AboutProps, 'onBack'>;
   onExitAbout: () => void;
-  settings: Omit<SettingsProps, 'onBack'>;
-  onExitSettings: () => void;
 }
 
 export default function AppViews({
@@ -67,8 +66,6 @@ export default function AppViews({
   onBackFromPeople,
   about,
   onExitAbout,
-  settings,
-  onExitSettings,
 }: AppViewsProps) {
   if (view === 'duplicates') {
     return (
@@ -144,23 +141,6 @@ export default function AppViews({
         }
       >
         <PeopleView {...people} onBack={onBackFromPeople} isLeftPaneOpen={isLeftPaneOpen} />
-      </ErrorBoundary>
-    );
-  }
-
-  if (view === 'settings') {
-    return (
-      <ErrorBoundary
-        label="设置"
-        fallback={
-          <ViewErrorFallback
-            title="设置渲染出错"
-            description="图库内容仍然完好，可返回图库继续整理。"
-            onAction={onBackToLibrary}
-          />
-        }
-      >
-        <SettingsView {...settings} onBack={onExitSettings} />
       </ErrorBoundary>
     );
   }

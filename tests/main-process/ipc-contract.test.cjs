@@ -136,6 +136,7 @@ const CHANNELS = [
   'select-paths',
   'show-in-folder',
   'start-backup',
+  'start-drag',
   'stat-files',
   'storage-notices',
   'undo-operation',
@@ -247,6 +248,58 @@ check(
     preload: undoEvent.preload.includes("ipcRenderer.on('undo-last-operation'"),
     types: undoEvent.types.includes('onUndoLastOperation'),
     app: undoEvent.app.includes('onUndoLastOperation'),
+  })
+);
+
+// 2026-12-02：⌘Z 从原生文本撤销改为「按焦点分流」，菜单项被点击时走这条事件。
+const undoRequestEvent = {
+  main: mainSources,
+  preload: read('electron/preload.cjs'),
+  types: read('src/types/global.d.ts'),
+  bridge: read('src/hooks/useAppMenuEvents.ts'),
+};
+check(
+  'undo-request：main 发送 / preload 转发 / d.ts 声明 / 事件桥订阅 四处齐全',
+  undoRequestEvent.main.includes("send('undo-request')") &&
+    undoRequestEvent.preload.includes("ipcRenderer.on('undo-request'") &&
+    undoRequestEvent.types.includes('onUndoRequest') &&
+    undoRequestEvent.bridge.includes('onUndoRequest'),
+  JSON.stringify({
+    main: undoRequestEvent.main.includes("send('undo-request')"),
+    preload: undoRequestEvent.preload.includes("ipcRenderer.on('undo-request'"),
+    types: undoRequestEvent.types.includes('onUndoRequest'),
+    bridge: undoRequestEvent.bridge.includes('onUndoRequest'),
+  })
+);
+
+// ⌘Z 的按键不再被菜单吃掉：registerAccelerator 必须是 false，否则网格上按 ⌘Z 无反应。
+check(
+  '⌘Z 不再注册为原生加速键，按键交给渲染层分流',
+  read('electron/main/menu.cjs').includes('registerAccelerator: false'),
+  'menu.cjs 的「撤销」项缺少 registerAccelerator: false'
+);
+
+// 2026-12-02：视图类菜单命令（侧栏 / 详情面板 / 网格大小 / 快捷键总览）共用一条事件。
+const menuCommandEvent = {
+  main: mainSources,
+  preload: read('electron/preload.cjs'),
+  types: read('src/types/global.d.ts'),
+  bridge: read('src/hooks/useAppMenuEvents.ts'),
+  app: read('src/App.tsx'),
+};
+check(
+  'menu-command：main 发送 / preload 转发 / d.ts 声明 / 事件桥订阅 / App 处理 五处齐全',
+  menuCommandEvent.main.includes("send('menu-command'") &&
+    menuCommandEvent.preload.includes("ipcRenderer.on('menu-command'") &&
+    menuCommandEvent.types.includes('MenuCommand') &&
+    menuCommandEvent.bridge.includes('onMenuCommand') &&
+    menuCommandEvent.app.includes('handleMenuCommand'),
+  JSON.stringify({
+    main: menuCommandEvent.main.includes("send('menu-command'"),
+    preload: menuCommandEvent.preload.includes("ipcRenderer.on('menu-command'"),
+    types: menuCommandEvent.types.includes('MenuCommand'),
+    bridge: menuCommandEvent.bridge.includes('onMenuCommand'),
+    app: menuCommandEvent.app.includes('handleMenuCommand'),
   })
 );
 

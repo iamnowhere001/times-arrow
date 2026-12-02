@@ -27,8 +27,20 @@ describe('侧栏信息架构（静态断言）', () => {
 
   it('每个分段标题都有 tooltip 说明其作用', () => {
     expect(source).toContain('title="按全部 / 收藏浏览照片"');
-    expect(source).toContain('title="按时间线、地图、人物或相似度重新查看照片"');
+    expect(source).toContain('title="按时间线、地图或人物重新查看照片"');
     expect(source).toContain('title="按自己的规则把照片归组"');
+  });
+
+  it('重复照片属于「整理」而不是「回顾」（2026-12-02）', () => {
+    // 它不让人重新看照片，而是决定哪些该删 —— 归在清理动作那一组
+    const review = source.slice(
+      source.indexOf('aria-label="回顾"'),
+      source.indexOf('aria-label="整理"')
+    );
+    const organize = source.slice(source.indexOf('aria-label="整理"'), source.indexOf('</nav>'));
+    expect(review).not.toContain('onCheckDuplicates');
+    expect(organize).toContain('onCheckDuplicates');
+    expect(organize).toContain('重复照片');
   });
 
   it('应用级入口收到底栏「设置」（2026-11-30 从「帮助」组迁出）', () => {

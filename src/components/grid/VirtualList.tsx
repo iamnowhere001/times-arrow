@@ -61,6 +61,8 @@ interface ListRowProps {
   onOpen: (photo: Photo) => void;
   onMenu: (e: React.MouseEvent, photo: Photo) => void;
   onToggleFavorite: (id: string) => void;
+  /** 拖出到系统：与网格视图同一套语义（选中即整组） */
+  onDragOut: (photo: Photo, e: React.DragEvent) => void;
 }
 
 const ListRow = React.memo(
@@ -75,6 +77,7 @@ const ListRow = React.memo(
     onOpen,
     onMenu,
     onToggleFavorite,
+    onDragOut,
   }: ListRowProps) => {
     const handleClick = useCallback(
       (e: React.MouseEvent) => {
@@ -93,6 +96,8 @@ const ListRow = React.memo(
         onClick={handleClick}
         onDoubleClick={() => onOpen(photo)}
         onContextMenu={(e) => onMenu(e, photo)}
+        draggable={!isExiting}
+        onDragStart={(e) => onDragOut(photo, e)}
         style={{ height: rowHeight }}
         className={`cursor-pointer border-b border-[var(--border-subtle)] transition-[opacity,background-color,color] duration-200 ease-entrance ${
           isExiting
@@ -196,6 +201,7 @@ interface VirtualListProps {
   onOpen: (photo: Photo) => void;
   onMenu: (e: React.MouseEvent, photo: Photo) => void;
   onToggleFavorite: (id: string) => void;
+  onDragOut: (photo: Photo, e: React.DragEvent) => void;
   onBlankClick?: () => void;
   onContainerContextMenu?: (e: React.MouseEvent) => void;
 }
@@ -212,6 +218,7 @@ const VirtualList = forwardRef<VirtualListHandle, VirtualListProps>(
       onOpen,
       onMenu,
       onToggleFavorite,
+      onDragOut,
       onBlankClick,
       onContainerContextMenu,
     },
@@ -325,6 +332,7 @@ const VirtualList = forwardRef<VirtualListHandle, VirtualListProps>(
                 onOpen={onOpen}
                 onMenu={onMenu}
                 onToggleFavorite={onToggleFavorite}
+                onDragOut={onDragOut}
               />
             ))}
             {bottomSpacer > 0 && spacerRow(bottomSpacer, 'bottom-spacer')}

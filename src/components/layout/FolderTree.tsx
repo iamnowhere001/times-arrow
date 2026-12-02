@@ -3,6 +3,8 @@ import type { LibraryLocation } from '@/types';
 import type { FolderTreeSource, FolderTreeNode } from '@/lib/filter/folderTree';
 import { ancestorPathsOf } from '@/lib/filter/folderTree';
 import { normalizeDirPath } from '@/lib/persistence/sources';
+import { clearInternalDrag, isInternalDrag } from '@/lib/drag/internalDrag';
+import { filePathsFromDrop } from '@/lib/drag/dropPaths';
 import { RefreshIcon } from '@/components/icons';
 import { FolderIcon, RemoveSourceIcon, WarningIcon } from './sidebarIcons';
 import { Stat } from '@/components/common/Stat';
@@ -34,6 +36,11 @@ interface FolderTreeProps {
   onRescan: (path: string) => void;
   /** 移除来源记录（磁盘文件不动） */
   onRemove: (path: string) => void;
+  /**
+   * 把照片拖到某个目录节点上：`targetDir` 是该节点的绝对路径。
+   * 只接应用内拖出的照片（`isInternalDrag`），从访达拖进来的文件仍走全局导入。
+   */
+  onDropFiles: (filePaths: string[], targetDir: string) => void;
 }
 
 const activeRowClass =
@@ -94,14 +101,61 @@ const IndentGuides: React.FC<{ depth: number }> = ({ depth }) => (
 /** 叶子节点没有箭头，留一段等宽空位，保证文件夹图标在各级对齐 */
 const LeafSpacer: React.FC = () => <span className="h-5 w-5 shrink-0" aria-hidden="true" />;
 
+/**
+ * 拖放落点高亮。
+ *
+ * 不把 ring 直接加在行上：行本身可能正带着选中态的光晕（`activeRowClass`），
+ * 两个 ring 叠在同一元素上谁赢取决于 Tailwind 生成 CSS 的先后，不可控。
+ * 独立一层绝对定位覆盖，两套状态互不干扰。
+ */
+const DropHighlight: React.FC = () => (
+  <span
+    aria-hidden="true"
+    className="pointer-events-none absolute inset-0 rounded-[9px] bg-[rgba(var(--accent-blue-rgb),0.14)] ring-2 ring-inset ring-[var(--accent-blue)]"
+  />
+);
+
 const FolderTree: React.FC<FolderTreeProps> = ({
   tree,
   location,
   onSelect,
   onRescan,
   onRemove,
+  onDropFiles,
 }) => {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  /** 正在被拖到其上的节点路径：只用于高亮，不参与任何业务判断 */
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+
+  const handleRowDragOver = useCallback((e: React.DragEvent, dir: string) => {
+    // 只接应用内拖出的照片。从访达拖进来的文件不归侧栏管 ——
+    // 那是导入，落点应当是列表，让全局遮罩处理。
+    if (!isInternalDrag() || !e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'move';
+    setDropTarget(dir);
+  }, []);
+
+  const handleRowDrop = useCallback(
+    (e: React.DragEvent, dir: string) => {
+      if (!isInternalDrag()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setDropTarget(null);
+      const paths = filePathsFromDrop(e.dataTransfer);
+      // 落点判定已完成，标志留着只会影响下一次导入的遮罩
+      clearInternalDrag();
+      if (paths.length > 0) onDropFiles(paths, dir);
+    },
+    [onDropFiles]
+  );
+
+  /** 离开整棵树才收掉高亮：在行与行之间移动时由各行的 dragover 直接改写目标 */
+  const handleTreeDragLeave = useCallback((e: React.DragEvent) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    setDropTarget(null);
+  }, []);
 
   const toggle = useCallback((path: string) => {
     setExpanded((prev) => {
@@ -158,6 +212,8 @@ const FolderTree: React.FC<FolderTreeProps> = ({
           <div
             className={`group/node relative flex items-center ${ROW_SHAPE} ${active ? activeRowClass : idleRowClass}`}
             style={{ paddingLeft: 4 }}
+            onDragOver={(e) => handleRowDragOver(e, node.path)}
+            onDrop={(e) => handleRowDrop(e, node.path)}
           >
             <IndentGuides depth={Math.max(0, node.depth - 1)} />
             {hasChildren ? (
@@ -195,6 +251,7 @@ const FolderTree: React.FC<FolderTreeProps> = ({
                 }`}
               />
             </button>
+            {dropTarget === node.path && <DropHighlight />}
           </div>
         </li>
       );
@@ -213,6 +270,10 @@ const FolderTree: React.FC<FolderTreeProps> = ({
               source.unavailable && !active ? 'text-[var(--accent-orange)]' : ''
             }`}
             style={{ paddingLeft: 4 }}
+            /* 不可用的来源（磁盘未挂载）不接受落点：移过去必然失败，
+               不如从一开始就不亮 —— 否则用户拖过去、松手、才看到报错 */
+            onDragOver={source.unavailable ? undefined : (e) => handleRowDragOver(e, source.path)}
+            onDrop={source.unavailable ? undefined : (e) => handleRowDrop(e, source.path)}
           >
             {hasChildren ? (
               <Chevron
@@ -287,6 +348,7 @@ const FolderTree: React.FC<FolderTreeProps> = ({
                 <RemoveSourceIcon />
               </button>
             </div>
+            {dropTarget === source.path && <DropHighlight />}
           </div>
         </li>
       );
@@ -296,9 +358,24 @@ const FolderTree: React.FC<FolderTreeProps> = ({
     }
 
     return output;
-  }, [tree, expanded, isActive, onSelect, onRescan, onRemove, toggle]);
+  }, [
+    tree,
+    expanded,
+    isActive,
+    onSelect,
+    onRescan,
+    onRemove,
+    toggle,
+    dropTarget,
+    handleRowDragOver,
+    handleRowDrop,
+  ]);
 
-  return <ul className="space-y-0.5">{rows}</ul>;
+  return (
+    <ul className="space-y-0.5" onDragLeave={handleTreeDragLeave}>
+      {rows}
+    </ul>
+  );
 };
 
 export default FolderTree;

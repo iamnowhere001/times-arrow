@@ -21,6 +21,7 @@ import {
 import { Photo } from '@/types';
 import { createThumbnail } from '@/lib/cache/dragThumbnail';
 import { humanizeFsError } from '@/lib/fs/fileOperations';
+import { isInternalDrag, markInternalDragStart } from '@/lib/drag/internalDrag';
 import { EXIT_DURATION } from '@/hooks/useCollapseAnimation';
 import { isImageName, isVideoName, mediaKindOf, mediaMimeType } from '@/utils';
 import { logger } from '@/lib/logger';
@@ -57,6 +58,8 @@ export interface DragAndDropResult {
   handleDragOver: (e: React.DragEvent) => void;
   handleDragLeave: (e: React.DragEvent) => void;
   handleDrop: (e: React.DragEvent) => void;
+  /** 把照片交给系统拖放会话（拖到访达 / 邮件 / 聊天窗口） */
+  startDragOut: (paths: string[]) => void;
 }
 
 export function useDragAndDrop({
@@ -108,6 +111,10 @@ export function useDragAndDrop({
     // 否则在网格里按住缩略图拖动（<img> 默认可拖）也会弹出一整屏「拖放图片或视频到此处」，
     // 让人误以为误触了导入。
     if (!e.dataTransfer.types.includes('Files')) return;
+    // 应用内拖出后拖回本窗口：系统会把它当成外部文件拖入重新送进来。
+    // 此时用户是在挑落点（侧栏文件夹），不是在导入 —— 遮罩必须让开，
+    // 否则一整屏白雾会盖住侧栏，落点根本看不见。
+    if (isInternalDrag()) return;
     setIsDraggingFile(true);
   }, []);
 
@@ -126,6 +133,10 @@ export function useDragAndDrop({
       e.preventDefault();
       e.stopPropagation();
       setIsDraggingFile(false);
+
+      // 应用内拖出又落回列表空白处：不是导入，什么都不做。
+      // 落点由侧栏树节点各自处理（见 FolderTree），这里只负责不误吞。
+      if (isInternalDrag()) return;
 
       const files = Array.from(e.dataTransfer.files);
       if (files.length === 0) return;
@@ -374,6 +385,23 @@ export function useDragAndDrop({
     ]
   );
 
+  /**
+   * 拖出：把路径交给主进程的 `start-drag`，由系统接管这次拖放会话。
+   *
+   * 打标必须发生在调用之前 —— 系统拖拽可能立刻把文件送回本窗口，
+   * 晚一步打标，导入遮罩就已经弹出来了。
+   */
+  const startDragOut = useCallback(
+    (paths: string[]) => {
+      if (!window.electronAPI || paths.length === 0) return;
+      markInternalDragStart();
+      void window.electronAPI.startDrag(paths).then((res) => {
+        if (!res.ok) showToast(`无法拖出文件：${res.error}`, 'warning');
+      });
+    },
+    [showToast]
+  );
+
   return {
     isDraggingFile,
     isDragOverlayMounted,
@@ -381,5 +409,6 @@ export function useDragAndDrop({
     handleDragOver,
     handleDragLeave,
     handleDrop,
+    startDragOut,
   };
 }

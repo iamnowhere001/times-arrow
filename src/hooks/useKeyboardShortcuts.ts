@@ -5,6 +5,7 @@
  *   空格 / Enter → QuickLook；⌘A → 全选当前视图；⌘⇧F → 批量收藏；⌘F → 聚焦搜索；
  *   方向键 / Home / End → 单选移动（网格上下键按真实行几何取落点）；
  *   **Shift + 方向键 → 从锚点扩展选择**（v0.7.2 · F18）；
+ *   ⌘Z → 撤销上次文件操作（输入框内让给 Chromium 的编辑撤销）；
  *   ⌘⌫ / Delete → 删除确认；Esc → 关闭右键菜单，其次清除选择；? → 快捷键总览。
  * 弹层打开或焦点在输入框内时全部让行。
  *
@@ -64,6 +65,8 @@ export interface UseKeyboardShortcutsParams {
   handleSelectAllVisible: () => void;
   handleFavoriteSelected: () => void;
   setIsDeleteModalOpen: (open: boolean) => void;
+  /** ⌘Z 在非输入框场景下执行：撤销上一次文件操作（与菜单「编辑 → 撤销」同一条路径） */
+  onUndoLastOperation: () => void;
 }
 
 export function useKeyboardShortcuts({
@@ -101,6 +104,7 @@ export function useKeyboardShortcuts({
   handleSelectAllVisible,
   handleFavoriteSelected,
   setIsDeleteModalOpen,
+  onUndoLastOperation,
 }: UseKeyboardShortcutsParams): void {
   // 指针落在非交互区域时，把焦点从按钮上移开：
   // 避免「上次点过工具栏按钮 → 按空格/回车误触发那个按钮」的经典问题
@@ -216,6 +220,30 @@ export function useKeyboardShortcuts({
         }
         return;
       }
+      // ⌘Z：按焦点分流。
+      // 焦点在输入框 / 可编辑区时**不拦截** —— 事件交给 Chromium 自己的编辑撤销
+      // （菜单里的 ⌘Z 已改成 registerAccelerator: false，按键因此能落到页面）；
+      // 其余情况撤销上一次文件操作。放在整页视图守卫之前：在重复检测页删完照片后
+      // 按 ⌘Z 也应该能退回来。
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        !e.shiftKey &&
+        !e.altKey &&
+        (e.key === 'z' || e.key === 'Z')
+      ) {
+        const focusTarget = e.target as HTMLElement | null;
+        const inEditableField =
+          !!focusTarget &&
+          (focusTarget.tagName === 'INPUT' ||
+            focusTarget.tagName === 'TEXTAREA' ||
+            focusTarget.isContentEditable);
+        if (!inEditableField) {
+          e.preventDefault();
+          onUndoLastOperation();
+          return;
+        }
+      }
+
       // 重复检测页：Esc 返回图库（预览层打开时让行给它）
       if (isDuplicateDetectorOpen) {
         if (e.key === 'Escape' && !quickLookPhoto) {
@@ -393,6 +421,7 @@ export function useKeyboardShortcuts({
     handleExitDuplicates,
     handleFavoriteSelected,
     handleSelectAllVisible,
+    onUndoLastOperation,
     onExitToLibrary,
     searchInputRef,
     selectionAnchorRef,

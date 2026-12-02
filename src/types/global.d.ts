@@ -13,6 +13,25 @@ declare global {
   // 例如用户在选择对话框里点了取消，那是 ok(true) + data: null，不是 fail。
   type IpcResult<T = null> = { ok: true; data: T } | { ok: false; error: string; code?: string };
 
+  /**
+   * 菜单「设置…」可指定的落点页签。
+   * 与 `SettingsView` 的 `SettingsTab` 同集合 —— 两处若漂移，App 里的赋值会先报类型错。
+   */
+  type SettingsTabPayload = 'general' | 'appearance' | 'shortcuts' | 'about';
+
+  /**
+   * 视图类菜单命令。
+   * 它们都只改渲染层状态（侧栏 / 详情面板 / 网格缩放 / 快捷键总览），
+   * 因此共用一条 `menu-command` 事件，不各开一条通道。
+   */
+  type MenuCommand =
+    | 'toggle-sidebar'
+    | 'toggle-details'
+    | 'grid-larger'
+    | 'grid-smaller'
+    | 'grid-reset'
+    | 'open-shortcuts';
+
   /** 扫描 / stat 返回的单个文件信息 */
   interface FileInfo {
     name: string;
@@ -218,6 +237,8 @@ declare global {
       ) => Promise<IpcResult<MoveFilesPayload>>;
       /** 在访达 / 资源管理器中定位文件 */
       showInFolder: (filePath: string) => Promise<IpcResult<boolean>>;
+      /** 交给系统拖放会话：拖到访达、邮件或任何接受文件的 App */
+      startDrag: (paths: string[]) => Promise<IpcResult<boolean>>;
       /** 复制图片到系统剪贴板 */
       copyImage: (filePath: string) => Promise<IpcResult<boolean>>;
       /** 复制纯文本（如文件路径）到系统剪贴板 */
@@ -361,6 +382,8 @@ declare global {
       onOpenDataAssets: (callback: () => void) => () => void;
       /** 应用菜单「编辑 → 撤销上次文件操作」（⌥⌘Z）；返回取消订阅函数 */
       onUndoLastOperation: (callback: () => void) => () => void;
+      /** 应用菜单「编辑 → 撤销」（⌘Z）：由渲染层按焦点决定撤销文本还是撤销文件操作 */
+      onUndoRequest: (callback: () => void) => () => void;
       onBackupProgress: (callback: (progress: BackupProgress) => void) => () => void;
       /** AI 图片分析（主进程代理 DeepSeek，API Key 不出主进程） */
       analyzeImage: (payload: {
@@ -378,7 +401,10 @@ declare global {
         draft?: import('@/types').AiConfigPatch
       ) => Promise<IpcResult<{ model: string }>>;
       /** 应用菜单「设置…」（⌘,）；返回取消订阅函数 */
-      onOpenSettings: (callback: () => void) => () => void;
+      /** 应用菜单「设置…」：payload 决定落在哪一页签 */
+      onOpenSettings: (callback: (tab?: SettingsTabPayload) => void) => () => void;
+      /** 视图类菜单命令：只改渲染层状态，故共用一条事件 */
+      onMenuCommand: (callback: (command: MenuCommand) => void) => () => void;
       /** 应用菜单「AI 分析设置…」；返回取消订阅函数 */
       onOpenAiSettings: (callback: () => void) => () => void;
 

@@ -36,6 +36,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   readFile: (filePath) => ipcRenderer.invoke('read-file', filePath),
   /** 在访达 / 资源管理器中定位文件 */
   showInFolder: (filePath) => ipcRenderer.invoke('show-in-folder', filePath),
+  /** 交给系统拖放会话（拖到访达、邮件、聊天窗口） */
+  startDrag: (paths) => ipcRenderer.invoke('start-drag', paths),
   /** 复制图片到系统剪贴板 */
   copyImage: (filePath) => ipcRenderer.invoke('copy-image', filePath),
   /** 复制纯文本（如文件路径）到系统剪贴板 */
@@ -133,6 +135,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('undo-last-operation', listener);
     return () => ipcRenderer.removeListener('undo-last-operation', listener);
   },
+  /**
+   * 应用菜单「编辑 → 撤销」（⌘Z）的请求。
+   *
+   * 菜单里的 ⌘Z 不再注册成原生文本撤销（`registerAccelerator: false`）：
+   * 键盘事件直接落到页面，由渲染层按焦点分流 —— 输入框内不拦截、交给 Chromium
+   * 自己的编辑撤销；其余情况走「撤销上次文件操作」。菜单被点击时走这条事件。
+   */
+  onUndoRequest: (callback) => {
+    const listener = () => callback();
+    ipcRenderer.on('undo-request', listener);
+    return () => ipcRenderer.removeListener('undo-request', listener);
+  },
   onBackupProgress: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('backup-progress', listener);
@@ -146,11 +160,21 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setAiConfig: (patch) => ipcRenderer.invoke('ai-config-set', patch),
   /** 用草稿值测试连接（未保存也能先验证） */
   testAiConfig: (draft) => ipcRenderer.invoke('ai-config-test', draft),
-  /** 应用菜单「设置…」（⌘,）；返回取消订阅函数 */
+  /** 应用菜单「设置…」（⌘,）；payload 为要落在哪一页签（'general' | 'about'）；返回取消订阅函数 */
   onOpenSettings: (callback) => {
-    const listener = () => callback();
+    const listener = (_event, tab) => callback(tab);
     ipcRenderer.on('open-settings', listener);
     return () => ipcRenderer.removeListener('open-settings', listener);
+  },
+  /**
+   * 视图类菜单命令（显示侧栏 / 详情面板 / 网格大小 / 快捷键总览）。
+   * 命令字符串见 src/types/global.d.ts 的 MenuCommand —— 它们都只改渲染层状态，
+   * 因此共用一条事件，不各开通道。
+   */
+  onMenuCommand: (callback) => {
+    const listener = (_event, command) => callback(command);
+    ipcRenderer.on('menu-command', listener);
+    return () => ipcRenderer.removeListener('menu-command', listener);
   },
   /** 应用菜单「AI 分析设置…」；返回取消订阅函数 */
   onOpenAiSettings: (callback) => {

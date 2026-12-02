@@ -8,7 +8,7 @@
  * 所有接收路径的 handler 入口都必须 `isPathAuthorized()`：
  * 渲染层能构造任意路径字符串，授权才是边界，参数校验不是。
  */
-const { shell, clipboard, nativeImage } = require('electron');
+const { shell, clipboard, nativeImage, app } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { promisify } = require('util');
@@ -29,6 +29,62 @@ const stat = promisify(fs.stat);
 
 /** 单次批量预演的条目上限：超过说明不是正常场景，避免一次 IPC 拖死主进程 */
 const RENAME_PROBE_MAX = 500;
+
+/**
+ * 一次拖出最多携带的文件数。
+ * 系统拖放面板对超长列表没有收益 —— 拖影只会卡顿，接受方也通常只要一两张。
+ * 上限之外的直接截断（而不是报错）：用户拖 300 张出去，拿到前 20 张比拿到一句失败更有用。
+ */
+const DRAG_MAX_FILES = 20;
+
+/**
+ * 最后一级兜底图标：96×96 暖灰实心 PNG。
+ *
+ * macOS 要求 `startDrag` 的图标非空，否则整个拖放会话不启动；而
+ * `createThumbnailFromPath` 与 `getFileIcon` 都可能在某些损坏文件上返回空图。
+ * 这张图只在内存里解一次（下面 memo 住），不落盘、不依赖任何资源文件。
+ */
+const DRAG_FALLBACK_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAAn0lEQVR42u3RMQ0AAAjAMLzy8eD/AhkkpMcMrNGVo7vCBAAABACAAAAQAAACAEAAAAgAAAEAIAAABACAAAAQAAACAEAAAAgAAAEAIAAABACAAAAQAAACAEAAAAgAAAEAIAAABACAAAAQAAACAEAAAAgAAAEAAMAEAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACMCHFqL8ULGGsnLIAAAAAElFTkSuQmCC';
+
+let fallbackDragIcon = null;
+
+/** 兜底拖影图标：解一次就缓存，避免每次拖出都重新解 PNG */
+function dragFallbackIcon() {
+  if (!fallbackDragIcon) {
+    fallbackDragIcon = nativeImage.createFromBuffer(Buffer.from(DRAG_FALLBACK_PNG, 'base64'));
+  }
+  return fallbackDragIcon;
+}
+
+/**
+ * 给拖出会话准备一张图标，按「信息量从高到低」三级降级：
+ *
+ * 1. `createThumbnailFromPath` —— 系统缩略图，是用户认得的那张照片本身。
+ *    刻意不用 `createFromPath` 解码原图：一张 50MB 的 RAW 会让主进程卡住半秒，
+ *    而拖影只有 96px。
+ * 2. `app.getFileIcon` —— 系统文件图标（视频、损坏文件、无预览的格式走这里），
+ *    比一张灰方块更能说明「你正拖着一个文件」。
+ * 3. 静态占位图 —— 前两者都返回空图时的保险，保证拖放会话一定能启动。
+ */
+async function resolveDragIcon(filePath) {
+  try {
+    const thumbnail = await nativeImage.createThumbnailFromPath(filePath, {
+      width: 96,
+      height: 96,
+    });
+    if (!thumbnail.isEmpty()) return thumbnail;
+  } catch {
+    // 取不到缩略图不是错误，继续降级
+  }
+  try {
+    const fileIcon = await app.getFileIcon(filePath, { size: 'normal' });
+    if (!fileIcon.isEmpty()) return fileIcon;
+  } catch {
+    // 同上
+  }
+  return dragFallbackIcon();
+}
 
 /**
  * 注册文件类通道。
@@ -352,6 +408,30 @@ function createFileIpc({
       return fail(UNAUTHORIZED_ERROR);
     }
     shell.showItemInFolder(filePath);
+    return ok(true);
+  });
+
+  /**
+   * 把文件交给系统拖放会话：调用后由 macOS 接管，用户可以拖到访达、邮件、
+   * 聊天窗口或任何接受文件的 App。
+   *
+   * 三条约束：
+   * 1. **只传已授权路径** —— 拖出等于把这些路径交给外部应用，是明确的信任边界；
+   *    未授权的整批拒绝，不做「能拖几个算几个」。
+   * 2. **图标必须非空**（macOS 硬要求），由 `resolveDragIcon` 三级降级保证。
+   * 3. 一次最多 `DRAG_MAX_FILES` 个，超出截断。
+   */
+  handle('start-drag', async (event, paths) => {
+    if (!Array.isArray(paths) || paths.length === 0) {
+      return fail('没有可拖出的文件');
+    }
+    const unauthorized = paths.filter((p) => typeof p !== 'string' || !isPathAuthorized(p));
+    if (unauthorized.length > 0) {
+      return fail(UNAUTHORIZED_ERROR);
+    }
+    const files = paths.slice(0, DRAG_MAX_FILES);
+    const icon = await resolveDragIcon(files[0]);
+    event.sender.startDrag({ files, icon });
     return ok(true);
   });
 

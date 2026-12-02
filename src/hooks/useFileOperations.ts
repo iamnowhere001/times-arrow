@@ -79,6 +79,12 @@ export interface FileOperationsResult {
   handleConfirmDelete: () => Promise<void>;
   /** 批量移动入口：先选目标文件夹（macOS 面板里可直接新建文件夹），再执行移动 */
   handleMoveSelected: (targets?: Photo[]) => void;
+  /**
+   * 目标已知的移动（拖到侧栏树节点）。
+   * 与 `handleMoveSelected` 的区别只在于「不用再问一次目标目录」，
+   * 落盘、状态迁移、Toast 全部复用同一条路径。
+   */
+  handleMoveToFolder: (targets: Photo[], targetDir: string) => Promise<void>;
 }
 
 export function useFileOperations({
@@ -802,5 +808,22 @@ export function useFileOperations({
     })();
   };
 
-  return { handleRenamePhoto, handleBatchRename, handleConfirmDelete, handleMoveSelected };
+  /**
+   * 拖到侧栏树节点的移动：目标目录由落点决定，不再弹文件夹面板。
+   *
+   * 这里刻意不做「目标是否在图库内」的预判 —— `doRunMove` 已经算过一次，
+   * 两处判断一旦分叉，条目会既不移出列表也不跟随新路径，变成点不开的死条目。
+   */
+  const handleMoveToFolder = async (targets: Photo[], targetDir: string) => {
+    if (targets.length === 0) return;
+    await runMove(targets, targetDir);
+  };
+
+  return {
+    handleRenamePhoto,
+    handleBatchRename,
+    handleConfirmDelete,
+    handleMoveSelected,
+    handleMoveToFolder,
+  };
 }

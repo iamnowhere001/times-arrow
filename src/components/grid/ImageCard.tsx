@@ -24,6 +24,13 @@ interface ImageCardProps {
   onMenu: (e: React.MouseEvent, photo: Photo) => void;
   onToggleFavorite: (id: string) => void;
   onShowDeleteConfirm: () => void;
+  /**
+   * 拖出到系统（访达 / 邮件 / 聊天窗口）。
+   *
+   * 事件必须交给调用方处理并 `preventDefault()`：浏览器默认拖影是缩略图的一个
+   * 半透明残影，尺寸与内容都不受控；真正的拖放会话由主进程 `start-drag` 接管。
+   */
+  onDragOut: (photo: Photo, e: React.DragEvent) => void;
   /** 卡片渲染宽度（CSS px），用于按屏幕像素比按需提升缩略图分辨率 */
   cardWidth: number;
   /** 已从磁盘删除、正在播塌陷动画：此时卡片还在，但已不可交互 */
@@ -74,6 +81,7 @@ const ImageCard = React.memo(
     onMenu,
     onToggleFavorite,
     onShowDeleteConfirm,
+    onDragOut,
     cardWidth,
     isExiting,
     enterDelay,
@@ -145,6 +153,11 @@ const ImageCard = React.memo(
         onClick={handleClick}
         onDoubleClick={() => onOpen(photo)}
         onContextMenu={(e) => onMenu(e, photo)}
+        /* 整张卡片是一个拖拽源：拖到访达是导出，拖到侧栏文件夹是移动。
+           内部 <img> 显式 draggable={false}，否则浏览器会把图片自身当拖拽源，
+           拖出来的残影是缩略图本身、且会触发全局导入遮罩。 */
+        draggable={!isExiting}
+        onDragStart={(e) => onDragOut(photo, e)}
         style={enterDelay !== undefined ? { animationDelay: `${enterDelay}ms` } : undefined}
         className={`group relative flex flex-col items-center p-px rounded-[3px] cursor-pointer w-full h-full transition-[transform,opacity,background-color,box-shadow] duration-300 ease-entrance ${enterDelay !== undefined ? 'animate-fadeInUp ' : ''}${
           isExiting

@@ -114,23 +114,28 @@ const App: React.FC = () => {
   // 主内容区当前视图：重复检测是独立整页，而非弹窗。导航动作见 hooks/useMainViewNavigation
   const { mainView, goTo, backToLibrary } = useMainViewNavigation();
 
-  // 设置页落点：更新入口直接进「关于」，普通设置入口仍从「通用」开始。
-  // seq 让「已在设置里又点胶囊」也重新落位，单靠 tab 值相同不会触发 SSE。
-  const [settingsEntry, setSettingsEntry] = useState<{ tab: SettingsTab; seq: number }>({
-    tab: 'general',
-    seq: 0,
-  });
+  /**
+   * 设置面板的落点与开合（P1-7 · 2026-12-02）。
+   *
+   * 设置不再是 `mainView` 的一种 —— 它是盖在图库上的居中面板，打开时主内容区
+   * 保持不变，关掉就回到原来的照片与滚动位置。
+   * `seq` 让「已在设置里又点一次入口」也能重新落位：tab 值相同不会触发重渲染。
+   */
+  const [settingsEntry, setSettingsEntry] = useState<{
+    tab: SettingsTab;
+    seq: number;
+    open: boolean;
+  }>({ tab: 'general', seq: 0, open: false });
 
   // 更新检查与应用内下载：启动后静默检查一次，入口是常驻胶囊 + 关于页卡片（见 hooks/useUpdateChecker）
   // 关于页在前台时把标志传进去：结果就地可见，失败不再叠一条 Toast
   const openUpdatePage = useCallback(() => {
-    setSettingsEntry((current) => ({ tab: 'about', seq: current.seq + 1 }));
-    goTo('settings');
-  }, [goTo]);
+    setSettingsEntry((current) => ({ tab: 'about', seq: current.seq + 1, open: true }));
+  }, []);
 
   const updateChecker = useUpdateChecker({
     showToast,
-    isAboutActive: mainView === 'about' || mainView === 'settings',
+    isAboutActive: mainView === 'about' || settingsEntry.open,
   });
 
   // v0.6.2 批次 2：现场撤销（成功 Toast 按钮与「编辑 → 撤销上次文件操作」共用同一条链路）。
@@ -146,6 +151,10 @@ const App: React.FC = () => {
   );
   const makeUndoAction = useMemo(() => createUndoActionFactory(undoDeps), [undoDeps]);
   const undoLast = useCallback(() => undoLastOperation(undoDeps), [undoDeps]);
+  // 撤销入口定义得比 useKeyboardShortcuts 早：⌘Z 与菜单「编辑 → 撤销」都指向它
+  const handleUndoLastOperation = useCallback(() => {
+    void undoLast();
+  }, [undoLast]);
 
   // 按内容指纹持久化的图库数据：收藏 / 标签 / 时间修正 / AI 缓存 / 已导入路径，
   // 以及路径迁移与清理的收口（见 hooks/usePersistedLibraryData）
@@ -294,8 +303,8 @@ const App: React.FC = () => {
   const isPeopleOpen = mainView === 'people';
   /** 「关于与更新」是否在前台（更新弹窗打开时让位，避免 Esc 同时关弹窗又退出页面） */
   const isAboutOpen = mainView === 'about';
-  /** 设置模块是否在前台：Esc 返回图库，其余按键让行 */
-  const isSettingsOpen = mainView === 'settings';
+  /** 设置面板是否打开：Esc 关闭，其余按键让行（面板盖在图上，不能让快捷键穿透） */
+  const isSettingsOpen = settingsEntry.open;
   /**
    * 左栏（侧边栏）是否真正占据左侧空间。
    *
@@ -683,35 +692,57 @@ const App: React.FC = () => {
     [sourcesRef]
   );
 
-  const { handleRenamePhoto, handleBatchRename, handleConfirmDelete, handleMoveSelected } =
-    useFileOperations({
-      photos,
-      selectedIds,
-      setSelectedIds,
-      setPhotos,
-      setIsRenameModalOpen: modals.rename.set,
-      setIsDeleteModalOpen: modals.deleteConfirm.set,
-      showToast,
-      fileOpLockRef,
-      markPathsTouched,
-      flushPendingWatcherEvents,
-      fsGuard,
-      beginFileOp,
-      reportFileOp,
-      endFileOp,
-      removeWithCollapse,
-      pruneDuplicateGroups,
-      rekeyImportedPaths,
-      forgetImportedPaths,
-      isTargetInLibrary,
-      makeUndoAction,
-    });
+  const {
+    handleRenamePhoto,
+    handleBatchRename,
+    handleConfirmDelete,
+    handleMoveSelected,
+    handleMoveToFolder,
+  } = useFileOperations({
+    photos,
+    selectedIds,
+    setSelectedIds,
+    setPhotos,
+    setIsRenameModalOpen: modals.rename.set,
+    setIsDeleteModalOpen: modals.deleteConfirm.set,
+    showToast,
+    fileOpLockRef,
+    markPathsTouched,
+    flushPendingWatcherEvents,
+    fsGuard,
+    beginFileOp,
+    reportFileOp,
+    endFileOp,
+    removeWithCollapse,
+    pruneDuplicateGroups,
+    rekeyImportedPaths,
+    forgetImportedPaths,
+    isTargetInLibrary,
+    makeUndoAction,
+  });
 
   // handleBatchRename（批量重命名）已迁至 hooks/useFileOperations
 
   // runDelete（回收站删除与失败分流）与 handleConfirmDelete 已迁至 hooks/useFileOperations
 
   // 移动（doRunMove / runMove / handleMoveSelected）已迁至 hooks/useFileOperations
+
+  /**
+   * 侧栏树节点的落点：把拖过来的照片移动进那个目录。
+   *
+   * 系统拖拽只带路径，要换回条目才能走移动 —— 移动完成后得按条目 id 迁移
+   * 收藏 / 标签 / 拍摄时间修正这些「按路径存储」的数据，光有路径不够。
+   * 换不回来的路径说明它不在当前列表里（例如拖的是另一个来源的照片），忽略。
+   */
+  const handleDropFilesToFolder = (filePaths: string[], targetDir: string) => {
+    const byPath = new Map(photosRef.current.map((p) => [p.path, p]));
+    const targets = filePaths.map((path) => byPath.get(path)).filter((p): p is Photo => Boolean(p));
+    if (targets.length === 0) {
+      showToast('拖过来的项目不在当前列表中，无法移动', 'info');
+      return;
+    }
+    void handleMoveToFolder(targets, targetDir);
+  };
 
   // 重复检测的完整流程（检测 / 取消 / 退出 / 结果内删除）已迁至 hooks/useDuplicateDetection
 
@@ -775,10 +806,67 @@ const App: React.FC = () => {
   const handleSelectTimeline = useCallback(() => goTo('timeline'), [goTo]);
   const handleSelectMap = useCallback(() => goTo('map'), [goTo]);
   const handleSelectPeople = useCallback(() => goTo('people'), [goTo]);
-  const handleOpenSettings = useCallback(() => {
-    setSettingsEntry((current) => ({ tab: 'general', seq: current.seq + 1 }));
-    goTo('settings');
-  }, [goTo]);
+  /**
+   * 打开设置。
+   *
+   * 同一个函数既是菜单事件（带页签字符串）的落点，也是侧栏按钮的 onClick ——
+   * 后者会把 MouseEvent 当第一个参数传进来，所以这里必须校验「是不是合法页签」，
+   * 不能直接把入参当 tab 用。
+   */
+  const handleOpenSettings = useCallback((tab?: unknown) => {
+    const valid =
+      tab === 'general' || tab === 'appearance' || tab === 'shortcuts' || tab === 'about';
+    setSettingsEntry((current) => ({
+      // `valid` 收窄之后 tab 已经是那四个字面量之一，不需要再断言一次
+      tab: valid ? tab : 'general',
+      seq: current.seq + 1,
+      open: true,
+    }));
+  }, []);
+
+  /** 关闭设置面板：只收起它，主内容区与滚动位置原样保留 */
+  const handleCloseSettings = useCallback(() => {
+    setSettingsEntry((current) => (current.open ? { ...current, open: false } : current));
+  }, []);
+
+  /**
+   * 「显示」「帮助」里的视图类命令。
+   *
+   * 网格缩放与顶栏滑杆共用同一份 scale 状态（0.5–2.0，步长 0.1），
+   * 这里按步长加减并夹在边界内，再四舍五入到一位小数 —— 浮点累加会漂成 0.7000000000000001，
+   * 滑杆会显示 70%，但和真实值不再相等。
+   */
+  const handleMenuCommand = useCallback(
+    (command: MenuCommand) => {
+      const stepScale = (delta: number) => {
+        setScale((current) => {
+          const next = Math.min(2, Math.max(0.5, Math.round((current + delta) * 10) / 10));
+          return next;
+        });
+      };
+      switch (command) {
+        case 'toggle-sidebar':
+          setIsLeftPaneOpen((open) => !open);
+          break;
+        case 'toggle-details':
+          setIsDetailsPaneOpen((open) => !open);
+          break;
+        case 'grid-larger':
+          stepScale(0.1);
+          break;
+        case 'grid-smaller':
+          stepScale(-0.1);
+          break;
+        case 'grid-reset':
+          setScale(1);
+          break;
+        case 'open-shortcuts':
+          modals.shortcuts.set(true);
+          break;
+      }
+    },
+    [modals.shortcuts]
+  );
   /** 地图照片条 → QuickLook：翻页范围限定在该地点的照片内 */
   const handleMapQuickLook = useCallback((photo: Photo, scope: Photo[]) => {
     setQuickLookScope(scope);
@@ -865,6 +953,7 @@ const App: React.FC = () => {
     handleSelectAllVisible,
     handleFavoriteSelected,
     setIsDeleteModalOpen: modals.deleteConfirm.set,
+    onUndoLastOperation: handleUndoLastOperation,
   });
 
   // 应用菜单 → 渲染层的事件桥（导入 / AI 设置 / 数据资产 / 撤销），见 hooks/useAppMenuEvents。
@@ -876,9 +965,6 @@ const App: React.FC = () => {
     [importPickedPaths]
   );
   const handleOpenDataAssets = modals.dataAssets.open;
-  const handleUndoLastOperation = useCallback(() => {
-    void undoLast();
-  }, [undoLast]);
 
   useAppMenuEvents({
     onImportPaths: handleImportPaths,
@@ -887,28 +973,37 @@ const App: React.FC = () => {
     onOpenAiSettings: handleOpenAiSettings,
     onOpenDataAssets: handleOpenDataAssets,
     onUndoLastOperation: handleUndoLastOperation,
+    // 菜单「撤销」被点击：与 ⌘Z 走同一个撤销函数（键盘那条在 useKeyboardShortcuts 里分流）
+    onUndoRequest: handleUndoLastOperation,
+    onMenuCommand: handleMenuCommand,
   });
 
   // ---------------------------------------------------------------------------
   // 拖放导入（遮罩进出场 / 文件与文件夹分流 / 内存预览降级）见 hooks/useDragAndDrop
   // ---------------------------------------------------------------------------
-  const { isDragOverlayMounted, isDragOverlayActive, handleDragOver, handleDragLeave, handleDrop } =
-    useDragAndDrop({
-      setPhotos,
-      ingestFiles,
-      rememberSources,
-      watchCurrentDir,
-      showToast,
-      activeScanIdRef,
-      cancelRequestedRef,
-      beginDropWork,
-      endDropWork,
-      setLoading,
-      setLoadingProgress,
-      setLoadingTotal,
-      setLoadingCurrentFile,
-      clearLoading,
-    });
+  const {
+    isDragOverlayMounted,
+    isDragOverlayActive,
+    handleDragOver,
+    handleDragLeave,
+    handleDrop,
+    startDragOut,
+  } = useDragAndDrop({
+    setPhotos,
+    ingestFiles,
+    rememberSources,
+    watchCurrentDir,
+    showToast,
+    activeScanIdRef,
+    cancelRequestedRef,
+    beginDropWork,
+    endDropWork,
+    setLoading,
+    setLoadingProgress,
+    setLoadingTotal,
+    setLoadingCurrentFile,
+    clearLoading,
+  });
 
   // 空状态 / 情境条文案的派生（isEmptyLibrary / gridViewTitle 等）已并入 hooks/useLibraryDerived
 
@@ -944,6 +1039,7 @@ const App: React.FC = () => {
           unavailableSourcePaths={unavailableSourcePaths}
           onRescanDirectorySource={handleSelectDirectorySource}
           onRemoveDirectorySource={handleRemoveDirectorySource}
+          onDropFilesToFolder={handleDropFilesToFolder}
           onSelectFileSources={handleSelectFileSources}
           onRemoveFileSources={handleRemoveFileSources}
           onSelectTimeline={handleSelectTimeline}
@@ -1040,33 +1136,6 @@ const App: React.FC = () => {
               onRevealDownload: updateChecker.revealDownloaded,
             }}
             onExitAbout={backToLibrary}
-            settings={{
-              about: {
-                currentVersion: updateChecker.currentVersion,
-                autoCheck: updateChecker.autoCheck,
-                isChecking: updateChecker.isChecking,
-                checkResult: updateChecker.checkResult,
-                lastCheckedAt: updateChecker.lastCheckedAt,
-                error: updateChecker.error,
-                download: updateChecker.download,
-                onCheckUpdate: updateChecker.checkNow,
-                onToggleAutoCheck: updateChecker.setAutoCheck,
-                onOpenRelease: updateChecker.openReleasePage,
-                onStartDownload: updateChecker.startDownload,
-                onCancelDownload: updateChecker.cancelDownload,
-                onInstall: updateChecker.install,
-                onOpenDownload: updateChecker.openDownloaded,
-                onRevealDownload: updateChecker.revealDownloaded,
-              },
-              themeMode: theme,
-              onThemeModeChange: setTheme,
-              onOpenDataAssets: handleOpenDataAssets,
-              onOpenAiSettings: handleOpenAiSettings,
-              hasUpdate: updateChecker.checkResult?.status === 'available',
-              initialTab: settingsEntry.tab,
-              entryKey: settingsEntry.seq,
-            }}
-            onExitSettings={backToLibrary}
           />
         ) : (
           <>
@@ -1158,6 +1227,7 @@ const App: React.FC = () => {
                 onSort={(key) => handleSortChange(key)}
                 onToggleFavorite={toggleFavorite}
                 onQuickLook={setQuickLookPhoto}
+                onDragOut={startDragOut}
                 onContextMenu={(e, photo) => {
                   e.preventDefault();
                   // 右键点击未选中的照片时，先把它变成唯一选中项，

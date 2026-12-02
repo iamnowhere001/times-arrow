@@ -47,6 +47,17 @@ interface SettingsViewProps {
   initialTab?: SettingsTab;
   /** 每次进入递增，确保已在设置页时再次点胶囊也能重新落位 */
   entryKey?: number;
+  /**
+   * 呈现形态。
+   *
+   * - `page`：占满主内容区的整页（历史形态，保留给需要独占视野的场景）；
+   * - `sheet`：居中面板（默认，见 SettingsSheet）。
+   *
+   * 两种形态的差别只有三处：标题栏是否可拖动窗口、底部出口写「返回图库」还是
+   * 「完成」、以及面板右上角有没有关闭按钮。内容区完全一致 —— 分叉到这里为止，
+   * 再多就会出现「同一个设置在两个形态下行为不同」。
+   */
+  variant?: 'page' | 'sheet';
 }
 
 /* ------------------------------------------------------------------ */
@@ -84,6 +95,13 @@ const Glyph: React.FC<{ size?: number; strokeWidth?: number; children: React.Rea
   >
     {children}
   </svg>
+);
+
+/** 关闭字形：sheet 形态的出口用 × 而不是返回箭头 —— 它不是「回到上一页」，是「收起」 */
+const CloseGlyph = () => (
+  <Glyph size={15} strokeWidth={2}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Glyph>
 );
 
 const SearchIcon = () => (
@@ -576,7 +594,9 @@ export default function SettingsView({
   hasUpdate,
   initialTab = 'general',
   entryKey = 0,
+  variant = 'sheet',
 }: SettingsViewProps) {
+  const isSheet = variant === 'sheet';
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [query, setQuery] = useState('');
   const handleOpenAbout = useCallback(() => setTab('about'), []);
@@ -636,7 +656,7 @@ export default function SettingsView({
         className="flex w-[248px] shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-secondary)]"
         aria-label="设置导航"
       >
-        <div className="app-drag shrink-0 px-5 pb-3 pt-6">
+        <div className={`shrink-0 px-5 pb-3 pt-6 ${isSheet ? '' : 'app-drag'}`}>
           <h1 className="text-[17px] font-semibold tracking-tight text-[var(--text-primary)]">
             设置
           </h1>
@@ -736,11 +756,11 @@ export default function SettingsView({
           <button
             type="button"
             onClick={onBack}
-            title="返回图库（Esc）"
+            title={isSheet ? '关闭设置（Esc）' : '返回图库（Esc）'}
             className="flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] font-medium text-[var(--text-secondary)] transition-all duration-150 outline-hidden hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
           >
-            <ChevronLeftIcon />
-            返回图库
+            {isSheet ? <CloseGlyph /> : <ChevronLeftIcon />}
+            {isSheet ? '完成' : '返回图库'}
             <kbd className="kbd ml-auto">Esc</kbd>
           </button>
         </div>
@@ -748,7 +768,11 @@ export default function SettingsView({
 
       {/* 右侧内容区 */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="app-drag flex h-[54px] shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-6 pr-4 backdrop-blur-xl">
+        <header
+          className={`flex h-[54px] shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-6 backdrop-blur-xl ${
+            isSheet ? 'pr-3' : 'app-drag pr-4'
+          }`}
+        >
           <div className="app-no-drag flex min-w-0 items-center gap-2 text-[13px]">
             <span className="text-[var(--text-tertiary)]">设置</span>
             <span className="text-[var(--text-quaternary)]">/</span>
@@ -756,6 +780,18 @@ export default function SettingsView({
               {TAB_LABEL[tab]}
             </span>
           </div>
+          {/* sheet 形态补一个右上角关闭：面板没有标题栏，光靠左下角「完成」不够近 */}
+          {isSheet && (
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="关闭设置"
+              title="关闭设置（Esc）"
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-tertiary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] focus-visible:outline-hidden"
+            >
+              <CloseGlyph />
+            </button>
+          )}
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">

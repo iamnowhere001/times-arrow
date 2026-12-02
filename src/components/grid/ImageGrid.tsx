@@ -48,6 +48,13 @@ interface ImageGridProps {
   onSort: (key: SortKey) => void;
   onToggleFavorite: (id: string) => void;
   onQuickLook: (photo: Photo) => void;
+  /**
+   * 拖出到系统（访达 / 邮件 / 聊天窗口）。
+   *
+   * 网格负责算「这次拖的是哪几张」—— 被拖的卡片在选中集里就带上整组，
+   * 否则只带这一张 —— 再把这串路径交出去；怎么和主进程说话不归它管。
+   */
+  onDragOut?: (paths: string[]) => void;
   onContextMenu?: (e: React.MouseEvent, photo?: Photo) => void;
   onShowDeleteConfirm: () => void;
   /** 每行张数变化上报（仅供外部参考；方向键导航已改为按真实行几何计算，不再依赖它） */
@@ -161,6 +168,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
       onSort,
       onToggleFavorite,
       onQuickLook,
+      onDragOut,
       onContextMenu,
       onShowDeleteConfirm,
       onColumnsChange,
@@ -287,6 +295,32 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
       handlersRef.current.onClearSelection();
     }, []);
 
+    /**
+     * 拖出时要用到「当前选中集」与「当前照片列表」，两者都不适合塞进上面的
+     * handlersRef（那个对象只放回调）。单独一个 ref 保持恒定引用，
+     * 卡片那边才不会因为选中集变化而整体重渲染。
+     */
+    const dragContextRef = useRef({ photos, selectedIds, onDragOut });
+    dragContextRef.current = { photos, selectedIds, onDragOut };
+
+    const handleDragOut = useCallback((photo: Photo, e: React.DragEvent) => {
+      // 无论有没有接拖出能力都要拦下默认行为：否则浏览器会自己拖出一个缩略图残影
+      e.preventDefault();
+      const ctx = dragContextRef.current;
+      if (!ctx.onDragOut) return;
+
+      // 拖的这张在选中集里 → 整组一起拖；不在 → 只拖这一张。
+      // 这与访达的行为一致，也避免「明明选着 20 张却只拖走 1 张」。
+      const chosen = ctx.selectedIds.has(photo.id)
+        ? ctx.photos.filter((p) => ctx.selectedIds.has(p.id))
+        : [photo];
+      const paths = chosen
+        .map((p) => p.path)
+        .filter((p): p is string => typeof p === 'string' && p.length > 0);
+      if (paths.length === 0) return;
+      ctx.onDragOut(paths);
+    }, []);
+
     // 列表被清空（清空列表 / 重新打开目录）时丢弃记忆的滚动位置，
     // 否则下次挂载会把新内容直接滚到旧偏移处。
     // 两段记忆各自归 VirtualGrid / VirtualList 所有，这里只发「清空」信号。
@@ -384,6 +418,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
           onMenu={handleMenu}
           onToggleFavorite={handleFavorite}
           onShowDeleteConfirm={handleDeleteConfirm}
+          onDragOut={handleDragOut}
           cardWidth={itemWidth}
           isExiting={exitingIds.has(photo.id)}
           enterDelay={introDelays.get(photo.id)}
@@ -401,6 +436,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
         handleMenu,
         handleFavorite,
         handleDeleteConfirm,
+        handleDragOut,
       ]
     );
 
@@ -538,6 +574,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
               onOpen={handleOpen}
               onMenu={handleMenu}
               onToggleFavorite={handleFavorite}
+              onDragOut={handleDragOut}
               onBlankClick={onClearSelection}
               onContainerContextMenu={(e) => onContextMenu?.(e)}
             />

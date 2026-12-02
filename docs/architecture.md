@@ -164,7 +164,7 @@ src/
 ├── hooks/                    功能域状态编排（导入 / 选择 / 文件操作 / 筛选 / 更新 / 人脸…）
 ├── services/                 aiService（分析 + 配置）· fileService（读写 / 选目录 / 访达定位）·
 │                             dataAssetsService（日志 / 重连 / 导入导出 / 备份）——均经 IPC 走主进程
-├── lib/                      领域与基础设施：about/ album/ cache/ dataAssets/ duplicate/ filter/
+├── lib/                      领域与基础设施：about/ album/ cache/ dataAssets/ drag/ duplicate/ filter/
 │                             format/ fs/ geo/ grid/ heic/ media/ persistence/ platform/ tags/ watcher/
 │                             + concurrency.ts / contextMenuActions.ts / logger.ts
 ├── types/                    index.ts（领域类型）+ global.d.ts（IPC 契约）

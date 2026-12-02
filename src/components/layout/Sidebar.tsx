@@ -79,6 +79,8 @@ interface SidebarProps {
   /** 重新扫描来源：点击行改成「定位」之后，重扫需要独立出口 */
   onRescanDirectorySource: (path: string) => void;
   onRemoveDirectorySource: (path: string) => void;
+  /** 把照片拖到树节点上：移动进该目录（与「移动到文件夹…」同一套落盘逻辑） */
+  onDropFilesToFolder: (filePaths: string[], targetDir: string) => void;
   onSelectFileSources: () => void;
   onRemoveFileSources: () => void;
   /** 打开时光画廊（整页时间线视图） */
@@ -248,6 +250,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   unavailableSourcePaths,
   onRescanDirectorySource,
   onRemoveDirectorySource,
+  onDropFilesToFolder,
   onSelectFileSources,
   onRemoveFileSources,
   onSelectTimeline,
@@ -502,7 +505,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
             {/* 分组卡 · 回顾：整页沉浸式入口，右端箭头表示会离开当前列表 */}
             <section aria-label="回顾" className={GROUP_CARD}>
-              <SectionLabel title="按时间线、地图、人物或相似度重新查看照片">回顾</SectionLabel>
+              <SectionLabel title="按时间线、地图或人物重新查看照片">回顾</SectionLabel>
               <div className="space-y-0.5">
                 <NavRow
                   icon={<TimelineIcon />}
@@ -531,13 +534,6 @@ const Sidebar: React.FC<SidebarProps> = ({
                       active={isPeopleActive}
                       chevron
                       title="本地识别照片里的人物并按人物浏览；照片不会上传"
-                    />
-                    <NavRow
-                      icon={<DuplicateIcon />}
-                      label="重复照片"
-                      onClick={onCheckDuplicates}
-                      chevron
-                      title="找出完全相同与相似的照片，逐组比对后清理"
                     />
                   </>
                 ) : (
@@ -760,6 +756,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                         onSelect={onSelectFolder}
                         onRescan={onRescanDirectorySource}
                         onRemove={onRemoveDirectorySource}
+                        onDropFiles={onDropFilesToFolder}
                       />
                     )}
                     {fileSourceCount > 0 && (
@@ -813,6 +810,16 @@ const Sidebar: React.FC<SidebarProps> = ({
                 )}
 
                 <div aria-hidden="true" className={GROUP_DIVIDER} />
+
+                {/* 重复照片：清理动作，归「整理」而不是「回顾」——
+                    它不让人重新看照片，而是决定哪些该删。 */}
+                <NavRow
+                  icon={<DuplicateIcon />}
+                  label="重复照片"
+                  onClick={onCheckDuplicates}
+                  chevron
+                  title="找出完全相同与相似的照片，逐组比对后清理"
+                />
 
                 {/*
                 清空列表：从底部纯图标带移到这里。

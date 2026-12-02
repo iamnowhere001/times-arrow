@@ -5,11 +5,21 @@
  * 业务逻辑一律留在渲染层或对应域模块 —— 菜单项里塞逻辑，会让「同一个动作
  * 从快捷键走」「从按钮走」两条路径各自演化。
  *
- * 两个容易踩的点：
+ * 三个容易踩的点：
  * 1. macOS 上关掉最后一个窗口后进程仍在运行（`window-all-closed` 不退出），
  *    此时从菜单导入会拿到空窗口 —— 必须先重建窗口再投递。
- * 2. `⌘Z` 留给 Chromium 原生文本撤销、`⇧⌘Z` 是 `role:'redo'`，
- *    因此「撤销上次文件操作」另配 `Alt+⌘Z`，不劫持输入框。
+ * 2. `⌘Z` 不能直接绑成 `role:'undo'`：那样键盘事件被菜单吃掉，网格上按 ⌘Z
+ *    什么都不会发生。这里改用 `registerAccelerator: false` 让按键落到页面，
+ *    由渲染层按焦点分流（输入框内交给 Chromium 原生编辑撤销，其余撤销文件操作）；
+ *    菜单被点击时走 `undo-request` 事件，两条路径在渲染层汇合。
+ *    `⇧⌘Z` 仍是原生重做，`⌥⌘Z` 保留为「撤销上次文件操作」的显式入口。
+ * 3. 视图类开关（侧栏 / 详情面板 / 网格大小 / 快捷键总览）走同一条
+ *    `menu-command` 事件，而不是给每项加一个通道 —— 它们的共同点是
+ *    「只改渲染层的视图状态」，一条事件 + 一个字符串命令就够，
+ *    再加五条通道只会让契约清单变长而不增加安全性。
+ *
+ * 菜单结构按 macOS 惯例排：应用 → 文件 → 编辑 → 显示 → 窗口 → 帮助。
+ * 顶层不再有「设置」菜单：⌘, 属于应用菜单，其余平台才补一个。
  */
 const { Menu, app } = require('electron');
 
@@ -22,11 +32,9 @@ function createMenu({ win, openImportDialog }) {
   const isMac = process.platform === 'darwin';
   const appName = app.name || '显影';
 
-  /**
-   * macOS 的菜单顺序本身是原生感的一部分：
-   * 应用菜单 → 文件 → 编辑 → 显示 → 窗口。
-   * 应用菜单必须叫应用名，⌘, 必须开「设置」，而不是被某个子功能占用。
-   */
+  /** 侧栏开关：macOS 沿用系统照片的 ⌃⌘S，其他平台退到 Ctrl+Shift+S */
+  const sidebarAccel = isMac ? 'Control+Command+S' : 'Ctrl+Shift+S';
+
   const template = [
     ...(isMac
       ? [
@@ -34,10 +42,24 @@ function createMenu({ win, openImportDialog }) {
             label: appName,
             submenu: [
               {
+                label: `关于 ${appName}`,
+                click: () => {
+                  // 设置模块以「关于」页签打开；不再单独做一个关于窗口
+                  win.send('open-settings', 'about');
+                },
+              },
+              {
+                label: '检查更新…',
+                click: () => {
+                  win.send('update-open-panel');
+                },
+              },
+              { type: 'separator' },
+              {
                 label: '设置…',
                 accelerator: 'CmdOrCtrl+,',
                 click: () => {
-                  win.send('open-settings');
+                  win.send('open-settings', 'general');
                 },
               },
               { type: 'separator' },
@@ -95,7 +117,15 @@ function createMenu({ win, openImportDialog }) {
     {
       label: '编辑',
       submenu: [
-        { label: '撤销', accelerator: 'CmdOrCtrl+Z', role: 'undo' },
+        {
+          label: '撤销',
+          accelerator: 'CmdOrCtrl+Z',
+          // 不注册为原生加速键：按键落到页面，由渲染层按焦点决定撤销文本还是撤销文件操作
+          registerAccelerator: false,
+          click: () => {
+            win.send('undo-request');
+          },
+        },
         { label: '重做', accelerator: 'Shift+CmdOrCtrl+Z', role: 'redo' },
         { type: 'separator' },
         { label: '剪切', accelerator: 'CmdOrCtrl+X', role: 'cut' },
@@ -105,7 +135,6 @@ function createMenu({ win, openImportDialog }) {
         { type: 'separator' },
         {
           label: '撤销上次文件操作',
-          // ⌘Z 与 ⇧⌘Z 已被上面的原生撤销 / 重做占用，这条另配不冲突的快捷键
           accelerator: 'Alt+CmdOrCtrl+Z',
           click: () => {
             win.send('undo-last-operation');
@@ -115,39 +144,81 @@ function createMenu({ win, openImportDialog }) {
     },
     {
       label: '显示',
-      submenu: [{ role: 'togglefullscreen', label: '进入全屏' }],
-    },
-    {
-      label: '设置',
       submenu: [
-        // macOS 的 ⌘, 已被应用菜单占用；其他平台在这里补一个同样的入口
-        ...(isMac
-          ? []
-          : [
+        {
+          label: '显示侧栏',
+          accelerator: sidebarAccel,
+          click: () => {
+            win.send('menu-command', 'toggle-sidebar');
+          },
+        },
+        {
+          label: '显示详情面板',
+          accelerator: 'CmdOrCtrl+I',
+          click: () => {
+            win.send('menu-command', 'toggle-details');
+          },
+        },
+        { type: 'separator' },
+        {
+          label: '网格大小',
+          submenu: [
+            {
+              label: '放大',
+              accelerator: 'CmdOrCtrl+=',
+              click: () => {
+                win.send('menu-command', 'grid-larger');
+              },
+            },
+            {
+              label: '缩小',
+              accelerator: 'CmdOrCtrl+-',
+              click: () => {
+                win.send('menu-command', 'grid-smaller');
+              },
+            },
+            {
+              label: '实际大小',
+              accelerator: 'CmdOrCtrl+0',
+              click: () => {
+                win.send('menu-command', 'grid-reset');
+              },
+            },
+          ],
+        },
+        { type: 'separator' },
+        { role: 'togglefullscreen', label: '进入全屏' },
+      ],
+    },
+    // 非 macOS 没有应用菜单，⌘, 与更新 / AI 入口在这里补一个「设置」
+    ...(isMac
+      ? []
+      : [
+          {
+            label: '设置',
+            submenu: [
               {
                 label: '设置…',
                 accelerator: 'CmdOrCtrl+,',
                 click: () => {
-                  win.send('open-settings');
+                  win.send('open-settings', 'general');
                 },
               },
-            ]),
-        {
-          label: 'AI 分析设置…',
-          click: () => {
-            // 由渲染进程弹出「AI 设置」弹窗（应用内配置 API Key 等）
-            win.send('ai-open-settings');
+              {
+                label: 'AI 分析设置…',
+                click: () => {
+                  win.send('ai-open-settings');
+                },
+              },
+              {
+                label: '检查更新…',
+                click: () => {
+                  win.send('update-open-panel');
+                },
+              },
+            ],
           },
-        },
-        {
-          label: '检查更新…',
-          click: () => {
-            // 渲染进程跳到「设置 · 关于」：更新状态就地展示，不再弹面板
-            win.send('update-open-panel');
-          },
-        },
-      ],
-    },
+        ]),
     ...(isMac
       ? [
           {
@@ -161,6 +232,31 @@ function createMenu({ win, openImportDialog }) {
           },
         ]
       : []),
+    {
+      // role: 'help' 让 macOS 在菜单里附带系统级的搜索框
+      role: 'help',
+      label: '帮助',
+      submenu: [
+        {
+          label: '快捷键总览',
+          // 不配加速键：应用内的 `?`（⇧/）由渲染层处理，这里再绑一个会互相打架
+          click: () => {
+            win.send('menu-command', 'open-shortcuts');
+          },
+        },
+        ...(isMac
+          ? []
+          : [
+              { type: 'separator' },
+              {
+                label: `关于 ${appName}`,
+                click: () => {
+                  win.send('open-settings', 'about');
+                },
+              },
+            ]),
+      ],
+    },
   ];
 
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
