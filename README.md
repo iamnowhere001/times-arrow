@@ -2,10 +2,8 @@
 
 > **本地照片整理工作台。** 看得清、去得掉、改得顺、退得回。
 
-![version](https://img.shields.io/badge/version-0.7.1-C8873C?style=flat-square&labelColor=2B2724)
 ![platform](https://img.shields.io/badge/platform-macOS%20arm64-2B2724?style=flat-square)
 ![local-first](https://img.shields.io/badge/local--first-%E4%B8%8D%E4%B8%8A%E4%BC%A0-C8873C?style=flat-square&labelColor=2B2724)
-![license](https://img.shields.io/badge/license-MIT-4F7A63?style=flat-square&labelColor=2B2724)
 
 **显影**管的是你磁盘上那些照片文件夹：不把照片导入私有库、不另存一份缩略图副本库、不改你的目录结构。整理动作（重命名 / 移动 / 删除 / 导出）直接落在真实文件上；收藏、标签、相簿与时间修正按**内容指纹**记录，文件改名或搬家后重新导入就能续上。
 

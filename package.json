@@ -21,6 +21,7 @@
     "test": "npm run test:main && npm run test:unit",
     "test:main": "node tests/main-process/run.cjs",
     "verify": "npm run typecheck && npm run lint && npm run format:check && npm run test",
+    "check": "sh scripts/check-agent.sh",
     "verify:ci": "npm ci && npm run verify && npm run build",
     "verify:full": "npm run verify && npm run build",
     "release:check": "sh scripts/release.sh --check",

@@ -13,6 +13,7 @@
 | 命令 | 作用 | 什么时候跑 |
 | --- | --- | --- |
 | `npm run verify` | `typecheck` + `lint` + `format:check` + `test` | 每次提交前（默认） |
+| `npm run check` | `verify` 的静默包装：日志落 `.logs/verify.log`，成功只回一行 | agent / 脚本调用（省上下文，判定标准不变） |
 | `npm run verify:full` | `verify` + `build` | 改构建 / 打包 / 入口时 |
 | `npm run verify:ci` | `npm ci` → `verify` → `build` | 干净机器 / 换机复现；不依赖托管 CI |
 | `npm run release:check` | 版本对账 → 可复现检查 → 恢复演练 → 冒烟 → 基线对比（**不产出安装包**） | 每次发版前 |
@@ -23,6 +24,19 @@
 | `npm run test:main -- <关键字>` | 只跑文件名匹配的主进程测试 | 调试单个测试 |
 
 其余脚本（`typecheck` / `lint` / `format:check` / `test:unit` / `test:main` / `test:smoke` / `build` / `electron:build`）见 `package.json` 的 `scripts` —— 那里是唯一源，本文不复制。
+
+### 为什么有 `npm run check`
+
+`verify` 正常输出约 1100 行 / 39 KB（`test:main` 一个命令就占 1000 行）。人读没问题，
+agent 把整段读进上下文等于每次验证烧掉约 1 万 token，而且噪声会淹没真正的错误。
+
+`npm run check` **只是 `verify` 的包装**，判定标准一字不改：
+
+- 成功：`OK verify 7s`（一行）；
+- 失败：`error TS` / `✖` / `FAIL` / `AssertionError` 命中行（前 40 条）+ 日志末尾 40 行；
+- 全量日志永远在 `.logs/verify.log`（已 gitignore），复核用 `grep -n "error TS" .logs/verify.log`。
+
+它不替代 `verify`：脚本调用的仍是同一条命令，`release.sh` / CI 也继续用 `verify`。
 
 ### 为什么 lint 分两层
 
@@ -110,7 +124,7 @@ ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（t
 - [ ] 手动验证相关路径：导入、选择、操作、失败、重启恢复
 - [ ] 同步文档：行为 → `README.md`；任务 → `ROADMAP.md` §10；用户可感知 → `CHANGELOG.md`；方向 → `ROADMAP.md` §4；关键取舍 → `docs/decisions.md`（先加 ADR 再改代码）；架构 → `docs/architecture.md`。`docs/archive/CODE_REVIEW.md` 是只读归档，不放新结论
 
-> 提交前最省事的顺序：`npm run verify` → 手动验证 → `npm run verify:full`（如涉及构建）。
+> 提交前最省事的顺序：`npm run check`（等价 verify，输出一行）→ 手动验证 → `npm run verify:full`（如涉及构建）。
 
 ---
 

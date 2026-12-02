@@ -107,6 +107,10 @@ describe('文档一致性', () => {
     }
 
     expect(pkg.scripts.verify, 'package.json 缺少 verify 脚本').toBeTruthy();
+    expect(pkg.scripts.check, 'package.json 缺少 check 脚本（agent 静默入口）').toContain(
+      'check-agent.sh'
+    );
+    expect(existsSync(resolve(ROOT, 'scripts/check-agent.sh'))).toBe(true);
     expect(pkg.scripts['test:main'], 'package.json 缺少 test:main 脚本').toContain(
       'tests/main-process/run.cjs'
     );

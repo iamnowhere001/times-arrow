@@ -709,7 +709,7 @@ OCR、语义搜索、AI 分析都必须**可选、可关闭、失败可退**。�
 | 状态 | `[ ]` 待做 · `[~]` 进行中 · `[x]` 已完成 · `[—]` 延后 |
 | 目标 | `v0.7.3` … `v0.7.7` / `滚动池` / `不做` |
 | 插队规则 | 需求先入清单，不直接插队；P0 未完成不启动 P2 版本；一次只开一个版本主题 |
-| 完成定义 | 验收信号可复现；新增纯逻辑有单测；新增 IPC / 权限 / 迁移有主进程测试；`npm run verify` 通过 |
+| 完成定义 | 验收信号可复现；新增纯逻辑有单测；新增 IPC / 权限 / 迁移有主进程测试；`npm run check` 通过（等价 `verify`） |
 
 **状态图例**：`[x]` 已完成 · `[~]` 部分完成 / 进行中 · `[ ]` 待做 · `[—]` 延后。
 
@@ -724,7 +724,7 @@ OCR、语义搜索、AI 分析都必须**可选、可关闭、失败可退**。�
 | 并行项 | F37 密钥安全、F41 备份、F39 诊断、F42 文档可在 F36 前并行 | 它们不依赖证书，但都依赖「公开发布」口径拍板 |
 | 不在 v0.7.3 做 | 相簿、收件箱、标签管理、AI 批量、Windows、地图增强 | 进 §10.4 / §10.5，不夹带 |
 
-**动手前**：读 [`AGENTS.md`](./AGENTS.md) → [`docs/architecture.md`](./docs/architecture.md) → [`docs/quality.md`](./docs/quality.md)。**提交前**：`npm run verify`。
+**动手前**：读 [`AGENTS.md`](./AGENTS.md) → 对应 [`docs/tasks/`](./docs/tasks/README.md) 任务卡 → [`docs/architecture.md`](./docs/architecture.md) 相关节 → [`docs/quality.md`](./docs/quality.md)。**提交前**：`npm run check`（等价 `verify`，只回一行）。
 
 ### 10.3 P0 需求（公开发布阻断）
 

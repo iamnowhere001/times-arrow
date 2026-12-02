@@ -6,23 +6,30 @@
 
 ---
 
-## 1. 阅读顺序（agent coding）
+## 1. 按任务阅读（agent coding）
 
-| 顺序 | 文档 | 读它是为了 |
+> **不要开题就通读全部文档。** 七篇分层文档合计约 6.4 万字符，其中大半与当前改动无关；
+> 按任务取最小集，能省下每个任务数万 token 的上下文预算。
+
+**开工前必读**：[`AGENTS.md`](../AGENTS.md) §4（不变式）+ 对应的 [`docs/tasks/`](./tasks/README.md) 任务卡。
+
+| 我要改 | 先读（按序） | 明确不读 |
 | --- | --- | --- |
-| 1 | [`AGENTS.md`](../AGENTS.md) | 不可破坏的不变式、命令、陷阱、禁区 |
-| 2 | [`decisions.md`](./decisions.md) | ADR：为什么是现在这样、哪些取舍不可推翻 |
-| 3 | [`docs/architecture.md`](./architecture.md) | 分层、依赖方向、数据流、扩展手册、结构性债务 |
-| 4 | [`docs/data-model.md`](./data-model.md) | 身份语义、落盘文件、迁移规则 |
-| 5 | [`docs/ipc.md`](./ipc.md) | 跨进程契约怎么改、授权规则 |
-| 6 | [`docs/external.md`](./external.md) | 允许碰哪些外部服务、依赖边界 |
-| 7 | [`docs/quality.md`](./quality.md) | 验证基线、测试分层、DoD、棘轮 |
-| 8 | [`ROADMAP.md`](../ROADMAP.md) | 为什么做、优先级、版本退出标准（§4）与任务清单（§10） |
-| 9 | [`README.md`](../README.md) | 用户可感知的行为与边界 |
-| 10 | [`CHANGELOG.md`](../CHANGELOG.md) | 每个版本交付了什么 |
-| 11 | [`archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md) | 技术结论与修复证据（历史快照，只读） |
+| 文件重命名 / 删除 / 导出 | `AGENTS.md` §4.4 → `src/lib/fs/` → `src/hooks/useFileOperations.ts` | decisions、ROADMAP |
+| 身份 / 持久化 / 迁移 | [`data-model.md`](./data-model.md) → `src/lib/persistence/` | architecture、ipc |
+| 新增 / 修改 IPC | [`ipc.md`](./ipc.md) → `electron/main/authorization.cjs` | decisions、ROADMAP |
+| 搜索 / 筛选 / 位置 | `AGENTS.md` §4.3 → `src/lib/filter/` | ipc、external |
+| 缩略图 / 媒体 / 性能 | `AGENTS.md` §4.6 → `src/lib/cache/` → `electron/main/media-pipeline.cjs` | decisions |
+| 主题 / 视觉 | `AGENTS.md` §4.7 → `src/styles/styles.css` → `src/components/common/` | 其余全部 |
+| 人脸 / 重复检测 | [`architecture.md`](./architecture.md) 对应节 → `electron/main/face/` 或 `src/lib/duplicate/` | external |
+| 打包 / 发布 / 版本 | [`quality.md`](./quality.md) §1 → `build/` → `scripts/release.sh` | data-model、ipc |
+| 产品方向 / 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §4 / §10 | 其余全部 |
+| 用户可感知的行为 | [`README.md`](../README.md) | 其余全部 |
+| 外部依赖 / 网络边界 | [`external.md`](./external.md) | 其余全部 |
+| 跨领域 / 结构性改动 | [`architecture.md`](./architecture.md) → [`decisions.md`](./decisions.md) → [`quality.md`](./quality.md) | README |
 
-**只做一件事时**：改代码前读 1–7；改产品方向或查任务读 8；写提交说明读 10。
+**新贡献者第一次进入**：按 `AGENTS.md` → `architecture.md` → `data-model.md` → `ipc.md` → `quality.md` 顺序通读一遍，之后按上表取用。
+**写提交说明 / 复盘**：[`CHANGELOG.md`](../CHANGELOG.md)。**查历史技术结论**：[`archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md)（只读快照）。
 
 ---
 
@@ -67,6 +74,7 @@
 | `external.md` | 能连什么、为什么只有这些 | 依赖版本（→ `package.json`） | 新增 / 移除外部能力 |
 | `quality.md` | 怎么证明没改坏 | 具体测试用例（→ `tests/`） | 命令、测试分层、DoD、棘轮规则变化 |
 | `decisions.md` | 为什么是现在这样 | 实现细节 | 关键取舍变化 |
+| `tasks/` | 一个任务从开工到收尾：改动面、必读、验证命令、验收信号 | 任务状态（→ `ROADMAP.md` §10）、方向（→ §4） | 任务开工 / 收尾、验收口径变化 |
 | `README.md` | 用户能做什么、怎么用、边界在哪 | 技术实现（→ docs/） | 功能 / 快捷键 / 配置 / 已知限制变化 |
 | `ROADMAP.md` | 为什么做（§4）、具体任务与状态（§10） | 已交付事实（→ CHANGELOG） | 定位、优先级、版本主题、任务状态变化 |
 | `CHANGELOG.md` | 每个版本交付了什么 | 未交付计划（→ ROADMAP） | 每次发布 |
@@ -125,6 +133,8 @@ docs/
 ├── external.md          # 网络边界、运行时依赖、新增依赖判断
 ├── quality.md           # 验证基线、测试分层、DoD、棘轮
 ├── decisions.md         # ADR：关键决策与守卫
+├── tasks/               # 任务卡：一页式的改动面 / 必读 / 验证（状态仍在 ROADMAP §10）
+│   └── README.md           #   模板与索引
 └── archive/
     └── CODE_REVIEW.md     # 代码审查历史快照（只读）
 ```
