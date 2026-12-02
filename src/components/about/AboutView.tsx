@@ -1,6 +1,5 @@
 import React from 'react';
 import { ChevronLeftIcon } from '@/components/icons';
-import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill';
 import { ABOUT_CONTENT, LATEST_RELEASE } from '@/lib/about/aboutContent';
 import {
   formatBytes,
@@ -42,8 +41,6 @@ interface AboutViewProps {
   onInstall: () => void;
   onOpenDownload: () => void;
   onRevealDownload: () => void;
-  /** 顶栏常驻更新胶囊；弹出式更新面板已移除 */
-  updatePill?: UpdatePillState;
   /** 嵌入「设置 · 关于」时隐藏自己的顶栏（返回按钮由设置页统一提供） */
   embedded?: boolean;
 }
@@ -126,7 +123,6 @@ const AboutView: React.FC<AboutViewProps> = ({
   onInstall,
   onOpenDownload,
   onRevealDownload,
-  updatePill,
   embedded = false,
 }) => {
   const version = currentVersion || LATEST_RELEASE.version;
@@ -209,7 +205,6 @@ const AboutView: React.FC<AboutViewProps> = ({
             <span className="text-xs font-numeric tabular-nums text-[var(--text-tertiary)]">
               v{version}
             </span>
-            {updatePill && <UpdatePill {...updatePill} className="ml-auto" />}
           </div>
         </header>
       )}

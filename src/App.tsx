@@ -1038,7 +1038,6 @@ const App: React.FC = () => {
               onInstall: updateChecker.install,
               onOpenDownload: updateChecker.openDownloaded,
               onRevealDownload: updateChecker.revealDownloaded,
-              updatePill,
             }}
             onExitAbout={backToLibrary}
             settings={{
@@ -1064,7 +1063,6 @@ const App: React.FC = () => {
               onOpenDataAssets: handleOpenDataAssets,
               onOpenAiSettings: handleOpenAiSettings,
               hasUpdate: updateChecker.checkResult?.status === 'available',
-              updatePill,
               initialTab: settingsEntry.tab,
               entryKey: settingsEntry.seq,
             }}

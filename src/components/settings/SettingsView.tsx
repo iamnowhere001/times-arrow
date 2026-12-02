@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { ChevronLeftIcon } from '@/components/icons';
 import ShortcutsContent from '@/components/common/ShortcutsContent';
-import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill';
 import AboutView from '@/components/about/AboutView';
 import {
   InfoIcon,
@@ -44,8 +43,6 @@ interface SettingsViewProps {
   onBack: () => void;
   /** 有新版本可用（侧栏「关于」上的小圆点） */
   hasUpdate: boolean;
-  /** 顶栏常驻更新胶囊：更新入口不再是提示框 */
-  updatePill: UpdatePillState;
   /** 从菜单 / 胶囊进入时直接落在「关于」页 */
   initialTab?: SettingsTab;
   /** 每次进入递增，确保已在设置页时再次点胶囊也能重新落位 */
@@ -577,7 +574,6 @@ export default function SettingsView({
   onOpenAiSettings,
   onBack,
   hasUpdate,
-  updatePill,
   initialTab = 'general',
   entryKey = 0,
 }: SettingsViewProps) {
@@ -767,9 +763,6 @@ export default function SettingsView({
             <span className="truncate font-medium text-[var(--text-primary)]">
               {TAB_LABEL[tab]}
             </span>
-          </div>
-          <div className="app-no-drag flex shrink-0 items-center gap-2">
-            <UpdatePill {...updatePill} />
           </div>
         </header>
 
