@@ -1,0 +1,90 @@
+import React from 'react';
+import { Photo } from '@/types';
+
+/**
+ * 视频播放器上方的三类浮层：缓冲指示、中央播放按钮、解码失败说明。
+ *
+ * 三者都只关心「画成什么样」，出现条件由 VideoPlayer 判断（`isBuffering` /
+ * `showCenterPlay` / `status`），这里不持有任何状态。
+ */
+
+/** 缓冲指示 */
+export const VideoBuffering: React.FC = () => (
+  <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 pointer-events-none">
+    <div className="w-12 h-12 rounded-full border-2 border-[rgba(255,255,255,0.18)] border-t-[var(--accent-blue)] animate-spin" />
+    <span className="text-xs font-medium tracking-wide text-[rgba(255,255,255,0.7)]">缓冲中…</span>
+  </div>
+);
+
+/** 中央播放按钮：自动播放被拦截或播完后提示；播到结尾时显示「重播」图标 */
+export const VideoCenterPlay: React.FC<{
+  currentTime: number;
+  duration: number;
+  onTogglePlay: () => void;
+}> = ({ currentTime, duration, onTogglePlay }) => (
+  <button
+    type="button"
+    onClick={(e) => {
+      e.stopPropagation();
+      onTogglePlay();
+    }}
+    aria-label="播放"
+    className="absolute z-10 flex items-center justify-center w-20 h-20 rounded-full bg-[rgba(20,18,16,0.6)] backdrop-blur-md border border-[rgba(255,255,255,0.18)] text-[rgba(255,255,255,0.95)] shadow-2xl transition-transform duration-200 hover:scale-105 active:scale-95"
+  >
+    {currentTime >= duration - 0.5 && duration > 0 ? (
+      <svg
+        width="30"
+        height="30"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M3 12a9 9 0 1 0 3-6.7" />
+        <path d="M3 4v5h5" />
+      </svg>
+    ) : (
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" className="ml-1">
+        <polygon points="6 4 20 12 6 20 6 4" />
+      </svg>
+    )}
+  </button>
+);
+
+/** 解码失败：给出原因与外部播放器入口 */
+export const VideoErrorOverlay: React.FC<{
+  photo: Photo;
+  errorReason: string;
+  onRevealInFinder?: () => void;
+}> = ({ photo, errorReason, onRevealInFinder }) => (
+  <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 px-8 text-center bg-black/70">
+    <svg
+      className="w-10 h-10 text-[rgba(255,255,255,0.4)]"
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+      strokeWidth="1.5"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <line x1="12" y1="8" x2="12" y2="12" />
+      <line x1="12" y1="16" x2="12.01" y2="16" />
+    </svg>
+    <p className="text-sm font-medium text-[rgba(255,255,255,0.88)]">无法播放这段视频</p>
+    <p className="text-xs text-[rgba(255,255,255,0.5)] truncate max-w-full">{photo.name}</p>
+    {errorReason && <p className="text-xs text-[rgba(255,255,255,0.42)]">{errorReason}</p>}
+    {onRevealInFinder && photo.path && (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onRevealInFinder();
+        }}
+        className="mt-2 px-3.5 py-1.5 text-xs font-medium rounded-lg text-[rgba(255,255,255,0.9)] bg-[rgba(255,255,255,0.12)] border border-[rgba(255,255,255,0.22)] hover:bg-[rgba(255,255,255,0.2)] transition-all duration-200 active:scale-[0.98]"
+      >
+        在访达中打开
+      </button>
+    )}
+  </div>
+);

@@ -8,9 +8,15 @@ import React, {
 } from 'react';
 import { Photo } from '@/types';
 import { isVideoPlaybackUncertain } from '@/utils';
-import { reportVideoMetaFromElement, videoMetaKeyOf } from '@/lib/media/videoMeta';
 import { BASE_THUMB_SIZE } from '@/lib/cache/thumbCache';
 import { useVideoPoster } from '@/hooks/useVideoPoster';
+import { useVideoMediaEvents } from '@/hooks/useVideoMediaEvents';
+import { useVideoTrackScrub } from '@/hooks/useVideoTrackScrub';
+import { loadPrefs, savePrefs, QualityMode, VideoPrefs } from './videoPrefs';
+import { VideoHud, VideoHudState } from './VideoHud';
+import { PlaybackControls, VideoMenu, VideoProgressBar, ViewControls } from './VideoControls';
+import { VideoStage } from './VideoStage';
+import { VideoBuffering, VideoCenterPlay, VideoErrorOverlay } from './VideoOverlays';
 
 /**
  * 预览层的自定义视频播放器。
@@ -22,6 +28,12 @@ import { useVideoPoster } from '@/hooks/useVideoPoster';
  * - 我们需要把「快进快退 / 音量」接进应用自己的键盘体系（见 QuickLook）。
  *
  * 因此这里自己实现一整套控制条，并补上缓冲反馈、画质（1:1 原始像素）与全屏。
+ *
+ * 结构约定：本文件持有**全部状态与事件顺序**（video 状态、定时器、seek、全屏、手势）；
+ * 纯展示的画面区 / 控制条 / 反馈浮层拆到 `VideoStage` / `VideoControls` /
+ * `VideoHud` / `VideoOverlays`，无状态的事件适配与换算拆到
+ * `useVideoMediaEvents` / `useVideoTrackScrub`，纯函数拆到
+ * `videoPrefs` / `lib/media/videoErrors` / `lib/format/videoClock`。
  */
 
 export interface VideoPlayerHandle {
@@ -49,99 +61,14 @@ interface VideoPlayerProps {
   controlRef?: React.Ref<VideoPlayerHandle>;
 }
 
-/** 倍速档位 */
-const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
-/** 快捷快进 / 快退秒数 */
-const SEEK_STEP = 10;
 /** 控制条自动隐藏延时（播放中） */
 const CONTROLS_HIDE_DELAY = 2800;
 /** 缓冲动画延时：短暂卡顿不闪转圈，避免本地文件 seek 时频繁闪烁 */
 const BUFFERING_HIDE_DELAY = 220;
 /** 单双击判定窗口 */
 const CLICK_DELAY = 180;
-/** 进度条键盘微调：默认 5 秒，按住 Shift 细调到 1 秒 */
-const KEYBOARD_SEEK_STEP = 5;
-const KEYBOARD_SEEK_STEP_FINE = 1;
 /** 操作反馈浮层（快进 / 快退 / 音量）的停留时长 */
 const HUD_DURATION = 700;
-
-/** 画质：适应窗口（等比缩放）/ 原始尺寸（1:1 像素，可拖动查看细节） */
-type QualityMode = 'fit' | 'actual';
-
-/** 中央操作反馈的类型：方向键快进 / 快退、音量增减、静音 */
-type HudKind = 'forward' | 'back' | 'volume' | 'muted';
-
-interface VideoHud {
-  /** 递增序号：仅用于强制重放淡入动画，避免连续按键时提示不刷新 */
-  id: number;
-  kind: HudKind;
-  text: string;
-}
-
-interface VideoPrefs {
-  volume: number;
-  muted: boolean;
-  rate: number;
-  loop: boolean;
-  quality: QualityMode;
-}
-
-const PREFS_KEY = 'pm.videoPlayer.prefs';
-
-const DEFAULT_PREFS: VideoPrefs = {
-  volume: 1,
-  muted: false,
-  rate: 1,
-  loop: false,
-  quality: 'fit',
-};
-
-/** 读取上次的播放偏好（音量 / 倍速 / 循环 / 画质），失败时静默回退默认值 */
-function loadPrefs(): VideoPrefs {
-  try {
-    const raw = window.localStorage.getItem(PREFS_KEY);
-    if (!raw) return DEFAULT_PREFS;
-    const parsed = JSON.parse(raw) as Partial<VideoPrefs>;
-    const rate = SPEED_OPTIONS.includes(parsed.rate as number) ? (parsed.rate as number) : 1;
-    const volume = typeof parsed.volume === 'number' ? Math.min(1, Math.max(0, parsed.volume)) : 1;
-    return {
-      volume,
-      muted: parsed.muted === true,
-      rate,
-      loop: parsed.loop === true,
-      quality: parsed.quality === 'actual' ? 'actual' : 'fit',
-    };
-  } catch {
-    return DEFAULT_PREFS;
-  }
-}
-
-/** 秒 → 「3:07」/「1:02:03」；用于控制条时间码（0 也要显示成 0:00） */
-const formatClock = (seconds: number): string => {
-  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
-  const total = Math.floor(seconds);
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
-};
-
-/** 把媒体错误码翻译成用户能理解的原因，而不是干巴巴的「无法播放」 */
-function describeMediaError(code?: number): string {
-  switch (code) {
-    case 1:
-      return '播放被中断';
-    case 2:
-      return '读取文件失败，文件可能已被移动或删除';
-    case 3:
-      return '视频解码失败，文件可能已损坏';
-    case 4:
-      return '编码格式不受支持（例如 HEVC / ProRes 等）';
-    default:
-      return '编码格式可能不受支持';
-  }
-}
 
 /** 视频表面可点击区域：单击播放/暂停，双击全屏 */
 const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, controlRef }) => {
@@ -161,7 +88,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
   const [quality, setQuality] = useState<QualityMode>(prefs.quality);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControls, setShowControls] = useState(true);
-  const [openMenu, setOpenMenu] = useState<'speed' | 'quality' | null>(null);
+  const [openMenu, setOpenMenu] = useState<VideoMenu | null>(null);
   const [hoverRatio, setHoverRatio] = useState<number | null>(null);
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [scrubRatio, setScrubRatio] = useState(0);
@@ -169,7 +96,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
   const [pan, setPan] = useState({ x: 0, y: 0 });
   /** 时间码展示口径：点击可在「总时长 / 剩余时间」之间切换 */
   const [showRemaining, setShowRemaining] = useState(false);
-  const [hud, setHud] = useState<VideoHud | null>(null);
+  const [hud, setHud] = useState<VideoHudState | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -229,11 +156,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
   /* ------------------------------ 偏好持久化 ------------------------------ */
   useEffect(() => {
     const next: VideoPrefs = { volume, muted, rate, loop, quality };
-    try {
-      window.localStorage.setItem(PREFS_KEY, JSON.stringify(next));
-    } catch {
-      /* 忽略：隐私模式 / 存储不可用不影响播放 */
-    }
+    savePrefs(next);
   }, [volume, muted, rate, loop, quality]);
 
   /* ------------------------------ 控制条显隐 ------------------------------ */
@@ -287,7 +210,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
   }, []);
 
   /** 中央短暂反馈：键盘 / 按钮调整进度与音量时给出可见结果，避免「按了但没反应」 */
-  const showHud = useCallback((kind: HudKind, text: string) => {
+  const showHud = useCallback((kind: VideoHudState['kind'], text: string) => {
     hudSeqRef.current += 1;
     setHud({ id: hudSeqRef.current, kind, text });
     if (hudTimerRef.current !== null) window.clearTimeout(hudTimerRef.current);
@@ -415,6 +338,32 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
     setPan({ x: 0, y: 0 });
   }, []);
 
+  /* ------------------------------ 控制条回调 ------------------------------ */
+  const toggleMenu = useCallback((menu: VideoMenu) => {
+    setOpenMenu((prev) => (prev === menu ? null : menu));
+  }, []);
+
+  const selectRate = useCallback((next: number) => {
+    const video = videoRef.current;
+    if (video) video.playbackRate = next;
+    setRate(next);
+    setOpenMenu(null);
+  }, []);
+
+  const selectQuality = useCallback((next: QualityMode) => {
+    setQuality(next);
+    setOpenMenu(null);
+  }, []);
+
+  const toggleLoop = useCallback(() => {
+    const el = videoRef.current;
+    const next = !loop;
+    setLoop(next);
+    if (el) el.loop = next;
+  }, [loop]);
+
+  const toggleShowRemaining = useCallback(() => setShowRemaining((prev) => !prev), []);
+
   useImperativeHandle(
     controlRef,
     () => ({
@@ -430,59 +379,22 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
   );
 
   /* ------------------------------ 媒体事件 ------------------------------ */
-  const handleLoadedMetadata = useCallback(
-    (e: React.SyntheticEvent<HTMLVideoElement>) => {
-      const video = e.currentTarget;
-      reportVideoMetaFromElement(videoMetaKeyOf(photo), video);
-      if (Number.isFinite(video.duration) && video.duration > 0) setDuration(video.duration);
-      setMediaSize({ width: video.videoWidth, height: video.videoHeight });
-      // 恢复音量 / 静音 / 倍速（元数据就绪后元素才可安全配置）。
-      // 必须用**当前 state**，不能用 prefs：`prefs` 是 useMemo(loadPrefs, [])，
-      // 只在挂载时读一次；用它会把用户在上一段视频里调好的音量与倍速
-      // 覆盖回应用启动时的值（深夜戴耳机时尤其刺耳）。
-      video.volume = volume;
-      video.muted = muted;
-      video.playbackRate = rate;
-    },
-    [photo, volume, muted, rate]
-  );
-
-  const handleProgress = useCallback((e: React.SyntheticEvent<HTMLVideoElement>) => {
-    const video = e.currentTarget;
-    if (video.buffered.length > 0) {
-      // 取包含当前播放位置的缓冲段末端，作为「已缓冲」进度
-      const t = video.currentTime;
-      let end = video.buffered.end(video.buffered.length - 1);
-      for (let i = 0; i < video.buffered.length; i += 1) {
-        if (t >= video.buffered.start(i) - 0.5 && t <= video.buffered.end(i) + 0.5) {
-          end = video.buffered.end(i);
-          break;
-        }
-      }
-      setBufferedEnd(end);
-    }
-  }, []);
-
-  const handleTimeUpdate = useCallback(
-    (e: React.SyntheticEvent<HTMLVideoElement>) => {
-      if (!isScrubbing) setCurrentTime(e.currentTarget.currentTime);
-    },
-    [isScrubbing]
-  );
-
-  const handleError = useCallback(
-    (e: React.SyntheticEvent<HTMLVideoElement>) => {
-      hideBuffering();
-      setStatus('error');
-      const code = e.currentTarget.error?.code;
-      setErrorReason(
-        code === 4 && playbackUncertain
-          ? `${describeMediaError(code)}，可尝试用系统播放器打开`
-          : describeMediaError(code)
-      );
-    },
-    [hideBuffering, playbackUncertain]
-  );
+  const { handleLoadedMetadata, handleProgress, handleTimeUpdate, handleError } =
+    useVideoMediaEvents({
+      photo,
+      volume,
+      muted,
+      rate,
+      isScrubbing,
+      playbackUncertain,
+      setStatus,
+      setErrorReason,
+      setDuration,
+      setMediaSize,
+      setBufferedEnd,
+      setCurrentTime,
+      hideBuffering,
+    });
 
   /* ------------------------------ 全屏状态同步 ------------------------------ */
   useEffect(() => {
@@ -500,99 +412,17 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
   );
 
   /* ------------------------------ 进度拖拽 ------------------------------ */
-  const ratioFromClientX = useCallback((clientX: number): number => {
-    const el = trackRef.current;
-    if (!el) return 0;
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0) return 0;
-    return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-  }, []);
-
-  /** 拖拽过程中实时预览位置；松手时落到精确时间点 */
-  const applyScrub = useCallback(
-    (clientX: number, commit: boolean) => {
-      const video = videoRef.current;
-      const total = effectiveDuration;
-      const ratio = ratioFromClientX(clientX);
-      setScrubRatio(ratio);
-      if (!video || total <= 0) return;
-      const next = ratio * total;
-      setCurrentTime(next);
-      if (commit) {
-        try {
-          video.currentTime = next;
-        } catch {
-          /* 极少数容器在未就绪时会抛错，忽略即可 */
-        }
-      }
-    },
-    [effectiveDuration, ratioFromClientX]
-  );
-
-  const handleTrackPointerDown = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      if (effectiveDuration <= 0) return;
-      e.preventDefault();
-      e.currentTarget.setPointerCapture?.(e.pointerId);
-      setIsScrubbing(true);
-      setScrubRatio(ratioFromClientX(e.clientX));
-      applyScrub(e.clientX, true);
-    },
-    [applyScrub, effectiveDuration, ratioFromClientX]
-  );
-
-  const handleTrackPointerMove = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      setHoverRatio(ratioFromClientX(e.clientX));
-      if (isScrubbing) applyScrub(e.clientX, true);
-    },
-    [applyScrub, isScrubbing, ratioFromClientX]
-  );
-
-  const handleTrackPointerUp = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      if (!isScrubbing) return;
-      e.currentTarget.releasePointerCapture?.(e.pointerId);
-      applyScrub(e.clientX, true);
-      setIsScrubbing(false);
-    },
-    [applyScrub, isScrubbing]
-  );
-
-  /** 进度条获得焦点后可用键盘微调：避免只能靠鼠标拖拽，也避免方向键被外层当成翻页 */
-  const handleTrackKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (effectiveDuration <= 0) return;
-      const step = e.shiftKey ? KEYBOARD_SEEK_STEP_FINE : KEYBOARD_SEEK_STEP;
-      switch (e.key) {
-        case 'ArrowLeft':
-        case 'ArrowRight':
-          e.preventDefault();
-          e.stopPropagation();
-          seekBy(e.key === 'ArrowRight' ? step : -step);
-          break;
-        case 'Home':
-          e.preventDefault();
-          e.stopPropagation();
-          seekTo(0);
-          break;
-        case 'End':
-          e.preventDefault();
-          e.stopPropagation();
-          seekTo(effectiveDuration);
-          break;
-        case ' ':
-        case 'Enter':
-          e.preventDefault();
-          e.stopPropagation();
-          togglePlay();
-          break;
-        default:
-          break;
-      }
-    },
-    [effectiveDuration, seekBy, seekTo, togglePlay]
-  );
+  const { handleTrackPointerDown, handleTrackPointerMove, handleTrackPointerUp } =
+    useVideoTrackScrub({
+      videoRef,
+      trackRef,
+      duration: effectiveDuration,
+      isScrubbing,
+      setCurrentTime,
+      setIsScrubbing,
+      setScrubRatio,
+      setHoverRatio,
+    });
 
   /* ------------------------------ 表面点击 / 拖动 ------------------------------ */
   const handleSurfaceClick = useCallback(() => {
@@ -694,6 +524,44 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
   const fixedBox = !actualMode && intrinsicAspect > 0;
   const canStackPoster = fixedBox || actualMode;
 
+  /** `<video>` 的事件接线：原样展开到 VideoStage 内的元素上 */
+  const videoEvents: React.VideoHTMLAttributes<HTMLVideoElement> = {
+    src: photo.url,
+    autoPlay: true,
+    playsInline: true,
+    preload: 'auto',
+    // loop 必须由 state 驱动：偏好是持久化的，只靠控制条上的 toggle 写 el.loop，
+    // 重新打开预览时会显示「循环已开启」但元素仍是默认的不循环。
+    loop,
+    disablePictureInPicture: false,
+    onLoadedMetadata: handleLoadedMetadata,
+    onLoadedData: () => {
+      setStatus('ready');
+      setHasStarted(true);
+    },
+    onPlay: () => setIsPlaying(true),
+    onPause: () => setIsPlaying(false),
+    onPlaying: () => {
+      setIsPlaying(true);
+      setHasStarted(true);
+      hideBuffering();
+    },
+    onWaiting: showBuffering,
+    onStalled: showBuffering,
+    onSeeking: showBuffering,
+    onSeeked: hideBuffering,
+    onCanPlay: hideBuffering,
+    onProgress: handleProgress,
+    onTimeUpdate: handleTimeUpdate,
+    onEnded: () => setIsPlaying(false),
+    onError: handleError,
+    onVolumeChange: (e) => {
+      setVolume(e.currentTarget.volume);
+      setMuted(e.currentTarget.muted);
+    },
+    onRateChange: (e) => setRate(e.currentTarget.playbackRate),
+  };
+
   return (
     <div
       ref={rootRef}
@@ -706,185 +574,49 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
       onClick={(e) => e.stopPropagation()}
       data-video-player
     >
-      {/* 画面区：单击播放/暂停，双击全屏 */}
-      <div
-        ref={surfaceRef}
-        className={`absolute inset-0 flex items-center justify-center overflow-hidden ${
-          actualMode ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'
-        }`}
+      <VideoStage
+        videoRef={videoRef}
+        surfaceRef={surfaceRef}
+        photo={photo}
+        posterSrc={poster.src ?? ''}
+        showPoster={status !== 'error' && canStackPoster}
+        posterHidden={hasStarted}
+        pan={pan}
+        isPanning={isPanning}
+        actualMode={actualMode}
+        fixedBox={fixedBox}
+        intrinsicAspect={intrinsicAspect}
+        mediaSize={mediaSize}
+        videoEvents={videoEvents}
         onClick={handleSurfaceClick}
         onDoubleClick={handleSurfaceDoubleClick}
         onPointerDown={handlePanStart}
         onPointerMove={handlePanMove}
         onPointerUp={handlePanEnd}
-        onPointerCancel={handlePanEnd}
-      >
-        <div
-          className="relative flex items-center justify-center"
-          style={{
-            transform: `translate(${pan.x}px, ${pan.y}px)`,
-            transition: isPanning ? 'none' : 'transform 220ms var(--ease-smooth)',
-            ...(fixedBox
-              ? {
-                  aspectRatio: String(intrinsicAspect),
-                  width: `min(92vw, calc(86vh * ${intrinsicAspect}))`,
-                }
-              : {}),
-          }}
-        >
-          {/* 首帧海报：解码完成前铺底，与视频做交叉淡入 */}
-          {poster.src && status !== 'error' && canStackPoster && (
-            <img
-              src={poster.src}
-              alt=""
-              aria-hidden
-              draggable={false}
-              className={`absolute inset-0 w-full h-full object-contain transition-opacity duration-500 ${
-                hasStarted ? 'opacity-0' : 'opacity-100'
-              }`}
-            />
-          )}
-          <video
-            ref={videoRef}
-            src={photo.url}
-            autoPlay
-            playsInline
-            preload="auto"
-            // loop 必须由 state 驱动：偏好是持久化的，只靠控制条上的 toggle 写 el.loop，
-            // 重新打开预览时会显示「循环已开启」但元素仍是默认的不循环。
-            loop={loop}
-            disablePictureInPicture={false}
-            onLoadedMetadata={handleLoadedMetadata}
-            onLoadedData={() => {
-              setStatus('ready');
-              setHasStarted(true);
-            }}
-            onPlay={() => setIsPlaying(true)}
-            onPause={() => setIsPlaying(false)}
-            onPlaying={() => {
-              setIsPlaying(true);
-              setHasStarted(true);
-              hideBuffering();
-            }}
-            onWaiting={showBuffering}
-            onStalled={showBuffering}
-            onSeeking={showBuffering}
-            onSeeked={hideBuffering}
-            onCanPlay={hideBuffering}
-            onProgress={handleProgress}
-            onTimeUpdate={handleTimeUpdate}
-            onEnded={() => setIsPlaying(false)}
-            onError={handleError}
-            onVolumeChange={(e) => {
-              setVolume(e.currentTarget.volume);
-              setMuted(e.currentTarget.muted);
-            }}
-            onRateChange={(e) => setRate(e.currentTarget.playbackRate)}
-            aria-label={photo.name}
-            className={`object-contain bg-black transition-opacity duration-500 ${
-              // 未就绪时先藏起来，避免黑框盖住海报
-              hasStarted ? 'opacity-100' : 'opacity-0'
-            } ${fixedBox ? 'absolute inset-0 w-full h-full' : 'max-w-[92vw] max-h-[86vh]'}`}
-            style={
-              actualMode
-                ? {
-                    width: mediaSize.width,
-                    height: mediaSize.height,
-                    maxWidth: 'none',
-                    maxHeight: 'none',
-                  }
-                : undefined
-            }
-          />
-        </div>
-      </div>
+      />
 
       {/* 缓冲指示 */}
-      {isBuffering && status !== 'error' && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 pointer-events-none">
-          <div className="w-12 h-12 rounded-full border-2 border-[rgba(255,255,255,0.18)] border-t-[var(--accent-blue)] animate-spin" />
-          <span className="text-xs font-medium tracking-wide text-[rgba(255,255,255,0.7)]">
-            缓冲中…
-          </span>
-        </div>
-      )}
+      {isBuffering && status !== 'error' && <VideoBuffering />}
 
       {/* 操作反馈：快进 / 快退 / 音量变化时短暂提示，避免键位操作没有可见结果 */}
-      {hud && status !== 'error' && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
-          <div
-            key={hud.id}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-[rgba(20,18,16,0.64)] backdrop-blur-md border border-[rgba(255,255,255,0.14)] shadow-2xl text-[rgba(255,255,255,0.95)] animate-scaleIn"
-          >
-            <HudGlyph kind={hud.kind} />
-            <span className="text-sm font-semibold tabular-nums">{hud.text}</span>
-          </div>
-        </div>
-      )}
+      {hud && status !== 'error' && <VideoHud hud={hud} />}
 
       {/* 中央播放按钮：自动播放被拦截或播完后提示 */}
       {showCenterPlay && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            togglePlay();
-          }}
-          aria-label="播放"
-          className="absolute z-10 flex items-center justify-center w-20 h-20 rounded-full bg-[rgba(20,18,16,0.6)] backdrop-blur-md border border-[rgba(255,255,255,0.18)] text-[rgba(255,255,255,0.95)] shadow-2xl transition-transform duration-200 hover:scale-105 active:scale-95"
-        >
-          {currentTime >= effectiveDuration - 0.5 && effectiveDuration > 0 ? (
-            <svg
-              width="30"
-              height="30"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M3 12a9 9 0 1 0 3-6.7" />
-              <path d="M3 4v5h5" />
-            </svg>
-          ) : (
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" className="ml-1">
-              <polygon points="6 4 20 12 6 20 6 4" />
-            </svg>
-          )}
-        </button>
+        <VideoCenterPlay
+          currentTime={currentTime}
+          duration={effectiveDuration}
+          onTogglePlay={togglePlay}
+        />
       )}
 
       {/* 解码失败：给出原因与外部播放器入口 */}
       {status === 'error' && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 px-8 text-center bg-black/70">
-          <svg
-            className="w-10 h-10 text-[rgba(255,255,255,0.4)]"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            strokeWidth="1.5"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
-          </svg>
-          <p className="text-sm font-medium text-[rgba(255,255,255,0.88)]">无法播放这段视频</p>
-          <p className="text-xs text-[rgba(255,255,255,0.5)] truncate max-w-full">{photo.name}</p>
-          {errorReason && <p className="text-xs text-[rgba(255,255,255,0.42)]">{errorReason}</p>}
-          {onRevealInFinder && photo.path && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onRevealInFinder();
-              }}
-              className="mt-2 px-3.5 py-1.5 text-xs font-medium rounded-lg text-[rgba(255,255,255,0.9)] bg-[rgba(255,255,255,0.12)] border border-[rgba(255,255,255,0.22)] hover:bg-[rgba(255,255,255,0.2)] transition-all duration-200 active:scale-[0.98]"
-            >
-              在访达中打开
-            </button>
-          )}
-        </div>
+        <VideoErrorOverlay
+          photo={photo}
+          errorReason={errorReason}
+          onRevealInFinder={onRevealInFinder}
+        />
       )}
 
       {/* 控制条 */}
@@ -905,445 +637,60 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
             if (isPlaying && !openMenu && !isScrubbing) scheduleHide();
           }}
         >
-          {/* 进度条 */}
-          <div
-            ref={trackRef}
-            role="slider"
-            tabIndex={0}
-            aria-label="播放进度"
-            aria-valuemin={0}
-            aria-valuemax={Math.round(effectiveDuration)}
-            aria-valuenow={Math.round(currentTime)}
-            aria-valuetext={`${formatClock(currentTime)} / ${formatClock(effectiveDuration)}`}
-            className="group relative h-4 flex items-center cursor-pointer touch-none"
+          <VideoProgressBar
+            trackRef={trackRef}
+            duration={effectiveDuration}
+            currentTime={currentTime}
+            bufferedRatio={bufferedRatio}
+            progressRatio={progressRatio}
+            isScrubbing={isScrubbing}
+            hoverRatio={hoverRatio}
+            previewRatio={previewRatio}
             onPointerDown={handleTrackPointerDown}
             onPointerMove={handleTrackPointerMove}
             onPointerUp={handleTrackPointerUp}
             onPointerLeave={() => setHoverRatio(null)}
-            onKeyDown={handleTrackKeyDown}
-          >
-            <div className="relative w-full h-1.5 rounded-full bg-[rgba(255,255,255,0.22)] overflow-hidden transition-[height] duration-150 group-hover:h-2">
-              {/* 已缓冲 */}
-              <div
-                className="absolute inset-y-0 left-0 bg-[rgba(255,255,255,0.28)]"
-                style={{ width: `${bufferedRatio * 100}%` }}
-              />
-              {/* 已播放 */}
-              <div
-                className="absolute inset-y-0 left-0 bg-[var(--accent-blue)]"
-                style={{ width: `${progressRatio * 100}%` }}
-              />
-            </div>
-            {/* 滑柄 */}
-            <div
-              className={`absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-white shadow-md transition-transform duration-150 ${
-                isScrubbing || hoverRatio !== null ? 'scale-100' : 'scale-0'
-              }`}
-              style={{ left: `calc(${progressRatio * 100}% - 7px)` }}
-            />
-            {/* 时间提示：悬停预览位置，拖拽时跟随手指（拖拽中不能消失，否则看不到落到几点） */}
-            {previewRatio !== null && effectiveDuration > 0 && (
-              <div
-                className="absolute -top-8 -translate-x-1/2 px-2 py-1 rounded-md text-xs font-medium tabular-nums text-[rgba(255,255,255,0.95)] bg-[rgba(20,18,16,0.92)] border border-[rgba(255,255,255,0.14)] pointer-events-none whitespace-nowrap"
-                style={{ left: `clamp(24px, ${previewRatio * 100}%, calc(100% - 24px))` }}
-              >
-                {formatClock(previewRatio * effectiveDuration)}
-              </div>
-            )}
-          </div>
+            onSeekBy={seekBy}
+            onSeekTo={seekTo}
+            onTogglePlay={togglePlay}
+          />
 
           {/* 按钮区：窄窗口下允许换行，避免控件被挤出可视区 */}
           <div className="flex flex-wrap items-center gap-1 gap-y-1 mt-1.5 text-[rgba(255,255,255,0.9)]">
-            <ControlButton label={isPlaying ? '暂停（空格）' : '播放（空格）'} onClick={togglePlay}>
-              {isPlaying ? (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                  <rect x="6" y="4" width="4" height="16" rx="1" />
-                  <rect x="14" y="4" width="4" height="16" rx="1" />
-                </svg>
-              ) : (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                  <polygon points="6 4 20 12 6 20 6 4" />
-                </svg>
-              )}
-            </ControlButton>
-
-            <ControlButton label={`快退 ${SEEK_STEP} 秒（J）`} onClick={() => seekBy(-SEEK_STEP)}>
-              <RewindIcon />
-            </ControlButton>
-            <ControlButton label={`快进 ${SEEK_STEP} 秒（L）`} onClick={() => seekBy(SEEK_STEP)}>
-              <ForwardIcon />
-            </ControlButton>
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setShowRemaining((prev) => !prev);
-              }}
-              title={showRemaining ? '显示总时长' : '显示剩余时间'}
-              className="ml-1.5 mr-1 px-1 py-1 rounded-md font-mono text-xs tabular-nums whitespace-nowrap text-[rgba(255,255,255,0.82)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] transition-colors"
-            >
-              {formatClock(currentTime)}
-              <span className="mx-1 text-[rgba(255,255,255,0.4)]">/</span>
-              {showRemaining
-                ? `-${formatClock(Math.max(0, effectiveDuration - currentTime))}`
-                : formatClock(effectiveDuration)}
-            </button>
+            <PlaybackControls
+              isPlaying={isPlaying}
+              currentTime={currentTime}
+              duration={effectiveDuration}
+              showRemaining={showRemaining}
+              onTogglePlay={togglePlay}
+              onSeekBy={seekBy}
+              onToggleShowRemaining={toggleShowRemaining}
+            />
 
             <div className="flex-1" />
 
-            <ControlButton
-              label={loop ? '关闭循环播放' : '循环播放'}
-              active={loop}
-              onClick={() => {
-                const el = videoRef.current;
-                const next = !loop;
-                setLoop(next);
-                if (el) el.loop = next;
-              }}
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M17 2l4 4-4 4" />
-                <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
-                <path d="M7 22l-4-4 4-4" />
-                <path d="M21 13v1a4 4 0 0 1-4 4H3" />
-              </svg>
-            </ControlButton>
-
-            {/* 倍速 */}
-            <div className="relative" data-video-menu>
-              <button
-                type="button"
-                onClick={() => setOpenMenu(openMenu === 'speed' ? null : 'speed')}
-                title="播放速度"
-                aria-label="播放速度"
-                className={`h-9 px-2.5 rounded-lg text-xs font-semibold tabular-nums transition-colors ${
-                  openMenu === 'speed' || rate !== 1
-                    ? 'text-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.15)]'
-                    : 'text-[rgba(255,255,255,0.85)] hover:text-white hover:bg-[rgba(255,255,255,0.12)]'
-                }`}
-              >
-                {rate === 1 ? '1×' : `${rate}×`}
-              </button>
-              {openMenu === 'speed' && (
-                <Popover>
-                  {SPEED_OPTIONS.map((option) => (
-                    <PopoverItem
-                      key={option}
-                      active={option === rate}
-                      onClick={() => {
-                        const video = videoRef.current;
-                        if (video) video.playbackRate = option;
-                        setRate(option);
-                        setOpenMenu(null);
-                      }}
-                    >
-                      {option === 1 ? '正常' : `${option}×`}
-                    </PopoverItem>
-                  ))}
-                </Popover>
-              )}
-            </div>
-
-            {/* 画质 */}
-            <div className="relative" data-video-menu>
-              <button
-                type="button"
-                onClick={() => setOpenMenu(openMenu === 'quality' ? null : 'quality')}
-                title="画质：适应窗口 / 原始尺寸 1:1"
-                aria-label="画质"
-                className={`h-9 px-2.5 rounded-lg text-xs font-semibold transition-colors ${
-                  openMenu === 'quality' || quality === 'actual'
-                    ? 'text-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.15)]'
-                    : 'text-[rgba(255,255,255,0.85)] hover:text-white hover:bg-[rgba(255,255,255,0.12)]'
-                }`}
-              >
-                画质
-              </button>
-              {openMenu === 'quality' && (
-                <Popover>
-                  <PopoverItem
-                    active={quality === 'fit'}
-                    onClick={() => {
-                      setQuality('fit');
-                      setOpenMenu(null);
-                    }}
-                  >
-                    适应窗口
-                  </PopoverItem>
-                  <PopoverItem
-                    active={quality === 'actual'}
-                    onClick={() => {
-                      setQuality('actual');
-                      setOpenMenu(null);
-                    }}
-                  >
-                    原始尺寸 1:1
-                  </PopoverItem>
-                  <p className="px-3 pt-1 pb-1.5 text-xs leading-snug text-[rgba(255,255,255,0.42)] w-40">
-                    {mediaSize.width > 0
-                      ? `源分辨率 ${mediaSize.width}×${mediaSize.height}，原始尺寸按 1:1 像素显示，可拖动查看细节`
-                      : '原始尺寸按 1:1 像素显示，可拖动查看细节'}
-                  </p>
-                </Popover>
-              )}
-            </div>
-
-            {/* 音量：滑杆浮在按钮上方展开，避免把右侧控件挤来挤去 */}
-            <div className="relative flex items-center group/volume">
-              <ControlButton label={muted ? '取消静音（M）' : '静音（M）'} onClick={toggleMute}>
-                <VolumeIcon level={effectiveVolume} />
-              </ControlButton>
-              {/* 外层 pb-2 作为「过渡区」：从按钮移到滑杆时不会因为空隙丢 hover 导致闪关 */}
-              <div className="absolute bottom-full right-0 pb-2 opacity-0 translate-y-1 pointer-events-none transition-all duration-200 group-hover/volume:opacity-100 group-hover/volume:translate-y-0 group-hover/volume:pointer-events-auto group-focus-within/volume:opacity-100 group-focus-within/volume:translate-y-0 group-focus-within/volume:pointer-events-auto">
-                <div className="px-3 py-2 rounded-xl bg-[rgba(22,20,18,0.96)] backdrop-blur-xl border border-[rgba(255,255,255,0.14)] shadow-2xl">
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="range"
-                      min={0}
-                      max={1}
-                      step={0.01}
-                      value={effectiveVolume}
-                      onChange={(e) => applyVolume(Number(e.target.value))}
-                      aria-label="音量"
-                      aria-valuetext={`${Math.round(effectiveVolume * 100)}%`}
-                      className="w-24 cursor-pointer accent-[var(--accent-blue)]"
-                    />
-                    <span className="w-8 text-right text-xs font-medium tabular-nums text-[rgba(255,255,255,0.7)]">
-                      {Math.round(effectiveVolume * 100)}%
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <ControlButton label="画中画" onClick={() => void togglePiP()}>
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect x="2" y="4" width="20" height="16" rx="2" />
-                <rect x="12" y="12" width="8" height="6" rx="1" fill="currentColor" stroke="none" />
-              </svg>
-            </ControlButton>
-
-            <ControlButton label={isFullscreen ? '退出全屏' : '全屏'} onClick={toggleFullscreen}>
-              {isFullscreen ? (
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M8 3v3a2 2 0 0 1-2 2H3" />
-                  <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
-                  <path d="M3 16h3a2 2 0 0 1 2 2v3" />
-                  <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
-                </svg>
-              ) : (
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M8 3H5a2 2 0 0 0-2 2v3" />
-                  <path d="M16 3h3a2 2 0 0 1 2 2v3" />
-                  <path d="M3 16v3a2 2 0 0 0 2 2h3" />
-                  <path d="M21 16v3a2 2 0 0 1-2 2h-3" />
-                </svg>
-              )}
-            </ControlButton>
+            <ViewControls
+              loop={loop}
+              rate={rate}
+              quality={quality}
+              mediaSize={mediaSize}
+              openMenu={openMenu}
+              muted={muted}
+              effectiveVolume={effectiveVolume}
+              isFullscreen={isFullscreen}
+              onToggleLoop={toggleLoop}
+              onToggleMenu={toggleMenu}
+              onSelectRate={selectRate}
+              onSelectQuality={selectQuality}
+              onToggleMute={toggleMute}
+              onApplyVolume={applyVolume}
+              onTogglePiP={() => void togglePiP()}
+              onToggleFullscreen={toggleFullscreen}
+            />
           </div>
         </div>
       )}
     </div>
-  );
-};
-
-/* ------------------------------------------------------------------ */
-/* 控制条基础件                                                        */
-/* ------------------------------------------------------------------ */
-
-const ControlButton: React.FC<{
-  label: string;
-  onClick: () => void;
-  active?: boolean;
-  children: React.ReactNode;
-}> = ({ label, onClick, active, children }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    title={label}
-    aria-label={label}
-    className={`w-9 h-9 flex items-center justify-center rounded-lg transition-colors active:scale-95 ${
-      active
-        ? 'text-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.15)]'
-        : 'text-[rgba(255,255,255,0.85)] hover:text-white hover:bg-[rgba(255,255,255,0.12)]'
-    }`}
-  >
-    {children}
-  </button>
-);
-
-const Popover: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="absolute bottom-full right-0 mb-2 py-1 min-w-[88px] rounded-xl bg-[rgba(22,20,18,0.96)] backdrop-blur-xl border border-[rgba(255,255,255,0.14)] shadow-2xl animate-scaleIn origin-bottom-right">
-    {children}
-  </div>
-);
-
-const PopoverItem: React.FC<{
-  active?: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}> = ({ active, onClick, children }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className={`w-full px-3 py-1.5 text-left text-xs font-medium whitespace-nowrap transition-colors ${
-      active
-        ? 'text-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.14)]'
-        : 'text-[rgba(255,255,255,0.82)] hover:bg-[rgba(255,255,255,0.1)] hover:text-white'
-    }`}
-  >
-    {children}
-  </button>
-);
-
-/** 快退 10 秒：环形箭头 + 数字 */
-const RewindIcon: React.FC = () => (
-  <span className="relative flex items-center justify-center">
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M11 19a8 8 0 1 0-7.4-5" />
-      <path d="M3 4v5h5" />
-    </svg>
-    <span className="absolute text-[8px] font-bold leading-none pt-0.5">10</span>
-  </span>
-);
-
-/** 快进 10 秒 */
-const ForwardIcon: React.FC = () => (
-  <span className="relative flex items-center justify-center">
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M13 19a8 8 0 1 1 7.4-5" />
-      <path d="M21 4v5h-5" />
-    </svg>
-    <span className="absolute text-[8px] font-bold leading-none pt-0.5">10</span>
-  </span>
-);
-
-/** 中央反馈图标：快进 / 快退用双箭头，音量复用音量图标 */
-const HudGlyph: React.FC<{ kind: HudKind }> = ({ kind }) => {
-  if (kind === 'volume') return <VolumeIcon level={0.8} />;
-  if (kind === 'muted') return <VolumeIcon level={0} />;
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {kind === 'forward' ? (
-        <>
-          <path d="M5 5l7 7-7 7" />
-          <path d="M13 5l7 7-7 7" />
-        </>
-      ) : (
-        <>
-          <path d="M19 5l-7 7 7 7" />
-          <path d="M11 5l-7 7 7 7" />
-        </>
-      )}
-    </svg>
-  );
-};
-
-/** 音量图标：按档位切换静音 / 低 / 高 */
-const VolumeIcon: React.FC<{ level: number }> = ({ level }) => {
-  if (level <= 0) {
-    return (
-      <svg
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none" />
-        <line x1="23" y1="9" x2="17" y2="15" />
-        <line x1="17" y1="9" x2="23" y2="15" />
-      </svg>
-    );
-  }
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none" />
-      {level < 0.55 ? (
-        <path d="M15.5 8.5a5 5 0 0 1 0 7" />
-      ) : (
-        <>
-          <path d="M15.5 8.5a5 5 0 0 1 0 7" />
-          <path d="M18.5 5.5a9 9 0 0 1 0 13" />
-        </>
-      )}
-    </svg>
   );
 };
 

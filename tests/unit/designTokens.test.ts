@@ -134,7 +134,15 @@ describe('键盘与状态反馈回归', () => {
     expect(source).toContain("initialFocus === 'container'");
     expect(source).toContain('document.fullscreenElement');
 
-    const quickLook = readSource('src/components/detail/QuickLook.tsx');
+    // QuickLook 已按职责拆成多个文件（2026-12-02）：控件显隐相关的 inert 层可能落在
+    // QuickLook.tsx 或它的子组件里。守卫按「整个 QuickLook* 家族」聚合，而不是钉死单文件，
+    // 否则每次合法拆分都会误报，逼着人把代码塞回大文件。
+    const quickLookDir = resolve(process.cwd(), 'src/components/detail');
+    const quickLook = readdirSync(quickLookDir)
+      .filter((name) => name.startsWith('QuickLook') && name.endsWith('.tsx'))
+      .sort()
+      .map((name) => readFileSync(resolve(quickLookDir, name), 'utf8'))
+      .join('\n');
     expect(quickLook).toContain("initialFocus: 'container'");
     expect(quickLook).toContain('role="dialog"');
     expect(quickLook.match(/inert=\{!showControls\}/g)?.length).toBeGreaterThanOrEqual(4);
