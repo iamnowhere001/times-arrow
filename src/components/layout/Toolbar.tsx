@@ -5,13 +5,11 @@ import { isElectronRuntime } from '@/lib/platform/runtime';
 import FilterPanel from '@/components/filter/FilterPanel';
 import SortControl from '@/components/layout/SortControl';
 import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill';
-import { CullIcon, FunnelIcon } from '@/components/icons';
+import { FunnelIcon } from '@/components/icons';
 
 interface ToolbarProps {
   /** 统一导入：图片 / 视频文件与文件夹都能批量选择 */
   onImport: () => void;
-  /** 进入挑片：逐张过当前视图，F 收藏 / X 标记待删 */
-  onStartCulling?: () => void;
   viewMode: ViewMode;
   setViewMode: (mode: ViewMode) => void;
   isDetailsPaneOpen: boolean;
@@ -319,7 +317,6 @@ const ActionButton: React.FC<{
  */
 const Toolbar: React.FC<ToolbarProps> = ({
   onImport,
-  onStartCulling,
   viewMode,
   setViewMode,
   isDetailsPaneOpen,
@@ -412,20 +409,8 @@ const Toolbar: React.FC<ToolbarProps> = ({
             title="添加图片、视频或文件夹（可批量多选）"
           />
 
-          {/* 挑片：核心是「逐张过」，入口不该只藏在选中后的情境条里。
-              窄窗口只留图标，宽窗口带文字，和导入同处左区。 */}
-          {onStartCulling && hasPhotos && (
-            <button
-              type="button"
-              onClick={onStartCulling}
-              title="挑片：逐张过片，F 收藏 / X 标记待删"
-              aria-label="挑片"
-              className="flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-body font-medium text-[var(--text-secondary)] transition-colors duration-200 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--accent-blue)] active:bg-[var(--bg-glass-active)]"
-            >
-              <CullIcon size={17} strokeWidth={1.9} />
-              <span className="hidden lg:inline">挑片</span>
-            </button>
-          )}
+          {/* 挑片入口只在侧栏、菜单和选中后的情境条出现：顶栏常驻按钮与它们
+              同一时刻重复，白白挤占设计审查收口后的顶栏空间。 */}
 
           {/* 左栏收起后侧栏顶带一起消失，更新胶囊在这里补位，保证入口常驻 */}
           {!isLeftPaneOpen && updatePill && <UpdatePill {...updatePill} />}

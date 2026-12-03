@@ -1668,7 +1668,6 @@ const App: React.FC = () => {
             >
               <Toolbar
                 onImport={handleImport}
-                onStartCulling={handleStartCulling}
                 viewMode={viewMode}
                 setViewMode={setViewMode}
                 isDetailsPaneOpen={isDetailsPaneOpen}

@@ -533,21 +533,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
             清除全部
           </button>
         </div>
-      ) : (
-        <div className="flex shrink-0 items-center gap-1">
-          {onStartCulling && visibleCount > 0 && (
-            <button
-              type="button"
-              onClick={onStartCulling}
-              title="逐张过片：收藏 / 标记待删，再一次删除"
-              className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-[var(--accent-blue)] transition-colors duration-200 hover:bg-[rgba(var(--accent-blue-rgb),0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
-            >
-              <CullIcon />
-              挑片
-            </button>
-          )}
-        </div>
-      )}
+      ) : null}
     </div>
   );
 };

@@ -102,3 +102,32 @@ describe('侧栏信息架构（静态断言）', () => {
     }
   });
 });
+
+/**
+ * 挑片入口收敛（2026-12-03）：原先侧栏、顶栏、情境条选中态与未选中态、
+ * 菜单、C 键共 6 个通用入口，其中顶栏与情境条未选中态同一时刻重复出现。
+ * 常驻入口只留侧栏 / 菜单 / C 键，情境条只在有选择时给「从这张开始」。
+ */
+describe('挑片入口收敛（静态断言）', () => {
+  const read = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8');
+  const toolbar = read('src/components/layout/Toolbar.tsx');
+  const contextBar = read('src/components/layout/ContextBar.tsx');
+
+  it('顶栏不再常驻挑片按钮', () => {
+    expect(toolbar).not.toContain('onStartCulling');
+    expect(toolbar).not.toContain('aria-label="挑片"');
+  });
+
+  it('情境条只在选中态保留一个挑片入口', () => {
+    expect(contextBar.match(/onClick=\{onStartCulling\}/g)).toHaveLength(1);
+    expect(contextBar.indexOf('onClick={onStartCulling}')).toBeGreaterThan(
+      contextBar.indexOf('inSelectMode')
+    );
+  });
+
+  it('侧栏、菜单与 C 键入口仍在', () => {
+    expect(source).toContain('onStartCulling');
+    expect(read('electron/main/menu.cjs')).toContain("label: '挑片…'");
+    expect(read('src/hooks/useKeyboardShortcuts.ts')).toContain('onStartCulling()');
+  });
+});
