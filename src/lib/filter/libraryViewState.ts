@@ -21,7 +21,8 @@ export type EmptyKind =
   | 'filter' // 高级筛选条件下无匹配
   | 'media' // 当前媒体类型没有内容
   | 'folder' // 当前文件夹里没有匹配
-  | 'favorites'; // 收藏夹为空
+  | 'favorites' // 收藏夹为空
+  | 'album'; // 手动相簿里还没有照片（F1）
 
 export interface LibraryViewState {
   /**
@@ -41,6 +42,8 @@ export interface LibraryViewState {
   isMediaFilterEmpty: boolean;
   /** 当前文件夹 / 来源下为空（F11） */
   isLocationEmpty: boolean;
+  /** 手动相簿为空（F1） */
+  isAlbumEmpty: boolean;
   /** 当前位置的面包屑文案（空状态指名道姓用） */
   locationLabel: string;
   /** 网格视图标题（收藏夹 / 所有媒体 / 具体媒体类型） */
@@ -66,6 +69,8 @@ export interface LibraryViewStateInput {
   hasLocation?: boolean;
   /** 当前位置的面包屑文案，用于空状态里指名道姓 */
   locationLabel?: string;
+  /** 当前打开的手动相簿名（F1）；非相簿视图为 undefined */
+  albumName?: string;
 }
 
 export function deriveLibraryViewState(input: LibraryViewStateInput): LibraryViewState {
@@ -79,18 +84,29 @@ export function deriveLibraryViewState(input: LibraryViewStateInput): LibraryVie
     favoritesOnly,
     hasLocation = false,
     locationLabel = '',
+    albumName,
   } = input;
 
   const isEmptyLibrary = photoCount === 0;
   const isSearchEmpty = !isEmptyLibrary && !!searchQuery.trim() && visibleCount === 0;
   const isFilterEmpty =
     !isEmptyLibrary && !isSearchEmpty && hasAdvancedFilters && visibleCount === 0;
+  // 相簿空：库里有照片、相簿本身没有成员。排在筛选空之后 ——
+  // 相簿里有东西但被筛选筛没了，该说的是「没有符合条件的结果」。
+  const isAlbumEmpty =
+    !isEmptyLibrary && !isSearchEmpty && !isFilterEmpty && !!albumName && visibleCount === 0;
   const isFavoritesEmpty =
-    !isEmptyLibrary && !isSearchEmpty && !isFilterEmpty && favoritesOnly && visibleCount === 0;
+    !isEmptyLibrary &&
+    !isSearchEmpty &&
+    !isFilterEmpty &&
+    !isAlbumEmpty &&
+    favoritesOnly &&
+    visibleCount === 0;
   const isLocationEmpty =
     !isEmptyLibrary &&
     !isSearchEmpty &&
     !isFilterEmpty &&
+    !isAlbumEmpty &&
     !isFavoritesEmpty &&
     hasLocation &&
     visibleCount === 0;
@@ -98,6 +114,7 @@ export function deriveLibraryViewState(input: LibraryViewStateInput): LibraryVie
     !isEmptyLibrary &&
     !isSearchEmpty &&
     !isFilterEmpty &&
+    !isAlbumEmpty &&
     !isFavoritesEmpty &&
     !isLocationEmpty &&
     mediaFilter !== 'all' &&
@@ -119,14 +136,16 @@ export function deriveLibraryViewState(input: LibraryViewStateInput): LibraryVie
       ? 'search'
       : isFilterEmpty
         ? 'filter'
-        : isFavoritesEmpty
-          ? 'favorites'
-          : isLocationEmpty
-            ? 'folder'
-            : isMediaFilterEmpty
-              ? 'media'
-              : // 兜底：列表为空但不属于以上任何一类，按「没找到」处理，语气与搜索一致。
-                'search';
+        : isAlbumEmpty
+          ? 'album'
+          : isFavoritesEmpty
+            ? 'favorites'
+            : isLocationEmpty
+              ? 'folder'
+              : isMediaFilterEmpty
+                ? 'media'
+                : // 兜底：列表为空但不属于以上任何一类，按「没找到」处理，语气与搜索一致。
+                  'search';
 
   return {
     emptyKind,
@@ -136,6 +155,7 @@ export function deriveLibraryViewState(input: LibraryViewStateInput): LibraryVie
     isFavoritesEmpty,
     isMediaFilterEmpty,
     isLocationEmpty,
+    isAlbumEmpty,
     locationLabel,
     gridViewTitle,
   };
@@ -254,6 +274,15 @@ export function deriveEmptyStateCopy({
         return {
           title: '收藏夹还是空的',
           description: '在「所有照片」里点一下心形，就会收进这里。',
+          action: 'showAll',
+          actionLabel: '前往「所有照片」',
+        };
+      case 'album':
+        // 空相簿给一条明确的下一步：去所有照片挑。留在相簿里空看没有意义，
+        // 因此这个按钮同时承担「退出相簿」的语义（与左侧分类跳转一致）。
+        return {
+          title: '这本相簿还是空的',
+          description: '在图库里选中照片，用「加入相簿」放进来；照片本身不会被移动。',
           action: 'showAll',
           actionLabel: '前往「所有照片」',
         };

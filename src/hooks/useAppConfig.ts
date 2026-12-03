@@ -17,6 +17,7 @@ import {
   AiCacheEntry,
   DuplicateScope,
   LibrarySource,
+  ManualAlbum,
   Photo,
   PhotoFilters,
   SmartAlbum,
@@ -60,6 +61,8 @@ export interface UseAppConfigParams {
   /** 来源 ref 也要同步：readSourcesFromConfig 的结果是后续增删的基准 */
   sourcesRef: RefObject<LibrarySource[]>;
   setAlbums: Dispatch<SetStateAction<SmartAlbum[]>>;
+  /** 手动相簿回填（F1）；成员是内容指纹，直接取自配置，不需要迁移 */
+  setManualAlbums: Dispatch<SetStateAction<ManualAlbum[]>>;
   setTheme: Dispatch<SetStateAction<Theme>>;
   setViewMode: Dispatch<SetStateAction<ViewMode>>;
   setSortConfig: Dispatch<SetStateAction<SortConfig>>;
@@ -107,6 +110,7 @@ export function useAppConfig({
   setSources,
   sourcesRef,
   setAlbums,
+  setManualAlbums,
   setTheme,
   setViewMode,
   setSortConfig,
@@ -211,6 +215,32 @@ export function useAppConfig({
                 (album) => album && typeof album.name === 'string' && album.name.trim().length > 0
               )
               .map((album) => ({ ...album, filters: normalizeFilters(album.filters) }))
+          : []
+      );
+
+      // 手动相簿（F1）：只保留结构完整的条目；成员按内容指纹，无需迁移
+      setManualAlbums(
+        Array.isArray(config.manualAlbums)
+          ? config.manualAlbums
+              .filter(
+                (album) =>
+                  album &&
+                  typeof album.id === 'string' &&
+                  album.id.length > 0 &&
+                  typeof album.name === 'string' &&
+                  album.name.trim().length > 0
+              )
+              .map((album) => ({
+                id: album.id,
+                name: album.name.trim(),
+                itemKeys: Array.isArray(album.itemKeys)
+                  ? album.itemKeys.filter((key): key is string => typeof key === 'string' && !!key)
+                  : [],
+                createdAt:
+                  typeof album.createdAt === 'number' && Number.isFinite(album.createdAt)
+                    ? album.createdAt
+                    : Date.now(),
+              }))
           : []
       );
 

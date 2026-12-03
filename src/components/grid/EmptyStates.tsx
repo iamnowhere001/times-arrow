@@ -83,6 +83,15 @@ const Glyph: React.FC<{ kind: Exclude<EmptyKind, 'library'> }> = ({ kind }) => {
           <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
         </svg>
       );
+    case 'album':
+      // 相簿轮廓：说的是「这本还没装东西」，与「图库空」区分开
+      return (
+        <svg {...common}>
+          <rect x="3" y="5" width="18" height="14" rx="2.5" />
+          <path d="M3 9h18" />
+          <circle cx="8.5" cy="14" r="1.6" />
+        </svg>
+      );
   }
 };
 
@@ -93,6 +102,8 @@ const KIND_TONE: Record<Exclude<EmptyKind, 'library'>, Tone> = {
   // 空文件夹不是「没找到」，是「这里本来就没放东西」—— 语气偏中性，不用冷色报错
   folder: 'neutral',
   favorites: 'heart',
+  // 空相簿同理：刚建好还没放东西，是正常状态
+  album: 'neutral',
 };
 
 /* ------------------------------------------------------------------ */

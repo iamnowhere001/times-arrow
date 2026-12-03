@@ -43,6 +43,13 @@ interface ContextBarProps {
   onBatchRename?: () => void;
   onMoveSelected?: () => void;
   onExportSelected?: () => void;
+  /** 把选中项加入某个手动相簿（F1） */
+  onAddToAlbum?: () => void;
+  /**
+   * 从当前手动相簿移出选中项。
+   * 只在「正打开一本手动相簿」时提供：相簿外没有可移出的目标，渲染它只会误导。
+   */
+  onRemoveFromAlbum?: () => void;
   onShowDeleteConfirm: () => void;
   /** 进入挑片模式：有选择时从所选第一张开始，逐张过完当前视图 */
   onStartCulling?: () => void;
@@ -128,6 +135,24 @@ const MoveIcon = () =>
 
 const ExportIcon = () =>
   barIcon(<path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />);
+
+/** 相簿：方框加一条顶栏，与「移动到文件夹」的文件夹轮廓区分开 */
+const AlbumIcon = () =>
+  barIcon(
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="M3 9h18" />
+    </>
+  );
+
+/** 从相簿移出：相簿里减一笔 */
+const RemoveFromAlbumIcon = () =>
+  barIcon(
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="M8 13h8" />
+    </>
+  );
 
 const TrashIcon = () =>
   barIcon(
@@ -249,6 +274,8 @@ const ContextBar: React.FC<ContextBarProps> = ({
   onBatchRename,
   onMoveSelected,
   onExportSelected,
+  onAddToAlbum,
+  onRemoveFromAlbum,
   onShowDeleteConfirm,
   onStartCulling,
 }) => {
@@ -413,6 +440,24 @@ const ContextBar: React.FC<ContextBarProps> = ({
               title="收藏 / 取消收藏选中项（⌘⇧F）"
               tone="pink"
             />
+            {onAddToAlbum && (
+              <BarAction
+                onClick={onAddToAlbum}
+                icon={<AlbumIcon />}
+                label="加入相簿"
+                title="把选中项加入一本手动相簿（照片不会被移动）"
+                tone="blue"
+              />
+            )}
+            {onRemoveFromAlbum && (
+              <BarAction
+                onClick={onRemoveFromAlbum}
+                icon={<RemoveFromAlbumIcon />}
+                label="移出"
+                title="从当前相簿移出选中项（照片仍在图库与原处）"
+                tone="pink"
+              />
+            )}
             {onBatchRename && (
               <BarAction
                 onClick={onBatchRename}

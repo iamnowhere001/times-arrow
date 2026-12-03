@@ -414,6 +414,9 @@ function createDataAssets({
       dateOverrides: src.dateOverrides ?? {},
       videoMeta: src.videoMeta ?? {},
       albums: src.albums ?? [],
+      // F1 手动相簿：成员是内容指纹，与收藏 / 标签同一套身份，导入后直接可用。
+      // 缺失时写空数组，避免「导入旧配置后旧相簿还留在界面上」。
+      manualAlbums: Array.isArray(src.manualAlbums) ? src.manualAlbums : [],
       sources: src.sources ?? [],
       preferences: src.preferences ?? {},
       duplicate: src.duplicate ?? {},

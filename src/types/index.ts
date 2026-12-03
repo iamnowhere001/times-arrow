@@ -134,6 +134,24 @@ export interface SmartAlbum {
 }
 
 /**
+ * 手动相簿（F1）：用户显式挑出来的一组照片。
+ *
+ * 与智能相簿的语义分工，是这个类型存在的理由：
+ * - 智能相簿存**条件**，新照片符合条件会自动进来；
+ * - 手动相簿存**成员**，只有用户放进去的才在里面，图库怎么变都不增不减。
+ *
+ * 成员按内容指纹（`Photo.fileId`）记录，不存路径：重命名 / 移动 / 换机都不断。
+ * 相簿本身是**虚拟集合**，不加文件夹、不动磁盘（ADR-022）。
+ */
+export interface ManualAlbum {
+  id: string;
+  name: string;
+  /** 成员的内容指纹列表，保持用户加入的先后顺序 */
+  itemKeys: string[];
+  createdAt: number;
+}
+
+/**
  * 图库来源（N8）：一次「打开文件夹 / 添加文件」被存为常驻入口，
  * 重启后据此重建图库，不必每次开机重找目录。
  */
@@ -456,6 +474,8 @@ export interface PersistedConfig {
   dateOverrides?: Record<string, number>;
   /** 智能相簿 */
   albums?: SmartAlbum[];
+  /** 手动相簿（F1）：成员按内容指纹记录，与智能相簿并列存在 */
+  manualAlbums?: ManualAlbum[];
   /** 视频元数据：内容指纹 → 时长 / 分辨率 */
   videoMeta?: Record<string, VideoMetaRecord>;
   /** 视图偏好（主题 / 排序 / 缩放 / 面板开合…） */

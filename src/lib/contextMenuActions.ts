@@ -46,6 +46,11 @@ export interface ContextMenuActionsDeps {
   onOpenInEditor: (photo: Photo) => void;
   onExportSelected: () => void;
   onMovePhotos: (photos: Photo[]) => void;
+  /**
+   * 把目标照片加入手动相簿（F1）。
+   * 多选时作用于整组；不注入时不渲染这一项（没有相簿的库不该看到空入口）。
+   */
+  onAddToAlbum?: (photos: Photo[]) => void;
   onOpenAdjustDate: () => void;
   onOpenRename: () => void;
   onOpenDelete: () => void;
@@ -71,6 +76,7 @@ export function buildContextMenuActions(deps: ContextMenuActionsDeps): ContextMe
     onOpenInEditor,
     onExportSelected,
     onMovePhotos,
+    onAddToAlbum,
     onOpenAdjustDate,
     onOpenRename,
     onOpenDelete,
@@ -185,6 +191,14 @@ export function buildContextMenuActions(deps: ContextMenuActionsDeps): ContextMe
       label: targetIds.length > 1 ? `移动 ${targetIds.length} 项到…` : '移动到…',
       onClick: () => onMovePhotos(targetPhotos),
     },
+    ...(onAddToAlbum
+      ? [
+          {
+            label: isMulti ? `加入相簿（${targetIds.length} 项）…` : '加入相簿…',
+            onClick: () => onAddToAlbum(targetPhotos),
+          } as ContextMenuItem,
+        ]
+      : []),
     { separator: true },
     {
       label: '调整日期与时间…',
