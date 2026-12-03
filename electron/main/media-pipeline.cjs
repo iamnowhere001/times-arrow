@@ -570,6 +570,37 @@ function createMediaPipeline({
   }
 
   /**
+   * 探测某张图「任意档位」是否已有缩略图，返回可直接 fetch 的 pm:// 地址。
+   *
+   * 与 `peekThumbnail` 的区别：只看不说（不生成），并把 stat 收敛为一次 —— 逐档探测
+   * 若每档都 stat 一遍，万级库会白白多出几万次系统调用。档位从小到大取第一个命中的，
+   * 读盘量最小。
+   */
+  async function peekAnyThumbnail(filePath) {
+    try {
+      const stats = await stat(filePath);
+      // 档位互不依赖，并发探测后取第一个命中的（数组顺序即档位从小到大）
+      const keys = THUMB_SIZE_STEPS.map((size) => thumbCacheKey(filePath, stats, size));
+      const hits = await Promise.all(
+        keys.map(async (key) => {
+          try {
+            await fs.promises.access(path.join(getThumbDir(), `${key}.jpg`), fs.constants.R_OK);
+            return key;
+          } catch {
+            return null;
+          }
+        })
+      );
+      const key = hits.find(Boolean);
+      if (!key) return null;
+      rememberThumbKey(key);
+      return thumbUrlForKey(key);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * 回写渲染进程抓取的视频首帧。
    * key 与 ensureThumbnail 完全一致，因此下一次打开图库会直接命中磁盘缓存。
    */
@@ -875,6 +906,20 @@ function createMediaPipeline({
         return fail(UNAUTHORIZED_ERROR);
       }
       return ok({ url: await peekThumbnail(filePath, maxSize || 320) });
+    });
+
+    // 批量探测已有缩略图（不生成）：重复检测据此决定「用缩略图还是原图」算哈希。
+    // 未授权 / 无缓存都返回 null，与「没有缩略图」同一条降级路径，不额外暴露路径是否存在。
+    handle('peek-thumbnails', async (event, filePaths) => {
+      const list = Array.isArray(filePaths) ? filePaths : [];
+      const urls = await Promise.all(
+        list.map((filePath) =>
+          isPathAuthorized(filePath) && !isVideoFile(filePath)
+            ? statLimiter(() => peekAnyThumbnail(filePath))
+            : Promise.resolve(null)
+        )
+      );
+      return ok(urls);
     });
 
     // 回写渲染进程抓取的视频首帧（key 与 get-thumbnail 一致，命中即永久复用）

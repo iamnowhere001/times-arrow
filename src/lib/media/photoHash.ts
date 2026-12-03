@@ -94,6 +94,62 @@ export const getImageHashFast = async (imageUrl: string): Promise<string> => {
   }
 };
 
+/** 十六进制字符 → 0–15；非法字符记 -1（`charCodeAt` 查表，比 `parseInt` 快一个量级） */
+const HEX_VALUE = new Int8Array(128).fill(-1);
+for (let value = 0; value < 16; value += 1) {
+  HEX_VALUE[value < 10 ? 48 + value : 87 + value] = value; // 0-9 / a-f
+  if (value >= 10) HEX_VALUE[55 + value] = value; // A-F
+}
+
+/** nibble 的置位数（0–15 → 0–4） */
+const NIBBLE_POPCOUNT = new Uint8Array([0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4]);
+
+/** 取第 index 位的 nibble：超出长度按 '0' 处理（与旧实现的 `hash[i] || '0'` 一致） */
+const nibbleAt = (text: string, index: number): number => {
+  if (index >= text.length) return 0;
+  const code = text.charCodeAt(index);
+  return code < 128 ? HEX_VALUE[code] : -1;
+};
+
+/** 16 位整数的置位数表：一次查表代替 16 次位移循环 */
+const POPCOUNT16 = new Uint8Array(65536);
+for (let i = 1; i < 65536; i += 1) POPCOUNT16[i] = POPCOUNT16[i >> 1] + (i & 1);
+
+/**
+ * 已解析的 64 bit 哈希：4 个 16 位字。
+ *
+ * 为什么需要这个类型：重复检测在万级图库上要做数十万到数百万次距离计算，
+ * 每次都把 16 个十六进制字符重新解析一遍是纯粹的重复劳动。解析一次、复用多次，
+ * 单次距离计算从「16 次字符解析 + 位循环」降到「4 次查表」。
+ */
+export type PackedHash = Uint16Array;
+
+/**
+ * 把 16 个十六进制字符打包成 4 个 16 位字。
+ * 长度不是 16 或含非法字符时返回 null（调用方退回字符串版本，行为保持一致）。
+ */
+export const packHash = (hash: string): PackedHash | null => {
+  if (hash.length !== 16) return null;
+  const words = new Uint16Array(4);
+  for (let word = 0; word < 4; word += 1) {
+    const base = word * 4;
+    const a = nibbleAt(hash, base);
+    const b = nibbleAt(hash, base + 1);
+    const c = nibbleAt(hash, base + 2);
+    const d = nibbleAt(hash, base + 3);
+    if (a < 0 || b < 0 || c < 0 || d < 0) return null;
+    words[word] = (a << 12) | (b << 8) | (c << 4) | d;
+  }
+  return words;
+};
+
+/** 打包后的汉明距离：4 次异或 + 4 次查表 */
+export const hammingDistancePacked = (a: PackedHash, b: PackedHash): number =>
+  POPCOUNT16[a[0] ^ b[0]] +
+  POPCOUNT16[a[1] ^ b[1]] +
+  POPCOUNT16[a[2] ^ b[2]] +
+  POPCOUNT16[a[3] ^ b[3]];
+
 /**
  * 汉明距离：两个 16 进制哈希之间不同 bit 的数量。
  *
@@ -107,16 +163,11 @@ export const hammingDistance = (hash1: string, hash2: string): number => {
   let distance = 0;
   const length = Math.max(hash1.length, hash2.length);
 
-  for (let i = 0; i < length; i++) {
-    const a = parseInt(hash1[i] || '0', 16);
-    const b = parseInt(hash2[i] || '0', 16);
-    if (Number.isNaN(a) || Number.isNaN(b)) return Number.MAX_SAFE_INTEGER;
-
-    let xor = a ^ b;
-    while (xor !== 0) {
-      distance += xor & 1;
-      xor >>= 1;
-    }
+  for (let i = 0; i < length; i += 1) {
+    const a = nibbleAt(hash1, i);
+    const b = nibbleAt(hash2, i);
+    if (a < 0 || b < 0) return Number.MAX_SAFE_INTEGER;
+    distance += NIBBLE_POPCOUNT[a ^ b];
   }
 
   return distance;

@@ -25,16 +25,19 @@
  */
 
 import { Photo, type DuplicateGroup, type DuplicateGroupKind } from '@/types';
-import { BASE_THUMB_SIZE, cachedThumbUrl } from '@/lib/cache/thumbCache';
+import { BASE_THUMB_SIZE, cachedThumbUrl, peekDiskThumbnails } from '@/lib/cache/thumbCache';
 import { mapWithConcurrency, yieldToMain } from '@/lib/concurrency';
-import { compareByOriginalTime } from '@/lib/media/photoTime';
+import { compareByOriginalTime, createCompareByOriginalTime } from '@/lib/media/photoTime';
 import { isVideoPhoto } from '@/lib/media/mediaTypes';
 import {
   imageHashCache,
   hashKeyOf,
   hammingDistance,
+  hammingDistancePacked,
+  packHash,
   getImageHashFast,
   getHashWithCache,
+  type PackedHash,
 } from '@/lib/media/photoHash';
 
 export type HashedEntry = { photo: Photo; hash: string };
@@ -96,6 +99,12 @@ export type DuplicateProgressHandler = (progress: DuplicateScanProgress) => void
 const HASH_CONCURRENCY = 6;
 /** 主进程同一批处理的张数：分批既能让进度条实时走动，也避免单次 IPC 长时间不返回 */
 const HASH_IPC_BATCH = 64;
+/**
+ * 批量探测「已有缩略图」时每批的路径数。
+ * 探测本身只做一次 stat + 若干次 access，比算哈希便宜得多，因此批可以开大些，
+ * 减少 IPC 往返次数（万级库约 20 次而不是上万次）。
+ */
+const PEEK_IPC_BATCH = 512;
 /** 快速路径熔断阈值：前若干张全部失败即认为该环境不支持，不再重试 */
 const FAST_PATH_PROBE_LIMIT = 6;
 /** 体积预筛的相对容差（以较小者为基准） */
@@ -208,16 +217,27 @@ export const markRecommended = (group: Photo[]): Photo[] => {
   return sorted.map((photo) => ({ ...photo, isRecommended: photo.id === recommended.id }));
 };
 
-/** 组内两两相似度的最小值（百分比）。任一张缺哈希时返回 null，不瞎猜 */
+/**
+ * 组内两两相似度的最小值（百分比）。任一张缺哈希时返回 null，不瞎猜。
+ *
+ * 组内是 O(k²) 次距离计算（一个 400 张的「连拍家族」就是 8 万次），
+ * 因此先把哈希打包成 16 位字再比较 —— 每次距离从「16 个字符解析」降到「4 次查表」。
+ */
 export const minPairwiseSimilarity = (photos: Photo[]): number | null => {
+  const packed = photos.map((photo) => (photo.hash ? packHash(photo.hash) : null));
   let min = 100;
   let computed = 0;
   for (let i = 0; i < photos.length; i += 1) {
     for (let j = i + 1; j < photos.length; j += 1) {
-      const a = photos[i].hash;
-      const b = photos[j].hash;
-      if (!a || !b) continue;
-      const distance = hammingDistance(a, b);
+      const hashA = photos[i].hash;
+      const hashB = photos[j].hash;
+      if (!hashA || !hashB) continue;
+      const packedA = packed[i];
+      const packedB = packed[j];
+      const distance =
+        packedA && packedB
+          ? hammingDistancePacked(packedA, packedB)
+          : hammingDistance(hashA, hashB);
       if (distance === Number.MAX_SAFE_INTEGER) continue;
       min = Math.min(min, Math.round((1 - distance / 64) * 100));
       computed += 1;
@@ -282,13 +302,19 @@ export const clusterEntriesByCompleteLinkage = async (
     shouldCancel?: () => boolean;
   } = {}
 ): Promise<HashedEntry[][]> => {
-  const adjacency = buildCandidateAdjacency(entries, threshold);
+  // 每张图只解析一次哈希。后续要做的是几十万到几百万次距离计算，
+  // 每次都重新解析 16 个十六进制字符是纯粹的重复劳动。
+  const packed = entries.map((entry) => packHash(entry.hash));
+  const distanceOf = makeEntryDistance(entries, packed);
+  const adjacency = buildCandidateAdjacency(entries, threshold, distanceOf);
   const rank = new Map<number, number>();
+  // 记忆化比较器：万级索引排序时避免反复读时间字段与调用 localeCompare
+  const compareOriginal = createCompareByOriginalTime();
   const order = entries
     .map((_, index) => index)
     .sort(
       (a, b) =>
-        compareByOriginalTime(entries[a].photo, entries[b].photo) ||
+        compareOriginal(entries[a].photo, entries[b].photo) ||
         entries[a].hash.localeCompare(entries[b].hash)
     );
   order.forEach((index, position) => rank.set(index, position));
@@ -312,9 +338,7 @@ export const clusterEntriesByCompleteLinkage = async (
     for (const candidate of neighbours) {
       if (taken.has(candidate)) continue;
       // 完整链接：必须与组内**每一张**都达标，否则宁可另起一组
-      const compatible = members.every(
-        (member) => hammingDistance(entries[member].hash, entries[candidate].hash) <= threshold
-      );
+      const compatible = members.every((member) => distanceOf(member, candidate) <= threshold);
       if (compatible) {
         members.push(candidate);
         taken.add(candidate);
@@ -328,6 +352,19 @@ export const clusterEntriesByCompleteLinkage = async (
 
   return groups;
 };
+
+/** 计算两条哈希条目距离的函数；两边都能打包时走查表，否则退回字符串版本 */
+type EntryDistance = (a: number, b: number) => number;
+
+const makeEntryDistance =
+  (entries: HashedEntry[], packed: Array<PackedHash | null>): EntryDistance =>
+  (a, b) => {
+    const packedA = packed[a];
+    const packedB = packed[b];
+    return packedA && packedB
+      ? hammingDistancePacked(packedA, packedB)
+      : hammingDistance(entries[a].hash, entries[b].hash);
+  };
 
 /** 8 段 × 8 bit：段数越多单段越短，容忍位数按 floor(t/段数) 分 */
 const SEGMENT_COUNT = 8;
@@ -370,7 +407,8 @@ const segmentMasks = (tolerance: number): number[] => {
 /** 枚举所有可能达标的哈希对，得到「邻接表」（双向，索引对 entries） */
 const buildCandidateAdjacency = (
   entries: HashedEntry[],
-  threshold: number
+  threshold: number,
+  distanceOf: EntryDistance
 ): Map<number, Set<number>> => {
   const adjacency = new Map<number, Set<number>>();
   const segmentsList = entries.map((entry) => hashSegments(entry.hash));
@@ -394,31 +432,71 @@ const buildCandidateAdjacency = (
     const backward = adjacency.get(b);
     if ((forward?.size ?? 0) >= MAX_NEIGHBORS_PER_ENTRY) return;
     if ((backward?.size ?? 0) >= MAX_NEIGHBORS_PER_ENTRY) return;
-    const distance = hammingDistance(entries[a].hash, entries[b].hash);
-    if (distance > threshold) return;
+    if (distanceOf(a, b) > threshold) return;
     if (forward) forward.add(b);
     else adjacency.set(a, new Set([b]));
     if (backward) backward.add(a);
     else adjacency.set(b, new Set([a]));
   };
 
+  const isFull = (index: number) => (adjacency.get(index)?.size ?? 0) >= MAX_NEIGHBORS_PER_ENTRY;
+
   for (let index = 0; index < entries.length; index += 1) {
     const segments = segmentsList[index];
     if (!segments) continue;
-    segments.forEach((value, segment) => {
-      const probes = [value, ...masks.map((mask) => (value ^ mask) & 0xff)];
-      for (const probe of probes) {
+    // 候选已满：link() 对任何对象都会立刻返回，继续扫桶纯属空转
+    if (isFull(index)) continue;
+    for (let segment = 0; segment < segments.length; segment += 1) {
+      if (isFull(index)) break;
+      const value = segments[segment];
+      const exact = buckets.get((segment << 8) | value);
+      if (exact) {
+        for (const other of exact) if (other > index) link(index, other);
+      }
+      // 与 segmentMasks 的顺序一致（保持「谁先进邻接表」的确定性）
+      for (const mask of masks) {
+        if (isFull(index)) break;
+        const probe = (value ^ mask) & 0xff;
         const bucket = buckets.get((segment << 8) | probe);
         if (!bucket) continue;
-        for (const other of bucket) {
-          if (other > index) link(index, other);
-        }
+        for (const other of bucket) if (other > index) link(index, other);
       }
-    });
+    }
   }
 
   return adjacency;
 };
+
+/**
+ * 一次批量问主进程：这批照片里哪些已经有落盘缩略图。
+ *
+ * 为什么值得多一次 IPC：万级图库里「把每张原图读进来解码」是检测的绝对大头
+ * （几十 GB 读盘）。已有缩略图的用几十 KB 的 320px 小图做 dHash，结果与用原图
+ * 几乎一致（dHash 最终仍要缩到 9x8），却能省掉绝大部分 I/O 与解码。
+ *
+ * 只探测、不生成：生成缩略图要先完整解码再编码，比直接把原图缩到 9x8 更贵。
+ *
+ * 返回 `photo.id → pm:// 缩略图地址`；调用失败时返回空表，等价于「都没缩略图」。
+ */
+async function resolveExistingThumbs(
+  pending: Photo[],
+  shouldCancel: () => boolean
+): Promise<Map<string, string>> {
+  const sources = new Map<string, string>();
+  const api = window.electronAPI;
+  if (!api?.peekThumbnails) return sources;
+
+  const need = pending.filter((photo) => !photo.thumbnail && photo.path);
+  for (let start = 0; start < need.length; start += PEEK_IPC_BATCH) {
+    if (shouldCancel()) break;
+    const slice = need.slice(start, start + PEEK_IPC_BATCH);
+    const urls = await peekDiskThumbnails(slice.map((photo) => photo.path as string));
+    urls.forEach((url, index) => {
+      if (url) sources.set(slice[index].id, url);
+    });
+  }
+  return sources;
+}
 
 /**
  * 补全 dHash（按快慢依次降级）：
@@ -426,6 +504,9 @@ const buildCandidateAdjacency = (
  * 2. 主进程 nativeImage —— 可复用已落盘缩略图，覆盖浏览器解不了的格式；
  * 3. 渲染进程 <img> + canvas —— SVG 等最后的兜底。
  * 每完成一批就回调一次，保证进度与剩余时间实时更新。
+ *
+ * 取源优先级：内存里已解析的缩略图地址 → 磁盘上已有的缩略图 → 原图。
+ * 前两者都是「小图」，是万级库上真正决定耗时的选择。
  *
  * 全程支持取消：大库跑一半用户点「取消」时，不应继续占用 CPU / 内存。
  */
@@ -442,6 +523,14 @@ async function precomputeHashes(
   }
   if (pending.length === 0) return;
 
+  // 批量探测磁盘缩略图：一次 IPC 覆盖一批，而不是逐张往返。
+  // 快速解码路径已被判定不可用时不必探测 —— 那一轮改由主进程按同样的优先级取源。
+  const thumbSources =
+    fastHashAvailable === false
+      ? new Map<string, string>()
+      : await resolveExistingThumbs(pending, shouldCancel);
+  if (shouldCancel()) return;
+
   // 1) 浏览器并行解码（主要提速路径）
   const unresolved: Photo[] = [];
   let fastAttempts = 0;
@@ -451,11 +540,11 @@ async function precomputeHashes(
     pending,
     HASH_CONCURRENCY,
     async (photo) => {
-      // 已有磁盘缩略图时优先用它做源：解码 320px 小图远比把整张原图拉进内存划算，
-      // 也顺带复用了网格已经解析过的那份缓存（不产生额外 IPC）
+      // 小图优先：内存缓存（免费）→ 磁盘缩略图（几十 KB）→ 原图（几 MB）
       const source =
         photo.thumbnail ||
         (photo.path ? cachedThumbUrl(photo.path, BASE_THUMB_SIZE) : '') ||
+        thumbSources.get(photo.id) ||
         photo.url;
       if (fastHashAvailable === false || !source) {
         unresolved.push(photo);

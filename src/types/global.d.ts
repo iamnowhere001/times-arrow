@@ -318,6 +318,11 @@ declare global {
         filePath: string,
         maxSize?: number
       ) => Promise<IpcResult<{ url: string | null }>>;
+      /**
+       * 批量只查磁盘缩略图缓存，**不生成**：返回与入参等长的 pm:// 地址或 null。
+       * 重复检测用它判断「能否用几十 KB 的缩略图代替几 MB 的原图」算感知哈希。
+       */
+      peekThumbnails: (filePaths: string[]) => Promise<IpcResult<Array<string | null>>>;
       /** 回写渲染进程抓取的视频首帧，返回 pm:// 地址 */
       cacheThumbnail: (
         filePath: string,

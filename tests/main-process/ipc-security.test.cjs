@@ -70,6 +70,7 @@ function isResult(r) {
     ['cache-thumbnail', []],
     ['get-metadata', []],
     ['get-image-hashes', []],
+    ['peek-thumbnails', []],
     ['stat-files', []],
     ['check-paths', []],
     ['authorize-paths', []],
@@ -157,6 +158,9 @@ function isResult(r) {
 
   r = await call('get-image-hashes', [secret]);
   check('get-image-hashes 对未授权路径返回 null', r.ok && r.data[0] === null, JSON.stringify(r));
+
+  r = await call('peek-thumbnails', [secret]);
+  check('peek-thumbnails 对未授权路径返回 null', r.ok && r.data[0] === null, JSON.stringify(r));
 
   r = await call('rename-file', secret, path.join(outsideDir, 'renamed.txt'));
   check('rename-file 拒绝未授权源', !r.ok && /未授权/.test(r.error));

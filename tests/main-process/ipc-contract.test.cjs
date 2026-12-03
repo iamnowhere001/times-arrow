@@ -130,6 +130,7 @@ const CHANNELS = [
   'open-crash-log',
   'open-path',
   'peek-thumbnail',
+  'peek-thumbnails',
   'probe-rename-targets',
   'read-file',
   'relink-source',

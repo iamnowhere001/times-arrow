@@ -263,6 +263,31 @@ export function cachedThumbUrl(filePath: string, size: number): string | undefin
   return touchThumbUrl(`${filePath}|${quantizeThumbSize(size)}`);
 }
 
+/**
+ * 批量探测「磁盘上已经有哪张缩略图」，**不触发生成**。
+ *
+ * 重复检测的核心成本是「把每张原图读进来解码」，万级库动辄几十 GB 读盘。
+ * 320px 级别的缩略图只有几十 KB，用它做 dHash 与用原图几乎没有精度差别
+ * （dHash 最终仍要缩到 9x8），却能把读盘量降两个数量级。
+ *
+ * 只查不生成：生成缩略图要先完整解码再编码，比直接把原图缩到 9x8 还贵，
+ * 所以「没有缓存就老实读原图」，不为了省事制造更多工作。
+ *
+ * 返回与入参等长的数组；未命中 / 未授权 / 调用失败一律为 `null`。
+ */
+export async function peekDiskThumbnails(filePaths: string[]): Promise<Array<string | null>> {
+  const empty = filePaths.map(() => null);
+  const api = window.electronAPI;
+  if (!api?.peekThumbnails || filePaths.length === 0) return empty;
+  try {
+    const res = await api.peekThumbnails(filePaths);
+    if (!res.ok || !Array.isArray(res.data) || res.data.length !== filePaths.length) return empty;
+    return res.data;
+  } catch {
+    return empty;
+  }
+}
+
 /** 清空缓存（清空照片列表时调用） */
 export function clearThumbnailCache(): void {
   generation += 1;

@@ -104,15 +104,55 @@ const compareTimeField = (a?: number, b?: number): number => {
  * 目前 `LocationMap` 已在 v0.8.0 改为直接调用本函数，
  * 重复检测、地图排序与详情面板从此共用同一套「谁更原始」的判断。
  */
-export const compareByOriginalTime = (a: Photo, b: Photo): number => {
-  const area = (photo: Photo) =>
-    photo.dimensions ? photo.dimensions.width * photo.dimensions.height : 0;
-  return (
-    compareTimeField(a.dateTaken, b.dateTaken) ||
-    compareTimeField(a.dateCreated, b.dateCreated) ||
-    compareTimeField(a.lastModified, b.lastModified) ||
-    area(b) - area(a) ||
-    (b.size || 0) - (a.size || 0) ||
-    a.name.localeCompare(b.name, 'zh-CN')
-  );
+/** 参与「谁更原始」比较的字段。一次解析、多次复用，避免排序时反复读属性 */
+interface OriginalTimeKey {
+  taken?: number;
+  created?: number;
+  modified?: number;
+  area: number;
+  size: number;
+  name: string;
+}
+
+const originalTimeKeyOf = (photo: Photo): OriginalTimeKey => ({
+  taken: photo.dateTaken,
+  created: photo.dateCreated,
+  modified: photo.lastModified,
+  area: photo.dimensions ? photo.dimensions.width * photo.dimensions.height : 0,
+  size: photo.size || 0,
+  name: photo.name,
+});
+
+const compareOriginalTimeKeys = (a: OriginalTimeKey, b: OriginalTimeKey): number =>
+  compareTimeField(a.taken, b.taken) ||
+  compareTimeField(a.created, b.created) ||
+  compareTimeField(a.modified, b.modified) ||
+  b.area - a.area ||
+  b.size - a.size ||
+  a.name.localeCompare(b.name, 'zh-CN');
+
+export const compareByOriginalTime = (a: Photo, b: Photo): number =>
+  compareOriginalTimeKeys(originalTimeKeyOf(a), originalTimeKeyOf(b));
+
+/**
+ * 记忆化的 `compareByOriginalTime`。
+ *
+ * 重复检测要把上万条索引按「谁更原始」排序（n log n 次比较），
+ * 普通比较器每次都要重读字段并做一次 `localeCompare` —— 在「整个文件夹被复制」
+ * 这种时间全部并列的库上，`localeCompare` 会被触发几十万次，成为比对阶段的主要开销。
+ *
+ * 这里把每个 Photo 对象的排序键缓存在 WeakMap 里：键解析一次，后续比较只做数值读。
+ * 排序语义与 `compareByOriginalTime` **完全一致**（共用 `compareOriginalTimeKeys`），
+ * 只是把「解析」从每次比较挪到了每个对象一次。
+ */
+export const createCompareByOriginalTime = (): ((a: Photo, b: Photo) => number) => {
+  const cache = new WeakMap<Photo, OriginalTimeKey>();
+  const keyOf = (photo: Photo): OriginalTimeKey => {
+    const cached = cache.get(photo);
+    if (cached) return cached;
+    const key = originalTimeKeyOf(photo);
+    cache.set(photo, key);
+    return key;
+  };
+  return (a, b) => compareOriginalTimeKeys(keyOf(a), keyOf(b));
 };

@@ -8,7 +8,7 @@ import {
   selectSimilarCandidates,
   type HashedEntry,
 } from '@/lib/duplicate/duplicateDetection';
-import { hammingDistance } from '@/lib/media/photoHash';
+import { hammingDistance, hammingDistancePacked, packHash } from '@/lib/media/photoHash';
 import { compareByOriginalTime } from '@/lib/media/photoTime';
 import { makePhoto } from './fixtures';
 
@@ -172,6 +172,134 @@ describe('候选预筛（K10）', () => {
     const { candidates, prefiltered } = selectSimilarCandidates([unknown]);
     expect(prefiltered).toBe(0);
     expect(candidates.map((p) => p.id)).toEqual(['unknown']);
+  });
+});
+
+describe('哈希比较（性能优化后的正确性守卫）', () => {
+  /** 旧实现的语义：逐字符 parseInt 后统计异或结果的位数 */
+  const referenceDistance = (a: string, b: string): number => {
+    const length = Math.max(a.length, b.length);
+    let distance = 0;
+    for (let i = 0; i < length; i += 1) {
+      const x = parseInt(a[i] || '0', 16);
+      const y = parseInt(b[i] || '0', 16);
+      if (Number.isNaN(x) || Number.isNaN(y)) return Number.MAX_SAFE_INTEGER;
+      let xor = x ^ y;
+      while (xor !== 0) {
+        distance += xor & 1;
+        xor >>= 1;
+      }
+    }
+    return distance;
+  };
+
+  it('查表版 / 打包版与逐位解析结果完全一致', () => {
+    let seed = 12345;
+    const next = () => {
+      // Lehmer LCG：乘积始终落在安全整数范围内，结果确定且不会出现小数
+      seed = (seed * 16807) % 2147483647;
+      return seed;
+    };
+    const randomHash = () => Array.from({ length: 16 }, () => (next() % 16).toString(16)).join('');
+
+    for (let i = 0; i < 300; i += 1) {
+      const a = randomHash();
+      const b = randomHash();
+      const expected = referenceDistance(a, b);
+      expect(hammingDistance(a, b)).toBe(expected);
+      const packedA = packHash(a);
+      const packedB = packHash(b);
+      expect(packedA).not.toBeNull();
+      expect(packedB).not.toBeNull();
+      expect(hammingDistancePacked(packedA as Uint16Array, packedB as Uint16Array)).toBe(expected);
+    }
+  });
+
+  it('缺失 / 非法哈希仍判为最不相似；大小写不影响结果', () => {
+    expect(hammingDistance('', 'ffffffffffffffff')).toBe(Number.MAX_SAFE_INTEGER);
+    expect(hammingDistance('zzzzzzzzzzzzzzzz', '0000000000000000')).toBe(Number.MAX_SAFE_INTEGER);
+    expect(hammingDistance('ffffffffffffffff', 'FFFFFFFFFFFFFFFF')).toBe(0);
+    expect(packHash('zzzzzzzzzzzzzzzz')).toBeNull();
+    expect(packHash('abc')).toBeNull();
+  });
+});
+
+describe('多索引枚举不漏真配对（对照 O(n²) 暴力实现）', () => {
+  /** 暴力完整链接：邻接关系直接由全量两两距离给出，不经过任何分桶 */
+  const clusterBruteForce = (entries: HashedEntry[], threshold: number): HashedEntry[][] => {
+    const order = entries
+      .map((_, index) => index)
+      .sort(
+        (a, b) =>
+          compareByOriginalTime(entries[a].photo, entries[b].photo) ||
+          entries[a].hash.localeCompare(entries[b].hash)
+      );
+    const rank = new Map<number, number>();
+    order.forEach((index, position) => rank.set(index, position));
+
+    const taken = new Set<number>();
+    const groups: HashedEntry[][] = [];
+    for (const anchor of order) {
+      if (taken.has(anchor)) continue;
+      taken.add(anchor);
+      const members = [anchor];
+      const neighbours = entries
+        .map((_, index) => index)
+        .filter(
+          (index) =>
+            !taken.has(index) &&
+            hammingDistance(entries[anchor].hash, entries[index].hash) <= threshold
+        )
+        .sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0));
+
+      for (const candidate of neighbours) {
+        if (taken.has(candidate)) continue;
+        if (
+          members.every(
+            (m) => hammingDistance(entries[m].hash, entries[candidate].hash) <= threshold
+          )
+        ) {
+          members.push(candidate);
+          taken.add(candidate);
+        }
+      }
+      if (members.length > 1) groups.push(members.map((index) => entries[index]));
+    }
+    return groups;
+  };
+
+  const buildCorpus = (): HashedEntry[] => {
+    // 用 Lehmer LCG：乘数 16807 × 模数 2^31 仍在安全整数范围内，
+    // 换成常见写法的 1103515245 会溢出成浮点数，`% 64` 得到小数后位集合永远凑不满
+    let seed = 20261203;
+    const next = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed;
+    };
+    const randomBits = (count: number) => {
+      const bits = new Set<number>();
+      while (bits.size < count) bits.add(next() % 64);
+      return [...bits];
+    };
+
+    return Array.from({ length: 300 }, (_, index) => {
+      if (index < 40) {
+        // 前 40 张构成一个「连拍家族」：共享基础位，各自再带少量扰动
+        const bits = new Set<number>([0, 1, 2, 3]);
+        for (let k = 0; k < index % 5; k += 1) bits.add(4 + ((index * 7 + k) % 60));
+        return entry(photoAt(`fam${index}`, 1 + (index % 28)), hashAt(...bits));
+      }
+      return entry(photoAt(`r${index}`, 1 + (index % 28)), hashAt(...randomBits(2 + (index % 30))));
+    });
+  };
+
+  it.each([10, 12])('阈值 %i 下分组与暴力实现逐组一致', async (threshold) => {
+    const entries = buildCorpus();
+    const groups = await clusterEntriesByCompleteLinkage(entries, threshold);
+    const reference = clusterBruteForce(entries, threshold);
+    expect(groups.map((group) => group.map((item) => item.photo.id))).toEqual(
+      reference.map((group) => group.map((item) => item.photo.id))
+    );
   });
 });
 
