@@ -10,10 +10,11 @@
  */
 
 import { useDeferredValue, useMemo, useRef } from 'react';
-import { LibraryLocation, Photo, PhotoFilters, SmartAlbum, SortConfig } from '@/types';
+import { LibraryLocation, ManualAlbum, Photo, PhotoFilters, SmartAlbum, SortConfig } from '@/types';
 import { computeAlbumCounts, type AlbumCountCache } from '@/lib/album/albumCounts';
+import { photosInAlbum } from '@/lib/album/manualAlbums';
 import { groupPhotos, sortPhotosByTimeline } from '@/lib/media/photoGrouping';
-import { buildLivePhotoIds, isSelfiePhoto, isScreenshotPhoto } from '@/lib/media/mediaTypes';
+import { buildLivePairs, isSelfiePhoto, isScreenshotPhoto } from '@/lib/media/mediaTypes';
 import { isVideoPhoto } from '@/utils';
 import {
   applyPhotoFilters,
@@ -42,6 +43,8 @@ export interface UseLibraryDerivedParams {
   searchQuery: string;
   /** 智能相簿（只存筛选条件，命中数随图库实时变化） */
   albums: SmartAlbum[];
+  /** 当前打开的手动相簿（F1）；null 表示不按相簿收窄 */
+  manualAlbum: ManualAlbum | null;
   /** 侧栏分类（全部 / 收藏）：由筛选状态派生 */
   activeCategory: string;
   /** 位置（来源 / 文件夹，F11）；未收窄时传 EMPTY_LOCATION */
@@ -58,8 +61,12 @@ export interface LibraryDerivedResult {
    * 缺失时间戳的条目排到末尾。
    */
   timelinePhotos: Photo[];
+  /** 参与展示的条目：已剔除被实况图片吸收的配对视频（F6） */
+  displayPhotos: Photo[];
   /** 实况照片 id 集合（「同目录同名视频配对」上下文，随照片集合预计算） */
   livePhotoIds: Set<string>;
+  /** 图片 id → 配对视频 id（F6：全屏预览里展开播放实况视频用） */
+  liveVideoOfImage: Map<string, string>;
   /**
    * 当前视图真正展示的照片：可组合筛选 + 关键词搜索 + 位置收窄。
    * 统一驱动网格渲染 / 全选 / QuickLook 翻页 / 区间连选 / 方向键导航。
@@ -114,11 +121,41 @@ export function useLibraryDerived({
   filters,
   searchQuery,
   albums,
+  manualAlbum,
   activeCategory,
   location,
 }: UseLibraryDerivedParams): LibraryDerivedResult {
+  /**
+   * 实况照片配对（F6）。
+   *
+   * 配对上的视频从所有列表与计数里排除：以前它既作为「实况照片」的一半存在，
+   * 又作为独立视频出现一次，用户会以为拍重了。
+   * 原始 `photos` 仍然完整 —— 展开播放时要按 id 找回那条视频。
+   */
+  const livePairs = useMemo(() => buildLivePairs(photos), [photos]);
+  const livePhotoIds = livePairs.livePhotoIds;
+
+  /** 参与展示的条目：去掉被实况图片吸收的配对视频 */
+  const displayPhotos = useMemo(() => {
+    if (livePairs.pairedVideoIds.size === 0) return photos;
+    return photos.filter((photo) => !livePairs.pairedVideoIds.has(photo.id));
+  }, [photos, livePairs]);
+
+  /**
+   * 手动相簿收窄：成员是内容指纹集合，不是筛选条件。
+   * 放在排序与筛选之前 —— 相簿是「看哪一批」，筛选是「在这批里挑什么」，顺序反了会
+   * 把库外成员也算进筛选选项。
+   */
+  const scopedPhotos = useMemo(
+    () => (manualAlbum ? photosInAlbum(displayPhotos, manualAlbum) : displayPhotos),
+    [displayPhotos, manualAlbum]
+  );
+
   // Grouping Logic：排序 + 日期分组（实现见 photoGrouping.ts）
-  const groupedPhotos = useMemo(() => groupPhotos(photos, sortConfig), [photos, sortConfig]);
+  const groupedPhotos = useMemo(
+    () => groupPhotos(scopedPhotos, sortConfig),
+    [scopedPhotos, sortConfig]
+  );
 
   // groupedPhotos 内部已完成排序，这里直接展开，避免对同一份数据重复排序
   const sortedPhotos = useMemo(
@@ -126,9 +163,7 @@ export function useLibraryDerived({
     [groupedPhotos]
   );
 
-  const timelinePhotos = useMemo(() => sortPhotosByTimeline(photos), [photos]);
-
-  const livePhotoIds = useMemo(() => buildLivePhotoIds(photos), [photos]);
+  const timelinePhotos = useMemo(() => sortPhotosByTimeline(displayPhotos), [displayPhotos]);
 
   /**
    * 搜索词的降级值。
@@ -165,7 +200,7 @@ export function useLibraryDerived({
     let screenshots = 0;
     let livePhotos = 0;
 
-    for (const p of photos) {
+    for (const p of displayPhotos) {
       if (p.isFavorite) favorites += 1;
       if (isVideoPhoto(p)) {
         videos += 1;
@@ -178,15 +213,15 @@ export function useLibraryDerived({
     }
 
     return {
-      all: photos.length,
+      all: displayPhotos.length,
       favorites,
       videos,
-      images: photos.length - videos,
+      images: displayPhotos.length - videos,
       selfies,
       screenshots,
       livePhotos,
     };
-  }, [photos, livePhotoIds]);
+  }, [displayPhotos, livePhotoIds]);
 
   /**
    * 相簿命中数：未变化的照片对象直接复用上一轮的单张判定（R7-11）。
@@ -196,25 +231,36 @@ export function useLibraryDerived({
    */
   const albumCountsCacheRef = useRef<AlbumCountCache | null>(null);
   const albumCounts = useMemo(() => {
-    const result = computeAlbumCounts(photos, albums, livePhotoIds, albumCountsCacheRef.current);
+    const result = computeAlbumCounts(
+      displayPhotos,
+      albums,
+      livePhotoIds,
+      albumCountsCacheRef.current
+    );
     albumCountsCacheRef.current = result.cache;
     return result.counts;
-  }, [albums, photos, livePhotoIds]);
+  }, [albums, displayPhotos, livePhotoIds]);
 
-  /** 当前视图恰好等价于哪个相簿（用于侧栏高亮） */
+  /**
+   * 当前视图恰好等价于哪个智能相簿（用于侧栏高亮）。
+   * 打开手动相簿时不参与判定：否则筛选为空的手动相簿会与「全部照片」型智能相簿同时高亮。
+   */
   const activeAlbumId = useMemo(
-    () => albums.find((album) => filtersEqual(album.filters, filters))?.id ?? null,
-    [albums, filters]
+    () =>
+      manualAlbum
+        ? null
+        : (albums.find((album) => filtersEqual(album.filters, filters))?.id ?? null),
+    [albums, filters, manualAlbum]
   );
 
   // 筛选面板的可选项（相机 / 格式 / 标签）：随元数据与标签变化动态更新。
   // 三类选项一次遍历得出，避免元数据回填时对全库重复扫描多趟。
-  const filterOptions = useMemo(() => buildFilterFacets(photos), [photos]);
+  const filterOptions = useMemo(() => buildFilterFacets(displayPhotos), [displayPhotos]);
 
   // 空状态 / 情境条文案派生（实现见 libraryViewState.ts）。
   // 与重构前一致：每次渲染直接计算，不做 memo。
   const viewState = deriveLibraryViewState({
-    photoCount: photos.length,
+    photoCount: displayPhotos.length,
     visibleCount: visiblePhotos.length,
     // 用降级后的关键词：否则会短暂出现「可见列表还是旧结果、空状态却按新关键词判定」
     searchQuery: deferredSearchQuery,
@@ -224,6 +270,7 @@ export function useLibraryDerived({
     favoritesOnly: filters.favoritesOnly,
     hasLocation: hasLocation(location),
     locationLabel: locationBreadcrumb?.label ?? '',
+    albumName: manualAlbum?.name,
   });
 
   const emptyCopy = deriveEmptyStateCopy({
@@ -238,7 +285,7 @@ export function useLibraryDerived({
   const libraryViewLabel = libraryViewName({
     category: activeCategory,
     mediaFilter: filters.mediaFilter,
-    albumName: albums.find((album) => album.id === activeAlbumId)?.name,
+    albumName: manualAlbum?.name ?? albums.find((album) => album.id === activeAlbumId)?.name,
     locationLabel: locationBreadcrumb?.label,
   });
 
@@ -247,6 +294,8 @@ export function useLibraryDerived({
     sortedPhotos,
     timelinePhotos,
     livePhotoIds,
+    liveVideoOfImage: livePairs.videoOfImage,
+    displayPhotos,
     visiblePhotos,
     filteredPhotos,
     locationBreadcrumb,
@@ -255,6 +304,8 @@ export function useLibraryDerived({
     activeAlbumId,
     filterOptions,
     ...viewState,
+    /** 相簿视图的标题是用户起的名字，比「所有媒体」更能说明现在在看什么 */
+    gridViewTitle: manualAlbum?.name ?? viewState.gridViewTitle,
     emptyCopy,
     libraryViewLabel,
   };

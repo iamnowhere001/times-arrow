@@ -82,6 +82,9 @@
 - 升级前快照进 `userData/backups/`（保留 5 份，由 `config-backup.cjs` 管理），**恢复前必须先为当前状态再打一份**（`pre-restore`）。运行版本记在 `app-state.json`，不要为了记版本去写 `config.json` —— 那会轮转 `.bak`，破坏已有的恢复链路。
 - 诊断包（`diagnostics.cjs`）只导出环境 / 配置规模 / 健康 / 崩溃日志 / 联网通道与下一步建议：**不含照片、照片路径、密钥与操作日志正文**；家目录折叠为 `~`。新增字段前先问「这行会不会把用户名或目录结构带出去」。
 - **位置（来源 / 文件夹）不按路径持久化，也不并进 `PhotoFilters`**（ADR-018）：`LibraryLocation` 只在会话内存在，回答「我在哪」；筛选回答「我要什么」。位置收窄由 `src/lib/filter/location.ts` 唯一实现，路径包含关系复用 `isSameOrInsideDir`（段边界，不用裸 `startsWith`）。
+- **两种相簿不要合并**（ADR-022）：智能相簿存筛选条件（`albums`，符合条件自动进来），手动相簿存成员（`manualAlbums[].itemKeys`，按内容指纹，只有显式加入才在）。两者共用侧栏的名字空间，查重必须两边一起比。手动相簿**不复制文件、不建目录、不写 EXIF**。
+- **标签变换只有一处**：`src/lib/tags/tagAdmin.ts`。重命名 / 合并 / 删除都是「映射到目标名或空」，不要在组件里另写一套 filter/map。落盘统一走 `src/lib/tags/applyTagChanges.ts`（批量标签与管理面板共用），撤销按 `before` 反向提交。
+- **实况照片合并只在派生层做**：`buildLivePairs` 给出 `pairedVideoIds`，展示集合排除它们，原始 `photos` 保持完整（全屏预览要按 id 找回配对视频）。不要为了「隐藏视频」去删数组元素或改 `kind`。
 
 ### 4.4 文件操作
 

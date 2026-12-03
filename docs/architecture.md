@@ -1,6 +1,6 @@
 # 架构说明
 
-> **最后更新**：2026-12-02 · **适用版本**：0.7.3
+> **最后更新**：2026-12-03 · **适用版本**：0.7.3
 > **事实源**：`electron/main.cjs`、`electron/main/`、`electron/lib/`、`src/`（分层与依赖方向由 `tests/main-process/layering.test.cjs` 断言）
 >
 > 这是「系统怎么分层、依赖往哪走、改一处要动哪些地方」的唯一技术地图。
@@ -301,6 +301,10 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 日志器 | `src/lib/logger.ts`（渲染）/ `electron/lib/logger.cjs`（主进程） | 代码审查 | 两端**同构两份**实现，不是重复代码：进程隔离无法共享。接口固定 `debug` / `info` / `warn` / `error`，`debug` 与 `info` 仅开发构建输出。禁止出现第三份 |
 | 人脸检测 / 特征 / 聚类 | `electron/main/face/`（`scrfd.cjs` / `arcface.cjs` / `cluster.cjs`） | `tests/main-process/face-algorithms.test.cjs` | 前后处理只在主进程实现一份；渲染层不复制算法、不接收特征向量 |
 | HEIC 显示方向 | `src/lib/heic/heicContainer.ts` + `heicDecode.ts` | `tests/unit/heicContainer.test.ts` | 方向来自容器的 `irot` / `imir`，不是 EXIF；网格图先按 `dimg` 拼分片；解析失败必须回退主进程，不得伪造空图 |
+| 手动相簿成员 | `src/lib/album/manualAlbums.ts` | `tests/unit/manualAlbums.test.ts` | 成员是内容指纹，不是路径 / 会话 id；加入移出都按「变更前后完整成员表」撤销；查重与智能相簿共用名字空间 |
+| 标签变换 | `src/lib/tags/tagAdmin.ts` | `tests/unit/tagAdmin.test.ts` | 重命名 / 合并 / 删除是同一个映射变换（删除 = 映射成空）；只返回真正变化的照片，影响面数字不虚高 |
+| 标签变更落盘 | `src/lib/tags/applyTagChanges.ts` | 代码审查 | 批量标签与标签管理共用「改 state + 改 tagsRef + 一次写盘」；撤销按 `before` 反向提交，不各写一份 |
+| 实况照片配对 | `buildLivePairs`（`src/lib/media/mediaTypes.ts`） | `tests/unit/livePairs.test.ts` | 配对键是「目录 + 主干名小写」；配对视频从展示集合里排除，但仍在原始 `photos` 中（就地播放要按 id 取回）；同名多视频只吸收第一个 |
 
 ---
 

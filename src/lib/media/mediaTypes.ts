@@ -240,26 +240,61 @@ const pairKeyOf = (photo: Photo): string | null => {
 };
 
 /**
- * 识别实况照片：同目录存在同名配对的图片 + 视频。
- * 返回应标记为「实况照片」的图片 id 集合。
+ * 实况照片配对结果（F6）。
  *
- * 注意：只有配对视频也已导入时才识别得到；配对视频本身仍会作为普通视频出现。
+ * `pairedVideoIds` 是这次新增的关键：配对上的视频不再作为独立条目出现在图库里。
+ * 之前只标记图片、视频照旧显示，结果同一张实况照片在图库和「视频」里各出现一次。
  */
-export const buildLivePhotoIds = (photos: Photo[]): Set<string> => {
-  const videoKeys = new Set<string>();
+export interface LivePairs {
+  /** 标记为「实况照片」的图片 id */
+  livePhotoIds: Set<string>;
+  /** 图片 id → 配对视频 id（展开播放用） */
+  videoOfImage: Map<string, string>;
+  /** 已被图片吸收的视频 id（列表与计数里排除它们） */
+  pairedVideoIds: Set<string>;
+}
+
+/**
+ * 识别实况照片配对：同目录、同主干名的一张图片 + 一个视频。
+ *
+ * 同名多图（`IMG_1.HEIC` + `IMG_1.JPG`）都算实况照片，共享同一个配对视频；
+ * 同名多视频时只吸收第一个，其余仍作为普通视频保留 —— 宁可多留一条，
+ * 也不要把用户真正拍的独立视频藏起来。
+ */
+export const buildLivePairs = (photos: Photo[]): LivePairs => {
+  const videosByKey = new Map<string, Photo[]>();
   for (const photo of photos) {
     if (!isVideoPhoto(photo)) continue;
     const key = pairKeyOf(photo);
-    if (key) videoKeys.add(key);
+    if (!key) continue;
+    const list = videosByKey.get(key);
+    if (list) list.push(photo);
+    else videosByKey.set(key, [photo]);
   }
 
-  const ids = new Set<string>();
-  if (videoKeys.size === 0) return ids;
+  const livePhotoIds = new Set<string>();
+  const videoOfImage = new Map<string, string>();
+  const pairedVideoIds = new Set<string>();
+  if (videosByKey.size === 0) return { livePhotoIds, videoOfImage, pairedVideoIds };
 
   for (const photo of photos) {
     if (isVideoPhoto(photo)) continue;
     const key = pairKeyOf(photo);
-    if (key && videoKeys.has(key)) ids.add(photo.id);
+    if (!key) continue;
+    const videos = videosByKey.get(key);
+    if (!videos || videos.length === 0) continue;
+    const video = videos[0];
+    livePhotoIds.add(photo.id);
+    videoOfImage.set(photo.id, video.id);
+    pairedVideoIds.add(video.id);
   }
-  return ids;
+
+  return { livePhotoIds, videoOfImage, pairedVideoIds };
 };
+
+/**
+ * 识别实况照片：同目录存在同名配对的图片 + 视频。
+ * 返回应标记为「实况照片」的图片 id 集合。
+ */
+export const buildLivePhotoIds = (photos: Photo[]): Set<string> =>
+  buildLivePairs(photos).livePhotoIds;

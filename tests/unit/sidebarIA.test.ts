@@ -30,7 +30,17 @@ describe('侧栏信息架构（静态断言）', () => {
     expect(source).toContain('title="打开或拖入的文件夹；点文件夹收窄范围，箭头展开子目录"');
     expect(source).toContain('title="按全部、收藏或媒体类型浏览照片"');
     expect(source).toContain('title="按时间线、地图或人物重新查看照片"');
-    expect(source).toContain('title="按自己的规则把照片归组"');
+    // 手动相簿与智能相簿各自说清区别：前者是「放进去才在」，后者是「符合条件就进来」
+    expect(source).toContain('title="手动相簿：放进去的照片才在里面，图库变化不会自动增删"');
+    expect(source).toContain('title="按自己的规则把照片归组：新照片符合条件会自动进来"');
+  });
+
+  it('手动相簿与智能相簿是两个并列分段，各自有自己的新建入口', () => {
+    // 语义混在一起是这一批最需要避免的事：两者名字都叫「相簿」，行为却相反
+    expect(source).toContain('onRequestCreateManualAlbum');
+    expect(source).toContain('onRequestSaveAlbum');
+    expect(source).toContain('manualAlbums.map');
+    expect(source).toContain('albums.map');
   });
 
   it('位置是侧栏第一组：文件夹树从「整理」上移（2026-12-02）', () => {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { LibraryLocation, LibrarySource, MediaFilter, SmartAlbum } from '@/types';
+import { LibraryLocation, LibrarySource, ManualAlbum, MediaFilter, SmartAlbum } from '@/types';
 import { CullIcon, PlusIcon, RefreshIcon } from '@/components/icons';
 import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill';
 import { DotPinIcon } from '@/components/common/DotField';
@@ -53,6 +53,23 @@ interface SidebarProps {
   onRenameAlbum: (id: string, name: string) => boolean;
   /** 打开「存为智能相簿」弹窗 */
   onRequestSaveAlbum: () => void;
+  /** 手动相簿（F1）：成员集合，与智能相簿并列 */
+  manualAlbums: ManualAlbum[];
+  /** 每本手动相簿在当前图库里的可见张数 */
+  manualAlbumCounts: Record<string, number>;
+  /** 当前打开的手动相簿 */
+  activeManualAlbumId: string | null;
+  onSelectManualAlbum: (album: ManualAlbum) => void;
+  /** 新建空相簿（打开命名弹窗） */
+  onRequestCreateManualAlbum: () => void;
+  /** 重命名手动相簿；返回 false 表示重名 / 无效 */
+  onRenameManualAlbum: (id: string, name: string) => boolean;
+  /** 删除手动相簿（App 侧二次确认 + 可撤销） */
+  onDeleteManualAlbum: (id: string) => void;
+  /** 在侧栏里上移 / 下移，改变相簿排序 */
+  onMoveManualAlbum: (id: string, offset: -1 | 1) => void;
+  /** 打开标签管理（重命名 / 合并 / 删除） */
+  onOpenTagManager: () => void;
   /** v0.7.0：全库标签频次（与批量标签面板同源） */
   rankedTags: RankedTag[];
   /** 当前作为筛选条件生效的标签 */
@@ -200,6 +217,36 @@ const NavRow: React.FC<NavRowProps> = ({
   );
 };
 
+/** 行尾小图标按钮：相簿行在 244px 里要放四个动作，用统一尺寸压住视觉噪音 */
+const IconMini: React.FC<{
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  danger?: boolean;
+  /** 所在行处于选中态：图标要反转成对比色，否则在渐变底上看不见 */
+  active?: boolean;
+  children: React.ReactNode;
+}> = ({ label, onClick, disabled, danger, active, children }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={disabled}
+    title={label}
+    aria-label={label}
+    className={`flex items-center justify-center w-5 h-5 rounded-md transition-colors duration-150 ${
+      disabled
+        ? 'text-[var(--text-quaternary)] opacity-30 cursor-not-allowed'
+        : active
+          ? 'text-[var(--accent-contrast)] opacity-80 hover:opacity-100 hover:bg-[var(--accent-contrast-soft)]'
+          : danger
+            ? 'text-[var(--accent-pink)] hover:bg-[rgba(var(--accent-pink-rgb),0.14)]'
+            : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)]'
+    }`}
+  >
+    {children}
+  </button>
+);
+
 /** 分段标题：只做「这一段是什么」，提亮暖调锚点色以区分组内层级 */
 const SectionLabel: React.FC<{
   children: React.ReactNode;
@@ -296,6 +343,15 @@ const Sidebar: React.FC<SidebarProps> = ({
   onDeleteAlbum,
   onRenameAlbum,
   onRequestSaveAlbum,
+  manualAlbums,
+  manualAlbumCounts,
+  activeManualAlbumId,
+  onSelectManualAlbum,
+  onRequestCreateManualAlbum,
+  onRenameManualAlbum,
+  onDeleteManualAlbum,
+  onMoveManualAlbum,
+  onOpenTagManager,
   rankedTags,
   activeTags,
   onSelectTag,
@@ -378,7 +434,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   const [isSmartOpen, setIsSmartOpen] = useState(false);
   /** 标签与相簿默认收起：它们是「归档」动作，先让侧栏回答「现在能做什么」 */
   const [isCollectionsOpen, setIsCollectionsOpen] = useState(
-    activeTags.length > 0 || !!activeAlbumId
+    activeTags.length > 0 || !!activeAlbumId || !!activeManualAlbumId
   );
   const albumInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -435,6 +491,14 @@ const Sidebar: React.FC<SidebarProps> = ({
   };
   const commitRename = (id: string) => {
     if (onRenameAlbum(id, editingName)) setEditingAlbumId(null);
+  };
+  /** 手动相簿走同一套内联编辑态；两边的 id 前缀不同（manual- / album-），不会互相误伤 */
+  const startManualRename = (album: ManualAlbum) => {
+    setEditingAlbumId(album.id);
+    setEditingName(album.name);
+  };
+  const commitManualRename = (id: string) => {
+    if (onRenameManualAlbum(id, editingName)) setEditingAlbumId(null);
   };
 
   /** 桌面端隐藏标题栏时左上角需为红绿灯留出 78px；Web 端无红绿灯，左齐更舒展 */
@@ -533,8 +597,8 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   // 标签 / 相簿被命中时自动展开；否则保持收起，侧栏先回答「现在能做什么」。
   useEffect(() => {
-    if (activeTags.length > 0 || activeAlbumId) setIsCollectionsOpen(true);
-  }, [activeTags.length, activeAlbumId]);
+    if (activeTags.length > 0 || activeAlbumId || activeManualAlbumId) setIsCollectionsOpen(true);
+  }, [activeTags.length, activeAlbumId, activeManualAlbumId]);
 
   return (
     <aside
@@ -778,14 +842,14 @@ const Sidebar: React.FC<SidebarProps> = ({
               <DisclosureLabel
                 open={isCollectionsOpen}
                 onToggle={() => setIsCollectionsOpen((prev) => !prev)}
-                title="标签与相簿：默认收起，点开查看；+ 新建智能相簿"
-                active={activeTags.length > 0 || !!activeAlbumId}
+                title="标签与相簿：默认收起，点开查看；+ 新建相簿"
+                active={activeTags.length > 0 || !!activeAlbumId || !!activeManualAlbumId}
                 action={
                   <button
                     type="button"
-                    onClick={onRequestSaveAlbum}
-                    title="把当前筛选条件存为相簿"
-                    aria-label="新建智能相簿"
+                    onClick={onRequestCreateManualAlbum}
+                    title="新建一本空相簿，再把照片放进去"
+                    aria-label="新建相簿"
                     className="flex items-center justify-center w-6 h-6 -mr-0.5 rounded-md text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-150"
                   >
                     <PlusIcon />
@@ -801,7 +865,21 @@ const Sidebar: React.FC<SidebarProps> = ({
                   {rankedTags.length > 0 && (
                     <>
                       <div>
-                        <SectionLabel title="按使用频次排列，点击即筛选">标签</SectionLabel>
+                        <SectionLabel
+                          title="按使用频次排列，点击即筛选"
+                          action={
+                            <button
+                              type="button"
+                              onClick={onOpenTagManager}
+                              title="管理标签：重命名 / 合并 / 删除"
+                              className="rounded-md px-1.5 py-0.5 text-micro font-medium text-[var(--text-tertiary)] hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] transition-colors duration-150"
+                            >
+                              管理
+                            </button>
+                          }
+                        >
+                          标签
+                        </SectionLabel>
                         <ul className="space-y-0.5">
                           {visibleTags.map((item) => {
                             const active = activeTags.includes(item.name);
@@ -855,9 +933,180 @@ const Sidebar: React.FC<SidebarProps> = ({
                     </>
                   )}
 
+                  {/* 相簿（手动）：成员是用户显式放进去的，与下面的智能相簿并列 */}
+                  <div>
+                    <SectionLabel
+                      title="手动相簿：放进去的照片才在里面，图库变化不会自动增删"
+                      action={
+                        <button
+                          type="button"
+                          onClick={onRequestCreateManualAlbum}
+                          title="新建相簿"
+                          aria-label="新建相簿"
+                          className="flex items-center justify-center w-5 h-5 rounded-md text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-150"
+                        >
+                          <PlusIcon />
+                        </button>
+                      }
+                    >
+                      相簿
+                    </SectionLabel>
+
+                    {manualAlbums.length === 0 ? (
+                      <button
+                        type="button"
+                        onClick={onRequestCreateManualAlbum}
+                        title="新建一本相簿，把挑好的照片放进去"
+                        className="group/empty mt-0.5 w-full flex items-center gap-2.5 h-8 px-2 rounded-sm border border-dashed border-[var(--border-default)] text-caption text-[var(--text-tertiary)] hover:border-[rgba(var(--accent-blue-rgb),0.3)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-150"
+                      >
+                        <span className="shrink-0 flex items-center justify-center w-[18px] transition-colors duration-150 group-hover/empty:text-[var(--accent-cyan)]">
+                          <PlusIcon />
+                        </span>
+                        <span className="truncate">新建相簿</span>
+                      </button>
+                    ) : (
+                      <ul className="space-y-0.5">
+                        {manualAlbums.map((album, index) => {
+                          const active = activeManualAlbumId === album.id;
+                          const count = manualAlbumCounts[album.id] ?? 0;
+                          const editing = editingAlbumId === album.id;
+                          return (
+                            <li key={album.id} className="group/album relative">
+                              {editing ? (
+                                <input
+                                  ref={albumInputRef}
+                                  type="text"
+                                  value={editingName}
+                                  onChange={(e) => setEditingName(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      commitManualRename(album.id);
+                                    } else if (e.key === 'Escape') {
+                                      e.preventDefault();
+                                      setEditingAlbumId(null);
+                                    }
+                                  }}
+                                  onBlur={() => setEditingAlbumId(null)}
+                                  title="Enter 保存 · Esc 取消"
+                                  aria-label={`重命名相簿 ${album.name}`}
+                                  className="w-full h-8 px-2 rounded-sm bg-[var(--bg-input)] border border-[var(--accent-blue)] text-caption text-[var(--text-primary)] outline-hidden"
+                                />
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => onSelectManualAlbum(album)}
+                                  aria-current={active ? 'page' : undefined}
+                                  title={`${album.name}（${count} 张，照片仍在原处）`}
+                                  className={`${ROW_BASE} h-8 gap-2.5 px-2 group-hover/album:pr-24 group-focus-within/album:pr-24 text-caption ${ROW_STATE(active)}`}
+                                >
+                                  <span className={ROW_ICON(active)}>
+                                    <AlbumIcon />
+                                  </span>
+                                  <span className="truncate">{album.name}</span>
+                                  <Stat
+                                    value={count}
+                                    emphasis="micro"
+                                    inheritColor
+                                    className={`ml-auto shrink-0 transition-opacity duration-150 group-hover/album:opacity-0 group-focus-within/album:opacity-0 ${
+                                      active ? 'opacity-75' : 'text-[var(--text-tertiary)]'
+                                    }`}
+                                  />
+                                </button>
+                              )}
+                              {!editing && (
+                                <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5 opacity-0 pointer-events-none group-hover/album:opacity-100 group-hover/album:pointer-events-auto group-focus-within/album:opacity-100 group-focus-within/album:pointer-events-auto transition-opacity duration-150">
+                                  <IconMini
+                                    label="上移"
+                                    disabled={index === 0}
+                                    onClick={() => onMoveManualAlbum(album.id, -1)}
+                                    active={active}
+                                  >
+                                    <svg
+                                      className="w-3 h-3"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      viewBox="0 0 24 24"
+                                      strokeWidth="2.4"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                    >
+                                      <polyline points="6 14 12 8 18 14" />
+                                    </svg>
+                                  </IconMini>
+                                  <IconMini
+                                    label="下移"
+                                    disabled={index === manualAlbums.length - 1}
+                                    onClick={() => onMoveManualAlbum(album.id, 1)}
+                                    active={active}
+                                  >
+                                    <svg
+                                      className="w-3 h-3"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      viewBox="0 0 24 24"
+                                      strokeWidth="2.4"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                    >
+                                      <polyline points="6 10 12 16 18 10" />
+                                    </svg>
+                                  </IconMini>
+                                  <IconMini
+                                    label="重命名"
+                                    onClick={() => startManualRename(album)}
+                                    active={active}
+                                  >
+                                    <svg
+                                      className="w-3 h-3"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      viewBox="0 0 24 24"
+                                      strokeWidth="2"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                    >
+                                      <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+                                      <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                    </svg>
+                                  </IconMini>
+                                  <IconMini
+                                    label="删除相簿"
+                                    danger
+                                    onClick={() => onDeleteManualAlbum(album.id)}
+                                    active={active}
+                                  >
+                                    <TrashIcon />
+                                  </IconMini>
+                                </div>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div aria-hidden="true" className={GROUP_DIVIDER} />
+
                   {/* 智能相簿 */}
                   <div>
-                    <SectionLabel title="按自己的规则把照片归组">智能相簿</SectionLabel>
+                    <SectionLabel
+                      title="按自己的规则把照片归组：新照片符合条件会自动进来"
+                      action={
+                        <button
+                          type="button"
+                          onClick={onRequestSaveAlbum}
+                          title="把当前筛选条件存为智能相簿"
+                          aria-label="新建智能相簿"
+                          className="flex items-center justify-center w-5 h-5 rounded-md text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-150"
+                        >
+                          <PlusIcon />
+                        </button>
+                      }
+                    >
+                      智能相簿
+                    </SectionLabel>
 
                     {albums.length === 0 ? (
                       <button

@@ -51,6 +51,12 @@ export interface AppModals {
   adjustDate: ModalHandle;
   /** 存为智能相簿 */
   saveAlbum: ModalHandle;
+  /** 新建 / 重命名手动相簿（F1） */
+  albumName: ModalHandle;
+  /** 把选中项加入某本手动相簿（F1） */
+  addToAlbum: ModalHandle;
+  /** 标签管理：重命名 / 合并 / 删除（F34） */
+  tagManager: ModalHandle;
   /** 清空照片列表二次确认 */
   clearList: ModalHandle;
   /** AI 分析设置 */
@@ -73,6 +79,9 @@ export function useAppModals(): AppModals {
     deleteConfirm: useModalHandle(),
     adjustDate: useModalHandle(),
     saveAlbum: useModalHandle(),
+    albumName: useModalHandle(),
+    addToAlbum: useModalHandle(),
+    tagManager: useModalHandle(),
     clearList: useModalHandle(),
     aiSettings: useModalHandle(),
     dataAssets: useModalHandle(),

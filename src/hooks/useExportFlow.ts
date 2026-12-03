@@ -51,12 +51,17 @@ export function useExportFlow({
       return;
     }
     const targets = selectedPhotos.filter((p) => !isVideoPhoto(p));
+    // D18：视频不参与导出的原因要说成「不转码」，而不是含糊的「不支持」——
+    // 用户的真实目的是备份，那就告诉他备份该怎么做。
     if (targets.length === 0) {
-      showToast('视频暂不支持导出，可在访达中直接复制原文件', 'info');
+      showToast('视频不做转码导出；备份视频请在访达中直接复制原文件', 'info');
       return;
     }
     if (targets.length < selectedPhotos.length) {
-      showToast(`已跳过 ${selectedPhotos.length - targets.length} 个视频`, 'info');
+      showToast(
+        `已跳过 ${selectedPhotos.length - targets.length} 个视频（视频不做转码导出，可在访达中直接复制）`,
+        'info'
+      );
     }
     setExportTargets(targets);
     exportModal.open();

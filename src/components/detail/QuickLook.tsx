@@ -36,6 +36,14 @@ interface QuickLookProps {
    */
   preloadSources?: string[];
   /**
+   * 实况照片的配对视频（F6）。
+   *
+   * 配对视频已经不再作为独立条目出现在图库与「视频」里，但用户拍的是实况照片，
+   * 那段视频仍然是这张照片的一部分 —— 这里给一个就地播放出口，
+   * 而不是让用户为了看三秒视频去翻原目录。
+   */
+  liveVideo?: Photo;
+  /**
    * 挑片模式：只多出「标记待删」这一层会话状态。
    * 不传时 QuickLook 的行为与界面完全不变。
    */
@@ -73,6 +81,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
   totalCount,
   onToggleFavorite,
   preloadSources,
+  liveVideo,
   culling,
 }) => {
   // 大图加载状态：按 photo.id 记录，避免上一张的 load 事件误判当前这张（HEIC / 大图解码较慢）
@@ -87,6 +96,12 @@ const QuickLook: React.FC<QuickLookProps> = ({
   const videoControlRef = useRef<VideoPlayerHandle | null>(null);
 
   const isVideo = isVideoPhoto(photo);
+  /** 实况播放：把配对视频就地放到媒体区，翻页 / 换图时自动退回图片 */
+  const [isLivePlaying, setIsLivePlaying] = useState(false);
+  useEffect(() => {
+    setIsLivePlaying(false);
+  }, [photo.id]);
+  const showingVideo = isVideo || (isLivePlaying && Boolean(liveVideo));
   // HEIC 由渲染层 WebCodecs 硬解成 blob: 地址（失败自动回退 pm:// 主进程转码）；
   // 其余格式就是 pm:// 原图地址，行为与之前一致。
   const fullSrc = usePhotoFullSrc(photo);
@@ -488,6 +503,45 @@ const QuickLook: React.FC<QuickLookProps> = ({
         </div>
       )}
 
+      {/* 实况照片：配对视频已被合并进这张图，这里给一个就地播放出口（F6） */}
+      {!isVideo && liveVideo && (
+        <button
+          type="button"
+          inert={!showControls}
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsLivePlaying((prev) => !prev);
+          }}
+          title={
+            isLivePlaying
+              ? '停止实况视频，回到照片'
+              : `播放实况视频（${liveVideo.name}，不会被复制或移动）`
+          }
+          aria-pressed={isLivePlaying}
+          className={`absolute right-6 top-20 z-30 flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-caption font-semibold backdrop-blur-xl transition-all duration-200 ${chromeClass} ${
+            isLivePlaying
+              ? 'border-[rgba(var(--accent-blue-rgb),0.6)] bg-[rgba(var(--accent-blue-rgb),0.28)] text-[var(--accent-blue)]'
+              : 'border-[rgba(255,255,255,0.16)] bg-[rgba(20,19,18,0.55)] text-[rgba(255,255,255,0.86)] hover:border-[rgba(255,255,255,0.3)]'
+          }`}
+        >
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          {isLivePlaying ? '停止实况' : '实况'}
+        </button>
+      )}
+
       {/* 媒体区 */}
       <div
         className="flex-1 relative flex items-center justify-center w-full h-full overflow-hidden"
@@ -496,9 +550,9 @@ const QuickLook: React.FC<QuickLookProps> = ({
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
       >
-        {isVideo ? (
+        {showingVideo ? (
           <VideoPlayer
-            photo={photo}
+            photo={isVideo ? photo : liveVideo!}
             controlRef={videoControlRef}
             onRevealInFinder={revealInFinder}
           />

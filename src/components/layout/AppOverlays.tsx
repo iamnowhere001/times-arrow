@@ -1,8 +1,10 @@
 import { useMemo, type ComponentProps } from 'react';
-import type { Photo, PhotoFilters, SmartAlbum } from '@/types';
+import type { ManualAlbum, Photo, PhotoFilters, SmartAlbum } from '@/types';
 import type { ContextMenuItem } from '@/types/contextMenu';
 import type { ToastData } from '@/types/toast';
 import type { AppModals } from '@/hooks/useAppModals';
+import type { RankedTag } from '@/lib/tags/tagOperations';
+import type { TagAdminRequest } from '@/lib/tags/tagAdmin';
 import ContextMenu from '@/components/common/ContextMenu';
 import ToastStack from '@/components/layout/ToastStack';
 import QuickLook from '@/components/detail/QuickLook';
@@ -14,6 +16,10 @@ import DataAssetsModal from '@/components/modal/DataAssetsModal';
 import ExportModal from '@/components/modal/ExportModal';
 import AdjustDateModal from '@/components/modal/AdjustDateModal';
 import SaveAlbumModal from '@/components/modal/SaveAlbumModal';
+import AlbumNameModal from '@/components/modal/AlbumNameModal';
+import AddToAlbumModal from '@/components/modal/AddToAlbumModal';
+import TagManagerModal from '@/components/modal/TagManagerModal';
+import ConfirmModal from '@/components/modal/ConfirmModal';
 import ShortcutsOverlay from '@/components/common/ShortcutsOverlay';
 
 /**
@@ -74,7 +80,27 @@ export interface AppOverlaysProps {
 
   onSaveAlbum: SaveAlbumSave;
   filters: PhotoFilters;
+  /** 当前筛选命中数：保存为智能相簿前先看到会有多少张（K26） */
+  matchCount: number;
   albums: SmartAlbum[];
+
+  // 手动相簿（F1）与标签管理（F34）
+  manualAlbums: ManualAlbum[];
+  manualAlbumCounts: Record<string, number>;
+  /** 手动 + 智能相簿的全部名字：两处共用一个命名空间查重 */
+  existingAlbumNames: string[];
+  onCreateManualAlbum: (name: string) => boolean;
+  /** 从「加入相簿」转到新建：建完自动把已选照片放进去 */
+  onCreateManualAlbumForAdd: () => void;
+  /** 加入相簿弹窗的目标照片（打开时快照） */
+  addToAlbumPhotos: Photo[];
+  onAddToAlbumConfirm: (albumId: string) => void;
+  rankedTags: RankedTag[];
+  onApplyTagAdmin: (request: TagAdminRequest) => number;
+  /** 待删除的相簿：非 null 即弹确认框 */
+  pendingDeleteAlbum: { kind: 'manual' | 'smart'; name: string; count?: number } | null;
+  onConfirmDeleteAlbum: () => void;
+  onCancelDeleteAlbum: () => void;
 
   onApplyDateAdjustment: AdjustDateApply;
   selectedPhotos: Photo[];
@@ -90,6 +116,8 @@ export interface AppOverlaysProps {
   quickLookList: Photo[];
   quickLookIndex: number;
   quickLookPreloadSources: string[];
+  /** 图片 id → 配对视频 id（F6）：全屏预览里就地播放实况视频 */
+  liveVideoOfImage: Map<string, string>;
   onQuickLookNext: () => void;
   onQuickLookPrev: () => void;
   onQuickLookJump: (photo: Photo) => void;
@@ -120,7 +148,20 @@ export default function AppOverlays({
   onNotify,
   onSaveAlbum,
   filters,
+  matchCount,
   albums,
+  manualAlbums,
+  manualAlbumCounts,
+  existingAlbumNames,
+  onCreateManualAlbum,
+  onCreateManualAlbumForAdd,
+  addToAlbumPhotos,
+  onAddToAlbumConfirm,
+  rankedTags,
+  onApplyTagAdmin,
+  pendingDeleteAlbum,
+  onConfirmDeleteAlbum,
+  onCancelDeleteAlbum,
   onApplyDateAdjustment,
   selectedPhotos,
   onCloseExport,
@@ -131,6 +172,7 @@ export default function AppOverlays({
   quickLookList,
   quickLookIndex,
   quickLookPreloadSources,
+  liveVideoOfImage,
   onQuickLookNext,
   onQuickLookPrev,
   onQuickLookJump,
@@ -229,11 +271,63 @@ export default function AppOverlays({
         <SaveAlbumModal
           isOpen={modals.saveAlbum.isOpen}
           filters={filters}
+          matchCount={matchCount}
           existingNames={albums.map((album) => album.name)}
           onClose={modals.saveAlbum.close}
           onSave={onSaveAlbum}
         />
       )}
+
+      {/* 手动相簿：新建命名 / 选择目标相簿 */}
+      <AlbumNameModal
+        isOpen={modals.albumName.isOpen}
+        mode="create"
+        existingNames={existingAlbumNames}
+        onClose={modals.albumName.close}
+        onSubmit={onCreateManualAlbum}
+      />
+
+      <AddToAlbumModal
+        isOpen={modals.addToAlbum.isOpen}
+        photos={addToAlbumPhotos}
+        albums={manualAlbums}
+        counts={manualAlbumCounts}
+        onClose={modals.addToAlbum.close}
+        onAdd={onAddToAlbumConfirm}
+        onCreate={onCreateManualAlbumForAdd}
+      />
+
+      {/* 标签管理：重命名 / 合并 / 删除（F34） */}
+      <TagManagerModal
+        isOpen={modals.tagManager.isOpen}
+        tags={rankedTags}
+        onClose={modals.tagManager.close}
+        onApply={onApplyTagAdmin}
+      />
+
+      {/* 删除相簿确认：手动 / 智能共用，文案按类型说清后果 */}
+      <ConfirmModal
+        isOpen={pendingDeleteAlbum !== null}
+        title={
+          pendingDeleteAlbum?.kind === 'manual'
+            ? `删除相簿「${pendingDeleteAlbum.name}」？`
+            : `删除智能相簿「${pendingDeleteAlbum?.name ?? ''}」？`
+        }
+        description={
+          pendingDeleteAlbum?.kind === 'manual' ? (
+            <>
+              相簿里的 {pendingDeleteAlbum.count ?? 0} 项只是移出这本相簿，
+              <strong className="text-[var(--text-primary)]">照片本身不会被删除</strong>
+              ，仍留在图库与原处。删除后可在提示条上撤销。
+            </>
+          ) : (
+            <>删除的只是这组筛选条件，照片本身不受影响。当前视图会停留在它留下的条件上。</>
+          )
+        }
+        confirmLabel={pendingDeleteAlbum?.kind === 'manual' ? '删除相簿' : '删除智能相簿'}
+        onClose={onCancelDeleteAlbum}
+        onConfirm={onConfirmDeleteAlbum}
+      />
 
       {modals.shortcuts.isOpen && <ShortcutsOverlay onClose={modals.shortcuts.close} />}
 
@@ -250,6 +344,10 @@ export default function AppOverlays({
           totalCount={quickLookList.length}
           onToggleFavorite={onToggleFavorite}
           preloadSources={quickLookPreloadSources}
+          liveVideo={
+            // 配对视频不在 visiblePhotos 里，但仍在完整 photos 中：按 id 取回那一条
+            photos.find((item) => item.id === liveVideoOfImage.get(quickLookPhoto.id)) ?? undefined
+          }
           culling={culling}
         />
       )}

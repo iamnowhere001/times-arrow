@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
-import { Photo, SortConfig, ViewMode, SortKey } from '@/types';
+import { Photo, SortConfig, ViewMode, SortKey, ManualAlbum } from '@/types';
 import { installMemoryPressureListener, startHeapWatch } from '@/lib/cache/cacheManager';
 import { buildContextMenuActions } from '@/lib/contextMenuActions';
 import { createFsErrorReporter } from '@/lib/fs/ipcGuard';
@@ -53,11 +53,13 @@ import { useGridDensity } from '@/hooks/useGridDensity';
 import { useLibraryDerived } from '@/hooks/useLibraryDerived';
 import { useLibraryImport } from '@/hooks/useLibraryImport';
 import { useLibrarySources } from '@/hooks/useLibrarySources';
+import { useManualAlbums } from '@/hooks/useManualAlbums';
 import { usePersistedLibraryData } from '@/hooks/usePersistedLibraryData';
 import { usePhotoActions } from '@/hooks/usePhotoActions';
 import { useQuickLook } from '@/hooks/useQuickLook';
 import { useSelection } from '@/hooks/useSelection';
 import { useSmartAlbums } from '@/hooks/useSmartAlbums';
+import { useTagAdmin } from '@/hooks/useTagAdmin';
 import { useUpdateChecker } from '@/hooks/useUpdateChecker';
 import { useWatcherSync } from '@/hooks/useWatcherSync';
 import type { UpdatePillState } from '@/components/common/UpdatePill';
@@ -130,6 +132,10 @@ const App: React.FC = () => {
   const [onboardingDone, setOnboardingDone] = useState(true);
   /** 本次会话内的关闭闸门：落盘是异步的，靠它避免关闭后又闪回来 */
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  /** 手动相簿（F1）：成员集合，与智能相簿的「条件」是两种东西 */
+  const [manualAlbums, setManualAlbums] = useState<ManualAlbum[]>([]);
+  /** 当前打开的手动相簿；null 表示没在相簿视图里 */
+  const [activeManualAlbumId, setActiveManualAlbumId] = useState<string | null>(null);
   // 拖拽状态（isDraggingFile / 遮罩进出场）见 hooks/useDragAndDrop
   const [isDetailsPaneOpen, setIsDetailsPaneOpen] = useState(true); // Control details pane visibility
   // 侧栏与详情面板的宽度：macOS 工作台惯例是可拖拽，默认值即当前固定值
@@ -223,6 +229,88 @@ const App: React.FC = () => {
     showToast,
   });
 
+  // 手动相簿：成员是内容指纹集合，与智能相簿的「条件」并列存在（见 hooks/useManualAlbums）
+  //
+  // 调用点刻意放在 useLibraryDerived 之后：相簿的命中数与「加入相簿」都要按
+  // **展示集合**（已剔除被实况图片吸收的配对视频）计算，否则侧栏数字会比网格多一张。
+
+  /** 当前打开的手动相簿；被删掉时自动视为未打开 */
+  const activeManualAlbum = useMemo(
+    () => manualAlbums.find((album) => album.id === activeManualAlbumId) ?? null,
+    [manualAlbums, activeManualAlbumId]
+  );
+
+  // 标签管理：重命名 / 合并 / 删除，与批量标签共用变更结构与落盘入口（见 hooks/useTagAdmin）
+  const { applyTagAdmin } = useTagAdmin({ photos, tagsRef, setPhotos, showToast });
+
+  /**
+   * 离开手动相簿视图。
+   *
+   * 「打开相簿」= 看这本里的照片；点别的入口（分类 / 标签 / 文件夹 / 智能相簿 / 清空条件）
+   * 就离开了它。不在这里统一退出的话，用户会看到「点了收藏夹却还是相簿内容」。
+   * 相簿内部叠加筛选 / 搜索则**不**退出 —— 那是用户主动在相簿里挑。
+   */
+  const exitManualAlbumView = useCallback(() => setActiveManualAlbumId(null), []);
+
+  /**
+   * 打开一本手动相簿。
+   *
+   * 顺带重置视图上下文：相簿是「看这一批」，若沿用上一次的筛选 / 搜索 / 位置收窄，
+   * 用户点进去会看到一片空白，还以为是相簿坏了。相簿打开后**仍可**再叠加筛选。
+   */
+  const handleSelectManualAlbum = useCallback(
+    (album: ManualAlbum) => {
+      setActiveManualAlbumId(album.id);
+      resetViewContext();
+    },
+    [resetViewContext]
+  );
+
+  // 这一组包装只做「先退出相簿，再执行原导航」，参数类型跟随原函数，避免抄一遍签名
+  const navSelect = useCallback(
+    (...args: Parameters<typeof handleSelectNav>) => {
+      exitManualAlbumView();
+      handleSelectNav(...args);
+    },
+    [exitManualAlbumView, handleSelectNav]
+  );
+  const tagSelect = useCallback(
+    (...args: Parameters<typeof handleSelectTag>) => {
+      exitManualAlbumView();
+      handleSelectTag(...args);
+    },
+    [exitManualAlbumView, handleSelectTag]
+  );
+  const folderSelect = useCallback(
+    (...args: Parameters<typeof handleSelectFolder>) => {
+      exitManualAlbumView();
+      handleSelectFolder(...args);
+    },
+    [exitManualAlbumView, handleSelectFolder]
+  );
+  const smartAlbumSelect = useCallback(
+    (...args: Parameters<typeof handleSelectAlbum>) => {
+      exitManualAlbumView();
+      handleSelectAlbum(...args);
+    },
+    [exitManualAlbumView, handleSelectAlbum]
+  );
+  const filterByDateWithExit = useCallback(
+    (...args: Parameters<typeof handleFilterByDate>) => {
+      exitManualAlbumView();
+      handleFilterByDate(...args);
+    },
+    [exitManualAlbumView, handleFilterByDate]
+  );
+  const resetFiltersWithExit = useCallback(() => {
+    exitManualAlbumView();
+    resetFilters();
+  }, [exitManualAlbumView, resetFilters]);
+  const resetViewWithExit = useCallback(() => {
+    exitManualAlbumView();
+    resetViewContext();
+  }, [exitManualAlbumView, resetViewContext]);
+
   // 图库派生数据：分组 / 排序 / 时间线 / 可见列表 / 统计 / 相簿计数 / 空状态（见 hooks/useLibraryDerived）
   const {
     timelinePhotos,
@@ -237,14 +325,34 @@ const App: React.FC = () => {
     emptyKind,
     emptyCopy,
     libraryViewLabel,
+    liveVideoOfImage,
+    displayPhotos,
   } = useLibraryDerived({
     photos,
     sortConfig,
     filters,
     searchQuery,
     albums,
+    manualAlbum: activeManualAlbum,
     activeCategory,
     location,
+  });
+
+  // 手动相簿的读写：计数与「加入相簿」都按展示集合算，侧栏数字才与网格一致
+  const {
+    counts: manualAlbumCounts,
+    createAlbum: createManualAlbum,
+    renameAlbum: renameManualAlbum,
+    deleteAlbum: deleteManualAlbum,
+    moveAlbum: moveManualAlbum,
+    addToAlbum,
+    removeFromAlbum,
+  } = useManualAlbums({
+    photos: displayPhotos,
+    albums: manualAlbums,
+    setAlbums: setManualAlbums,
+    smartAlbums: albums,
+    showToast,
   });
 
   // 选择集与其交互（见 hooks/useSelection）：单击 / Shift 连选 / 全选 / 筛选变化后收敛。  // 调用点必须在 useDuplicateDetection 之前：删除流程要把「从选中集中摘除」注入给它。
@@ -532,6 +640,7 @@ const App: React.FC = () => {
     setSources,
     sourcesRef,
     setAlbums,
+    setManualAlbums,
     setTheme,
     setViewMode,
     setSortConfig,
@@ -592,6 +701,105 @@ const App: React.FC = () => {
     },
     [handleSaveAlbum, modals.saveAlbum]
   );
+
+  // ---------------- 手动相簿（F1） ----------------
+
+  /**
+   * 「从加入相簿弹窗里新建」的一次性意图。
+   *
+   * 不记这一位的话，用户在「加入相簿」里点「新建相簿」、建完还得再走一遍加入流程 ——
+   * 他刚才已经选过照片了，这个中间步骤是凭空多出来的。
+   */
+  const [pendingCreateForAdd, setPendingCreateForAdd] = useState(false);
+
+  /**
+   * 待加入相簿的照片快照。
+   * 在打开弹窗的那一刻取，而不是渲染时重算 —— 弹窗打开期间右键菜单已关闭，
+   * 现场的选中集可能已经变了，重算会悄悄换掉用户确认过的目标。
+   * 同步留一份 ref：新建相簿成功后要立刻用，而那时闭包里的 state 可能还没更新。
+   */
+  const [addToAlbumPhotos, setAddToAlbumPhotos] = useState<Photo[]>([]);
+  const addToAlbumPhotosRef = useRef<Photo[]>([]);
+
+  /** 打开「新建相簿」命名弹窗 */
+  const openAlbumNameCreate = useCallback(() => {
+    setPendingCreateForAdd(false);
+    modals.albumName.open();
+  }, [modals.albumName]);
+
+  /** 从「加入相簿」弹窗转到新建：建完自动把刚才选的照片放进去 */
+  const openAlbumNameCreateForAdd = useCallback(() => {
+    setPendingCreateForAdd(true);
+    modals.albumName.open();
+  }, [modals.albumName]);
+
+  /** 提交新相簿名；返回 false 让弹窗保持打开（重名 / 空名） */
+  const handleCreateManualAlbum = useCallback(
+    (name: string): boolean => {
+      const album = createManualAlbum(name);
+      if (!album) return false;
+      if (pendingCreateForAdd) {
+        setPendingCreateForAdd(false);
+        addToAlbum(album.id, addToAlbumPhotosRef.current);
+      }
+      return true;
+    },
+    [addToAlbum, createManualAlbum, pendingCreateForAdd]
+  );
+
+  const openAddToAlbum = useCallback(
+    (targets: Photo[]) => {
+      if (targets.length === 0) {
+        showToast('请先选择要加入相簿的照片', 'info');
+        return;
+      }
+      addToAlbumPhotosRef.current = targets;
+      setAddToAlbumPhotos(targets);
+      modals.addToAlbum.open();
+    },
+    [modals.addToAlbum, showToast]
+  );
+
+  /** 删除相簿的确认对象：手动与智能相簿共用同一个确认框，文案各自准确 */
+  const [albumPendingDelete, setAlbumPendingDelete] = useState<
+    | { kind: 'manual'; id: string; name: string; count: number }
+    | { kind: 'smart'; id: string; name: string }
+    | null
+  >(null);
+
+  const handleDeleteManualAlbum = useCallback(
+    (id: string) => {
+      const album = manualAlbums.find((item) => item.id === id);
+      if (!album) return;
+      setAlbumPendingDelete({
+        kind: 'manual',
+        id,
+        name: album.name,
+        count: manualAlbumCounts[id] ?? 0,
+      });
+    },
+    [manualAlbumCounts, manualAlbums]
+  );
+
+  /**
+   * 智能相簿删除也走确认（K26）。
+   * 删除会改写筛选上下文，且没有撤销 —— 与手动相簿的「先确认再删」保持一致。
+   */
+  const handleRequestDeleteSmartAlbum = useCallback(
+    (id: string) => {
+      const album = albums.find((item) => item.id === id);
+      if (!album) return;
+      setAlbumPendingDelete({ kind: 'smart', id, name: album.name });
+    },
+    [albums]
+  );
+
+  const handleConfirmDeleteAlbum = useCallback(() => {
+    if (!albumPendingDelete) return;
+    if (albumPendingDelete.kind === 'manual') deleteManualAlbum(albumPendingDelete.id);
+    else handleDeleteAlbum(albumPendingDelete.id);
+    setAlbumPendingDelete(null);
+  }, [albumPendingDelete, deleteManualAlbum, handleDeleteAlbum]);
 
   // clearLoading / showLoadingSoon / handleCancelLoading 等导入反馈已收口在 hooks/useIngestPipeline
 
@@ -1017,6 +1225,7 @@ const App: React.FC = () => {
         onOpenInEditor: openInEditor,
         onExportSelected: handleExportSelected,
         onMovePhotos: handleMoveSelected,
+        onAddToAlbum: openAddToAlbum,
         onOpenAdjustDate: modals.adjustDate.open,
         onOpenRename: modals.rename.open,
         onOpenDelete: modals.deleteConfirm.open,
@@ -1035,6 +1244,7 @@ const App: React.FC = () => {
       openInEditor,
       handleExportSelected,
       handleMoveSelected,
+      openAddToAlbum,
       handleSelectAllVisible,
       handleCheckDuplicates,
       handleRequestClearList,
@@ -1337,18 +1547,27 @@ const App: React.FC = () => {
           counts={counts}
           activeCategory={activeCategory}
           mediaFilter={mediaFilter}
-          onSelectNav={handleSelectNav}
+          onSelectNav={navSelect}
           albums={albums}
           albumCounts={albumCounts}
           activeAlbumId={activeAlbumId}
-          onSelectAlbum={handleSelectAlbum}
-          onDeleteAlbum={handleDeleteAlbum}
+          onSelectAlbum={smartAlbumSelect}
+          onDeleteAlbum={handleRequestDeleteSmartAlbum}
           onRenameAlbum={handleRenameAlbum}
           onRequestSaveAlbum={handleOpenSaveAlbum}
+          manualAlbums={manualAlbums}
+          manualAlbumCounts={manualAlbumCounts}
+          activeManualAlbumId={activeManualAlbumId}
+          onSelectManualAlbum={handleSelectManualAlbum}
+          onRequestCreateManualAlbum={openAlbumNameCreate}
+          onRenameManualAlbum={renameManualAlbum}
+          onDeleteManualAlbum={handleDeleteManualAlbum}
+          onMoveManualAlbum={moveManualAlbum}
+          onOpenTagManager={modals.tagManager.open}
           directorySources={directorySources}
           folderTree={folderTree}
           location={location}
-          onSelectFolder={handleSelectFolder}
+          onSelectFolder={folderSelect}
           fileSources={fileSources}
           unavailableSourcePaths={unavailableSourcePaths}
           onRescanDirectorySource={handleSelectDirectorySource}
@@ -1366,7 +1585,7 @@ const App: React.FC = () => {
           onStartCulling={handleStartCulling}
           rankedTags={rankedTags}
           activeTags={filters.tags}
-          onSelectTag={handleSelectTag}
+          onSelectTag={tagSelect}
           onRequestReset={handleRequestClearList}
           hasPhotos={photos.length > 0}
           onOpenSettings={handleOpenSettings}
@@ -1485,17 +1704,25 @@ const App: React.FC = () => {
               onClearLocation={handleClearLocation}
               filters={filters}
               searchQuery={searchQuery}
-              activeAlbumName={albums.find((album) => album.id === activeAlbumId)?.name}
+              activeAlbumName={
+                activeManualAlbum?.name ?? albums.find((album) => album.id === activeAlbumId)?.name
+              }
               onPatch={updateFilters}
-              onResetFilters={resetFilters}
+              onResetFilters={resetFiltersWithExit}
               onClearSearch={() => setSearchQuery('')}
-              onResetAll={resetViewContext}
+              onResetAll={resetViewWithExit}
               onSaveAsAlbum={modals.saveAlbum.open}
               selectedCount={selectedIds.size}
               allVisibleSelected={allVisibleSelected}
               onClearSelection={handleClearSelection}
               onSelectAll={handleSelectAllVisible}
               onFavoriteSelected={handleFavoriteSelected}
+              onAddToAlbum={() => openAddToAlbum(selectedPhotos)}
+              onRemoveFromAlbum={
+                activeManualAlbum
+                  ? () => removeFromAlbum(activeManualAlbum.id, selectedPhotos)
+                  : undefined
+              }
               onBatchRename={modals.rename.open}
               onMoveSelected={() => handleMoveSelected()}
               onExportSelected={handleExportSelected}
@@ -1541,7 +1768,7 @@ const App: React.FC = () => {
                   setContextMenu({ x: e.clientX, y: e.clientY, photo });
                 }}
                 onShowDeleteConfirm={modals.deleteConfirm.open}
-                onFilterByDate={handleFilterByDate}
+                onFilterByDate={filterByDateWithExit}
                 viewKey={gridViewTitle}
                 emptyKind={emptyKind}
                 emptyHint={emptyCopy.hint}
@@ -1550,9 +1777,12 @@ const App: React.FC = () => {
                 onImport={emptyCopy.action === 'import' ? handleImport : undefined}
                 onShowAll={
                   emptyCopy.action === 'clearFilters'
-                    ? resetFilters
+                    ? // 相簿里清筛选后仍应留在相簿内，所以这里不退出相簿
+                      resetFilters
                     : emptyCopy.action === 'showAll'
-                      ? () => handleSelectNav('all', 'all')
+                      ? // 走 navSelect：空相簿里的「去所有照片」必须同时退出相簿，
+                        // 否则点了还停在空相簿上，看起来像按钮没反应
+                        () => navSelect('all', 'all')
                       : emptyCopy.action === 'showAllMedia'
                         ? () => updateFilters({ mediaFilter: 'all' })
                         : emptyCopy.action === 'goUp'
@@ -1657,7 +1887,23 @@ const App: React.FC = () => {
         onNotify={showToast}
         onSaveAlbum={handleSaveAlbumAndClose}
         filters={filters}
+        matchCount={filteredPhotos.length}
         albums={albums}
+        manualAlbums={manualAlbums}
+        manualAlbumCounts={manualAlbumCounts}
+        existingAlbumNames={[
+          ...manualAlbums.map((album) => album.name),
+          ...albums.map((album) => album.name),
+        ]}
+        onCreateManualAlbum={handleCreateManualAlbum}
+        onCreateManualAlbumForAdd={openAlbumNameCreateForAdd}
+        addToAlbumPhotos={addToAlbumPhotos}
+        onAddToAlbumConfirm={(albumId) => addToAlbum(albumId, addToAlbumPhotos)}
+        rankedTags={rankedTags}
+        onApplyTagAdmin={applyTagAdmin}
+        pendingDeleteAlbum={albumPendingDelete}
+        onConfirmDeleteAlbum={handleConfirmDeleteAlbum}
+        onCancelDeleteAlbum={() => setAlbumPendingDelete(null)}
         onApplyDateAdjustment={handleApplyDateAdjustment}
         selectedPhotos={selectedPhotos}
         onCloseExport={handleCloseExport}
@@ -1668,6 +1914,7 @@ const App: React.FC = () => {
         quickLookList={quickLookList}
         quickLookIndex={quickLookIndex}
         quickLookPreloadSources={quickLookPreloadSources}
+        liveVideoOfImage={liveVideoOfImage}
         onQuickLookNext={handleQuickLookNext}
         onQuickLookPrev={handleQuickLookPrev}
         onQuickLookJump={setQuickLookPhoto}
