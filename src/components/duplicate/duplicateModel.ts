@@ -1,4 +1,4 @@
-import type { DuplicateGroup, DuplicateGroupKind, DuplicateScope, Photo } from '@/types';
+import type { DuplicateGroup, DuplicateGroupKind, Photo } from '@/types';
 import { hammingDistance } from '@/utils';
 import { formatBytes } from '@/lib/format/format';
 
@@ -394,24 +394,4 @@ export const groupConfidenceOf = (group: DuplicateGroup): string => {
   if (group.kind === 'identical') return '内容指纹一致 · 同一份文件';
   if (group.kind === 'exact') return '感知哈希一致 · 像素几乎相同';
   return `组内最低相似 ${group.minSimilarity}%`;
-};
-
-/**
- * 顶栏副标题负责「这一页在做什么」，具体数量交给下面的情境条，
- * 避免同一组数字在同一屏里出现两次。
- */
-export const summaryLineOf = (options: {
-  isRepartitioning: boolean;
-  isProcessing: boolean;
-  comparing: boolean;
-  scope: DuplicateScope;
-  selectedCount: number;
-  exactOnly: boolean;
-}): string => {
-  const { isRepartitioning, isProcessing, comparing, scope, selectedCount, exactOnly } = options;
-  if (isRepartitioning) return '正在按新参数重新分组…';
-  if (isProcessing) return comparing ? '正在比对分组…' : '正在为图片计算指纹并分组…';
-  if (exactOnly) return '只比对内容指纹，不解码图片';
-  if (scope === 'selected') return `仅检测选中的 ${selectedCount} 项，全部在本机完成`;
-  return '以感知哈希比对重复照片';
 };

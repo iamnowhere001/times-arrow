@@ -23,7 +23,6 @@ import {
   keepIdOf,
   recommendationCaveatOf,
   summarizeMarked,
-  summaryLineOf,
 } from './duplicateModel';
 
 interface DuplicateDetectorProps {
@@ -583,15 +582,6 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
     );
   }, [markedSummary]);
 
-  const summaryLine = summaryLineOf({
-    isRepartitioning,
-    isProcessing,
-    comparing: progress?.phase === 'comparing',
-    scope,
-    selectedCount,
-    exactOnly,
-  });
-
   return (
     <div className="flex-1 flex flex-col w-full min-h-0">
       <DuplicateDetectorHeader
@@ -599,7 +589,6 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
         onRecheck={onRecheck}
         onStartCulling={onStartCulling}
         isLeftPaneOpen={isLeftPaneOpen}
-        summaryLine={summaryLine}
         busy={isProcessing || isRepartitioning}
       />
 

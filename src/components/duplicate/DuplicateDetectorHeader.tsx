@@ -6,8 +6,6 @@ interface DuplicateDetectorHeaderProps {
   /** 整理链路的下一站：退出重复照片，回到图库逐张挑片 */
   onStartCulling: () => void;
   isLeftPaneOpen: boolean;
-  /** 这一页在做什么：由阶段 / 范围推导，具体数量留给情境条 */
-  summaryLine: string;
   /** 检测或重新分组中：禁用「重新检测」 */
   busy: boolean;
 }
@@ -15,17 +13,16 @@ interface DuplicateDetectorHeaderProps {
 /**
  * 顶栏：与时光画廊 / 按地点两个整页视图同高（52px）、同一套外壳。
  *
- * 三个整页视图统一为「返回图标 + 标题 + 一行说明」：
+ * 三个整页视图统一为「返回图标 + 标题」：
  * 之前这里多一块 36px 的图标砖、标题 15px、返回带文字，
  * 与其他两页并排时像来自另一个应用。页面的识别靠标题，
- * 不靠再叠一个图形。
+ * 不靠再叠一个图形或一行说明。
  */
 export default function DuplicateDetectorHeader({
   onBack,
   onRecheck,
   onStartCulling,
   isLeftPaneOpen,
-  summaryLine,
   busy,
 }: DuplicateDetectorHeaderProps) {
   return (
@@ -48,9 +45,6 @@ export default function DuplicateDetectorHeader({
             <h1 className="truncate text-title font-semibold leading-tight text-[var(--text-primary)]">
               重复照片
             </h1>
-            <p className="truncate text-caption leading-tight text-[var(--text-tertiary)]">
-              {summaryLine}
-            </p>
           </div>
         </div>
 
