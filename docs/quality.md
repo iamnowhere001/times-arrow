@@ -122,7 +122,7 @@ ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（t
 - [ ] 新增纯逻辑有单测；新增 IPC / 权限 / 迁移有主进程测试
 - [ ] 新增 / 修改文档链接可解析（`docsConsistency.test.ts`）
 - [ ] 手动验证相关路径：导入、选择、操作、失败、重启恢复
-- [ ] 同步文档：行为 → `README.md`；任务 → `ROADMAP.md` §10；用户可感知 → `CHANGELOG.md`；方向 → `ROADMAP.md` §4；关键取舍 → `docs/decisions.md`（先加 ADR 再改代码）；架构 → `docs/architecture.md`。`docs/archive/CODE_REVIEW.md` 是只读归档，不放新结论
+- [ ] 同步文档：行为 → `README.md`；任务 → `ROADMAP.md` §10；用户可感知 → `CHANGELOG.md`；方向 → `ROADMAP.md` §4；关键取舍 → `docs/decisions.md`（先加 ADR 再改代码）；架构 → `docs/architecture.md`
 
 > 提交前最省事的顺序：`npm run check`（等价 verify，输出一行）→ 手动验证 → `npm run verify:full`（如涉及构建）。
 

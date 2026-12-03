@@ -1,4 +1,4 @@
-const { app, ipcMain, dialog, shell, nativeImage } = require('electron');
+const { app, ipcMain, dialog, shell, nativeImage, safeStorage } = require('electron');
 
 // 协议特权标记必须在 app ready 之前注册，因此协议模块要在顶层立即加载。
 const { registerPmScheme, createPmProtocol } = require('./main/protocol.cjs');
@@ -60,9 +60,12 @@ const { createMenu: installAppMenu } = require('./main/menu.cjs');
 const { createDirWatcher } = require('./main/watch.cjs');
 const { createDialogIpc } = require('./main/ipc/dialog.cjs');
 const { startMemoryWatchdog } = require('./main/memory-watchdog.cjs');
-const { migrateAllStores } = require('./main/migrations.cjs');
+const { migrateAllStores, CONFIG_VERSION } = require('./main/migrations.cjs');
 const { createCrashReporter } = require('./main/crash-report.cjs');
 const { createHealthCheck, writeMigrationReport } = require('./main/health.cjs');
+const { createSecretStore } = require('./main/secret-store.cjs');
+const { createConfigBackup } = require('./main/config-backup.cjs');
+const { createDiagnostics } = require('./main/diagnostics.cjs');
 const { createIpcRegistry } = require('./main/ipc/registry.cjs');
 
 const { UNAUTHORIZED_ERROR, authorizeRoot, authorizePaths, isPathAuthorized } =
@@ -106,6 +109,7 @@ const store = createStore({ userDataDir: app.getPath('userData'), logger });
 const {
   STORE_CONFIG,
   STORE_AI_CONFIG,
+  STORE_AI_CACHE,
   readStore,
   currentConfig,
   drainStorageNotices,
@@ -113,8 +117,25 @@ const {
   writeStore,
   registerStoreIpc,
   mergeStore,
+  storeCache,
   flush: flushStores,
 } = store;
+
+/**
+ * 系统密钥串（F37）：AI 密钥的加密存储。
+ *
+ * 装配在最前面是因为两处都要用它 —— AI 服务的读写，以及启动时的明文迁移。
+ * 它本身不持有任何状态，`isAvailable()` 每次都实时问系统。
+ */
+const secretStore = createSecretStore({ safeStorage, logger });
+
+/** 配置备份（F41）：迁移 / 版本变更前打快照，供设置页一键恢复 */
+const configBackup = createConfigBackup({
+  userDataDir: app.getPath('userData'),
+  logger,
+  appVersion: app.getVersion(),
+  dialog,
+});
 
 const media = createMediaPipeline({
   userDataDir: app.getPath('userData'),
@@ -168,8 +189,9 @@ const ai = createAiService({
   logger,
   appPath: app.getAppPath(),
   userDataDir: app.getPath('userData'),
+  secretStore,
 });
-const { registerAiIpc } = ai;
+const { registerAiIpc, resolveAiConfig, migrateStoredApiKey } = ai;
 
 // 窗口是跨域共享资源（菜单 / 目录监听 / 内存看门狗 / 更新器都要投递事件），
 // 收进 window.cjs 统一管理：外部只能 send / get / create，不能直接改引用。
@@ -276,6 +298,33 @@ const health = createHealthCheck({
 });
 health.registerIpc({ handle, ok, fail });
 
+/**
+ * 配置备份与恢复（F41）。
+ *
+ * 恢复写的是磁盘，内存里的 storeCache 不会自动更新 —— 清掉它，
+ * 渲染层随后 reload 会重新从磁盘读，否则下一次写入会把恢复结果盖回去。
+ */
+configBackup.registerIpc({
+  handle,
+  ok,
+  fail,
+  onRestored: () => storeCache.clear(),
+});
+
+/** 诊断包（F39）：一键导出脱敏报告，不含照片与密钥 */
+const diagnostics = createDiagnostics({
+  app,
+  userDataDir: app.getPath('userData'),
+  store,
+  crashReporter,
+  health,
+  configBackup,
+  logger,
+  dialog,
+  resolveAiConfig,
+});
+diagnostics.registerIpc({ handle, ok, fail });
+
 // AI 配置 / 分析 / 测试连接通道由 ./main/ai.cjs 提供
 registerAiIpc({ handle, ok, fail });
 
@@ -367,8 +416,44 @@ app.on('ready', () => {
   Promise.all([
     readStore(STORE_CONFIG).catch(() => ({})),
     readStore(STORE_AI_CONFIG).catch(() => ({})),
+    readStore(STORE_AI_CACHE).catch(() => ({})),
   ])
-    .then(async () => {
+    .then(async ([configStore, , aiCacheStore]) => {
+      const versionOf = (value) =>
+        Number.isFinite(Number(value?.version)) ? Number(value.version) : 0;
+      const needsMigration =
+        versionOf(configStore) < CONFIG_VERSION || versionOf(aiCacheStore) < CONFIG_VERSION;
+      const appVersion = app.getVersion();
+      const lastRunVersion = await configBackup.readLastRunVersion();
+      const versionChanged = Boolean(lastRunVersion) && lastRunVersion !== appVersion;
+
+      /**
+       * 升级前自动备份（F41）。
+       *
+       * 必须在迁移之前：迁移一旦写盘，`config.json.bak` 里留下的就已经是
+       * 「升级过程中的中间态」，不是用户能用的那一份。
+       * 首次启动不备份 —— 那时磁盘上还没有值得保护的东西。
+       */
+      if (lastRunVersion && (needsMigration || versionChanged)) {
+        await configBackup.maybeAutoBackup({ needsMigration });
+      }
+
+      /**
+       * 明文密钥迁移（F37）：放在任何一次 ai-config-get 之前。
+       * 迁移自身失败不阻断启动：旧配置原样还在，密钥仍可用，只是暂时仍是明文。
+       */
+      try {
+        await migrateStoredApiKey();
+      } catch (error) {
+        logger.warn('[ai] 密钥迁移失败，保留原配置继续启动:', error?.message || error);
+      }
+
+      // 记录本次运行的版本：下次启动据此判断「是不是升级」，备份只在这种情况下发生。
+      // 写在 app-state.json，不动 config.json —— 见 config-backup.cjs 的说明。
+      if (!lastRunVersion || versionChanged) {
+        await configBackup.writeLastRunVersion(appVersion);
+      }
+
       // v1 → v2：标注资产从「路径」换成「内容指纹」。必须在建窗口前跑完，
       // 否则渲染层拿到的是旧结构。迁移失败不能卡住启动 —— 旧配置仍在磁盘上，
       // 且写盘前已轮转 .bak 留了副本。

@@ -144,7 +144,7 @@ function createCrashReporter({ userDataDir, logger }) {
     };
   }
 
-  return { record, drain, stats, logPath };
+  return { record, drain, stats, readLog, logPath };
 }
 
 module.exports = { createCrashReporter, LOG_FILE, PENDING_FILE, LOG_LIMIT };

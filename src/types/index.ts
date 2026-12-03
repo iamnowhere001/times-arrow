@@ -267,6 +267,13 @@ export interface PersistedAiCache {
 /** 生效中的 API Key 来源：应用内设置 / 环境变量 / 未配置 */
 export type AiKeySource = 'settings' | 'env' | 'none';
 
+/**
+ * API Key 的磁盘存储形态（F37）。
+ * `plaintext` 只应出现在「旧版本遗留、尚未迁移」或「系统密钥串不可用」两种情况下，
+ * 界面要如实说明；`unreadable` 表示有密文但当前解不开，需要用户重填。
+ */
+export type AiKeyStorage = 'encrypted' | 'plaintext' | 'unreadable' | 'env' | 'none';
+
 /** AI 服务配置（可由应用内「AI 设置」写入 `userData/ai-config.json`）—— 仅写入方向 */
 export interface AiConfigPatch {
   /** DeepSeek API Key；留空表示清除覆盖、回退到环境变量。不传该字段表示保持现有值不变 */
@@ -293,6 +300,8 @@ export interface AiConfigSnapshot {
   model?: string;
   /** 当前实际生效的密钥来源 */
   keySource: AiKeySource;
+  /** 密钥的磁盘存储形态：加密 / 仍是明文 / 解不开 / 来自环境变量 / 未配置 */
+  keyStorage: AiKeyStorage;
   defaults: { baseUrl: string; model: string };
 }
 
@@ -484,6 +493,13 @@ export interface PersistedConfig {
   windowMaximized?: boolean;
   /** 更新检查偏好；缺省视为开启自动检查 */
   updatePrefs?: UpdatePreferences;
+  /**
+   * 首启向导是否已完成（F38）。
+   *
+   * 刻意放在顶层而不是 `preferences`：`preferences` 是整体替换写入的，
+   * 为了记一个一次性标记去写它，会顺手覆盖主题 / 视图偏好。
+   */
+  onboardingDone?: boolean;
   /**
    * 自定义重命名预设（v0.7.0 / F30）。内置预设由代码提供，不落盘；
    * 这里只存用户自己保存的规则，条数由 UI 侧限制。

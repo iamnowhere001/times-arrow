@@ -149,6 +149,28 @@ function loadMainProcess(options = {}) {
       },
     },
     nativeImage: { createFromPath: () => ({ isEmpty: () => true }) },
+    /**
+     * safeStorage 桩（F37）。
+     *
+     * 不是真的加密，只保证两件事：能往返，且落盘后的 base64 里不出现明文子串
+     * —— 测试要断言的是「磁盘上没有明文」，不是密码学强度。
+     * 传 `encryptionAvailable: false` 模拟钥匙串不可用（Linux CI / 锁屏状态）。
+     */
+    safeStorage: {
+      isEncryptionAvailable: () => options.encryptionAvailable !== false,
+      encryptString: (plain) => {
+        if (options.encryptionAvailable === false) {
+          throw new Error('encryption unavailable');
+        }
+        return Buffer.from(String(plain).split('').reverse().join(''), 'utf8');
+      },
+      decryptString: (buffer) => {
+        if (options.encryptionAvailable === false) {
+          throw new Error('encryption unavailable');
+        }
+        return Buffer.from(buffer).toString('utf8').split('').reverse().join('');
+      },
+    },
     clipboard: { writeImage() {}, writeText() {} },
     session: {
       defaultSession: {

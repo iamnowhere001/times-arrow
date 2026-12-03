@@ -29,7 +29,7 @@
 | 跨领域 / 结构性改动 | [`architecture.md`](./architecture.md) → [`decisions.md`](./decisions.md) → [`quality.md`](./quality.md) | README |
 
 **新贡献者第一次进入**：按 `AGENTS.md` → `architecture.md` → `data-model.md` → `ipc.md` → `quality.md` 顺序通读一遍，之后按上表取用。
-**写提交说明 / 复盘**：[`CHANGELOG.md`](../CHANGELOG.md)。**查历史技术结论**：[`archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md)（只读快照）。
+**写提交说明 / 复盘**：[`CHANGELOG.md`](../CHANGELOG.md)。
 
 ---
 
@@ -44,7 +44,6 @@
 | 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §10 | §4 的批次节只写退出标准；CHANGELOG 只写已交付 |
 | 产品方向 / 优先级 | [`ROADMAP.md`](../ROADMAP.md) §4 | §10 的任务不得自行改变 §4 的优先级 |
 | 已交付事实 | [`CHANGELOG.md`](../CHANGELOG.md) | 历史日期与数字是快照，不回改 |
-| 技术审查结论 | [`docs/archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md) | 历史快照，正文保留当时判断；当前任务状态看 `ROADMAP.md` §10 |
 | 架构、分层、依赖方向 | [`docs/architecture.md`](./architecture.md) + `layering.test.cjs` | 口头约定不算数，测试才算 |
 | 领域类型与字段 | `src/types/index.ts` | 文档只解释「为什么」，不复制字段表 |
 | 落盘文件与迁移规则 | [`docs/data-model.md`](./data-model.md) + `migrations.cjs` | 文档解释职责与失败语义 |
@@ -72,6 +71,7 @@
 | `data-model.md` | 数据以什么为身份、存哪、怎么迁移 | 字段 schema（→ types / store） | 身份语义、落盘文件、迁移规则变化 |
 | `ipc.md` | 一个通道要同步哪几处、返回什么 | 通道清单（→ `CHANNELS`） | 契约规则、授权规则变化 |
 | `external.md` | 能连什么、为什么只有这些 | 依赖版本（→ `package.json`） | 新增 / 移除外部能力 |
+| `privacy.md` | 面向用户：碰哪些数据、三条联网通道、哪些事不做、密钥与诊断包边界 | 功能用法（→ README）、字段（→ types） | 联网通道、密钥存储、诊断包范围变化 |
 | `quality.md` | 怎么证明没改坏 | 具体测试用例（→ `tests/`） | 命令、测试分层、DoD、棘轮规则变化 |
 | `decisions.md` | 为什么是现在这样 | 实现细节 | 关键取舍变化 |
 | `design-review-2026-12.md` | 展示与交互的审查结论、优化方案、验收口径 | 实现细节（→ 组件代码）、排期（→ `ROADMAP.md` §4） | 复审时另起新文件，不改旧快照 |
@@ -79,8 +79,6 @@
 | `README.md` | 用户能做什么、怎么用、边界在哪 | 技术实现（→ docs/） | 功能 / 快捷键 / 配置 / 已知限制变化 |
 | `ROADMAP.md` | 为什么做（§4）、具体任务与状态（§10） | 已交付事实（→ CHANGELOG） | 定位、优先级、批次主题、任务状态变化 |
 | `CHANGELOG.md` | 每个版本交付了什么 | 未交付计划（→ ROADMAP） | 每次发布 |
-| `archive/CODE_REVIEW.md` | 技术审查核心结论与历史取舍（历史快照） | 当前任务状态（→ `ROADMAP.md` §10） | 已归档，只读不改 |
-| `archive/` | 技术审查历史快照 | — | 只读，不修改 |
 
 ---
 
@@ -100,7 +98,7 @@
 > **事实源**：<代码路径>
 ```
 
-`docsConsistency.test.ts` 会校验 `docs/` 下每篇**分层文档**都有这一行（归档件除外）。
+`docsConsistency.test.ts` 会校验 `docs/` 下每篇**分层文档**都有这一行。
 
 ---
 
@@ -132,13 +130,10 @@ docs/
 ├── data-model.md        # 身份语义、落盘文件、迁移规则
 ├── ipc.md               # 跨进程契约、授权、新增通道步骤
 ├── external.md          # 网络边界、运行时依赖、新增依赖判断
+├── privacy.md           # 面向用户：数据、联网通道、密钥与诊断包边界
 ├── quality.md           # 验证基线、测试分层、DoD、棘轮
 ├── decisions.md         # ADR：关键决策与守卫
 ├── design-review-2026-12.md  # 设计与交互审查：发现、方案、验收（快照）
-├── tasks/               # 任务卡：一页式的改动面 / 必读 / 验证（状态仍在 ROADMAP §10）
-│   └── README.md           #   模板与索引
-└── archive/
-    └── CODE_REVIEW.md     # 代码审查历史快照（只读）
+└── tasks/               # 任务卡：一页式的改动面 / 必读 / 验证（状态仍在 ROADMAP §10）
+    └── README.md           #   模板与索引
 ```
-
-归档件：[`docs/archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md)（审查核心结论与历史取舍，只读）。

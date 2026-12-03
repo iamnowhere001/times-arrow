@@ -128,6 +128,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   undoRenameBatch: (batchId) => ipcRenderer.invoke('undo-rename-batch', batchId),
   startBackup: (targetDir) => ipcRenderer.invoke('start-backup', targetDir),
   cancelBackup: () => ipcRenderer.invoke('cancel-backup'),
+  /**
+   * 配置备份（F41）：列表 / 手动创建 / 恢复。
+   * 恢复只接受主进程列出来的备份标识，不接受渲染层拼的路径。
+   */
+  listConfigBackups: () => ipcRenderer.invoke('config-backup-list'),
+  createConfigBackup: () => ipcRenderer.invoke('config-backup-create'),
+  restoreConfigBackup: (id) => ipcRenderer.invoke('config-backup-restore', id),
+  /** 诊断包（F39）：脱敏报告，不含照片与密钥；返回 { path, bytes } 或 null（用户取消） */
+  exportDiagnostics: () => ipcRenderer.invoke('export-diagnostics'),
   /** 菜单「数据与备份…」与备份进度广播；返回取消订阅函数 */
   onOpenDataAssets: (callback) => {
     const listener = () => callback();

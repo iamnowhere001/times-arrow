@@ -92,6 +92,48 @@ declare global {
     cancelled: boolean;
   }
 
+  /**
+   * 配置备份条目（F41）。
+   * `parseOk` 为 false 表示这份文件已经读不出来了 —— 界面必须显式标注，
+   * 不能让用户对着一个坏备份点「恢复」。
+   */
+  interface ConfigBackupItem {
+    id: string;
+    at: number;
+    reason: string;
+    reasonLabel: string;
+    appVersion: string | null;
+    configVersion: number | null;
+    size: number;
+    parseOk: boolean;
+    files: string[];
+  }
+
+  interface ConfigBackupCreateResult {
+    id: string;
+    at: number;
+    reason: string;
+    reasonLabel: string;
+    files: string[];
+    skipped: Array<{ name: string; reason: string; size: number }>;
+    size: number;
+  }
+
+  interface ConfigBackupRestoreResult {
+    id: string;
+    /** 恢复前对「当前状态」打的快照：恢复错了还能回去 */
+    preRestoreId: string | null;
+    restored: string[];
+    needReload: boolean;
+  }
+
+  interface DiagnosticExportResult {
+    path: string;
+    bytes: number;
+    /** 诊断包里记录的健康警告条数 */
+    warnings: number;
+  }
+
   /** 批量 stat 结果：失败路径显式返回，不再静默过滤（K1） */
   interface StatFilesResult {
     infos: FileInfo[];
@@ -388,6 +430,14 @@ declare global {
       /** F10 按原目录增量备份 */
       startBackup: (targetDir: string) => Promise<IpcResult<BackupSummary>>;
       cancelBackup: () => Promise<IpcResult<boolean>>;
+      /** F41 配置备份：列表（按时间倒序，最多保留 5 份） */
+      listConfigBackups: () => Promise<IpcResult<ConfigBackupItem[]>>;
+      /** F41 手动打一份配置快照 */
+      createConfigBackup: () => Promise<IpcResult<ConfigBackupCreateResult>>;
+      /** F41 用某一备份覆盖当前配置；恢复前会自动再备份当前状态。用户取消时 data 为 null */
+      restoreConfigBackup: (id: string) => Promise<IpcResult<ConfigBackupRestoreResult | null>>;
+      /** F39 导出脱敏诊断包；不含照片与密钥。用户取消时 data 为 null */
+      exportDiagnostics: () => Promise<IpcResult<DiagnosticExportResult | null>>;
       onOpenDataAssets: (callback: () => void) => () => void;
       /** 应用菜单「编辑 → 撤销上次文件操作」（⌥⌘Z）；返回取消订阅函数 */
       onUndoLastOperation: (callback: () => void) => () => void;

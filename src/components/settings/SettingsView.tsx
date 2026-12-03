@@ -358,7 +358,7 @@ const GeneralPanel: React.FC<GeneralPanelProps> = ({
       <SettingRow
         icon={<DatabaseIcon />}
         title="数据与备份"
-        desc="导入导出配置、路径重连、操作日志与本地增量备份。"
+        desc="配置快照与一键恢复、脱敏诊断包、导入导出、路径重连与操作日志。"
         action={
           <button type="button" onClick={onOpenDataAssets} className={ROW_ACTION}>
             打开数据与备份

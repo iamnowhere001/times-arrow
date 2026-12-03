@@ -54,6 +54,8 @@
 
 `face-scan-start` 接收一批候选（`{ path, fileId }`），执行时对**每个**路径逐个 `isPathAuthorized()`：未授权的单张记为失败并计入 `failed` 并写日志，不要改成「只校验第一项」；`face-model-*` 不接收渲染层路径。`pm://local/face/<basename>` 与 `pm://local/thumb/<basename>` 同类：只有 basename，解析后必须落在 `userData/faces/covers` 内。
 
+`config-backup-restore` 同属「不接收路径」一类：参数只有备份标识，且必须在主进程按 `config-backup-<ts>.json` 白名单正则校验后才拼路径（防穿越）。`export-diagnostics` 不接收任何参数，保存位置由主进程的保存对话框给出 —— 诊断包内容本身就是脱敏产物，别在渲染层再拼一次路径。
+
 ---
 
 ## 4. 两种方向，别混

@@ -1,6 +1,6 @@
 # 关键决策（ADR）
 
-> **最后更新**：2026-12-01 · **适用版本**：0.7.1
+> **最后更新**：2026-12-03 · **适用版本**：0.7.3
 > **事实源**：各条 ADR 的「守卫」列指向的测试文件
 >
 > 记录「为什么是现在这样」，避免后续 agent 在不知道约束的情况下推翻既有取舍。
@@ -12,17 +12,17 @@
 
 | 编号 | 决策 | 状态 | 守卫 |
 | --- | --- | --- | --- |
-| ADR-001 | 个人自用、纯本地优先 | 🔶 定位部分待 ADR-021 取代 | 代码审查 / 依赖审查 |
+| ADR-001 | 个人自用、纯本地优先 | 🔶 定位部分已被 ADR-021 取代 | 代码审查 / 依赖审查 |
 | ADR-002 | 品牌双轨：显示名「显影」（原「时光画框」），标识保留 `PhotoMinder` | ✅ 生效 | `branding.test.ts` |
 | ADR-003 | 持久化主键用内容指纹 `fileId`，不用路径 | ✅ 生效 | 迁移守卫 / 数据资产测试 |
 | ADR-004 | 会话级路径授权，只有 5 个入口能产生授权（2026-12-01 修订：路径探测移出） | ✅ 生效 | `ipc-security.test.cjs` |
 | ADR-005 | 沙箱默认开启 + CSP 唯一定义 + 读取前体积闸门 | ✅ 生效 | `ipc-security.test.cjs` / 冒烟 |
 | ADR-006 | dHash 只保留一份 CommonJS 实现，构建期转换给渲染层 | ✅ 生效 | `dhash.test.ts` |
-| ADR-007 | AI 密钥只在主进程，读取只回掩码 | ✅ 生效 | `ai-config-privacy.test.cjs` |
+| ADR-007 | AI 密钥只在主进程；2026-12-03 起落盘即密文 | ✅ 生效 | `ai-config-privacy.test.cjs` / `ai-key-migration.test.cjs` |
 | ADR-008 | 分层依赖 + 棘轮基线 | ✅ 生效 | `layering.test.cjs` |
 | ADR-009 | 文档单一事实源，数字不写死 | ✅ 生效 | `docsConsistency.test.ts` |
 | ADR-010 | 主进程按域模块化，`main.cjs` 只做组合根 | 🔶 进行中 | `ipc-contract.test.cjs` |
-| ADR-011 | 明确不做：CI、签名公证、云同步、静默安装 | 🔶 签名公证部分待 ADR-021 取代，其余生效 | 产品边界 |
+| ADR-011 | 明确不做：CI、签名公证、云同步、静默安装 | 🔶 签名公证部分已被 ADR-021 取代，其余生效 | 产品边界 |
 | ADR-012 | 人脸模型不进 DMG，首次使用按需下载；前后处理与聚类自实现 | ✅ 生效 | `face-algorithms.test.cjs` |
 | ADR-013 | 核心主线优先于 AI：去重 → 重命名 → 浏览 → 数据可托付（原「公开发布信任」） | ✅ 生效 | `ROADMAP.md` §4 / `aboutContent.test.ts` |
 | ADR-014 | 去重成组用完整链接 + 多索引哈希，不用并查集、不再做降级组 | ✅ 生效 | `duplicateDetection.test.ts` |
@@ -32,8 +32,9 @@
 | ADR-018 | 位置（文件夹）是独立维度，不并入筛选；树从已加载路径派生 | ✅ 生效 | `location.test.ts` / `folderTree.test.ts` |
 | ADR-019 | 缩略图双优先级队列 + 可取消，不用单一 FIFO 闸门 | ✅ 生效 | `thumbQueue.test.ts` |
 | ADR-020 | HEIC 显示走渲染层 WebCodecs 硬解，libheif 只做 worker 兜底 | ✅ 生效 | `heicContainer.test.ts` / `heic-thumbnail.test.cjs` |
+| ADR-021 | 公开测试分发：密钥加密、升级前快照、诊断包脱敏；签名仍等账号 | ✅ 生效 | `ai-key-migration.test.cjs` / `config-backup.test.cjs` / `diagnostics.test.cjs` |
 
-> **2026-12-01 定位修订**：ADR-001 的「个人自用 / 不对外分发」与 ADR-011 的「不做签名公证」前提已被**公开测试分发**定位取代，待 `ADR-021 · 公开测试分发与签名升级路径` 固化；纯本地、无云同步、无遥测、不做静默安装的部分仍有效。在此之前以 [`ROADMAP.md`](../ROADMAP.md) §1.1 与 §10 P0 为准。
+> **2026-12-01 定位修订**：ADR-001 的「个人自用 / 不对外分发」与 ADR-011 的「不做签名公证」前提已被**公开测试分发**定位取代，由 `ADR-021 · 公开测试分发：数据可托付优先于签名` 固化；纯本地、无云同步、无遥测、不做静默安装的部分仍有效。
 
 ---
 
@@ -166,11 +167,47 @@ CSP 唯一定义在 `electron/lib/csp.cjs`，响应头与构建期 `<meta>` 共�
 导出配置不包含密钥；日志与错误信息不出现明文。
 
 **理由**：渲染进程是攻击面更大的一侧；即使被攻破，也不应直接拿到长期密钥。
-明文落盘是 v0.7.2 及更早的取舍；公开测试分发下由 [`ROADMAP.md`](../ROADMAP.md) §10.3 F37（P0）处理，不是遗漏。
+明文落盘是 v0.7.2 及更早的取舍；2026-12-03 起由 ADR-021 落地为 `safeStorage` 密文。
 
 **后果**：设置弹窗只能显示掩码；新增 AI 能力必须经主进程。
 
-**守卫**：`ai-config-privacy.test.cjs`。
+**守卫**：`ai-config-privacy.test.cjs` / `ai-key-migration.test.cjs`。
+
+---
+
+## ADR-021 · 公开测试分发：数据可托付优先于签名（2026-12-03）
+
+**决策**：
+
+1. **密钥落盘即密文**。`safeStorage` 可用时，`ai-config.json` 只写 `apiKeyEnc` + `keyStorage`；
+   首次启动迁移旧明文并删除 `apiKey` 键。密钥串不可用时**拒绝保存新密钥**，而不是退回明文；
+   旧明文保留（清掉等于丢密钥），并在设置页标注「仍是明文」。
+2. **升级前自动快照**。迁移结构或应用版本变化前，把 `config.json` / `ai-cache.json` /
+   `ai-config.json` 打成一份 `backups/config-backup-<ts>.json`，保留最近 5 份；
+   恢复前**先为当前状态再打一份**（`pre-restore`），让恢复本身可逆。
+3. **诊断包只导出排查必需的信息**。环境、配置规模、健康报告、崩溃日志尾部、三条联网通道、
+   下一步建议；不含照片、照片路径、密钥与操作日志正文；家目录折叠为 `~`。
+4. **签名 / 公证仍等账号**。不因为「公开分发」就承诺 Gatekeeper 零警告；首次放行说明写进
+   README，账号到位后由 F36 接管。
+
+**理由**：
+
+- 公开测试版的用户机器不是作者的机器。明文密钥、只有一步的历史副本、出问题只能靠截图描述，
+  这三件事叠加起来，一次事故就会摧毁信任，且无法远程补救。
+- 恢复入口必须「比出事更容易找到」：藏在 Finder 里的 `.bak` 对普通用户等于不存在。
+- 诊断包是**唯一**要求用户主动提供的文件，因此它的边界必须比功能本身更保守：
+  宁可少写一条路径，也不要让用户贴出去之后才发现带了用户名。
+
+**后果**：
+
+- 密钥串不可用时保存会失败 —— 这是刻意的：失败可见，明文不可见。
+- 恢复后需要重新加载窗口（内存缓存已清），照片要重新导入。
+- 配置快照里的密钥是密文；换登录用户会解不开，需要在「AI 设置」重填。
+- `app-state.json` 单独记录运行版本：不写 `config.json`，避免为了一个版本号去轮转 `.bak`。
+
+**守卫**：`tests/main-process/ai-key-migration.test.cjs`（迁移与清除）、
+`ai-key-unavailable.test.cjs`（不降级写明文）、`config-backup.test.cjs`（上限 / 恢复前快照 / 路径穿越）、
+`diagnostics.test.cjs`（不含密钥与家目录）。
 
 ---
 
@@ -190,7 +227,7 @@ CSP 唯一定义在 `electron/lib/csp.cjs`，响应头与构建期 `<meta>` 共�
 ## ADR-009 · 文档单一事实源
 
 **决策**：同一事实只允许一个地方说「算数」：
-版本号认 `package.json`，任务状态认 `ROADMAP.md` §10，方向认 `ROADMAP.md` §4，已交付认 `CHANGELOG.md`，技术结论认 `docs/archive/CODE_REVIEW.md`，架构认 `docs/architecture.md`。
+版本号认 `package.json`，任务状态认 `ROADMAP.md` §10，方向认 `ROADMAP.md` §4，已交付认 `CHANGELOG.md`，关键决策与取舍认 `docs/decisions.md`，架构认 `docs/architecture.md`。
 测试数量、文件行数等易漂移数字不写进文档正文，以命令输出为准。
 
 **理由**：agent coding 最怕「四份文档互相矛盾」，模型会随机选一份执行。

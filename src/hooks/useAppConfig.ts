@@ -73,6 +73,13 @@ export interface UseAppConfigParams {
   /** 配置是否已读取完成：完成前不写偏好，避免用默认值覆盖已存配置 */
   isConfigLoaded: boolean;
   setIsConfigLoaded: Dispatch<SetStateAction<boolean>>;
+  /**
+   * 首启向导是否已完成（F38）。
+   *
+   * 由配置读取完成后回调一次：向导要等 `photos` 与配置都落定才能判断
+   * 「这是不是一个空库首启」，提前弹会在数据回来时闪一下。
+   */
+  onOnboardingState?: (done: boolean) => void;
   // 偏好落盘的输入
   theme: Theme;
   viewMode: ViewMode;
@@ -112,6 +119,7 @@ export function useAppConfig({
   setDuplicateScope,
   isConfigLoaded,
   setIsConfigLoaded,
+  onOnboardingState,
   theme,
   viewMode,
   sortConfig,
@@ -277,6 +285,10 @@ export function useAppConfig({
         });
       });
 
+      // 首启向导标记：顶层字段，不塞进 preferences —— 它是一次性事件标记，
+      // 不是设置项；写 preferences 会连带覆盖主题 / 视图偏好等既有值。
+      onOnboardingState?.(config.onboardingDone === true);
+
       setIsConfigLoaded(true);
     })();
 
@@ -288,6 +300,7 @@ export function useAppConfig({
     aiCacheRef,
     dateOverridesRef,
     favoritesRef,
+    onOnboardingState,
     photosRef,
     refreshSourceAvailability,
     setAlbums,

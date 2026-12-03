@@ -317,6 +317,22 @@ const AboutView: React.FC<AboutViewProps> = ({
             ))}
           </ul>
 
+          {/* 隐私边界：三条联网通道，应用内可核对（F42） */}
+          <Section title="隐私与联网" hint="只有三条通道">
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {ABOUT_CONTENT.privacy.map((item) => (
+                <div key={item.title} className={CARD}>
+                  <div className="text-caption font-medium text-[var(--text-primary)]">
+                    {item.title}
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--text-tertiary)]">
+                    {item.description}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </Section>
+
           {/* 能做什么 */}
           <Section title="主要功能" hint={`${ABOUT_CONTENT.features.length} 项`}>
             <div className="grid gap-2.5 sm:grid-cols-2">

@@ -35,3 +35,15 @@ export const cancelBackup = () => window.electronAPI?.cancelBackup?.();
 /** 订阅备份进度；返回取消订阅函数 */
 export const onBackupProgress = (callback: (progress: BackupProgress) => void) =>
   window.electronAPI?.onBackupProgress?.(callback);
+
+/** 配置备份列表（F41）：按时间倒序，最多保留 5 份 */
+export const listConfigBackups = () => window.electronAPI?.listConfigBackups?.();
+
+/** 手动打一份配置快照 */
+export const createConfigBackup = () => window.electronAPI?.createConfigBackup?.();
+
+/** 用某一备份覆盖当前配置；主进程会二次确认并在恢复前再备份当前状态 */
+export const restoreConfigBackup = (id: string) => window.electronAPI?.restoreConfigBackup?.(id);
+
+/** 导出脱敏诊断包；不含照片与密钥 */
+export const exportDiagnostics = () => window.electronAPI?.exportDiagnostics?.();

@@ -42,7 +42,10 @@
 | `config.json.bak` / `.bak.1` | 上两版配置 | 写盘前轮转 | 手工回退用 |
 | `operation-log.jsonl` | 重命名 / 删除 / 移动 / 导出日志 | `data-assets.cjs`，追加式 | 有上限，超出滚动丢弃最旧 |
 | `ai-cache.json` | AI 分析结果缓存 | `ai.cjs` | 有上限，超出淘汰最早 |
-| `ai-config.json` | AI 服务配置（含明文 Key） | `ai.cjs` | 仅主进程读取；读取接口只回掩码 |
+| `ai-config.json` | AI 服务配置；密钥为 `safeStorage` 密文（`apiKeyEnc` + `keyStorage`），无明文 | `ai.cjs` | 仅主进程读取 / 解密；读取接口只回 `hasApiKey` + 尾号掩码 + 存储形态 |
+| `backups/` | 配置快照（`config-backup-<ts>.json`，含各文件原始文本） | `config-backup.cjs` | 迁移 / 版本变更前自动生成，保留 5 份；损坏的条目在列表里标「已损坏」且不可恢复 |
+| `app-state.json` | 上次运行的版本号 | `config-backup.cjs` | 只用于判断「这次启动是不是升级」；损坏最多少一次自动备份 |
+| `migration-report.json` | 最近一次结构迁移的结果 / 错误 | `health.cjs` | 供健康检查与诊断包读取 |
 | `ai.env` | 环境变量兜底文件 | 用户手写 | 优先级最低 |
 | `thumbnails/` | 磁盘缩略图缓存 | `media-pipeline.cjs` | 可整体删除，按需重建 |
 | `faces.json` | 人像索引：人脸框、特征向量、人物分组与命名 | `face/service.cjs`（走 `store.cjs`） | 解析失败按空索引处理并提示重新扫描；重扫可重建 |

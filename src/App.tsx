@@ -40,6 +40,8 @@ import LoadingOverlay from '@/components/common/LoadingOverlay';
 import ContextBar from '@/components/layout/ContextBar';
 import type { DateAdjustment } from '@/components/modal/AdjustDateModal';
 import CullingSummaryModal from '@/components/modal/CullingSummaryModal';
+import OnboardingModal from '@/components/modal/OnboardingModal';
+import { savePersistedConfig } from '@/lib/persistence/persistence';
 import { useAppConfig } from '@/hooks/useAppConfig';
 import { useCollapseAnimation } from '@/hooks/useCollapseAnimation';
 import { useDragAndDrop } from '@/hooks/useDragAndDrop';
@@ -119,6 +121,15 @@ const App: React.FC = () => {
   // 常驻来源的状态与增删（sources / unavailableSourcePaths / 启动自动恢复）见 hooks/useLibrarySources
   /** 配置是否已读取完成：完成前不写偏好，避免用默认值覆盖已存配置 */
   const [isConfigLoaded, setIsConfigLoaded] = useState(false);
+  /**
+   * 首启向导（F38）。
+   *
+   * 默认 `true`（不显示）：配置读出来之前先假设「已完成」，否则每次启动
+   * 都会先闪一下向导再消失。读取后若发现未完成且库是空的，才真正弹出。
+   */
+  const [onboardingDone, setOnboardingDone] = useState(true);
+  /** 本次会话内的关闭闸门：落盘是异步的，靠它避免关闭后又闪回来 */
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   // 拖拽状态（isDraggingFile / 遮罩进出场）见 hooks/useDragAndDrop
   const [isDetailsPaneOpen, setIsDetailsPaneOpen] = useState(true); // Control details pane visibility
   // 侧栏与详情面板的宽度：macOS 工作台惯例是可拖拽，默认值即当前固定值
@@ -533,6 +544,7 @@ const App: React.FC = () => {
     setDuplicateScope,
     isConfigLoaded,
     setIsConfigLoaded,
+    onOnboardingState: setOnboardingDone,
     theme,
     viewMode,
     sortConfig,
@@ -1064,6 +1076,23 @@ const App: React.FC = () => {
   const handleCloseSettings = useCallback(() => {
     setSettingsEntry((current) => (current.open ? { ...current, open: false } : current));
   }, []);
+
+  /**
+   * 结束首启向导（F38）。
+   *
+   * 标记写顶层 `onboardingDone` 而不是 `preferences`：后者是整体替换的，
+   * 只写一个字段会把主题 / 视图偏好一起清掉。落盘失败最多让向导下次再出现一次，
+   * 不会破坏任何已有设置。
+   */
+  const finishOnboarding = useCallback(
+    (startImport: boolean) => {
+      setOnboardingDone(true);
+      setOnboardingDismissed(true);
+      void savePersistedConfig({ onboardingDone: true });
+      if (startImport) void handleImport();
+    },
+    [handleImport]
+  );
 
   /**
    * Esc 的出口。
@@ -1604,6 +1633,12 @@ const App: React.FC = () => {
         hasUpdate={updateChecker.checkResult?.status === 'available'}
         initialTab={settingsEntry.tab}
         entryKey={settingsEntry.seq}
+      />
+      {/* 首启向导：只有「配置已就绪 + 空库 + 从未完成」三个条件同时成立才出现 */}
+      <OnboardingModal
+        isOpen={isConfigLoaded && !onboardingDone && !onboardingDismissed && photos.length === 0}
+        onClose={() => finishOnboarding(false)}
+        onPickFolder={() => finishOnboarding(true)}
       />
       {/* 全部弹层与浮层：右键菜单 / Toast / 业务弹窗 / 全屏预览，见 AppOverlays */}
       <AppOverlays

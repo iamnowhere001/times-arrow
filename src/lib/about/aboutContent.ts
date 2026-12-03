@@ -33,6 +33,13 @@ export interface AboutContent {
   subtitle: string;
   tagline: string;
   promises: AboutEntry[];
+  /**
+   * 三条联网通道 + 「没有第四条」。
+   *
+   * 应用内必须有可核对的口径（F42）：用户不该为了确认「会不会上传照片」
+   * 去翻仓库里的文档。这里只列行为，不复制实现细节。
+   */
+  privacy: AboutEntry[];
   features: AboutEntry[];
   highlights: AboutEntry[];
   tips: AboutEntry[];
@@ -54,6 +61,25 @@ export const ABOUT_CONTENT: AboutContent = {
     {
       title: '可恢复',
       description: '删除进系统回收站；重命名、移动到导出都有操作日志，能撤销就撤销。',
+    },
+  ],
+  privacy: [
+    {
+      title: 'AI 分析（默认关闭）',
+      description:
+        '只有你点击「AI 分析」时才把那一张图发往你自己填写的接口；不填密钥就完全不联网。',
+    },
+    {
+      title: '更新检查（可关闭）',
+      description: '只向 GitHub 请求公开版本信息，不上报版本、设备或使用情况；本页可关闭自动检查。',
+    },
+    {
+      title: '人像模型首次下载',
+      description: '首次启用本地人像时下载模型，写入前校验 SHA256；之后推理全在本机完成。',
+    },
+    {
+      title: '没有第四条',
+      description: '不上传照片、不埋点、不发崩溃报告；诊断包只在你手动导出时生成，且不含照片。',
     },
   ],
   features: [

@@ -144,6 +144,9 @@ electron/
 │   ├── crash-report.cjs      异常落盘与下次启动提示
 │   ├── data-assets.cjs       指纹 / 导入导出 / 重连 / 日志 / 备份
 │   ├── health.cjs            数据健康检查与迁移报告
+│   ├── secret-store.cjs      safeStorage 封装（可用性 / 加解密；不碰文件）
+│   ├── config-backup.cjs     升级前快照 / 列表 / 恢复 / 运行版本记录
+│   ├── diagnostics.cjs       诊断包：脱敏汇总环境 / 配置规模 / 健康 / 崩溃 / 下一步
 │   ├── media-pipeline.cjs    扫描 / 缩略图 / HEIC 兜底转码 / dHash 编排
 │   ├── migrations.cjs        config / ai-cache 的版本迁移
 │   ├── store.cjs             JSON 存储、原子写、损坏备份
@@ -397,6 +400,9 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 重命名计划 | `tests/unit/renamePlan.test.ts` | 同一份计划既渲染预览又驱动落盘；冲突三策略在同一处判定 |
 | 整批撤销 | `tests/main-process/rename-batch-undo.test.cjs` | `batchId` 聚组、逆序回滚、链式改名与仅大小写都能回退 |
 | AI 密钥边界 | `tests/main-process/ai-config-privacy.test.cjs` | 读取不回明文 |
+| 密钥加密 | `tests/main-process/ai-key-migration.test.cjs` / `ai-key-unavailable.test.cjs` | 迁移后磁盘无明文；不可用时不降级写明文 |
+| 配置备份 | `tests/main-process/config-backup.test.cjs` | 保留上限、恢复前快照、拒绝非法标识 |
+| 诊断包 | `tests/main-process/diagnostics.test.cjs` | 不含密钥 / 家目录 / 照片路径，带下一步建议 |
 | 更新检查 | `tests/main-process/updater.test.cjs` | 版本比较、资产白名单、下载校验、取消、安装守卫 |
 | 自动安装 | `tests/main-process/update-helper.test.cjs` | shell 转义、备份回滚、错误落盘、延迟退出 |
 | 数据资产 | `tests/main-process/data-assets.test.cjs` | 指纹与路径无关、导入导出、重连 |

@@ -101,7 +101,6 @@ describe('文档一致性', () => {
       'data-model.md',
       'ipc.md',
       'external.md',
-      'archive/CODE_REVIEW.md',
     ]) {
       expect(map, `docs/README.md 未引用 ${doc}`).toContain(doc);
     }

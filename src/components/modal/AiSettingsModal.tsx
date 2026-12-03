@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ModalShell from '@/components/common/ModalShell';
-import type { AiConfigPatch, AiKeySource } from '@/types';
+import type { AiConfigPatch, AiKeySource, AiKeyStorage } from '@/types';
 import { getAiConfig, hasAiConfigApi, setAiConfig, testAiConfig } from '@/services/aiService';
 
 interface AiSettingsModalProps {
@@ -44,7 +44,8 @@ const describeIpcError = (error: unknown): string => {
 /**
  * AI 分析设置：在应用内配置 DeepSeek 的 API Key / 接口地址 / 模型。
  *
- * 配置以明文保存在 userData/ai-config.json，由主进程读取并代理请求。
+ * 配置由主进程读取并代理请求；密钥用系统密钥串（safeStorage）加密后
+ * 写入 userData/ai-config.json，磁盘上没有明文（F37）。
  * 读取接口只返回 hasApiKey + 尾号掩码，界面回显不到完整密钥：
  * 输入框留空 = 保持现有密钥不变，要清除请勾选下方选项。
  * 留空的接口地址 / 模型会回退到环境变量（.env.local / 系统环境变量 / userData/ai.env）
@@ -64,6 +65,8 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
     model: 'deepseek-flash',
   });
   const [keySource, setKeySource] = useState<AiKeySource>('none');
+  /** 密钥在磁盘上的存储形态：用于如实告知「已加密 / 仍是明文 / 需要重填」 */
+  const [keyStorage, setKeyStorage] = useState<AiKeyStorage>('none');
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
@@ -102,6 +105,7 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
         setBaseUrl(config.baseUrl ?? '');
         setModel(config.model ?? '');
         setKeySource(config.keySource);
+        setKeyStorage(config.keyStorage ?? 'none');
         if (config.defaults) setDefaults(config.defaults);
         setIsLoading(false);
       })
@@ -162,6 +166,11 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
       const result = await setAiConfig(patch);
       if (result.ok) {
         setKeySource(result.data.keySource ?? 'none');
+        // 保存成功后本地状态跟着走：新值一定走加密路径（不可用时主进程直接拒绝），
+        // 清除则回到 none。否则下次打开还可能显示上一次的「明文」提示。
+        if (typeof patch.apiKey === 'string') {
+          setKeyStorage(patch.apiKey.trim() ? 'encrypted' : 'none');
+        }
         onNotify?.('AI 设置已保存', 'success');
         onClose();
       } else {
@@ -184,6 +193,19 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
     settings: '已保存到应用设置，优先于环境变量生效。界面只显示尾号掩码，读不回完整密钥。',
     env: '当前使用 .env.local / 环境变量中的密钥；填写新值保存后将以其为准。',
     none: '尚未配置 API Key，AI 分析不可用。',
+  };
+
+  /**
+   * 存储形态提示。只在「不是正常加密」时出现 —— 一切正常时多说一句
+   * 只是噪音，异常时不说明才是问题。
+   */
+  const storageNotice: Record<AiKeyStorage, string | null> = {
+    encrypted: null,
+    plaintext:
+      '这把密钥仍是明文保存（系统密钥串不可用或尚未完成迁移）。重新填写一次会以加密形式保存。',
+    unreadable: '密钥已加密，但当前系统解不开（换了登录用户或钥匙串被重置）。请重新填写。',
+    env: null,
+    none: null,
   };
 
   return (
@@ -223,6 +245,14 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
             <p className="text-xs leading-relaxed">{statusText[keySource]}</p>
             {hasApiKey && maskedApiKey && (
               <p className="mt-1 text-xs leading-relaxed font-mono">当前生效密钥：{maskedApiKey}</p>
+            )}
+            {keySource === 'settings' && storageNotice[keyStorage] && (
+              <p className="mt-1.5 text-xs leading-relaxed">{storageNotice[keyStorage]}</p>
+            )}
+            {keySource === 'settings' && keyStorage === 'encrypted' && (
+              <p className="mt-1.5 text-micro leading-relaxed opacity-80">
+                磁盘上以系统密钥串加密保存，没有明文。
+              </p>
             )}
           </div>
         )}

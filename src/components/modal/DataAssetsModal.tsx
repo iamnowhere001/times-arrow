@@ -4,18 +4,22 @@ import { formatBytes } from '@/lib/format/format';
 import { loadDataHealth, openCrashLogFile } from '@/lib/dataAssets/health';
 import {
   cancelBackup,
+  createConfigBackup,
   exportConfig,
+  exportDiagnostics,
   getOperationLog,
   getRelinkCandidates,
   importConfig,
+  listConfigBackups,
   onBackupProgress,
   relinkSource,
+  restoreConfigBackup,
   startBackup,
   undoOperation,
 } from '@/services/dataAssetsService';
 import { chooseDirectory } from '@/services/fileService';
 
-type Tab = 'operations' | 'relink' | 'backup' | 'health';
+type Tab = 'operations' | 'relink' | 'backup' | 'config' | 'health';
 type Notify = (message: string, type: 'success' | 'info' | 'error' | 'warning') => void;
 
 interface DataAssetsModalProps {
@@ -91,6 +95,23 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
   const [healthError, setHealthError] = useState<string | null>(null);
   const [healthLoading, setHealthLoading] = useState(false);
 
+  // ---- 配置备份与恢复（F41）与诊断包（F39）----
+  const [backups, setBackups] = useState<ConfigBackupItem[]>([]);
+  const [backupsLoading, setBackupsLoading] = useState(false);
+  const [diagExporting, setDiagExporting] = useState(false);
+
+  const loadBackups = useCallback(async () => {
+    setBackupsLoading(true);
+    try {
+      const res = await listConfigBackups();
+      if (!res) return;
+      if (res.ok) setBackups(res.data);
+      else onNotify?.(res.error, 'error');
+    } finally {
+      setBackupsLoading(false);
+    }
+  }, [onNotify]);
+
   const loadHealth = useCallback(async () => {
     setHealthLoading(true);
     setHealthError(null);
@@ -118,7 +139,8 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
     if (tab === 'operations') void loadLog();
     if (tab === 'relink') void loadCandidates();
     if (tab === 'health') void loadHealth();
-  }, [isOpen, tab, loadLog, loadCandidates, loadHealth]);
+    if (tab === 'config') void loadBackups();
+  }, [isOpen, tab, loadLog, loadCandidates, loadHealth, loadBackups]);
 
   if (!isOpen) return null;
 
@@ -222,10 +244,74 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
     }
   };
 
+  const handleCreateBackup = async () => {
+    setBusy(true);
+    try {
+      const res = await createConfigBackup();
+      if (!res) return;
+      if (!res.ok) {
+        onNotify?.(res.error, 'error');
+        return;
+      }
+      const skippedNote =
+        res.data.skipped.length > 0 ? `，${res.data.skipped.length} 个文件过大已跳过` : '';
+      onNotify?.(`已保存配置快照（${res.data.reasonLabel}${skippedNote}）`, 'success');
+      await loadBackups();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /**
+   * 恢复配置。
+   *
+   * 主进程负责二次确认与「恢复前再备份」；这里只处理结果。
+   * 恢复成功后必须重新加载窗口：内存里持有的收藏 / 标签 / 相簿都是旧值，
+   * 继续用下去会在下一次自动保存时把刚恢复的配置盖回去。
+   */
+  const handleRestoreBackup = async (item: ConfigBackupItem) => {
+    setBusy(true);
+    try {
+      const res = await restoreConfigBackup(item.id);
+      if (!res) return;
+      if (!res.ok) {
+        onNotify?.(res.error, 'error');
+        return;
+      }
+      // null = 用户在确认框里点了取消，不是失败
+      if (!res.data) return;
+      onNotify?.('配置已恢复，窗口即将重新加载；照片需要重新导入。', 'warning');
+      window.setTimeout(() => window.location.reload(), 900);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleExportDiagnostics = async () => {
+    setDiagExporting(true);
+    try {
+      const res = await exportDiagnostics();
+      if (!res) return;
+      if (!res.ok) {
+        onNotify?.(res.error, 'error');
+        return;
+      }
+      if (!res.data) return; // 取消
+      const kb = Math.max(1, Math.round(res.data.bytes / 1024));
+      onNotify?.(
+        `诊断包已导出（${kb} KB，含 ${res.data.warnings} 条健康提示）；不含照片与密钥`,
+        'success'
+      );
+    } finally {
+      setDiagExporting(false);
+    }
+  };
+
   const tabs: { key: Tab; label: string }[] = [
     { key: 'operations', label: '最近操作' },
     { key: 'relink', label: '路径重连' },
     { key: 'backup', label: '增量备份' },
+    { key: 'config', label: '配置备份' },
     { key: 'health', label: '健康检查' },
   ];
 
@@ -542,6 +628,101 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
           </>
         )}
 
+        {tab === 'config' && (
+          <>
+            <div className={card}>
+              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                在配置结构升级或应用版本变更前，会自动把{' '}
+                <span className="text-[var(--text-primary)]">收藏 / 标签 / 相簿 / 来源</span>{' '}
+                打一份快照，保留最近 5 份。恢复前会先为当前状态再打一份 —— 恢复错了也能退回来。
+              </p>
+              <p className="mt-1.5 text-micro leading-relaxed text-[var(--text-quaternary)]">
+                快照只含配置，不含照片；AI 密钥以加密形式保存，与磁盘上的存储方式一致。
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                className={smallBtn}
+                disabled={busy}
+                onClick={() => void handleCreateBackup()}
+              >
+                立即备份
+              </button>
+              <button
+                className={smallBtn}
+                disabled={diagExporting}
+                onClick={() => void handleExportDiagnostics()}
+              >
+                {diagExporting ? '正在打包…' : '导出诊断包'}
+              </button>
+              <button
+                className={smallBtn}
+                disabled={backupsLoading}
+                onClick={() => void loadBackups()}
+              >
+                刷新
+              </button>
+              <span className="text-micro text-[var(--text-quaternary)]">
+                诊断包用于排查问题：不含照片与密钥，家目录折叠为 ~
+              </span>
+            </div>
+
+            {backupsLoading && backups.length === 0 && (
+              <div className={card}>
+                <p className="text-xs text-[var(--text-tertiary)]">正在读取备份…</p>
+              </div>
+            )}
+
+            {!backupsLoading && backups.length === 0 && (
+              <div className={card}>
+                <p className="text-xs text-[var(--text-tertiary)]">
+                  还没有配置快照。下次升级会自动创建，也可以现在手动打一份。
+                </p>
+              </div>
+            )}
+
+            {backups.map((item) => (
+              <div key={item.id} className={card}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-medium text-[var(--text-primary)]">
+                        {item.reasonLabel}
+                      </span>
+                      <span className="text-micro text-[var(--text-quaternary)] tabular-nums">
+                        {fmtTime(item.at)}
+                      </span>
+                      <span className="text-micro text-[var(--text-quaternary)] tabular-nums">
+                        {formatBytes(item.size)}
+                      </span>
+                      {item.appVersion && (
+                        <span className="text-micro text-[var(--text-quaternary)]">
+                          v{item.appVersion}
+                        </span>
+                      )}
+                      {!item.parseOk && (
+                        <span className="text-micro text-[var(--accent-pink)]">已损坏</span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-micro text-[var(--text-quaternary)] break-all">
+                      {item.files.length > 0 ? item.files.join(' · ') : '未记录包含的文件'}
+                    </p>
+                  </div>
+                  <button
+                    className={smallBtn}
+                    // 损坏的备份不能作为恢复来源：让按钮不可点，比点完再报错诚实
+                    disabled={busy || !item.parseOk}
+                    onClick={() => void handleRestoreBackup(item)}
+                  >
+                    恢复到这份
+                  </button>
+                </div>
+              </div>
+            ))}
+          </>
+        )}
+
         {tab === 'backup' && (
           <>
             <div className={card}>
@@ -618,7 +799,9 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
       </div>
 
       <div className="px-6 py-4 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3">
-        <p className="text-micro text-[var(--text-quaternary)]">导出文件不含 AI 设置里的 API Key</p>
+        <p className="text-micro text-[var(--text-quaternary)]">
+          导出配置与诊断包都不含 AI 设置里的 API Key
+        </p>
         <button onClick={onClose} disabled={backupRunning} className={smallBtn}>
           关闭
         </button>

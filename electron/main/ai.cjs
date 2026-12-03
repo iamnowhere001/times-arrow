@@ -3,8 +3,17 @@
 const fs = require('fs');
 const path = require('path');
 
-function createAiService({ store, logger, appPath, userDataDir }) {
+function createAiService({ store, logger, appPath, userDataDir, secretStore }) {
   const { STORE_AI_CONFIG, storeCache, mergeStore } = store;
+
+  /**
+   * 加密后的密钥字段（F37）。
+   *
+   * 为什么另起字段而不是给 `apiKey` 换个写法：旧版本已经在磁盘上写了明文
+   * `apiKey`，两个字段并存才能表达「迁移中 / 未迁移」这两种状态 ——
+   * 读取时以加密字段优先，明文只作为「尚未迁移」的兜底，迁移完成后立刻抹掉。
+   */
+  const API_KEY_ENC_FIELD = 'apiKeyEnc';
 
   // ---------------------------------------------------------------------------
   // 环境变量：主进程不经过 Vite，需要自行加载 .env。
@@ -74,13 +83,37 @@ function createAiService({ store, logger, appPath, userDataDir }) {
   const AI_TEST_TIMEOUT = 20_000;
 
   /**
+   * 从 store 里取出密钥，并说明它是怎么存着的。
+   *
+   * 返回的 `storage` 会一路传到界面：'encrypted'（已加密）、'plaintext'
+   * （旧配置尚未迁移）、'unreadable'（有加密字段但钥匙串解不开）。
+   * 最后一种不能回退到明文 —— 迁移时明文已经清掉，回退只会拿到空串，
+   * 反而掩盖「密钥需要重填」这个真实原因。
+   */
+  function readStoredKey(stored) {
+    const encrypted =
+      typeof stored?.[API_KEY_ENC_FIELD] === 'string' ? stored[API_KEY_ENC_FIELD].trim() : '';
+    if (encrypted) {
+      const decrypted = secretStore?.decrypt(encrypted) ?? '';
+      return decrypted
+        ? { key: decrypted, storage: 'encrypted' }
+        : { key: '', storage: 'unreadable' };
+    }
+
+    const plain = typeof stored?.apiKey === 'string' ? stored.apiKey.trim() : '';
+    if (plain) return { key: plain, storage: 'plaintext' };
+
+    return { key: '', storage: 'none' };
+  }
+
+  /**
    * 解析最终生效的 AI 配置。
    * 优先级：应用内「AI 设置」保存的值 > 环境变量（.env.local / 系统环境变量 / userData/ai.env）> 内置默认值。
    * 应用内设置为空时自动回退到环境变量，便于「只想改模型，密钥仍走 .env.local」。
    */
   function resolveAiConfig() {
     const stored = storeCache.get(STORE_AI_CONFIG) ?? {};
-    const storedKey = typeof stored.apiKey === 'string' ? stored.apiKey.trim() : '';
+    const { key: storedKey, storage: keyStorage } = readStoredKey(stored);
     const envKey = (process.env.DEEPSEEK_API_KEY || '').trim();
 
     const storedBaseUrl = typeof stored.baseUrl === 'string' ? stored.baseUrl.trim() : '';
@@ -96,16 +129,66 @@ function createAiService({ store, logger, appPath, userDataDir }) {
       model: storedModel || process.env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL,
       /** 密钥来源：应用内设置 / 环境变量 / 未配置 */
       keySource: storedKey ? 'settings' : envKey ? 'env' : 'none',
+      /**
+       * 密钥存储形态：encrypted / plaintext / unreadable / env / none。
+       * 界面据此提示「已加密」「仍是明文，下次启动会迁移」或「需要重新填写」。
+       */
+      keyStorage: storedKey
+        ? keyStorage
+        : envKey
+          ? 'env'
+          : keyStorage === 'unreadable'
+            ? 'unreadable'
+            : 'none',
     };
+  }
+
+  /**
+   * 首次启动迁移：把明文 apiKey 换成 safeStorage 密文并清除明文（F37 验收信号 1、2）。
+   *
+   * ## 为什么不写 .bak 再改
+   *
+   * 写 `.bak` 等于把明文又留一份在磁盘上，与「迁移后磁盘无明文」直接冲突。
+   * 安全性由写入方式保证：`mergeStore` 走「临时文件 + rename」原子替换，
+   * 磁盘上只可能是「旧明文」或「新密文」两种完整状态，不存在半截文件。
+   * 加密在内存里算好，算不出来就一个字都不写 —— 配置保持原样，用户还能继续用。
+   *
+   * ## 加密不可用时不迁移
+   *
+   * 无法加密就清不掉明文；硬清等于丢密钥。此时保留原状并让 `ai-config-get`
+   * 如实回报 `keyStorage: 'plaintext'`，界面提示用户「系统密钥串不可用，
+   * 密钥仍以明文保存」—— 迁移是尽力而为，不是假装成功。
+   */
+  async function migrateStoredApiKey() {
+    const stored = storeCache.get(STORE_AI_CONFIG) ?? {};
+    const plain = typeof stored.apiKey === 'string' ? stored.apiKey.trim() : '';
+    if (!plain) return { migrated: false, reason: 'nothing-to-migrate' };
+
+    if (!secretStore?.isAvailable()) {
+      logger.warn('[ai] 系统密钥串不可用，明文密钥未迁移；请提醒用户重新填写或检查钥匙串');
+      return { migrated: false, reason: 'encryption-unavailable' };
+    }
+
+    const encrypted = secretStore.encrypt(plain);
+    if (!encrypted) return { migrated: false, reason: 'encrypt-failed' };
+
+    await mergeStore(STORE_AI_CONFIG, {
+      [API_KEY_ENC_FIELD]: encrypted,
+      // 置 undefined 后 JSON 序列化会彻底抹掉这个键（见 migrations.cjs 同类用法）
+      apiKey: undefined,
+      keyStorage: 'safeStorage',
+    });
+    logger.info('[ai] 明文 API Key 已迁移到系统密钥串');
+    return { migrated: true };
   }
 
   /**
    * 只把密钥尾号交给界面，用于「确认当前用的是哪一把」，绝不回传完整值。
    *
-   * 为什么改：ai-config.json 里的密钥是明文的（自用定位下可接受，见 TODO X1），
-   * 但过去「AI 设置」弹窗会直接读回整串填进输入框 —— 渲染进程因此能拿到完整密钥，
-   * 与文档原先「渲染进程不接触密钥」的声明不符（该措辞已在本批次如实修正）。
+   * 为什么改：过去「AI 设置」弹窗会直接读回整串填进输入框 —— 渲染进程因此
+   * 能拿到完整密钥，与文档原先「渲染进程不接触密钥」的声明不符。
    * 改成只回掩码后，渲染层可以**写入**新密钥，但**读不回**已保存的旧值。
+   * 磁盘侧的明文问题由 F37（safeStorage 迁移）解决，见 migrateStoredApiKey。
    */
   function maskApiKey(key) {
     if (!key) return '';
@@ -243,13 +326,14 @@ function createAiService({ store, logger, appPath, userDataDir }) {
     // 读取当前生效的 AI 配置（供应用内「AI 设置」回显）
     // 密钥只回「是否已配置 + 尾号掩码」：渲染层能写入新值，但读不回旧值。
     handle('ai-config-get', async () => {
-      const { apiKey, baseUrl, model, keySource } = resolveAiConfig();
+      const { apiKey, baseUrl, model, keySource, keyStorage } = resolveAiConfig();
       return ok({
         hasApiKey: Boolean(apiKey),
         maskedApiKey: maskApiKey(apiKey),
         baseUrl,
         model,
         keySource,
+        keyStorage,
         defaults: { baseUrl: DEEPSEEK_DEFAULT_BASE_URL, model: DEEPSEEK_DEFAULT_MODEL },
       });
     });
@@ -257,9 +341,33 @@ function createAiService({ store, logger, appPath, userDataDir }) {
     // 保存 AI 配置：只接受字符串字段，空串表示「清除该覆盖项，回退到环境变量 / 默认值」
     handle('ai-config-set', async (event, patch) => {
       const clean = {};
-      if (patch && typeof patch.apiKey === 'string') clean.apiKey = patch.apiKey.trim();
       if (patch && typeof patch.baseUrl === 'string') clean.baseUrl = patch.baseUrl.trim();
       if (patch && typeof patch.model === 'string') clean.model = patch.model.trim();
+
+      if (patch && typeof patch.apiKey === 'string') {
+        const key = patch.apiKey.trim();
+        if (!key) {
+          // 清空：两个字段一起抹掉，不能只删一个 —— 否则「以为删了、其实明文还在」
+          clean.apiKey = undefined;
+          clean[API_KEY_ENC_FIELD] = undefined;
+          clean.keyStorage = 'none';
+        } else {
+          if (!secretStore?.isAvailable()) {
+            return fail(
+              '系统密钥串当前不可用，无法安全保存 API Key。请重启应用或检查 macOS 钥匙串后再试；原有密钥未受影响。'
+            );
+          }
+          const encrypted = secretStore.encrypt(key);
+          if (!encrypted) {
+            return fail('API Key 加密失败，未保存。磁盘上的原有密钥未受影响。');
+          }
+          clean[API_KEY_ENC_FIELD] = encrypted;
+          // 关键：不写明文。旧版本写的就是 apiKey，这里把它一并清掉
+          clean.apiKey = undefined;
+          clean.keyStorage = 'safeStorage';
+        }
+      }
+
       if (Object.keys(clean).length === 0) {
         return fail('没有可保存的内容');
       }
@@ -316,7 +424,7 @@ function createAiService({ store, logger, appPath, userDataDir }) {
     });
   }
 
-  return { resolveAiConfig, registerAiIpc };
+  return { resolveAiConfig, registerAiIpc, migrateStoredApiKey };
 }
 
 module.exports = { createAiService };

@@ -17,7 +17,7 @@
 | 当前版本 | `0.7.3`（2026-12-02 已发布，tag `v0.7.3`） |
 | 质量基线 | `npm run check` 全绿；测试数量以命令输出为准，不写死 |
 
-方向与优先级以 `ROADMAP.md` §4 为准；任务状态以 §10 为准；行为以 `README.md` 为准；历史技术结论以 `docs/archive/CODE_REVIEW.md` 为准。
+方向与优先级以 `ROADMAP.md` §4 为准；任务状态以 §10 为准；行为以 `README.md` 为准；架构与关键取舍分别以 `docs/architecture.md`、`docs/decisions.md` 为准。
 
 ---
 
@@ -55,7 +55,8 @@
 - 更新检查只由主进程请求 GitHub Releases（`electron/main/updater.cjs`）；下载地址必须来自 API 且 host 在 `github.com` / `objects.githubusercontent.com` / `release-assets.githubusercontent.com` 白名单内；只下载 `.app.zip` / DMG；zip 必须 SHA256 校验通过且**用户显式点「安装并重启」**才替换，不静默覆盖 `/Applications`；渲染层不得直连 GitHub。
 - 替换运行中的应用由 `electron/main/update-helper.cjs` 生成脱离父进程的 shell helper 完成：退出 → 备份 → 替换 → 重启，失败回滚并写 `userData/update-helper-error.txt`。helper 路径全部由主进程推导，**不接收渲染层路径**，写脚本前必须过 `shellQuote()`。
 - 人脸模型只由主进程下载（加速镜像 → InsightFace 官方，**任何线路都必须过写死的 SHA256**）；模型、特征向量、封面只留本机，渲染层只拿人物摘要与 `fileId`。
-- AI 密钥只允许主进程读取。`ai-config-get` 只返回 `hasApiKey` + 尾号掩码，**不得**回传明文；密钥不进日志、错误信息、诊断与导出的配置。
+- AI 密钥只允许主进程读取。`ai-config-get` 只返回 `hasApiKey` + 尾号掩码 + 存储形态，**不得**回传明文；密钥不进日志、错误信息、诊断与导出的配置。
+- 密钥落盘即密文（`safeStorage`）：`ai-config.json` 只写 `apiKeyEnc`，不写 `apiKey`；启动时迁移旧明文。`safeStorage.isEncryptionAvailable()` 为 false 时**拒绝保存新密钥**，绝不退回明文。改动见 `electron/main/secret-store.cjs` 与 `ai.cjs` 的 `migrateStoredApiKey()`。
 
 ### 4.2 路径授权与 IPC
 
@@ -66,6 +67,7 @@
 - 返回统一 `IpcResult<T>`：`{ ok: true, data }` / `{ ok: false, error, code? }`；「用户取消」是 `{ ok: true, data: null }`，不是失败。
 - 改 IPC 时五处必须同步（preload / `global.d.ts` / 注册 / 冻结清单 / 调用点），步骤见 [`docs/ipc.md`](./docs/ipc.md) §1。
 - 更新类 IPC（`update-*`）**不接收渲染层路径**：下载目录、文件名、打开 / 显示 / 安装替换只用主进程内部记录的路径。
+- 备份 / 诊断类 IPC 同理：`config-backup-restore` 只接受主进程列出的备份标识（`config-backup-<ts>.json` 白名单正则），`export-diagnostics` 不接收任何路径；诊断包的目标路径由保存对话框决定。
 
 ### 4.3 身份与持久化
 
@@ -77,6 +79,8 @@
 - `Photo.fileId` = **内容指纹**（`sha256(size + 头尾各 64KB)` 截 128 bit），跨会话、跨重命名 / 移动稳定；`Photo.id` 只是会话内 id，**不要**用来持久化。
 - 收藏 / 标签 / 时间修正 / 智能相簿 / AI 结果都按 `fileId` 记录。不要重新引入按路径记录、`rekeyPathData` / `dropPathData` 那条补丁链。
 - 配置写盘：临时文件 + rename 原子替换；写前轮转 `config.json.bak` / `.bak.1`；解析失败备份为 `config.json.corrupt-<timestamp>` 并 Toast 告知。迁移器产生的 `orphans` 是给「路径重连」用的，不要静默丢弃。
+- 升级前快照进 `userData/backups/`（保留 5 份，由 `config-backup.cjs` 管理），**恢复前必须先为当前状态再打一份**（`pre-restore`）。运行版本记在 `app-state.json`，不要为了记版本去写 `config.json` —— 那会轮转 `.bak`，破坏已有的恢复链路。
+- 诊断包（`diagnostics.cjs`）只导出环境 / 配置规模 / 健康 / 崩溃日志 / 联网通道与下一步建议：**不含照片、照片路径、密钥与操作日志正文**；家目录折叠为 `~`。新增字段前先问「这行会不会把用户名或目录结构带出去」。
 - **位置（来源 / 文件夹）不按路径持久化，也不并进 `PhotoFilters`**（ADR-018）：`LibraryLocation` 只在会话内存在，回答「我在哪」；筛选回答「我要什么」。位置收窄由 `src/lib/filter/location.ts` 唯一实现，路径包含关系复用 `isSameOrInsideDir`（段边界，不用裸 `startsWith`）。
 
 ### 4.4 文件操作
@@ -139,7 +143,7 @@
 
 1. 读相关文档与代码，确认「唯一入口」在哪；不确定就查 `docs/tasks/` 与 `docs/README.md` 的按任务阅读矩阵。
 2. 用 `grep` / `glob` 找现有测试与同类实现，不要另起一套。
-3. 触及路径授权、数据模型 / 迁移、文件写盘、IPC 契约、安全边界任一项，先看 §4 的不变式、`docs/architecture.md` §6 与 `docs/archive/CODE_REVIEW.md` 中记录的「刻意保留的边界」。
+3. 触及路径授权、数据模型 / 迁移、文件写盘、IPC 契约、安全边界任一项，先看 §4 的不变式、`docs/architecture.md` §6 与 `docs/decisions.md` 中对应的 ADR。
 
 ### 5.3 改动中
 
