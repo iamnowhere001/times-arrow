@@ -8,6 +8,8 @@ interface SaveAlbumModalProps {
   isOpen: boolean;
   /** 要保存的筛选条件（通常是当前视图） */
   filters: PhotoFilters;
+  /** 当前条件下命中的照片数：保存前先让人看到「这本相簿会有多少张」（K26） */
+  matchCount?: number;
   /** 已有相簿名，用于保存前查重（v0.6.2 · K26） */
   existingNames: string[];
   onClose: () => void;
@@ -23,6 +25,7 @@ const SUGGESTED_NAMES = ['我的精选', '待整理', '家人', '旅行'];
 const SaveAlbumModal: React.FC<SaveAlbumModalProps> = ({
   isOpen,
   filters,
+  matchCount,
   existingNames,
   onClose,
   onSave,
@@ -108,7 +111,17 @@ const SaveAlbumModal: React.FC<SaveAlbumModalProps> = ({
         )}
 
         <div className="border border-[var(--border-subtle)] bg-[var(--bg-glass)] rounded-xl p-4">
-          <p className="text-xs font-medium text-[var(--text-quaternary)] mb-2.5">包含以下条件</p>
+          <div className="mb-2.5 flex items-baseline justify-between gap-3">
+            <p className="text-xs font-medium text-[var(--text-quaternary)]">包含以下条件</p>
+            {hasConditions && typeof matchCount === 'number' && (
+              <p
+                className="shrink-0 font-numeric text-xs tabular-nums text-[var(--text-tertiary)]"
+                title="保存后打开相簿会看到的照片数（随图库变化）"
+              >
+                当前命中 <span className="text-[var(--text-primary)]">{matchCount}</span> 张
+              </p>
+            )}
+          </div>
           {hasConditions ? (
             <div className="flex flex-wrap gap-1.5">
               {chips.map((chip) => (

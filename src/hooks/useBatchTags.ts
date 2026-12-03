@@ -22,7 +22,7 @@ import type { Photo } from '@/types';
 import type { ToastAction, ToastType } from '@/types/toast';
 import { yieldToMain } from '@/lib/concurrency';
 import { assetKeyOf } from '@/lib/media/photoIdentity';
-import { savePersistedConfig } from '@/lib/persistence/persistence';
+import { commitTagChanges, revertTagChanges } from '@/lib/tags/applyTagChanges';
 import {
   normalizeTag,
   planBatchTagChange,
@@ -66,27 +66,12 @@ export function useBatchTags({
 
   const rankedTags = useMemo(() => rankTags(photos), [photos]);
 
-  const persist = useCallback(() => {
-    void savePersistedConfig({ tags: Object.fromEntries(tagsRef.current) });
-  }, [tagsRef]);
-
-  /** 按 before 快照精确还原：内存 state、tagsRef 与磁盘一起回退 */
+  /** 撤销：按 before 快照精确还原（内存 state、tagsRef 与磁盘一起回退） */
   const restore = useCallback(
     (changes: TagChange[]) => {
-      const beforeById = new Map(changes.map((change) => [change.id, change.before]));
-      setPhotos((prev) =>
-        prev.map((photo) => {
-          const before = beforeById.get(photo.id);
-          return before ? { ...photo, tags: [...before] } : photo;
-        })
-      );
-      for (const change of changes) {
-        if (change.before.length > 0) tagsRef.current.set(change.key, [...change.before]);
-        else tagsRef.current.delete(change.key);
-      }
-      persist();
+      revertTagChanges(setPhotos, tagsRef, changes);
     },
-    [persist, setPhotos, tagsRef]
+    [setPhotos, tagsRef]
   );
 
   const applyTag = useCallback(
@@ -109,34 +94,24 @@ export function useBatchTags({
       setIsApplying(true);
       setProgress({ done: 0, total: changes.length });
 
-      const afterById = new Map<string, string[]>();
-      for (let start = 0; start < changes.length; start += BATCH_SIZE) {
+      // 分片只为汇报进度、让出主线程；真正的写入在循环结束后一次完成，
+      // 避免中途取消时留下「写了一半」的不可撤销状态。
+      let done = 0;
+      while (done < changes.length) {
         if (cancelRef.current) break;
-        for (const change of changes.slice(start, start + BATCH_SIZE)) {
-          afterById.set(change.id, change.after);
-        }
-        setProgress({ done: Math.min(start + BATCH_SIZE, changes.length), total: changes.length });
+        done = Math.min(done + BATCH_SIZE, changes.length);
+        setProgress({ done, total: changes.length });
         // eslint-disable-next-line no-await-in-loop
         await yieldToMain();
       }
 
       const wasCancelled = cancelRef.current;
-      const applied = changes.slice(0, afterById.size);
+      const applied = wasCancelled ? changes.slice(0, done) : changes;
       setIsApplying(false);
       setProgress(null);
       if (applied.length === 0) return;
 
-      setPhotos((prev) =>
-        prev.map((photo) => {
-          const after = afterById.get(photo.id);
-          return after ? { ...photo, tags: [...after] } : photo;
-        })
-      );
-      for (const change of applied) {
-        if (change.after.length > 0) tagsRef.current.set(change.key, [...change.after]);
-        else tagsRef.current.delete(change.key);
-      }
-      persist();
+      commitTagChanges(setPhotos, tagsRef, applied);
 
       const verb = op.kind === 'add' ? '添加' : '移除';
       showToast(
@@ -147,7 +122,7 @@ export function useBatchTags({
         { label: '撤销', onClick: () => restore(applied) }
       );
     },
-    [isApplying, persist, photos, restore, selectedIds, setPhotos, showToast, tagsRef]
+    [isApplying, photos, restore, selectedIds, setPhotos, showToast, tagsRef]
   );
 
   const cancel = useCallback(() => {
