@@ -132,7 +132,7 @@
 - 资产：DMG `PhotoMinder-0.7.4-arm64.dmg` **89.4MB**（93,744,148 字节），SHA256 `91647bca…45c34b48`；ZIP `PhotoMinder-0.7.4-arm64.zip` 115.5MB（121,127,159 字节），SHA256 `0de4f1ca…c182f30f`；`SHA256SUMS.txt` 随 Release 上传，`shasum -a 256 -c` 本地复核两件均 OK。
 - 体积较 v0.7.3：DMG -0.0%、ZIP +0.0%、dist +7.0%（密钥加密 / 备份恢复 / 相簿标签与关于页摘要），无异常增长；基线条目已写入 `docs/release-baseline.json`。
 - 环境说明：本机工具链的批量删除守卫拦住 electron-builder 清理构建临时目录，检查 / 恢复演练 / 冒烟都在原流程通过，出包阶段单独重跑 `npm run dist:mac` 放行临时目录清理后完成。
-- 对外动作：本地资产、`latest-mac.yml`（版本 0.7.4，zip 校验和与体积已写入）与校验和清单已就绪；`git tag v0.7.4` 已在本地创建（未推送），GitHub Release 上传与资产核对由维护者执行，本环境未登录 GitHub CLI，**尚未上传**。
+- 对外动作：`main` 与 tag `v0.7.4` 已推送；GitHub Release id `467643003`，DMG / ZIP / `SHA256SUMS.txt` 三件已上传，GitHub 记录的 digest 与本地 SHA256 完全一致；`/releases/latest` 已指向 `v0.7.4`，v0.7.3 → v0.7.4 的一键更新链路可用。
 - 未冒充通过：七个可用性脚本（ROADMAP §9）、960×640 窄窗口与深浅主题走查仍属人工项，需在真机上补跑。
 
 ---
