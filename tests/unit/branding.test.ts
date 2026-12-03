@@ -14,6 +14,8 @@ import { resolve } from 'node:path';
  *      `app.name` 会跟着变，若不钉死，数据目录会迁到 `Application Support/显影/`，
  *      既有 config.json / 收藏 / 标签 / 人脸特征全部失联。
  *   4. 图标由 `build/icon-source.svg` 单一源生成，`icon.icns` 不手改。
+ *   5. 英文名是 `Proof`，与中文名「显影」成对；它只出现在关于页与文档，
+ *      不能顺手改成包名 —— 那会同时动摇升级身份与数据目录。
  *
  * 分工：显示名（含 Finder / Dock 下的中文名）走 `CFBundleDisplayName`，
  * 存储与包名走英文。两者由第 3 条断言强制解耦。
@@ -25,6 +27,12 @@ describe('品牌口径（P0-4）', () => {
   it('窗口标题与侧栏显示名统一为「显影」', () => {
     expect(read('index.html')).toContain('<title>显影</title>');
     expect(read('src/components/layout/Sidebar.tsx')).toContain('显影');
+  });
+
+  it('英文名为 Proof，且只落在显示层', () => {
+    expect(read('src/lib/about/aboutContent.ts')).toContain("appNameEn: 'Proof'");
+    // 关于页是英文名唯一的界面出口：写在别处会变成第二份事实源。
+    expect(read('src/components/about/AboutView.tsx')).toContain('ABOUT_CONTENT.appNameEn');
   });
 
   it('副标题「本地照片整理工作台」归到「关于与更新」，左栏只留名称', () => {

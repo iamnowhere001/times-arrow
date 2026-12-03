@@ -54,14 +54,15 @@
 
 ## ADR-002 · 品牌双轨
 
-**决策**：用户看得见的名字统一为「显影」（副标题「本地照片整理工作台」）；
-`productName` / `appId` / 数据目录 / DMG 文件名 / 导出文件的 `payload.app` 一律保留 `PhotoMinder`。
+**决策**：用户看得见的名字统一为「显影 / Proof」（副标题「本地照片整理工作台」）；
+`productName` / `appId` / 数据目录 / DMG 文件名 / 导出文件的 `payload.app` 一律保留 `PhotoMinder` —— 那是技术标识，不是品牌名。
 
 具体拆分（2026-11-21 起）：
 
 | 面向 | 取值 | 落点 |
 | --- | --- | --- |
 | 界面文案、窗口标题、导出对话框 | 显影 | `index.html`、`Sidebar.tsx`、`data-assets.cjs` |
+| 英文名（关于页、文档） | Proof | `aboutContent.ts` 的 `appNameEn` |
 | Finder / Dock 下的名字 | 显影 | `mac.extendInfo.CFBundleDisplayName`（**只这一处**） |
 | `.app` 文件名、DMG 文件名、升级身份 | PhotoMinder | `productName` / `appId` |
 | Helper 进程名 | PhotoMinder | `CFBundleName`（**不要覆盖**） |
@@ -88,6 +89,11 @@ DMG 文件名 / `payload.app` / 数据目录一律不动，所以不需要任何
 换名的理由是「画框」暗示装框展示，而这款工具真正在做的是把散在硬盘里的影像**显出来**；
 「显影」本身是暗房术语，与库内已有的暗房色板、时光画廊、离线地图共用一套语汇。
 下面那段 `CFBundleName` 雷区里写的「时光画框」是 2026-11-21 当时的实测记录，按事实保留。
+
+**定名记录（2026-12-03）**：中文名「显影」保留，补上英文名 `Proof`。理由是 `PhotoMinder`
+只在描述功能（`minder` 像「帮你看照片的人」），而 proof 是显影后看的第一张样张，
+也是「立此为证」，与「显影」同源、与挑片动作同义。落点只有关于页一行与文档；
+包名 / 路径 / 导出格式标识不动，因此不产生任何迁移。
 
 **守卫**：`tests/unit/branding.test.ts` 断言显示名、`productName` / `appId`、
 `userData` 钉死位置、`CFBundleName` 未被覆盖、以及图标单一源。

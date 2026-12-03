@@ -191,7 +191,9 @@ const AboutView: React.FC<AboutViewProps> = ({
             <h2 className="mt-3 text-display-sm font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
               {ABOUT_CONTENT.appName}
             </h2>
-            <p className="mt-0.5 text-caption text-[var(--text-tertiary)]">版本 {version}</p>
+            <p className="mt-0.5 text-caption text-[var(--text-tertiary)]">
+              {ABOUT_CONTENT.appNameEn} · 版本 {version}
+            </p>
             <p className="mt-3 max-w-[56ch] text-xs leading-relaxed text-[var(--text-secondary)]">
               {ABOUT_CONTENT.subtitle} · {ABOUT_CONTENT.tagline}
             </p>

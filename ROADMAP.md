@@ -151,7 +151,8 @@
 
 ### 1.4 名字与品牌
 
-- 界面显示名统一为「**显影**」，副标题「**本地照片整理工作台**」。
+- 界面显示名统一为「**显影**」，英文名「**Proof**」，副标题「**本地照片整理工作台**」。
+- 英文名只出现在关于页与文档；包名 / 路径 / 导出格式标识仍是 `PhotoMinder`。
 - `productName` / `appId` / `.app` 文件名 / DMG 文件名 / 导出文件里的 `payload.app` / 数据目录**保留 `PhotoMinder`**；改名会迁移 `userData`、让旧备份无法导入。
 - `CFBundleName` 不要覆盖，中文名只写 `CFBundleDisplayName`；`userData` 必须在第一次 `getPath('userData')` 之前钉死；图标单一源 `build/icon-source.svg`。
 - 以上由 `tests/unit/branding.test.ts` 静态断言守住；完整口径见 [`AGENTS.md`](./AGENTS.md) §4.3，本文不复制。

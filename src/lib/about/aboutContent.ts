@@ -30,6 +30,13 @@ export interface ReleaseNote {
 
 export interface AboutContent {
   appName: string;
+  /**
+   * 英文名，与「显影」成对出现。
+   *
+   * 只用于关于页与文档；`productName` / `appId` / 数据目录 / DMG 文件名
+   * 仍是 `PhotoMinder`，那是技术标识，不是品牌名。
+   */
+  appNameEn: string;
   subtitle: string;
   tagline: string;
   promises: AboutEntry[];
@@ -49,6 +56,7 @@ export interface AboutContent {
 
 export const ABOUT_CONTENT: AboutContent = {
   appName: '显影',
+  appNameEn: 'Proof',
   subtitle: '本地照片整理工作台',
   tagline:
     '把散落在硬盘各处的照片收进一处：认得出、找得到、放心删。文件操作直接作用于磁盘，除可选的 AI 分析外全程不联网。',

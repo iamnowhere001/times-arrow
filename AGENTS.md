@@ -9,7 +9,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 产品 | 界面显示名「显影」（本地照片整理工作台）；仓库 / 英文名 / `appId` / 数据目录保留 PhotoMinder |
+| 产品 | 界面显示名「显影」，英文名 `Proof`（本地照片整理工作台）；仓库 / `appId` / 数据目录保留 PhotoMinder |
 | 定位 | **公开发布**的 macOS **本地**照片整理工作台；不做云同步、账号、遥测、静默自动更新 |
 | 核心承诺 | 文件操作直接作用于磁盘；除显式触发的 AI 分析、可关闭的更新检查、人像模型首次下载外不发起网络请求 |
 | 技术栈 | Electron 44 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4；主进程 CommonJS（`electron/**/*.cjs`），渲染进程 TS ESM（`src/`） |
@@ -71,7 +71,7 @@
 
 ### 4.3 身份与持久化
 
-- **品牌口径**：用户看得见的名字统一为「显影」（副标题「本地照片整理工作台」），Finder / Dock 名由 `package.json` 的 `mac.extendInfo.CFBundleDisplayName` 提供；`productName` / `appId` / `.app` 文件名 / DMG 文件名 / 导出 `payload.app` 一律保持 `PhotoMinder`。
+- **品牌口径**：用户看得见的中文名统一为「显影」（副标题「本地照片整理工作台」），英文名 `Proof`（只出现在关于页与文档）；Finder / Dock 名由 `package.json` 的 `mac.extendInfo.CFBundleDisplayName` 提供；`productName` / `appId` / `.app` 文件名 / DMG 文件名 / 导出 `payload.app` 一律保持 `PhotoMinder` —— 那是技术标识，不是品牌名。
 - **`CFBundleName` 不要覆盖**：Electron 用它拼 Helper 进程名，改成中文会让应用启动即 `FATAL: Unable to find helper app`。中文名只写 `CFBundleDisplayName`。
 - **`userData` 必须显式钉死**：`electron/main.cjs` 里 `app.setPath('userData', path.join(app.getPath('appData'), 'PhotoMinder'))`，且必须在第一次 `getPath('userData')` 之前执行；`CFBundleDisplayName` 变中文时 `app.name` 会跟着变，不钉死等于丢数据。**不要删除或后移这一行。**
 - **图标单一源**：`build/icon-source.svg` → `npm run icon:build` → `build/icon.icns`。不要手改 icns，也不要在别处复制 SVG。
