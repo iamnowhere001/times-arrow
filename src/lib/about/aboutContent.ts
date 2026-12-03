@@ -183,15 +183,10 @@ export const ABOUT_CONTENT: AboutContent = {
       status: '已完成',
     },
     {
-      version: 'v0.8.0',
-      theme: '公开发布信任版',
-      summary: '签名、公证、密钥安全、首次启动、诊断与恢复：让陌生人敢下载、敢把库交给它。',
-      status: '计划中',
-    },
-    {
-      version: 'v0.8.1',
-      theme: '整理补完版',
-      summary: '手动相簿、未整理收件箱与标签管理：把「组织」层补齐。',
+      version: '下一版',
+      theme: '数据可托付',
+      summary:
+        '密钥加密、自动备份与恢复、诊断包、首启向导：先让公开测试版不丢数据、出事能说清；相簿与标签随后。',
       status: '计划中',
     },
   ],

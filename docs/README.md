@@ -1,6 +1,6 @@
 # 文档地图
 
-> **最后更新**：2026-12-01 · **适用版本**：0.7.2
+> **最后更新**：2026-12-03 · **适用版本**：0.7.3
 > 这份索引回答三件事：**遇到问题该看哪份文档、哪份文档说了算、改完代码要同步哪里。**
 > 面向 AI 代理与新贡献者。先读 [`AGENTS.md`](../AGENTS.md)，再按本文的阅读顺序进入。
 
@@ -41,7 +41,7 @@
 | --- | --- | --- |
 | 版本号 | `package.json` 的 `version` | README / AGENTS / ROADMAP / CHANGELOG 只引用，由 `docsConsistency.test.ts` 校验一致 |
 | 现在能做什么 | 代码 + [`README.md`](../README.md) | ROADMAP 只谈方向，不重复功能清单 |
-| 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §10 | §4 的版本节只写退出标准；CHANGELOG 只写已交付 |
+| 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §10 | §4 的批次节只写退出标准；CHANGELOG 只写已交付 |
 | 产品方向 / 优先级 | [`ROADMAP.md`](../ROADMAP.md) §4 | §10 的任务不得自行改变 §4 的优先级 |
 | 已交付事实 | [`CHANGELOG.md`](../CHANGELOG.md) | 历史日期与数字是快照，不回改 |
 | 技术审查结论 | [`docs/archive/CODE_REVIEW.md`](./archive/CODE_REVIEW.md) | 历史快照，正文保留当时判断；当前任务状态看 `ROADMAP.md` §10 |
@@ -77,7 +77,7 @@
 | `design-review-2026-12.md` | 展示与交互的审查结论、优化方案、验收口径 | 实现细节（→ 组件代码）、排期（→ `ROADMAP.md` §4） | 复审时另起新文件，不改旧快照 |
 | `tasks/` | 一个任务从开工到收尾：改动面、必读、验证命令、验收信号 | 任务状态（→ `ROADMAP.md` §10）、方向（→ §4） | 任务开工 / 收尾、验收口径变化 |
 | `README.md` | 用户能做什么、怎么用、边界在哪 | 技术实现（→ docs/） | 功能 / 快捷键 / 配置 / 已知限制变化 |
-| `ROADMAP.md` | 为什么做（§4）、具体任务与状态（§10） | 已交付事实（→ CHANGELOG） | 定位、优先级、版本主题、任务状态变化 |
+| `ROADMAP.md` | 为什么做（§4）、具体任务与状态（§10） | 已交付事实（→ CHANGELOG） | 定位、优先级、批次主题、任务状态变化 |
 | `CHANGELOG.md` | 每个版本交付了什么 | 未交付计划（→ ROADMAP） | 每次发布 |
 | `archive/CODE_REVIEW.md` | 技术审查核心结论与历史取舍（历史快照） | 当前任务状态（→ `ROADMAP.md` §10） | 已归档，只读不改 |
 | `archive/` | 技术审查历史快照 | — | 只读，不修改 |

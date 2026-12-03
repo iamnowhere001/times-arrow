@@ -30,7 +30,7 @@
 | 人脸模型下载 | 首次进入「人像」页并确认 | GitHub 加速镜像（`ghproxy.net` / `ghfast.top`）→ InsightFace 官方 Release 回落 | 仅主进程；大小上限 80MB，30 秒空闲超时；无论哪条线路都必须通过写死的 SHA256 才解压 | 可取消；某条线路失败自动换下一条；全部失败时显示中文提示并可重试 | `electron/main/face/model-store.cjs` |
 | 本地系统能力 | 用户操作 | 无网络（`shell.trashItem`、访达定位、剪贴板） | — | 逐项报错可重试 | 主进程各模块 |
 
-**AI 密钥的边界**：v0.7.2 及更早落盘是明文（`ai-config.json`）；公开发布后由 [`ROADMAP.md`](../ROADMAP.md) §10.3 F37（P0，v0.8.0）迁移到 `safeStorage`，不是遗漏。已收紧的是读取方向——渲染层只能写入新值，读回只有 `hasApiKey` + 尾号掩码。不要把它改成「渲染层可以读」，也不要顺手接入 `safeStorage` 之外的第三方密钥托管。
+**AI 密钥的边界**：v0.7.2 及更早落盘是明文（`ai-config.json`）；公开测试分发下由 [`ROADMAP.md`](../ROADMAP.md) §10.3 F37（P0）迁移到 `safeStorage`，不是遗漏。已收紧的是读取方向——渲染层只能写入新值，读回只有 `hasApiKey` + 尾号掩码。不要把它改成「渲染层可以读」，也不要顺手接入 `safeStorage` 之外的第三方密钥托管。
 
 **更新下载的三条硬约束**：
 

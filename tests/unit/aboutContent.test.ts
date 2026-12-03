@@ -48,7 +48,7 @@ describe('关于页内容', () => {
     expect(ABOUT_CONTENT.roadmap.length).toBeGreaterThan(0);
     for (const item of ABOUT_CONTENT.roadmap) {
       expect(['已完成', '进行中', '计划中']).toContain(item.status);
-      expect(item.version).toMatch(/^v\d+\.\d+(\.\d+)?$/);
+      expect(item.version).toMatch(/^(v\d+\.\d+(\.\d+)?|下一版)$/);
       expect(item.theme.trim().length).toBeGreaterThan(0);
       expect(item.summary.trim().length).toBeGreaterThan(0);
     }
