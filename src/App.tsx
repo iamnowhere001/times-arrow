@@ -1542,6 +1542,7 @@ const App: React.FC = () => {
           它们的照片集合与图库不同一份，保留左栏会同时高亮两个条目并误导点击 */}
       {mainView === 'library' && (
         <Sidebar
+          onImport={handleImport}
           width={sidebarWidth}
           onWidthChange={setSidebarWidth}
           counts={counts}
@@ -1667,7 +1668,6 @@ const App: React.FC = () => {
               }
             >
               <Toolbar
-                onImport={handleImport}
                 viewMode={viewMode}
                 setViewMode={setViewMode}
                 isDetailsPaneOpen={isDetailsPaneOpen}

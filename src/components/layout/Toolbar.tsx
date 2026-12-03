@@ -8,8 +8,6 @@ import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill
 import { FunnelIcon } from '@/components/icons';
 
 interface ToolbarProps {
-  /** 统一导入：图片 / 视频文件与文件夹都能批量选择 */
-  onImport: () => void;
   viewMode: ViewMode;
   setViewMode: (mode: ViewMode) => void;
   isDetailsPaneOpen: boolean;
@@ -60,23 +58,6 @@ interface ToolbarProps {
   /** 左栏收起时补位显示的更新胶囊（展开时由侧栏顶带承担） */
   updatePill?: UpdatePillState;
 }
-
-/** macOS 风格的「添加」：文件夹 + 加号（导入文件与文件夹共用一个入口） */
-const FolderPlusIcon = () => (
-  <svg
-    width="18"
-    height="18"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.8"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M3.5 7.5a2 2 0 0 1 2-2h3.8l1.9 2.2h7.3a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.5z"></path>
-    <path d="M8.5 13.5v4M6.5 15.5h4"></path>
-  </svg>
-);
 
 const GridIcon = () => (
   <svg
@@ -278,35 +259,13 @@ const ToolButton: React.FC<ToolButtonProps> = ({
 };
 
 /**
- * 顶栏主操作按钮：裸图标，不写字、不带底色。
- * 静止态与其余工具按钮同为中性灰，靠悬停反馈与原生 title 识别；
- * 完整语义留在 title / aria-label 上。
- */
-const ActionButton: React.FC<{
-  onClick: () => void;
-  icon: React.ReactNode;
-  title: string;
-}> = ({ onClick, icon, title }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    title={title}
-    aria-label={title}
-    className="flex items-center justify-center w-8 h-8 rounded-md shrink-0 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] active:bg-[var(--bg-glass-active)] active:scale-[0.97] transition-[color,background-color,transform] duration-200"
-  >
-    <span className="shrink-0 flex items-center justify-center">{icon}</span>
-  </button>
-);
-
-/**
  * 顶栏：三段式布局。
- * 左「侧栏开关 + 导入（+ 收起侧栏后的视图名）」→ 中「搜索 + 筛选」→
+ * 左「侧栏开关（+ 收起侧栏后的视图名）」→ 中「搜索 + 筛选」→
  * 右「排序 + 网格缩放 + 视图控制」。
  *
- * 顶栏只放「作用于当前视图」的东西：左区一处主操作（导入），右区是浏览设置
- * （排序 / 缩放）与视图开关（网格 / 列表、详情面板）。凡是不作用于当前视图的
- * ——相似照片、清空照片列表、快捷键帮助——一律归侧栏，那才是「除了整理照片之外的事」
- * 的归属。
+ * 顶栏只放「作用于当前视图」的东西：左区只剩方位，右区是浏览设置
+ * （排序 / 缩放）与视图开关（网格 / 列表、详情面板）。导入、挑片、相似照片、
+ * 清空照片列表等动作都归侧栏 / 菜单 —— 顶栏不该同时挤着四层界面区。
  *
  * 排序与缩放上一版是压在网格第一行照片上的浮动胶囊：遮内容、只有滚到顶才看得见，
  * 还与「网格 / 列表」这对同级开关分居两处。现在合进顶栏右区，顶栏之下只留一条
@@ -316,7 +275,6 @@ const ActionButton: React.FC<{
  * 缺席会让人不知道自己站在哪儿。
  */
 const Toolbar: React.FC<ToolbarProps> = ({
-  onImport,
   viewMode,
   setViewMode,
   isDetailsPaneOpen,
@@ -378,39 +336,24 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
           {/*
             收起左栏后的方位提示：当前视图名 + 数量，紧跟开关按钮 ——
-            顺序与系统照片 App 一致（开关 → 我在哪 → 能做什么）。
-            与「导入」之间一条细分隔线：前面回答方位，后面是动作，混在一起会被读成一串。
+            顺序与系统照片 App 一致（开关 → 我在哪）。导入 / 挑片等动作都收进
+            侧栏与菜单，左区不再在方位后面缀一个按钮。
           */}
           {!isLeftPaneOpen && viewName && (
-            <>
-              <div className="flex min-w-0 shrink items-baseline gap-1.5">
-                <span
-                  className="truncate text-body font-semibold text-[var(--text-primary)]"
-                  title={viewName}
-                >
-                  {viewName}
-                </span>
-                {typeof viewCount === 'number' && (
-                  <span className="shrink-0 font-numeric text-xs tabular-nums text-[var(--text-tertiary)]">
-                    {viewCount} 项
-                  </span>
-                )}
-              </div>
+            <div className="flex min-w-0 shrink items-baseline gap-1.5">
               <span
-                aria-hidden="true"
-                className="mx-0.5 h-4 w-px shrink-0 bg-[var(--border-subtle)]"
-              />
-            </>
+                className="truncate text-body font-semibold text-[var(--text-primary)]"
+                title={viewName}
+              >
+                {viewName}
+              </span>
+              {typeof viewCount === 'number' && (
+                <span className="shrink-0 font-numeric text-xs tabular-nums text-[var(--text-tertiary)]">
+                  {viewCount} 项
+                </span>
+              )}
+            </div>
           )}
-
-          <ActionButton
-            onClick={onImport}
-            icon={<FolderPlusIcon />}
-            title="添加图片、视频或文件夹（可批量多选）"
-          />
-
-          {/* 挑片入口只在侧栏、菜单和选中后的情境条出现：顶栏常驻按钮与它们
-              同一时刻重复，白白挤占设计审查收口后的顶栏空间。 */}
 
           {/* 左栏收起后侧栏顶带一起消失，更新胶囊在这里补位，保证入口常驻 */}
           {!isLeftPaneOpen && updatePill && <UpdatePill {...updatePill} />}

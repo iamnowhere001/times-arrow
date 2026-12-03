@@ -131,3 +131,36 @@ describe('挑片入口收敛（静态断言）', () => {
     expect(read('src/hooks/useKeyboardShortcuts.ts')).toContain('onStartCulling()');
   });
 });
+
+/** 导入入口归位（2026-12-03）：顶栏只留方位与视图设置，侧栏顶带放裸图标。 */
+describe('导入入口归位（静态断言）', () => {
+  const read = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8');
+
+  it('导入图标在侧栏顶带的更新槽位右边，导航区不再放大按钮', () => {
+    const topStrip = source.slice(
+      source.indexOf('app-drag flex h-10'),
+      source.indexOf('<div className="relative min-h-0 flex-1">')
+    );
+    expect(topStrip).toContain('onClick={onImport}');
+    expect(topStrip).toContain('app-no-drag');
+    expect(topStrip.indexOf('onClick={onImport}')).toBeGreaterThan(
+      topStrip.indexOf('{updatePill && <UpdatePill')
+    );
+    const nav = source.slice(source.indexOf('<nav'), source.indexOf('</nav>'));
+    expect(nav).not.toContain('onImport');
+    expect(source).toContain('aria-label="导入图片或文件夹"');
+  });
+
+  it('顶栏不再持有导入按钮及其私有组件', () => {
+    const toolbar = read('src/components/layout/Toolbar.tsx');
+    expect(toolbar).not.toContain('onImport');
+    expect(toolbar).not.toContain('FolderPlusIcon');
+    expect(toolbar).not.toContain('ActionButton');
+  });
+
+  it('App 只把 handleImport 接到侧栏', () => {
+    const app = read('src/App.tsx');
+    expect(app.match(/onImport=\{handleImport\}/g)).toHaveLength(1);
+    expect(app).toContain('onImport={handleImport}');
+  });
+});

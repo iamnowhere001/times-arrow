@@ -31,6 +31,8 @@ import {
 } from './sidebarIcons';
 
 interface SidebarProps {
+  /** 统一导入：图片 / 视频文件与文件夹都能批量选择（顶部主按钮） */
+  onImport: () => void;
   counts: {
     all: number;
     images: number;
@@ -330,8 +332,28 @@ const DisclosureLabel: React.FC<{
  * 5. 彩色与体量只留给当前选中行；底栏只留外观切换，其余入口全部回到导航分组里。
  * 6. 品牌标题落在导航区顶部而不是顶带：顶带只负责拖拽与红绿灯，
  *    不再用一个图标 + 两行文字去挤占 244px 里的第一屏。
+ * 7. 导入收在顶带右端的「更新」槽位之后，只占一个图标位：常驻可达，
+ *    又不把 244px 的第一屏让给一个大按钮。
  */
+/** macOS 风格的「添加」：文件夹 + 加号（文件与文件夹共用一个导入入口） */
+const FolderPlusIcon = () => (
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M3.5 7.5a2 2 0 0 1 2-2h3.8l1.9 2.2h7.3a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.5z"></path>
+    <path d="M8.5 13.5v4M6.5 15.5h4"></path>
+  </svg>
+);
+
 const Sidebar: React.FC<SidebarProps> = ({
+  onImport,
   counts,
   activeCategory,
   mediaFilter,
@@ -621,7 +643,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         className={`h-full flex flex-col transition-[opacity,transform] duration-200 ease-entrance ${isOpen ? 'opacity-100 translate-x-0 delay-75' : 'opacity-0 -translate-x-3'}`}
       >
         {/*
-          顶带只留红绿灯与拖拽区。
+          顶带只留红绿灯、拖拽区与右端两个常驻位（更新 / 导入）。
           磨砂玻璃栏不再给顶带铺实色与底线：整栏要从头到尾是一块连续的玻璃，
           顶带一旦有自己的底色和横线，玻璃在 40px 处就被「截断」成两段。
           高度仍与右邻 Toolbar 对齐（40px），红绿灯才不会错位。
@@ -632,6 +654,17 @@ const Sidebar: React.FC<SidebarProps> = ({
           }`}
         >
           {updatePill && <UpdatePill {...updatePill} />}
+          {/* 导入图标：更新槽位（隐藏时不占位）右边常驻，裸图标 + title，
+              与工具按钮同一档视觉重量，不与顶栏那套按钮重复。 */}
+          <button
+            type="button"
+            onClick={onImport}
+            title="添加图片、视频或文件夹（可批量多选）"
+            aria-label="导入图片或文件夹"
+            className="app-no-drag flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--text-secondary)] transition-[color,background-color,transform] duration-200 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+          >
+            <FolderPlusIcon />
+          </button>
         </div>
 
         <div className="relative min-h-0 flex-1">
