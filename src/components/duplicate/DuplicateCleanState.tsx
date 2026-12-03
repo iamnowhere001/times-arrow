@@ -1,9 +1,14 @@
 interface DuplicateCleanStateProps {
   onRecheck: () => void;
+  /** 已标记为「不是重复」的组数：主区不该只字不提，否则用户以为记录丢了 */
+  ignoredCount?: number;
 }
 
 /** 已检测过、无重复：绿色结论 + 放宽阈值的建议 */
-export default function DuplicateCleanState({ onRecheck }: DuplicateCleanStateProps) {
+export default function DuplicateCleanState({
+  onRecheck,
+  ignoredCount = 0,
+}: DuplicateCleanStateProps) {
   return (
     <div className="h-full flex items-center justify-center p-8 text-center">
       <div className="max-w-sm animate-fadeInUp">
@@ -26,6 +31,12 @@ export default function DuplicateCleanState({ onRecheck }: DuplicateCleanStatePr
         <p className="text-sm text-[var(--text-secondary)] mb-6">
           当前图库里既没有完全相同的副本，也没有足够相似的照片。放宽检测参数中的相似度阈值，可以找出更细微的重复。
         </p>
+        {ignoredCount > 0 && (
+          <p className="mb-5 text-micro leading-relaxed text-[var(--text-quaternary)]">
+            另有 {ignoredCount}{' '}
+            组已被你标记为「不是重复」，没有算在结果里；可在右侧「已忽略」中恢复。
+          </p>
+        )}
         <button
           onClick={onRecheck}
           className="px-5 py-2 text-sm font-medium text-[var(--text-secondary)] border border-[var(--border-default)] bg-[var(--bg-glass)] rounded-xl hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200 active:scale-[0.98]"

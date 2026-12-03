@@ -1,8 +1,9 @@
 import { memo, type FC } from 'react';
-import { Photo } from '@/types';
+import { Photo, type DuplicateGroupKind } from '@/types';
 import { formatBytes } from '@/utils';
 import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
-import { formatDateTime, getFolderPath } from './duplicateModel';
+import { formatDateTime, getFolderPath, type RecommendationCaveat } from './duplicateModel';
+import { WarningIcon } from './duplicateIcons';
 
 /** 卡片上的一行「标签 + 时间」 */
 const TimeRow: FC<{ label: string; value: string; strong?: boolean }> = ({
@@ -33,6 +34,8 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
   marked,
   keep,
   keepDecided,
+  kind,
+  caveat,
   similarity,
   onToggle,
   onKeep,
@@ -44,6 +47,10 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
   keep: boolean;
   /** 用户是否显式选过保留项：为真时「原图」绿标让位给「保留」 */
   keepDecided: boolean;
+  /** 组类型：决定「100%」该说「完全相同」还是「几乎相同」 */
+  kind: DuplicateGroupKind;
+  /** 推荐项的风险提示：更早但分辨率 / 体积更低时，徽标改成警示色 */
+  caveat?: RecommendationCaveat | null;
   /** 与组内「保留项」的相似度百分比；保留项自身为 100，无法计算时为 null */
   similarity: number | null;
   onToggle: (photo: Photo) => void;
@@ -54,6 +61,16 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
   // 有磁盘路径时用缩略图（不加载原图）；拖放降级等无路径场景回退到原图地址
   const thumbSrc = useThumbnailSrc(photo, 360);
   const src = thumbSrc || (photo.path ? null : photo.url);
+
+  /**
+   * 只在「当前保留项」上显示保留徽标。
+   * 用户改选之后，原推荐项不再挂「建议保留」—— 那会和「保留」同时出现，等于两个答案。
+   */
+  const showKeepBadge = keep && !marked;
+  /** 推荐项被标记后，组内会临时以第一张未标记的照片为保留项：它不是「原图」 */
+  const fallbackKeep = keep && !photo.isRecommended;
+  /** 风险提示只对「推荐项本身」生效：改留更大那张之后，不该再挂着「分辨率更低」 */
+  const showCaveat = showKeepBadge && !keepDecided && photo.isRecommended && Boolean(caveat);
 
   return (
     <div
@@ -111,27 +128,47 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
           </svg>
         </span>
 
-        {(keep || photo.isRecommended) && !marked && (
+        {/* 保留徽标：绿色 = 按规则推荐；琥珀 = 推荐项可能有更好副本，删之前值得看一眼 */}
+        {showKeepBadge && (
           <div
-            className={`absolute top-1.5 right-1.5 text-xs font-medium px-1.5 py-0.5 rounded-full shadow-xs ${
-              keepDecided
-                ? 'bg-[var(--accent-green)] text-[var(--accent-contrast)]'
+            className={`absolute top-1.5 right-1.5 flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded-full shadow-xs ${
+              showCaveat
+                ? 'bg-[var(--accent-orange)] text-[var(--accent-contrast)]'
                 : 'bg-[var(--accent-green)] text-[var(--accent-contrast)]'
             }`}
-            title={keepDecided ? '你选择保留的方案' : '按拍摄 / 创建时间推荐保留的原图'}
+            title={
+              keepDecided
+                ? '你选择保留的方案'
+                : fallbackKeep
+                  ? '推荐项已被标记为待删，暂以这张为保留项'
+                  : showCaveat
+                    ? `${caveat?.detail}；建议先并排对比再决定`
+                    : '按拍摄 / 创建时间推荐保留的原图'
+            }
           >
-            {keepDecided ? '保留' : '原图 · 建议保留'}
+            {showCaveat && <WarningIcon size={10} />}
+            {keepDecided || fallbackKeep ? '保留' : showCaveat ? '建议保留' : '原图 · 建议保留'}
           </div>
         )}
 
-        {/* 100% 就是哈希完全一致：说「完全相同」比说 100% 更有信息量，
-            也只有 <100% 时百分比才值得占一个角标 */}
+        {/* 100% 只说明「与保留项的感知哈希一致」，不等于同一份文件：
+            只有 identical（内容指纹一致）才配叫「完全相同」，exact 说「几乎相同」 */}
         {!keep && !marked && similarity !== null && (
           <div
             className="absolute top-1.5 right-1.5 bg-[rgba(0,0,0,0.55)] text-white text-xs font-medium px-1.5 py-0.5 rounded-full shadow-xs backdrop-blur-xs"
-            title={similarity === 100 ? '与保留项哈希完全一致' : '与保留项的感知哈希相似度'}
+            title={
+              similarity === 100
+                ? kind === 'identical'
+                  ? '与保留项内容指纹一致'
+                  : '与保留项感知哈希一致'
+                : '与保留项的感知哈希相似度'
+            }
           >
-            {similarity === 100 ? '完全相同' : `相似 ${similarity}%`}
+            {similarity === 100
+              ? kind === 'identical'
+                ? '完全相同'
+                : '几乎相同'
+              : `相似 ${similarity}%`}
           </div>
         )}
 

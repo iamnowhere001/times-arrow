@@ -15,6 +15,16 @@ interface DeleteConfirmModalProps {
    * 只给一个数字不够 —— 用户需要在按下去之前看到**具体动了哪些文件**。
    */
   items?: { name: string; size: number }[];
+  /**
+   * 清单上方的额外警示（可选）。重复检测页用它说明「有 2 组将一张不剩」
+   * 这类比张数更该被看见的风险。
+   */
+  warning?: React.ReactNode;
+  /**
+   * 计量单位。图库可能混有视频，默认「个项目」；重复检测页只处理图片，
+   * 传「张照片」比「个项目」更像在说人话。
+   */
+  itemLabel?: string;
 }
 
 /** 清单里最多平铺多少行：再多就折叠成「还有 N 个」，避免把确认框撑成一页 */
@@ -28,6 +38,8 @@ const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
   onConfirm,
   isBusy = false,
   items,
+  warning,
+  itemLabel = '个项目',
 }) => {
   const confirmRef = useRef<HTMLButtonElement>(null);
 
@@ -38,7 +50,7 @@ const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
 
   if (!isOpen) return null;
 
-  const photoCount = `${count} 个项目`;
+  const photoCount = `${count} ${itemLabel}`;
   const listed = items && items.length > 0 ? items : null;
   const listedBytes = listed ? listed.reduce((sum, item) => sum + item.size, 0) : 0;
   const overflow = listed ? Math.max(0, listed.length - MAX_LISTED_ITEMS) : 0;
@@ -78,6 +90,12 @@ const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
           </p>
         </div>
       </div>
+
+      {warning && (
+        <div className="mb-5 rounded-lg border border-[rgba(var(--accent-orange-rgb),0.3)] bg-[rgba(var(--accent-orange-rgb),0.08)] px-3 py-2.5 text-xs leading-relaxed text-[var(--text-secondary)] space-y-1">
+          {warning}
+        </div>
+      )}
 
       {listed && (
         <div className="mb-5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-glass)] overflow-hidden">

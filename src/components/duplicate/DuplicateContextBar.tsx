@@ -1,11 +1,14 @@
 import { formatBytes } from '@/utils';
 import { Stat, StatPill } from '@/components/common/Stat';
+import { WarningIcon } from './duplicateIcons';
 
 interface DuplicateContextBarProps {
   /** 有选中 = 待删除清单与操作；无选中 = 概览 */
   inSelectionMode: boolean;
   markedCount: number;
   markedSize: number;
+  /** 整组每一张都被标记的组数：删除后这组一张不剩 */
+  fullyMarkedGroups: number;
   isProcessing: boolean;
   /** 是否跑过一轮检测：区分「尚未检测」与「没有相似项」 */
   progressStarted: boolean;
@@ -13,6 +16,13 @@ interface DuplicateContextBarProps {
   totalDuplicateCount: number;
   copyCount: number;
   copyBytes: number;
+  /** 已做决定的组数（选过保留项或标记了待删） */
+  decidedCount: number;
+  /** 还没做决定的组数 */
+  pendingCount: number;
+  /** 只看待处理：把「一堆组」收成一条能走完的队列 */
+  pendingOnly: boolean;
+  onTogglePendingOnly: () => void;
   allExpanded: boolean;
   onClearSelection: () => void;
   onConfirmDelete: () => void;
@@ -20,17 +30,51 @@ interface DuplicateContextBarProps {
   onKeepAllOriginals: () => void;
 }
 
+/** 只看待处理的筛选开关：概览与待删清单里都要在，否则筛选一开就「看不见自己开了筛选」 */
+const PendingFilterChip = ({
+  pendingCount,
+  pendingOnly,
+  onToggle,
+}: {
+  pendingCount: number;
+  pendingOnly: boolean;
+  onToggle: () => void;
+}) => (
+  <button
+    onClick={onToggle}
+    aria-pressed={pendingOnly}
+    className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+      pendingOnly
+        ? 'border-[rgba(var(--accent-blue-rgb),0.35)] bg-[rgba(var(--accent-blue-rgb),0.12)] text-[var(--accent-blue)]'
+        : 'border-[var(--border-subtle)] bg-[var(--bg-glass)] text-[var(--text-tertiary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]'
+    }`}
+    title="只看还没有做决定的组；处理完的组会从列表里收起来"
+  >
+    <span
+      className={`w-1.5 h-1.5 rounded-full ${
+        pendingOnly ? 'bg-[var(--accent-blue)]' : 'bg-[var(--text-quaternary)]'
+      }`}
+    />
+    待处理 <span className="tabular-nums">{pendingCount}</span>
+  </button>
+);
+
 /** 情境条：无选中时给概览与批量操作，有选中时切换成待删除清单 */
 export default function DuplicateContextBar({
   inSelectionMode,
   markedCount,
   markedSize,
+  fullyMarkedGroups,
   isProcessing,
   progressStarted,
   groupCount,
   totalDuplicateCount,
   copyCount,
   copyBytes,
+  decidedCount,
+  pendingCount,
+  pendingOnly,
+  onTogglePendingOnly,
   allExpanded,
   onClearSelection,
   onConfirmDelete,
@@ -47,7 +91,7 @@ export default function DuplicateContextBar({
     >
       {inSelectionMode ? (
         <>
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0 flex-wrap gap-y-1">
             <span className="relative flex w-2.5 h-2.5 shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--accent-pink)] opacity-50" />
               <span className="relative inline-flex rounded-full w-2.5 h-2.5 bg-[var(--accent-pink)]" />
@@ -57,9 +101,26 @@ export default function DuplicateContextBar({
             </span>
             <Stat value={markedCount} unit="张" emphasis="inline" />
             <Stat value={formatBytes(markedSize)} label="约" emphasis="micro" />
+            {/* 最危险的形态：整组一张不剩。它比「删了多少张」更值得先看见 */}
+            {fullyMarkedGroups > 0 && (
+              <span
+                className="flex items-center gap-1 text-xs font-medium text-[var(--accent-orange)] whitespace-nowrap"
+                title="这些组的每一张都在待删列表中，删除后不会剩下任何一张。点组头的「整组保留」可撤回。"
+              >
+                <WarningIcon size={12} />
+                {fullyMarkedGroups} 组将一张不剩
+              </span>
+            )}
+            {(decidedCount > 0 || pendingOnly) && (
+              <PendingFilterChip
+                pendingCount={pendingCount}
+                pendingOnly={pendingOnly}
+                onToggle={onTogglePendingOnly}
+              />
+            )}
             <button
               onClick={onClearSelection}
-              className="ml-1 text-xs font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)] px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-hover)] transition-all duration-200"
+              className="ml-1 text-xs font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)] px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-hover)] transition-all duration-200 whitespace-nowrap"
             >
               ✕ 清空
             </button>
@@ -69,7 +130,7 @@ export default function DuplicateContextBar({
 
           <button
             onClick={onConfirmDelete}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-pink),var(--accent-pink-deep))] hover:brightness-110 rounded-lg shadow-lg shadow-[rgba(var(--accent-pink-rgb),0.25)] transition-all duration-200 active:scale-[0.98]"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-pink),var(--accent-pink-deep))] hover:brightness-110 rounded-lg shadow-lg shadow-[rgba(var(--accent-pink-rgb),0.25)] transition-all duration-200 active:scale-[0.98] whitespace-nowrap"
           >
             <svg
               className="w-3.5 h-3.5"
@@ -97,7 +158,13 @@ export default function DuplicateContextBar({
               </span>
             ) : (
               <>
-                <Stat value={groupCount} unit="组相似" emphasis="inline" />
+                {/* 队列进度：把「还剩多少」变成第一眼就能回答的问题 */}
+                <Stat
+                  label="已处理"
+                  value={decidedCount}
+                  unit={`/ ${groupCount} 组`}
+                  emphasis="inline"
+                />
                 <StatPill value={totalDuplicateCount} unit="张" title="涉及的重复照片总数" />
                 <StatPill
                   value={copyCount}
@@ -105,6 +172,14 @@ export default function DuplicateContextBar({
                   tone="accent"
                   title="清掉每组拷贝后可释放的空间"
                 />
+                {/* 只有开始处理之后才出现：一开始就是全部待处理，这个筛选没有信息量 */}
+                {(decidedCount > 0 || pendingOnly) && (
+                  <PendingFilterChip
+                    pendingCount={pendingCount}
+                    pendingOnly={pendingOnly}
+                    onToggle={onTogglePendingOnly}
+                  />
+                )}
               </>
             )}
           </div>
@@ -115,16 +190,17 @@ export default function DuplicateContextBar({
             <button
               onClick={onExpandAll}
               disabled={groupCount === 0}
-              className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors px-3 py-1.5 rounded-lg hover:bg-[var(--bg-glass-hover)] disabled:opacity-40 disabled:cursor-not-allowed"
+              className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors px-3 py-1.5 rounded-lg hover:bg-[var(--bg-glass-hover)] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
             >
               {allExpanded ? '收起全部' : '展开全部'}
             </button>
-            {/* 这页最高频的动作：把每组拷贝都标记出来。给它全页唯一的实心按钮 */}
+            {/* 这页最高频的动作：把每组拷贝都标记出来。给它全页唯一的实心按钮。
+                有更大副本的组会被跳过，交给用户逐组确认 —— 见 DuplicateDetector。 */}
             <button
               onClick={onKeepAllOriginals}
               disabled={groupCount === 0}
-              className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg text-[var(--accent-contrast)] bg-[var(--accent-green)] hover:brightness-110 shadow-lg shadow-[rgba(var(--accent-green-rgb),0.25)] transition-all duration-200 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed"
-              title="每组保留时间最早的原图，其余相似拷贝标记为待删除"
+              className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg text-[var(--accent-contrast)] bg-[var(--accent-green)] hover:brightness-110 shadow-lg shadow-[rgba(var(--accent-green-rgb),0.25)] transition-all duration-200 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+              title="每组保留建议的原图，其余拷贝标记为待删除；有更大副本的组会留给你逐组确认"
             >
               <svg
                 className="w-3.5 h-3.5"
