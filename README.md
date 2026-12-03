@@ -18,7 +18,7 @@
 | 定位 | **可公开下载**的 macOS 本地照片整理工作台；纯本地、无账号、无遥测；当前按公开测试分发（ad-hoc 签名 + SHA256 + 首次放行说明），签名 / 公证等账号到位后再做，见 [`ROADMAP.md`](./ROADMAP.md) §1.1 |
 | 隐私与联网 | 全部本地处理。仅三条显式联网通道：AI 分析、可关闭的更新检查、人像模型首次下载；均不上报使用数据 · 详见 [`docs/privacy.md`](./docs/privacy.md) |
 | 技术栈 | Electron 44 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4 |
-| 当前版本 | **v0.7.3**（2026-12-02 发布，tag `v0.7.3`）· 挑片版：全屏审片 · 键盘标记 · 一次删除 · 进度带；顺带收掉设计审查的首屏与降噪两批 · 已交付事实见 [`CHANGELOG.md`](./CHANGELOG.md) |
+| 当前版本 | **v0.7.4**（2026-12-03 发布，tag `v0.7.4`）· 数据可托付 + 整理闭环：密钥加密 · 升级前备份与一键恢复 · 诊断包 · 手动相簿 · 标签管理 · 实况照片合并 · 万级库去重提速 · 已交付事实见 [`CHANGELOG.md`](./CHANGELOG.md) |
 | 产品路线 | 定位、批次退出标准见 [`ROADMAP.md`](./ROADMAP.md) §4；需求清单见同文件 §10；未来版本号在发布时确定 |
 | 质量护栏 | `npm run verify` 全绿（typecheck / lint / format / test）；测试数量以命令输出为准 · 基线见 [`docs/quality.md`](./docs/quality.md) |
 | 协作手册 | AI 代理与新贡献者的操作约束见 [`AGENTS.md`](./AGENTS.md)；文档地图见 [`docs/README.md`](./docs/README.md) |

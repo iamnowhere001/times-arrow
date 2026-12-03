@@ -1,6 +1,6 @@
 # 数据模型与持久化
 
-> **最后更新**：2026-12-03 · **适用版本**：0.7.3
+> **最后更新**：2026-12-03 · **适用版本**：0.7.4
 > **事实源**：`src/types/index.ts`（领域类型）、`electron/lib/fingerprint.cjs`（指纹算法）、`electron/main/store.cjs`（写盘）、`electron/main/migrations.cjs`（迁移）
 
 ## 本文负责什么
