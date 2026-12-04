@@ -60,7 +60,6 @@ export type MediaFilter = 'all' | 'image' | 'video' | 'selfie' | 'live' | 'scree
 export type SortKey = 'name' | 'size' | 'dateModified' | 'dateCreated' | 'dateTaken';
 export type SortDirection = 'asc' | 'desc';
 
-/** 重复检测的比对范围：全库跨目录 / 仅同目录 */
 /**
  * 重复检测的比对范围。
  * 'selected' 是 v0.6.2 批次 3 新增的「只检测选中项」：与另外两项共用同一个控件语义，

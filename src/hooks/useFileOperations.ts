@@ -4,7 +4,7 @@
  * 重命名（单个 / 批量）/ 删除（回收站）/ 移动（跨目录）三条链路的唯一入口：
  *   - 提交锁 fileOpLockRef 防连点（异步执行期间确认按钮仍可点击）；
  *   - 操作前后登记 touchedPaths 过滤 watcher 回环，锁释放后合并应用暂存事件；
- *   - 磁盘成功后同步条目状态（路径 / 名称 / pm:// 地址）与「按路径存储」的用户数据；
+ *   - 磁盘成功后同步条目状态（路径 / 名称 / pm:// 地址）与会话级去重集合；
  *   - 失败项按「文件已消失」与「可重试失败」分流：前者剔除条目，后者给 Toast 重试入口；
  *   - K19：beginFileOp / reportFileOp / endFileOp 统一进度反馈。
  */
@@ -53,7 +53,7 @@ export interface UseFileOperationsParams {
   // 列表与选中集的收敛
   removeWithCollapse: (ids: Set<string>) => void;
   pruneDuplicateGroups: (ids: Set<string>) => void;
-  // 按路径存储的数据迁移 / 清理
+  // 会话级去重集合（不落盘）的同步 / 清理
   rekeyImportedPaths: (from: string, to: string) => void;
   forgetImportedPaths: (paths: Iterable<string>) => void;
   /**
@@ -603,9 +603,8 @@ export function useFileOperations({
 
   /**
    * 批量移动到指定文件夹。
-   * 磁盘移动成功后，条目状态（路径 / 文件名 / pm:// 地址）与所有「按路径存储」
-   * 的用户数据（收藏 / 标签 / 日期修正 / 视频元数据 / AI 缓存）
-   * 都要一起迁移，否则移动后这些标记会凭空消失。
+   * 磁盘移动成功后只需同步条目状态（路径 / 文件名 / pm:// 地址）与会话级去重集合；
+   * 收藏 / 标签 / 日期修正 / 视频元数据 / AI 缓存按内容指纹关联，移动后自动跟随。
    */
   const doRunMove = async (
     targets: Photo[],

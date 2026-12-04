@@ -174,7 +174,7 @@ export function useDuplicateDetection(
   selectedIdsRef.current = selectedIds;
 
   // 忽略集存 config 顶层字段、由本 hook 自己读写：duplicate 偏好每次调阈值都被整体替换，
-  // 挤进去会被无声抹掉（TODO「现实约束」第 6 条）。
+  // 挤进去会被无声抹掉。
   const [ignoredGroups, setIgnoredGroups] = useState<IgnoredDuplicateGroup[]>([]);
   const ignoredGroupsRef = useRef<IgnoredDuplicateGroup[]>([]);
   ignoredGroupsRef.current = ignoredGroups;

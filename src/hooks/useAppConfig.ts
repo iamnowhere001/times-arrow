@@ -51,7 +51,7 @@ export interface UseAppConfigParams {
   showToast: (message: string, type?: ToastType, action?: ToastAction) => void;
   updateFilters: (patch: Partial<PhotoFilters>) => void;
   refreshSourceAvailability: (list: LibrarySource[]) => Promise<void>;
-  // 按路径持久化的数据 refs
+  // 按内容指纹持久化的数据 refs
   favoritesRef: RefObject<Set<string>>;
   tagsRef: RefObject<Map<string, string[]>>;
   dateOverridesRef: RefObject<Map<string, number>>;

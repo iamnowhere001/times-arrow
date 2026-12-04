@@ -50,7 +50,7 @@
 | `config.json` | 标注数据 + 来源 + 视图偏好 + 更新偏好 + 上次去重结果快照 + 手动相簿 | 主进程 `store.cjs` | 解析失败备份为 `config.json.corrupt-<时间戳>`，启动时 Toast 告知位置 |
 | `config.json.bak` / `.bak.1` | 上两版配置 | 写盘前轮转 | 手工回退用 |
 | `operation-log.jsonl` | 重命名 / 删除 / 移动 / 导出日志 | `data-assets.cjs`，追加式 | 有上限，超出滚动丢弃最旧 |
-| `ai-cache.json` | AI 分析结果缓存 | `ai.cjs` | 有上限，超出淘汰最早 |
+| `ai-cache.json` | AI 分析结果缓存 | `store.cjs`（条数上限由渲染层 `src/lib/persistence/aiCache.ts` 维护） | 有上限，超出淘汰最早 |
 | `ai-config.json` | AI 服务配置；密钥为 `safeStorage` 密文（`apiKeyEnc` + `keyStorage`），无明文 | `ai.cjs` | 仅主进程读取 / 解密；读取接口只回 `hasApiKey` + 尾号掩码 + 存储形态 |
 | `backups/` | 配置快照（`config-backup-<ts>.json`，含各文件原始文本） | `config-backup.cjs` | 迁移 / 版本变更前自动生成，保留 5 份；损坏的条目在列表里标「已损坏」且不可恢复 |
 | `app-state.json` | 上次运行的版本号 | `config-backup.cjs` | 只用于判断「这次启动是不是升级」；损坏最多少一次自动备份 |

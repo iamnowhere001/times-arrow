@@ -30,7 +30,7 @@ const normalizeEntry = (entry: AiCacheEntry | undefined): AiCacheEntry | null =>
   return { description, tags };
 };
 
-/** 读取缓存，返回保持插入顺序的 Map（路径 → 结果） */
+/** 读取缓存，返回保持插入顺序的 Map（`assetKeyOf` 主键 → 结果） */
 export const loadAiCache = async (): Promise<Map<string, AiCacheEntry>> => {
   const cache = new Map<string, AiCacheEntry>();
   const electronApi = api();

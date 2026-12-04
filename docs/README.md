@@ -8,7 +8,7 @@
 
 ## 1. 按任务阅读（agent coding）
 
-> **不要开题就通读全部文档。** 七篇分层文档合计约 6.4 万字符，其中大半与当前改动无关；
+> **不要开题就通读全部文档。** 七篇分层文档里大半与当前改动无关；
 > 按任务取最小集，能省下每个任务数万 token 的上下文预算。
 
 **开工前必读**：[`AGENTS.md`](../AGENTS.md) §4（不变式）+ 对应的 [`docs/tasks/`](./tasks/README.md) 任务卡。
@@ -23,8 +23,8 @@
 | 主题 / 视觉 | `AGENTS.md` §4.7 → `src/styles/styles.css` → `src/components/common/` | 其余全部 |
 | 人脸 / 重复检测 | [`architecture.md`](./architecture.md) 对应节 → `electron/main/face/` 或 `src/lib/duplicate/` | external |
 | 打包 / 发布 / 版本 | [`quality.md`](./quality.md) §1 → `build/` → `scripts/release.sh` | data-model、ipc |
-| 产品方向 / 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §4 / §10（收官阶段看 §4.11） | 其余全部；`ROADMAP-NEW.md` 已归档，不读 |
-| 项目状态 / 收官判断 | [`README.md`](../README.md)「项目状态」→ [`ROADMAP.md`](../ROADMAP.md) §4.11 / §10.2 | `ROADMAP-NEW.md`（已归档） |
+| 产品方向 / 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §4 / §10（收官阶段看 §4.11） | 其余全部 |
+| 项目状态 / 收官判断 | [`README.md`](../README.md)「项目状态」→ [`ROADMAP.md`](../ROADMAP.md) §4.11 / §10.2 | 其余全部 |
 | 用户可感知的行为 | [`README.md`](../README.md) | 其余全部 |
 | 外部依赖 / 网络边界 | [`external.md`](./external.md) | 其余全部 |
 | 跨领域 / 结构性改动 | [`architecture.md`](./architecture.md) → [`decisions.md`](./decisions.md) → [`quality.md`](./quality.md) | README |
@@ -44,7 +44,7 @@
 | 现在能做什么 | 代码 + [`README.md`](../README.md) | ROADMAP 只谈方向，不重复功能清单 |
 | 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §10 | §4 的批次节只写退出标准；CHANGELOG 只写已交付 |
 | 产品方向 / 优先级 | [`ROADMAP.md`](../ROADMAP.md) §4 | §10 的任务不得自行改变 §4 的优先级 |
-| 项目状态 / 收官范围 | [`ROADMAP.md`](../ROADMAP.md) §4.11 + [`README.md`](../README.md)「项目状态」 | `ROADMAP-NEW.md` 只作归档，不是计划源 |
+| 项目状态 / 收官范围 | [`ROADMAP.md`](../ROADMAP.md) §4.11 + [`README.md`](../README.md)「项目状态」 | §10 的任务清单 |
 | 已交付事实 | [`CHANGELOG.md`](../CHANGELOG.md) | 历史日期与数字是快照，不回改 |
 | 架构、分层、依赖方向 | [`docs/architecture.md`](./architecture.md) + `layering.test.cjs` | 口头约定不算数，测试才算 |
 | 领域类型与字段 | `src/types/index.ts` | 文档只解释「为什么」，不复制字段表 |
@@ -136,8 +136,8 @@ docs/
 ├── quality.md           # 验证基线、测试分层、DoD、棘轮
 ├── decisions.md         # ADR：关键决策与守卫
 ├── design-review-2026-12.md  # 设计与交互审查：发现、方案、验收（快照）
-└── tasks/               # 任务卡：一页式的改动面 / 必读 / 验证（状态仍在 ROADMAP §10）
-    └── README.md           #   模板与索引
+├── release-baseline.json # 发布产物体积基线（`npm run baseline` 维护）
+├── tasks/               # 任务卡：一页式的改动面 / 必读 / 验证（状态仍在 ROADMAP §10）
+│   └── README.md           #   模板与索引
+└── archive/             # 已归档内容，不参与阅读顺序与事实源
 ```
-
-仓库根目录另有 `ROADMAP-NEW.md`：2026-12-04 的备选规划，已归档，不参与上表的阅读顺序与事实源。

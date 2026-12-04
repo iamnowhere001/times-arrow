@@ -11,7 +11,7 @@
  * 但 CSP 管不住顶层导航：`default-src 'none'` 不会阻止 `location.href = 'https://…'`，
  * 也不会阻止 `<a target="_blank">`。而 Electron 的 `window.open` 默认会新建一个
  * BrowserWindow，**继承同一份 webPreferences（含 preload）** —— 远程页面因此拿到
- * 完整的 `window.electronAPI`。一次导航 = 把 80 个 IPC 方法交给外部页面。
+ * 完整的 `window.electronAPI`。一次导航 = 把整个 preload 暴露面交给外部页面。
  *
  * 所以这里必须显式拒绝两件事：
  *   1. 主窗口导航到应用自身之外的任何地址；

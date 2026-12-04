@@ -343,7 +343,7 @@ function createDataAssets({
     return ok(await computeFileFingerprints(allowed, 8));
   });
 
-  /** 导出配置：只带用户数据，刻意不含 ai-config.json（里面是明文密钥） */
+  /** 导出配置：只带用户数据，刻意不含 ai-config.json（含密钥密文，导出即脱离本机保护边界） */
   handle('export-config', async () => {
     const config = await readStore(STORE_CONFIG);
     const aiCache = await readStore(STORE_AI_CACHE);

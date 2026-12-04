@@ -5,7 +5,7 @@
 >
 > 这是「系统怎么分层、依赖往哪走、改一处要动哪些地方」的唯一技术地图。
 > 产品方向与任务状态看 [`ROADMAP.md`](../ROADMAP.md)（§4 方向与退出标准、§10 任务清单），用户行为看 [`README.md`](../README.md)。
-> **标了「守卫」的条目都有可执行测试，不是建议。**
+> **守卫列写的是可执行测试；写「代码审查」的条目目前只靠人工把关，不要当成已被机器守住。**
 
 ---
 
@@ -290,9 +290,9 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 感知哈希 | `electron/lib/dhash.cjs` | `tests/unit/dhash.test.ts` | 主进程与渲染层共用唯一实现；渲染层只在主进程解不了时降级使用 |
 | 搜索匹配 | `matchesSearch`（`src/lib/filter/filters.ts`） | `tests/unit/filters.test.ts` | 内部用 `WeakMap` 预小写索引；相机标识整体入索引，不拆成厂商 / 机型两段 |
 | 挑片标记 | `src/lib/culling/culling.ts` | `tests/unit/culling.test.ts` | 标记只存会话内；增删返回新 Set，进度与「删除后下一张」都是纯函数，落盘仍走文件操作唯一链路 |
-| 进程内缓存 | `createLruCache`（`src/lib/cache/cacheManager.ts`） | 单测 | 不写「普通 Map + 满了 `clear()`」；跨天失效（`dateKeyCache`）与容量淘汰是两回事，前者该 clear |
+| 进程内缓存 | `createLruCache`（`src/lib/cache/cacheManager.ts`） | `tests/unit/invariants.test.ts` | 不写「普通 Map + 满了 `clear()`」；跨天失效（`dateKeyCache`）与容量淘汰是两回事，前者该 clear |
 | IPC 返回 | `IpcResult<T>`（`src/types/global.d.ts`） | `ipc-contract.test.cjs` | 注册走 `handle()`；「用户取消」是 `ok:true` + `data:null`，不是失败 |
-| CSP | `electron/lib/csp.cjs` | Electron 冒烟 | 响应头与构建期 `<meta>` 共用同一份字符串 |
+| CSP | `electron/lib/csp.cjs` | `ipc-security.test.cjs`（静态）+ `tests/smoke/electron-smoke.cjs`（真启动，不在 `verify` 内） | 响应头与构建期 `<meta>` 共用同一份字符串 |
 | 布局几何 | `src/lib/grid/justifiedLayout.ts` | `tests/unit/gridLayout.test.ts` + 静态断言 | 铺行宽度是滚动容器**扣除横向 padding 后**的内容区宽度，不是 `clientWidth`；`CARD_PADDING` 与 `ImageCard` 内边距必须成对修改 |
 | 主题令牌 | `src/styles/styles.css` 的 `@theme` + `:root` / `.light-theme` | `tests/unit/designTokens.test.ts` | 两处声明必须同步；组件里不写十六进制色值 |
 | 通用图标 | `src/components/icons/index.tsx` | 代码审查 | 只收「图形相同且被两处以上使用」的图标；尺寸 / 线宽由调用点传参，不在图标库里写死 |
@@ -379,7 +379,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | ~~P1–P3~~ | ~~组合根 / `ImageGrid` / `App.tsx` 过大~~ | ✅ **已完成（2026-11-20）**：`main.cjs` 只剩装配与生命周期，业务进 `main/*.cjs` 与 `ipc/`；`ImageGrid` 拆为 `VirtualGrid` / `VirtualList` / `ImageCard`；`App.tsx` 抽出 `AppViews` / `AppOverlays` / `useAppMenuEvents` | — | 行为零变化，`verify` + 构建 + 真实冒烟验证 | **图库视图刻意未抽**：与 App 状态六十余处耦合，抽出去只是同规模 props 转发，真正减负要靠「状态下沉」 |
 | ~~P4~~ | ~~`services/` 只有 AI 一个用例~~ | ✅ **已完成（2026-12-01）**：新增 `fileService` / `dataAssetsService` 并扩展 `aiService`，5 个组件 28 处直连 IPC 全部收拢到用例层 | — | 行为零变化，`verify` 通过 | `layering.test.cjs` 的 `BASELINE` 归零，组件新增直连即失败 |
 | ~~P5~~ | ~~`strictNullChecks` 未开~~ | ✅ **已完成（2026-12-01）**：三个 TS project 全开 `strict`，实测 0 错误；守卫是 `npm run typecheck` |
-| ~~P6~~ | ~~无 CI~~ | ✅ **已收口（2026-12-01）**：无托管 CI（定位不变），但 `verify:ci` 把 `npm ci` → 检查 → 测试 → 构建固化为一条命令，换机可复现 |
+| ~~P6~~ | ~~无 CI~~ | ✅ **已收口（2026-12-04）**：托管 CI 已落地 —— `.github/workflows/ci.yml` 在 `macos-latest` 上跑 `npm ci → verify → build`；`verify:ci` 把同一条链路固化为本地命令，换机可复现。CI 不做签名 / 公证 / 发版，见 [`quality.md`](./quality.md) §7 |
 
 **重构纪律**：
 

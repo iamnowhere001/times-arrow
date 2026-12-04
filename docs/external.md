@@ -35,7 +35,7 @@
 **更新下载的三条硬约束**：
 
 1. 下载地址必须来自 API 响应，且 host 在 `github.com` / `objects.githubusercontent.com` / `release-assets.githubusercontent.com` 白名单内。
-2. 只下载 DMG，由用户确认安装，**不静默覆盖** `/Applications`。
+2. 只下载 `.app.zip` / DMG（优先 zip，DMG 降级），由用户确认安装，**不静默覆盖** `/Applications`。
 3. 渲染层不得直连 GitHub——所有请求经主进程。
 
 ---
