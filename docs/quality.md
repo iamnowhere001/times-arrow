@@ -78,7 +78,7 @@ ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（t
 | 主进程集成 | `tests/main-process/*.test.cjs` | Node + 打桩 electron，自动发现 | IPC 契约、安全边界、存储、迁移、更新、崩溃、人脸算法 | 真实窗口、真实渲染 |
 | 端到端冒烟 | `tests/smoke/electron-smoke.cjs` | 真启动 Electron | 启动、CSP、控制台错误、基本渲染 | 细粒度逻辑 |
 | 恢复演练 | `tests/recovery/run.cjs` | Node + 打桩 electron，临时 HOME / userData | `.bak` 恢复、`orphans` 重连、回收站撤销、配置导入导出 | 真实 GUI 操作 |
-| 静态守卫 | 混在上两层 | 读源码断言 | 分层、唯一入口、品牌、文档一致、设计令牌 | 运行时行为 |
+| 静态守卫 | 混在上两层 | 读源码断言 | 分层、唯一入口、品牌、文档一致、设计令牌、网络出口、授权写入点、持久化身份 | 运行时行为 |
 
 ### 自动发现
 

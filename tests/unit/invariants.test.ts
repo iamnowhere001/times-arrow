@@ -1,0 +1,168 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+/**
+ * AGENTS.md §4 的静态守卫补集。
+ *
+ * 这一组只守「文档写了、但原本没有任何自动化检查」的约束：网络出口、持久化身份、
+ * 唯一入口、设计资产。全部是源码静态断言，不启动 Electron、不依赖运行时。
+ *
+ * 采用**白名单而不是黑名单**：命中集合必须与清单完全一致。新增命中文件即失败，
+ * 强迫改动者回答一次「这是否真的属于允许通道」——这正是文字约定做不到的事。
+ * 每组断言都额外检查扫描确实扫到了文件 / 命中，避免目录结构调整后守卫静默空转。
+ */
+
+const ROOT = resolve(process.cwd());
+
+type SourceFile = { path: string; source: string };
+
+function walk(dir: string, pattern: RegExp, acc: SourceFile[] = []): SourceFile[] {
+  for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+    const rel = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) walk(rel, pattern, acc);
+    else if (pattern.test(entry.name)) {
+      acc.push({ path: rel, source: readFileSync(join(ROOT, rel), 'utf8') });
+    }
+  }
+  return acc;
+}
+
+/** 与 ipc-contract.test.cjs 一致：注释里的示例不是调用，扫进来只会制造假失败 */
+const stripComments = (source: string): string =>
+  source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+
+const srcFiles = walk('src', /\.(ts|tsx)$/);
+const mainFiles = walk('electron', /\.cjs$/);
+
+describe('网络出口白名单（AGENTS.md §4.1）', () => {
+  // 不带 g：这里反复用 test()，带 g 会让 lastIndex 漂移导致漏匹配。
+  // fetchImpl 是 updater.cjs 刻意留的注入点，同属网络出口，一并纳入白名单。
+  const NETWORK_PRIMITIVE =
+    /\b(?:fetch|fetchImpl|sendBeacon)\s*\(|new\s+(?:XMLHttpRequest|WebSocket|EventSource)\b/;
+
+  const hits = (files: SourceFile[]): string[] =>
+    [
+      ...new Set(
+        files.filter((f) => NETWORK_PRIMITIVE.test(stripComments(f.source))).map((f) => f.path)
+      ),
+    ].sort();
+
+  it('渲染层只有 pm:// 取图的三处可以用 fetch', () => {
+    expect(srcFiles.length, 'src 扫描为空，守卫已空转').toBeGreaterThan(30);
+    const actual = hits(srcFiles);
+    expect(actual.length, '未扫到任何已知 fetch，守卫已空转').toBeGreaterThan(0);
+    expect(actual).toEqual([
+      'src/lib/heic/heicDisplay.ts',
+      'src/lib/heic/heicThumbnail.ts',
+      'src/lib/media/photoHash.ts',
+    ]);
+  });
+
+  it('主进程只有 AI / 更新 / 人脸模型三个网络模块', () => {
+    expect(mainFiles.length, 'electron 扫描为空，守卫已空转').toBeGreaterThan(10);
+    const requireHttp = /require\(['"](?:https?|node:https?)['"]\)/;
+    const actual = [
+      ...new Set(
+        mainFiles
+          .filter(
+            (f) =>
+              NETWORK_PRIMITIVE.test(stripComments(f.source)) ||
+              requireHttp.test(stripComments(f.source))
+          )
+          .map((f) => f.path)
+      ),
+    ].sort();
+    expect(actual.length, '未扫到任何已知网络调用，守卫已空转').toBeGreaterThan(0);
+    expect(actual).toEqual([
+      'electron/main/ai.cjs',
+      'electron/main/face/model-store.cjs',
+      'electron/main/updater.cjs',
+    ]);
+  });
+
+  it('渲染层源码不出现 GitHub 域名（发布页由主进程打开）', () => {
+    const github = /github\.com|githubusercontent\.com/i;
+    const offenders = srcFiles
+      .filter((f) => github.test(stripComments(f.source)))
+      .map((f) => f.path);
+    expect(offenders, `渲染层出现 GitHub 域名：${offenders.join(', ')}`).toEqual([]);
+  });
+});
+
+describe('持久化身份（AGENTS.md §4.3）', () => {
+  it('不重新引入按路径重键的补丁链', () => {
+    const forbidden = /rekeyPathData|dropPathData/;
+    const offenders = [...srcFiles, ...mainFiles]
+      .filter((f) => forbidden.test(stripComments(f.source)))
+      .map((f) => f.path);
+    expect(offenders, `按路径重键的实现重新出现：${offenders.join(', ')}`).toEqual([]);
+  });
+
+  it('PhotoFilters 不含位置字段（ADR-018：位置回答「我在哪」，筛选回答「我要什么」）', () => {
+    const types = readFileSync(join(ROOT, 'src/types/index.ts'), 'utf8');
+    const start = types.indexOf('export interface PhotoFilters {');
+    expect(start, 'PhotoFilters 接口未找到，守卫已空转').toBeGreaterThan(-1);
+    const body = types.slice(start, types.indexOf('\n}', start));
+    expect(body).toContain('favoritesOnly');
+    expect(body).not.toMatch(/\blocation\b|sourcePath|folderPath/);
+  });
+});
+
+describe('唯一入口（AGENTS.md §4.4 / §4.5 / §4.7 / §4.8）', () => {
+  const OWNERS: Record<string, string> = {
+    validateFilename: 'src/lib/fs/pathUtils.ts',
+    sanitizeFilename: 'src/lib/fs/pathUtils.ts',
+    validateRenameTarget: 'src/lib/fs/pathUtils.ts',
+    transformTags: 'src/lib/tags/tagAdmin.ts',
+    planTagTransform: 'src/lib/tags/tagAdmin.ts',
+    createLruCache: 'src/lib/cache/cacheManager.ts',
+  };
+
+  it('文件名校验、标签变换、LRU 各只有一个定义点', () => {
+    const definition =
+      /\b(?:export\s+)?(?:function|const)\s+(validateFilename|sanitizeFilename|validateRenameTarget|transformTags|planTagTransform|createLruCache)\b/g;
+    const found = new Map<string, string[]>();
+    for (const file of srcFiles) {
+      for (const match of stripComments(file.source).matchAll(definition)) {
+        const owners = found.get(match[1]) ?? [];
+        owners.push(file.path);
+        found.set(match[1], owners);
+      }
+    }
+    expect(found.size, '未扫到任何定义，守卫已空转').toBe(Object.keys(OWNERS).length);
+    for (const [symbol, owner] of Object.entries(OWNERS)) {
+      expect(found.get(symbol), `${symbol} 的定义点漂移了`).toEqual([owner]);
+    }
+  });
+
+  it('K27–K30 预留设计组件仍在', () => {
+    const assets = [
+      'src/components/grid/EmptyStates.tsx',
+      'src/components/common/Stat.tsx',
+      'src/components/common/DotField.tsx',
+      'src/components/common/ImmersiveView.tsx',
+    ];
+    for (const asset of assets) {
+      expect(
+        readFileSync(join(ROOT, asset), 'utf8').length,
+        `${asset} 不应被删除（预留设计资产）`
+      ).toBeGreaterThan(0);
+    }
+  });
+
+  it('组件不写十六进制色值；仅导出画布的白底除外', () => {
+    const hex = /#[0-9a-fA-F]{6}\b/;
+    const components = walk('src/components', /\.tsx$/);
+    expect(components.length, '组件扫描为空，守卫已空转').toBeGreaterThan(20);
+    const offenders: string[] = [];
+    for (const file of components) {
+      for (const line of stripComments(file.source).split('\n')) {
+        if (!hex.test(line)) continue;
+        if (/^\s*ctx\.fillStyle = '#FFFFFF';\s*$/.test(line)) continue;
+        offenders.push(`${file.path}: ${line.trim()}`);
+      }
+    }
+    expect(offenders, '颜色应复用主题令牌，不要在组件里写色值').toEqual([]);
+  });
+});

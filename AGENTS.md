@@ -194,7 +194,8 @@
 
 其余（用路径当持久化键、`existsSync` 再写、`Map` 满了 `clear()`、barrel 加实现、删设计组件）已写在 §4 对应小节，不再重复。
 
-分层、品牌、文档一致、唯一入口这几类违规不用记 —— `npm run check` 会直接失败并指出文件。
+分层、品牌、文档一致、唯一入口、网络出口、授权写入点、持久化身份、预留设计组件这几类违规不用记 —— `npm run check` 会直接失败并指出文件。
+守卫白名单在 `tests/unit/invariants.test.ts` 与 `tests/main-process/authorization-boundary.test.cjs`：新增网络调用或授权入口时，先在这两份清单里显式登记并说明为什么允许。
 
 ---
 
