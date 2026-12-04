@@ -23,8 +23,8 @@
 | 主题 / 视觉 | `AGENTS.md` §4.7 → `src/styles/styles.css` → `src/components/common/` | 其余全部 |
 | 人脸 / 重复检测 | [`architecture.md`](./architecture.md) 对应节 → `electron/main/face/` 或 `src/lib/duplicate/` | external |
 | 打包 / 发布 / 版本 | [`quality.md`](./quality.md) §1 → `build/` → `scripts/release.sh` | data-model、ipc |
-| 产品方向 / 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §4 / §10（收官阶段看 §4.11） | 其余全部 |
-| 项目状态 / 收官判断 | [`README.md`](../README.md)「项目状态」→ [`ROADMAP.md`](../ROADMAP.md) §4.11 / §10.2 | 其余全部 |
+| 产品方向 / 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §4 / §10（当前批次看 §4.11） | 其余全部 |
+| 项目状态 / 路线判断 | [`README.md`](../README.md)「项目状态」→ [`ROADMAP.md`](../ROADMAP.md) §2 / §4.11 / §10.2 | 其余全部 |
 | 用户可感知的行为 | [`README.md`](../README.md) | 其余全部 |
 | 外部依赖 / 网络边界 | [`external.md`](./external.md) | 其余全部 |
 | 跨领域 / 结构性改动 | [`architecture.md`](./architecture.md) → [`decisions.md`](./decisions.md) → [`quality.md`](./quality.md) | README |
@@ -44,7 +44,7 @@
 | 现在能做什么 | 代码 + [`README.md`](../README.md) | ROADMAP 只谈方向，不重复功能清单 |
 | 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §10 | §4 的批次节只写退出标准；CHANGELOG 只写已交付 |
 | 产品方向 / 优先级 | [`ROADMAP.md`](../ROADMAP.md) §4 | §10 的任务不得自行改变 §4 的优先级 |
-| 项目状态 / 收官范围 | [`ROADMAP.md`](../ROADMAP.md) §4.11 + [`README.md`](../README.md)「项目状态」 | §10 的任务清单 |
+| 项目状态 / 路线范围 | [`ROADMAP.md`](../ROADMAP.md) §4.11 + [`README.md`](../README.md)「项目状态」 | §10 的任务清单 |
 | 已交付事实 | [`CHANGELOG.md`](../CHANGELOG.md) | 历史日期与数字是快照，不回改 |
 | 架构、分层、依赖方向 | [`docs/architecture.md`](./architecture.md) + `layering.test.cjs` | 口头约定不算数，测试才算 |
 | 领域类型与字段 | `src/types/index.ts` | 文档只解释「为什么」，不复制字段表 |
