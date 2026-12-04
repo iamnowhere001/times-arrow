@@ -1,6 +1,6 @@
 # 质量基线
 
-> **最后更新**：2026-12-03 · **适用版本**：0.7.4
+> **最后更新**：2026-12-04 · **适用版本**：0.7.4
 > **事实源**：`package.json` 的 `scripts`、`tests/`、`vitest.config.mts`
 >
 > **一条命令证明没改坏：`npm run verify`。**
@@ -147,12 +147,13 @@ ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（t
 
 ---
 
-## 7. 为什么没有 CI
+## 7. CI 与本地验证
 
-当前仍是 macOS 单平台，且本机 `npm install` 与 Electron 沙箱有环境限制；公开发布后的签名 / 公证脚本也要求本地可复现。
-策略是「一条命令可复现」而不是托管 CI：
+**托管 CI 已存在**：`.github/workflows/ci.yml` 在 `macos-latest` 上跑 `npm ci → npm run verify → npm run build`，
+覆盖 typecheck / lint / format / 单测 / 主进程测试 / 生产构建；**不跑真启动冒烟**（需要真实 Electron 窗口环境）。
+Node 版本由 `.nvmrc` 提供，时区在 `vitest.config.mts` 里钉死，与 clean runner 对齐。
 
-- `npm run verify:ci` 把 `npm ci` → typecheck → lint → format → 三层测试 → build 固化成一条命令，
-  换一台干净机器就能证明「不是我这儿碰巧能跑」。
-- 不引入第三方 CI 服务；本地发布前仍必须跑 `verify:release`（含真启动冒烟）。
-- 若公开发布规模扩大、需要多人协作或跨机器复现签名环境，再评估托管 CI —— 那是发布工程的一部分，不单独为了「有 CI」而做。
+- `npm run verify:ci` 把同样的链路固化成一条本地命令，换一台干净机器就能证明「不是我这儿碰巧能跑」。
+- CI **不做**签名、公证、打 tag、上传 Release；发布前仍必须本地跑 `verify:release`（含真启动冒烟）与 `release:check`。
+- 人工回归基线（v0.7.3 六项 + §6.3 的 7 个可用性脚本）**不在 CI 里**；由 F68 固化为可勾选清单 + 机器可判定部分，见 `ROADMAP.md` §4.11 / §9。
+- 干净 clone 的基线是 CI 绿；签名 / 公证等账号相关步骤由 F36 接管，不进 CI。
