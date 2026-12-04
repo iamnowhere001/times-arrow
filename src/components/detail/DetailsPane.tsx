@@ -334,8 +334,6 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
   }
 
   return (
-    // 抽屉式收展：外层只过渡宽度并裁掉溢出，内层保持固定宽度，
-    // 内容因此是「滑出去」而不是被挤扁
     <div
       inert={!isDetailsPaneOpen}
       aria-hidden={!isDetailsPaneOpen}

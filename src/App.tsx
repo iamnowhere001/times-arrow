@@ -397,7 +397,6 @@ const App: React.FC = () => {
   // 网格句柄：方向键导航需要 scrollToPhoto + 按真实行几何取上下邻居
   const gridRef = useRef<ImageGridHandle>(null);
 
-  // Context Menu State
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; photo?: Photo } | null>(
     null
   );
@@ -865,7 +864,6 @@ const App: React.FC = () => {
 
   // 选择集的交互（单击 / Shift 连选 / 全选）与收敛逻辑见下方 hooks/useSelection 调用
 
-  // Sorting Logic
   const handleSortChange = useCallback((key: SortKey) => {
     setSortConfig((prev) => ({
       key,

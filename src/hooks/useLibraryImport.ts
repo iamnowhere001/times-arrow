@@ -472,7 +472,6 @@ export function useLibraryImport({
     [cancelRequestedRef, importFilePaths, loadDirectory, showToast]
   );
 
-  /** 工具栏 / 空状态 / 右键菜单统一入口 */
   const handleImport = useCallback(async () => {
     if (!window.electronAPI) return;
     try {
@@ -499,7 +498,6 @@ export function useLibraryImport({
   // 库来源交互（N8）：点来源 = 重新扫描 / 补进列表；移除来源 = 只摘记录、不动磁盘
   // ---------------------------------------------------------------------------
 
-  /** 点单个来源：不可用时给出说明与「移除来源」入口，可用时走原导入管线 */
   const handleSelectSource = useCallback(
     (source: LibrarySource) => {
       if (unavailableSourcePaths.has(source.path)) {

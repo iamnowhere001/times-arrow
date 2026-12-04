@@ -176,15 +176,8 @@ describe('sortPhotosByTimeline', () => {
     expect(sortPhotosByTimeline(photos).map((p) => p.id)).toEqual(['early', 'later']);
   });
 
-  /**
-   * ⚠️ 注释与实现不一致，待产品决定：
-   * 函数注释写的是「缺失时间戳的条目排到末尾」，但实现用 `dateTaken || lastModified || 0`，
-   * 缺失时取 0（= 1970-01-01），升序下会排到**最前**。
-   *
-   * 本用例断言的是**实际行为**，不是注释承诺的行为 —— 目的是把这个差异钉在测试里，
-   * 而不是悄悄把某一边当成正确。修的时候改代码或改注释都行，但必须让这条用例同步更新。
-   */
-  it('缺失时间戳的条目实际排在最前（与注释所述相反）', () => {
+  /** 缺失时间取 0（= 1970-01-01），升序下排最前；这条用例把这个既有口径钉死 */
+  it('缺失时间戳的条目排在最前', () => {
     const photos = [
       makePhoto({ id: 'later', dateTaken: 3000 }),
       makePhoto({ id: 'none', dateTaken: 0, lastModified: 0 }),

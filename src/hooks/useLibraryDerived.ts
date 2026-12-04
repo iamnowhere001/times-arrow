@@ -56,10 +56,7 @@ export interface LibraryDerivedResult {
   groupedPhotos: ReturnType<typeof groupPhotos>;
   /** 分组内展开的排序序列（供可见筛选复用，避免重复排序） */
   sortedPhotos: Photo[];
-  /**
-   * 时光画廊：按拍摄时间升序排列的全部照片（忽略筛选 / 搜索）。
-   * 缺失时间戳的条目排到末尾。
-   */
+  /** 时光画廊：按拍摄时间升序排列的全部照片（忽略筛选 / 搜索）；缺失时间取 0 排最前 */
   timelinePhotos: Photo[];
   /** 参与展示的条目：已剔除被实况图片吸收的配对视频（F6） */
   displayPhotos: Photo[];

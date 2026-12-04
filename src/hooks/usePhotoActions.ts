@@ -23,7 +23,6 @@ export interface PhotoActions {
 }
 
 export function usePhotoActions(showToast: ShowToast): PhotoActions {
-  // 复制图片到系统剪贴板
   const copyImage = useCallback(
     async (photo: Photo) => {
       if (!window.electronAPI) return;
@@ -45,7 +44,6 @@ export function usePhotoActions(showToast: ShowToast): PhotoActions {
     [showToast]
   );
 
-  // 在访达中定位文件
   const showInFolder = useCallback(
     async (photo: Photo) => {
       if (!window.electronAPI || !photo.path) {
@@ -84,7 +82,6 @@ export function usePhotoActions(showToast: ShowToast): PhotoActions {
     [showToast]
   );
 
-  // 用系统默认应用 / 外部编辑器打开文件
   const openInEditor = useCallback(
     async (photo: Photo) => {
       if (!window.electronAPI || !photo.path) {

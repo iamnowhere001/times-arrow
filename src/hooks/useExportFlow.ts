@@ -42,7 +42,6 @@ export function useExportFlow({
   fsGuard,
   exportModal,
 }: UseExportFlowParams): ExportFlowResult {
-  /** 实际进入导出流程的条目（视频不走重编码导出，会被排除） */
   const [exportTargets, setExportTargets] = useState<Photo[]>([]);
 
   const handleExportSelected = useCallback(() => {

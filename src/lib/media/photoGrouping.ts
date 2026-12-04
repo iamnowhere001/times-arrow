@@ -140,8 +140,8 @@ export function groupPhotos(photos: Photo[], sortConfig: SortConfig): PhotoGroup
 }
 
 /**
- * 时光画廊数据源：按拍摄时间升序排列的全部照片（忽略筛选 / 搜索），
- * 缺失时间戳的条目排到末尾。
+ * 时光画廊数据源：按拍摄时间升序排列的全部照片（忽略筛选 / 搜索）。
+ * 缺失时间戳取 0，升序下会排在最前 —— 这是既有行为，测试已钉死。
  *
  * 与 `sortPhotos` 同理：先预计算时间键再排序，避免比较器里重复求值 n log n 次。
  */

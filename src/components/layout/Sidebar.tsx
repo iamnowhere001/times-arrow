@@ -636,7 +636,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       */}
       <div aria-hidden="true" className="sidebar-aura -z-10" />
 
-      {/* 抽屉式收展：内层锁定 244px 宽，收起时整块滑出而不挤压内部文字换行 */}
       {/* 抽屉式收展：内层锁定当前宽度，收起时整块滑出而不挤压内部文字换行 */}
       <div
         style={{ width }}

@@ -50,7 +50,6 @@ export interface SelectionResult {
 
 export function useSelection({ photos, visiblePhotos }: UseSelectionParams): SelectionResult {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  /** 区间选择的锚点：最近一次「单击」的照片 id（Shift 连选以它为起点） */
   const selectionAnchorRef = useRef<string | null>(null);
   /**
    * 扩展选择的游标。

@@ -34,15 +34,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke('move-files', filePaths, targetDir, priorTargets),
   /** 读取文件为 base64（HEIC 自动转为 JPEG） */
   readFile: (filePath) => ipcRenderer.invoke('read-file', filePath),
-  /** 在访达 / 资源管理器中定位文件 */
   showInFolder: (filePath) => ipcRenderer.invoke('show-in-folder', filePath),
   /** 交给系统拖放会话（拖到访达、邮件、聊天窗口） */
   startDrag: (paths) => ipcRenderer.invoke('start-drag', paths),
-  /** 复制图片到系统剪贴板 */
   copyImage: (filePath) => ipcRenderer.invoke('copy-image', filePath),
   /** 复制纯文本（如文件路径）到系统剪贴板 */
   copyText: (text) => ipcRenderer.invoke('copy-text', text),
-  /** 用系统默认应用 / 外部编辑器打开文件 */
   openPath: (filePath) => ipcRenderer.invoke('open-path', filePath),
   /** 写入 base64 二进制文件，同名冲突自动追加序号，返回最终路径 */
   writeFileUnique: (targetDir, fileName, base64) =>

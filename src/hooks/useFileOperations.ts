@@ -814,7 +814,6 @@ export function useFileOperations({
     }
   };
 
-  /** 批量移动入口：先选目标文件夹（macOS 面板里可直接新建文件夹），再执行移动 */
   const handleMoveSelected = (targets?: Photo[]) => {
     if (!window.electronAPI) {
       showToast('电子 API 不可用，无法执行移动操作', 'error');

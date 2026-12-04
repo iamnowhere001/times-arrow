@@ -81,7 +81,7 @@ async function resolveDragIcon(filePath) {
     const fileIcon = await app.getFileIcon(filePath, { size: 'normal' });
     if (!fileIcon.isEmpty()) return fileIcon;
   } catch {
-    // 同上
+    // 与上面的缩略图降级同理：取不到图标不是错误
   }
   return dragFallbackIcon();
 }

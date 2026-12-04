@@ -43,13 +43,10 @@ function useModalHandle(): ModalHandle {
 }
 
 export interface AppModals {
-  /** 批量重命名 */
   rename: ModalHandle;
   /** 删除确认（移至回收站） */
   deleteConfirm: ModalHandle;
-  /** 调整日期与时间 */
   adjustDate: ModalHandle;
-  /** 存为智能相簿 */
   saveAlbum: ModalHandle;
   /** 新建 / 重命名手动相簿（F1） */
   albumName: ModalHandle;
@@ -59,15 +56,11 @@ export interface AppModals {
   tagManager: ModalHandle;
   /** 清空照片列表二次确认 */
   clearList: ModalHandle;
-  /** AI 分析设置 */
   aiSettings: ModalHandle;
   /** 数据与备份（配置导出导入 / 路径重连 / 操作日志 / 备份） */
   dataAssets: ModalHandle;
-  /** 快捷键总览 */
   shortcuts: ModalHandle;
-  /** 挑片结束总结 */
   cullingSummary: ModalHandle;
-  /** 导出 */
   exportModal: ModalHandle;
   /** 工具栏的筛选面板（不是弹窗，但同样是「开 / 关」语义，一并收在这里） */
   filterPanel: ModalHandle;

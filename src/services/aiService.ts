@@ -2,7 +2,6 @@ import { fileToBase64 } from '@/utils';
 import { logger } from '@/lib/logger';
 import type { AiConfigPatch } from '@/types';
 
-/** 分析结果：图片描述 + 标签 */
 export interface ImageAnalysis {
   description: string;
   tags: string[];
