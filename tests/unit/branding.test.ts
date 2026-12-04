@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /**
@@ -23,6 +23,15 @@ import { resolve } from 'node:path';
 const ROOT = resolve(import.meta.dirname, '../..');
 const read = (relative: string) => readFileSync(resolve(ROOT, relative), 'utf8');
 
+function walkSource(dir: string, acc: string[] = []): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = resolve(dir, entry.name);
+    if (entry.isDirectory()) walkSource(full, acc);
+    else if (/\.tsx?$/.test(entry.name)) acc.push(full);
+  }
+  return acc;
+}
+
 describe('品牌口径（P0-4）', () => {
   it('窗口标题与侧栏显示名统一为「显影」', () => {
     expect(read('index.html')).toContain('<title>显影</title>');
@@ -33,6 +42,17 @@ describe('品牌口径（P0-4）', () => {
     expect(read('src/lib/about/aboutContent.ts')).toContain("appNameEn: 'Proof'");
     // 关于页是英文名唯一的界面出口：写在别处会变成第二份事实源。
     expect(read('src/components/about/AboutView.tsx')).toContain('ABOUT_CONTENT.appNameEn');
+  });
+
+  it('英文名 Proof 在 src 里只有 aboutContent 一处', () => {
+    // 反向扫描：上面两条只证明「该有的地方有」，证明不了「别处没有」。
+    // 多一处字面量就是多一份事实源，改名时必然漏改一处。
+    const offenders = walkSource(resolve(ROOT, 'src'))
+      .filter((file) => readFileSync(file, 'utf8').includes('Proof'))
+      .map((file) => file.slice(ROOT.length + 1));
+    expect(offenders, `Proof 出现在 aboutContent 之外：${offenders.join(', ')}`).toEqual([
+      'src/lib/about/aboutContent.ts',
+    ]);
   });
 
   it('副标题「本地照片整理工作台」归到「关于与更新」，左栏只留名称', () => {

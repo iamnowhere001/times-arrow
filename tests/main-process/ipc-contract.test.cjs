@@ -78,7 +78,9 @@ function invokeChannels() {
     ...walk(path.join(APP_ROOT, 'electron/main'), /\.cjs$/),
   ];
   const all = files.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
-  return [...all.matchAll(/\bhandle\(\s*'([^']+)'/g)]
+  // 引号一律兼容：只认单引号时，`handle("x")` 既不进冻结清单比对，
+  // 也不触发 ipc-security 的 ipcMain.handle 计数 —— 同一个改动能同时绕过两道守卫。
+  return [...all.matchAll(/\bhandle\(\s*['"`]([^'"`]+)['"`]/g)]
     .map((m) => m[1])
     .filter((name) => name !== 'pm');
 }

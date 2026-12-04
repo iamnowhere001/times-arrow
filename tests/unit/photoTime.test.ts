@@ -171,6 +171,11 @@ describe('静态断言：回退链不得在调用点重新内联', () => {
   });
 
   it('没有任何文件再内联 `dateTaken || lastModified` 这类回退链', () => {
+    // 三种写法都要拦：`||`、`??`、以及三元。只匹配 `||` 时换成 `??` 就能绕过守卫。
+    const tail = '(?:photo\\.)?(?:dateCreated\\s*(?:\\|\\||\\?\\?)\\s*(?:photo\\.)?)?lastModified';
+    const inlineFallback = new RegExp(`dateTaken\\s*(?:\\|\\||\\?\\?)\\s*${tail}`);
+    const inlineTernary = new RegExp(`dateTaken\\s*\\?\\s*[^:?\\n]{0,80}:\\s*${tail}`);
+
     const offenders: string[] = [];
     for (const file of files) {
       // 允许 photoTime.ts 自己定义（它就是唯一入口）
@@ -178,7 +183,7 @@ describe('静态断言：回退链不得在调用点重新内联', () => {
       const source = readFileSync(file, 'utf8');
       for (const line of source.split('\n')) {
         const code = line.replace(/\/\/.*$/, '').replace(/\/\*.*?\*\//g, '');
-        if (/dateTaken\s*\|\|\s*(?:photo\.)?(?:dateCreated\s*\|\|\s*)?lastModified/.test(code)) {
+        if (inlineFallback.test(code) || inlineTernary.test(code)) {
           offenders.push(`${file.replace(SRC, 'src')}: ${line.trim()}`);
         }
       }

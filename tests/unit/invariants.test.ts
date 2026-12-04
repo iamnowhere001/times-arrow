@@ -114,14 +114,25 @@ describe('唯一入口（AGENTS.md §4.4 / §4.5 / §4.7 / §4.8）', () => {
     validateFilename: 'src/lib/fs/pathUtils.ts',
     sanitizeFilename: 'src/lib/fs/pathUtils.ts',
     validateRenameTarget: 'src/lib/fs/pathUtils.ts',
+    buildRenamePlan: 'src/lib/fs/renamePlan.ts',
     transformTags: 'src/lib/tags/tagAdmin.ts',
     planTagTransform: 'src/lib/tags/tagAdmin.ts',
+    commitTagChanges: 'src/lib/tags/applyTagChanges.ts',
+    revertTagChanges: 'src/lib/tags/applyTagChanges.ts',
+    buildLivePairs: 'src/lib/media/mediaTypes.ts',
+    assetKeyOf: 'src/lib/media/photoIdentity.ts',
+    isSameOrInsideDir: 'src/lib/persistence/sources.ts',
+    matchesSearch: 'src/lib/filter/filters.ts',
     createLruCache: 'src/lib/cache/cacheManager.ts',
   };
 
-  it('文件名校验、标签变换、LRU 各只有一个定义点', () => {
-    const definition =
-      /\b(?:export\s+)?(?:function|const)\s+(validateFilename|sanitizeFilename|validateRenameTarget|transformTags|planTagTransform|createLruCache)\b/g;
+  // 从 OWNERS 派生，避免「清单加了条目、正则忘了加」导致新条目静默不受检
+  const definition = new RegExp(
+    `\\b(?:export\\s+)?(?:function|const)\\s+(${Object.keys(OWNERS).join('|')})\\b`,
+    'g'
+  );
+
+  it('文件名、重命名计划、标签、身份、搜索、LRU 各只有一个定义点', () => {
     const found = new Map<string, string[]>();
     for (const file of srcFiles) {
       for (const match of stripComments(file.source).matchAll(definition)) {
@@ -151,18 +162,24 @@ describe('唯一入口（AGENTS.md §4.4 / §4.5 / §4.7 / §4.8）', () => {
     }
   });
 
-  it('组件不写十六进制色值；仅导出画布的白底除外', () => {
+  it('src 里不写十六进制色值；canvas 读不到 CSS 变量的两处除外', () => {
     const hex = /#[0-9a-fA-F]{6}\b/;
-    const components = walk('src/components', /\.tsx$/);
-    expect(components.length, '组件扫描为空，守卫已空转').toBeGreaterThan(20);
+    expect(srcFiles.length, 'src 扫描为空，守卫已空转').toBeGreaterThan(30);
+    // 逐行白名单而不是整文件放行：新增色值仍会失败，强迫改动者先回答「能不能用语义变量」。
+    // canvas 2D 读不到 CSS 变量，这三行只能给字面量（地图调色板的说明见 mapModel.ts PALETTE）。
+    const canvasColors = [
+      /^\s*ctx\.fillStyle = '#FFFFFF';\s*$/,
+      /^\s*dotText: '#1a1409',$/,
+      /^\s*dotText: '#ffffff',$/,
+    ];
     const offenders: string[] = [];
-    for (const file of components) {
+    for (const file of srcFiles) {
       for (const line of stripComments(file.source).split('\n')) {
         if (!hex.test(line)) continue;
-        if (/^\s*ctx\.fillStyle = '#FFFFFF';\s*$/.test(line)) continue;
+        if (canvasColors.some((allowed) => allowed.test(line))) continue;
         offenders.push(`${file.path}: ${line.trim()}`);
       }
     }
-    expect(offenders, '颜色应复用主题令牌，不要在组件里写色值').toEqual([]);
+    expect(offenders, '颜色应复用主题令牌，不要在源码里写色值').toEqual([]);
   });
 });

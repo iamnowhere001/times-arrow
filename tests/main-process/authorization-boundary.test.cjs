@@ -54,7 +54,9 @@ section('渲染层授权入口：只有导入恢复与拖放');
 {
   const files = walk('src', /\.(ts|tsx)$/);
   const hits = [
-    ...new Set(files.filter((p) => /\.\s*authorizePaths\s*\(/.test(stripComments(read(p))))),
+    // 不限定 `.`：解构出 `const { authorizePaths } = window.electronAPI` 再调用，
+    // 在旧口径下等于一个不存在的授权入口。
+    ...new Set(files.filter((p) => /(?:\.|\b)authorizePaths\s*\(/.test(stripComments(read(p))))),
   ].sort();
   const allowed = ['src/hooks/useDragAndDrop.ts', 'src/hooks/useLibraryImport.ts'];
   check('确实扫到了渲染层授权入口', hits.length > 0, describeHits(hits));
@@ -68,7 +70,7 @@ section('渲染层授权入口：只有导入恢复与拖放');
 section('更新类 IPC：渲染层不传路径');
 {
   const preload = read('electron/preload.cjs');
-  const invokes = [...preload.matchAll(/ipcRenderer\.invoke\('(update-[^']+)'(.*)\)/g)];
+  const invokes = [...preload.matchAll(/ipcRenderer\.invoke\(['"](update-[^'"]+)['"](.*)\)/g)];
   check('preload 中扫到了更新通道', invokes.length >= 8, `实际 ${invokes.length} 条`);
   const withArgs = invokes
     .filter((m) => m[1] !== 'update-menu-state' && m[2].trim())
@@ -76,7 +78,9 @@ section('更新类 IPC：渲染层不传路径');
   check('update-* 的 invoke 不传任何参数', withArgs.length === 0, describeHits(withArgs));
 
   const dts = read('src/types/global.d.ts');
-  const declarations = [...dts.matchAll(/^\s{6}(update[A-Z]\w*)\s*:\s*\(([^)]*)\)/gm)];
+  // 不钉死 6 空格缩进：Prettier 或手工调整后旧口径会一条都扫不到，
+  // 而这条断言的失败信息是「实际 0 个」，很容易被当成空转而不是失守。
+  const declarations = [...dts.matchAll(/^\s*(update[A-Z]\w*)\s*:\s*\(([^)]*)\)/gm)];
   check('d.ts 中扫到了更新方法', declarations.length >= 8, `实际 ${declarations.length} 个`);
   const withParams = declarations
     .filter((m) => m[1] !== 'updateMenuState' && m[2].trim())

@@ -11,6 +11,7 @@
 
 import type { Photo } from '@/types';
 import { pmRawFileUrl } from '@/lib/fs/pathUtils';
+import { createLruCache } from '@/lib/cache/cacheManager';
 import { isHeicPath } from './heicContainer';
 import { canvasToJpegBlob, decodeHeicImage, isHeicDecodeSupported } from './heicDecode';
 
@@ -20,7 +21,9 @@ interface CacheEntry {
   url: string;
 }
 
-const cache = new Map<string, CacheEntry>();
+const cache = createLruCache<string, CacheEntry>('heic-display', MAX_CACHED, 'volatile', (entry) =>
+  URL.revokeObjectURL(entry.url)
+);
 const inflight = new Map<string, Promise<string | null>>();
 
 const photoKey = (photo: Photo): string =>
@@ -31,21 +34,12 @@ export function isHeicPhoto(photo: Photo | null): boolean {
 }
 
 function remember(key: string, url: string): void {
-  const existing = cache.get(key);
-  if (existing) {
-    // 命中即刷新 LRU 顺序
-    cache.delete(key);
-    cache.set(key, existing);
+  // 命中时保留旧地址（可能仍被 <img> 引用），只释放这次多解出来的那一个
+  if (cache.get(key)) {
+    URL.revokeObjectURL(url);
     return;
   }
   cache.set(key, { url });
-  while (cache.size > MAX_CACHED) {
-    const oldest = cache.keys().next().value;
-    if (oldest === undefined) break;
-    const entry = cache.get(oldest);
-    cache.delete(oldest);
-    if (entry) URL.revokeObjectURL(entry.url);
-  }
 }
 
 async function decodeToUrl(photo: Photo): Promise<string | null> {
@@ -89,15 +83,14 @@ export async function resolveHeicDisplayUrl(photo: Photo): Promise<string | null
   return task;
 }
 
-/** 同步查询已解码地址：翻页时给「上一张定格」用，不触发新的解码 */
+/** 同步查询已解码地址：翻页时给「上一张定格」用，不触发新的解码、也不刷新 LRU 顺序 */
 export function peekHeicDisplayUrl(photo: Photo | null): string | null {
   if (!photo) return null;
   if (!isHeicPhoto(photo)) return photo.url;
-  return cache.get(photoKey(photo))?.url ?? null;
+  return cache.peek(photoKey(photo))?.url ?? null;
 }
 
-/** 清空图库 / 内存压力时释放 blob 地址 */
+/** 清空图库 / 内存压力时释放 blob 地址（onEvict 负责 revoke） */
 export function releaseHeicDisplayCache(): void {
-  for (const entry of cache.values()) URL.revokeObjectURL(entry.url);
   cache.clear();
 }

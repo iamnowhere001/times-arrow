@@ -57,7 +57,7 @@ const Toast: React.FC<ToastProps> = ({ message, type = 'info', onClose, duration
       clearCloseTimer();
       if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps — 只在挂载时启动入场动画与倒计时；startCloseTimer / clearCloseTimer 身份稳定，重跑会把倒计时重置
   }, []);
 
   /** 悬停：暂停倒计时，并记住还剩多久 */

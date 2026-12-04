@@ -316,14 +316,19 @@ function isResult(r) {
 
   section('9. IPC 注册纪律（静态断言）');
   // 注册实现已抽到 main/ipc/registry.cjs，mainSources 在 §8 已收集（全目录）。
-  // 只允许注册器内部调用 ipcMain.handle，其余一律走 handle()
-  const rawCalls = mainSources.match(/^\s*ipcMain\.handle\(/gm) || [];
+  // 只允许注册器内部调用 ipcMain.handle，其余一律走 handle()。
+  // 不锚定行首：写成 `const h = ipcMain.handle(...)` 就能绕过 `^\s*` 的旧口径。
+  const rawCalls = mainSources.match(/\bipcMain\.handle\s*\(/g) || [];
   check(
     '全仓只有注册器调用 ipcMain.handle',
     rawCalls.length === 1,
     '实际 ' + rawCalls.length + ' 处'
   );
-  check('所有 handler 都经 handle() 注册', /function handle\(channel, handler\)/.test(mainSources));
+  // 真正兜住「每个通道都走注册器」的是上面那条计数；这条只证明注册器没被改名 / 改签名。
+  check(
+    '注册器 handle(channel, handler) 的签名未变',
+    /function handle\(channel, handler\)/.test(mainSources)
+  );
   check(
     '注册器捕获异常并转成 fail()',
     /catch \(error\) \{[\s\S]{0,200}?return fail\(/.test(mainSources)

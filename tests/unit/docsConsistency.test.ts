@@ -33,6 +33,30 @@ function walkMarkdown(dir: string, acc: string[] = []): string[] {
   return acc;
 }
 
+/** 递归收集 .cjs 的 basename：架构文档是按模块名引用的，不带目录前缀 */
+function walkCjsNames(dir: string, acc: string[] = []): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = resolve(dir, entry.name);
+    if (entry.isDirectory()) walkCjsNames(full, acc);
+    else if (extname(entry.name) === '.cjs') acc.push(entry.name);
+  }
+  return acc;
+}
+
+/** 由近到远：文档所在目录 → 各级上级 → 仓库根。裸文件名靠这个顺序解析 */
+function ancestorDirs(dir: string): string[] {
+  const dirs: string[] = [];
+  let current = dir;
+  for (;;) {
+    dirs.push(current);
+    if (current === ROOT) break;
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  return dirs;
+}
+
 /** 去掉围栏代码块，避免把示例里的链接当成真链接 */
 function stripCodeFences(source: string): string {
   return source.replace(/```[\s\S]*?```/g, '');
@@ -83,10 +107,13 @@ describe('文档一致性', () => {
 
   it('架构文档覆盖 electron/main 与 electron/lib 的全部模块', () => {
     const architecture = read('docs/architecture.md');
+    // 递归收集：`electron/main/face/`、`electron/main/ipc/`、`electron/main/media/`
+    // 里的模块原先被非递归 readdir 漏掉，新增子目录模块不会触发这条守卫。
     const modules = [
-      ...readdirSync(resolve(ROOT, 'electron/main')).filter((name) => name.endsWith('.cjs')),
-      ...readdirSync(resolve(ROOT, 'electron/lib')).filter((name) => name.endsWith('.cjs')),
+      ...walkCjsNames(resolve(ROOT, 'electron/main')),
+      ...walkCjsNames(resolve(ROOT, 'electron/lib')),
     ];
+    expect(modules.length, '模块扫描为空，守卫已空转').toBeGreaterThan(10);
 
     const missing = modules.filter((name) => !architecture.includes(name));
     expect(missing, `docs/architecture.md 未覆盖：${missing.join(', ')}`).toEqual([]);
@@ -158,9 +185,19 @@ describe('文档一致性', () => {
       const source = stripCodeFences(read(relativeDoc));
       for (const match of source.matchAll(/`([^`\n]+)`/g)) {
         const span = match[1].trim();
-        if (!span.includes('/')) continue;
         // 通配、占位符、目录、命令、含空格的说明性文字一律跳过
         if (/[*(){}$<>|?=:,#\s]/.test(span) || span.endsWith('/')) continue;
+        if (!span.includes('/')) {
+          // 裸文件名原先被 `if (!span.includes('/')) continue` 整条跳过，
+          // 于是「引用一个已从仓库删除的根目录文档」永远不会失败。
+          // 只对 .md 生效：`main.cjs` / `config.json` 在正文里指的是模块或落盘文件名，
+          // 不是仓库根文件，强行校验会满屏假失败。CHANGELOG 是历史快照，不参与。
+          if (!span.endsWith('.md') || relativeDoc === 'CHANGELOG.md') continue;
+          if (!ancestorDirs(dirname(doc)).some((dir) => existsSync(resolve(dir, span)))) {
+            broken.push(`${relativeDoc} → ${span}`);
+          }
+          continue;
+        }
         if (!PREFIXES.includes(span.split('/')[0])) continue;
         if (!existsSync(resolve(ROOT, span))) broken.push(`${relativeDoc} → ${span}`);
       }

@@ -48,7 +48,7 @@
 
 任何**接收渲染层路径**的 handler，入口第一件事是 `isPathAuthorized()`；未授权直接拒绝，不要「先试试能不能读」。
 
-只有 5 个入口能产生授权：清单以 `tests/main-process/authorization-boundary.test.cjs` 的白名单为准（新增入口必须显式登记并说明理由），规则说明见 [`AGENTS.md`](../AGENTS.md) §4.2。`check-paths` 是**只读探测**，不产生授权 —— 它接受任意字符串数组，若顺带授权就等于把白名单降级成「任何存在的路径」。新增「隐式信任」的入口等于在安全边界上开洞——具体面见 [`architecture.md`](./architecture.md) §4.6 与 [`decisions.md`](./decisions.md) ADR-004。
+只有 5 个入口能产生授权：清单以 `tests/main-process/authorization-boundary.test.cjs` 的白名单为准（新增入口必须显式登记并说明理由），规则说明见 [`AGENTS.md`](../AGENTS.md) §4.2。`check-paths` 是**只读探测**，不产生授权 —— 它接受任意字符串数组，若顺带授权就等于把白名单降级成「任何存在的路径」。另一侧（读路径的 handler 必须查白名单）由 `tests/main-process/handler-authz.test.cjs` 守。新增「隐式信任」的入口等于在安全边界上开洞——具体面见 [`architecture.md`](./architecture.md) §4.6 与 [`decisions.md`](./decisions.md) ADR-004。
 
 `update-*` 类通道是例外：它们**不接收**渲染层路径，下载目录、安装路径与备份位置都由主进程决定，因此不走授权链。不要为了「方便」给它们加 path 参数。`update-install` 只返回 helper 已启动的事实；替换动作由 `electron/main/update-helper.cjs` 生成的脚本在应用退出后执行。
 
@@ -92,4 +92,5 @@
 | --- | --- |
 | `tests/main-process/ipc-contract.test.cjs` | preload / d.ts / 调用点 / 注册四处一致，通道数与冻结清单相同，`pm` handler 唯一 |
 | `tests/main-process/ipc-security.test.cjs` | 未授权路径被拒、`pm://` 403、五条授权链路、`check-paths` 不授权、体积闸门 |
+| `tests/main-process/handler-authz.test.cjs` | 每个读路径的 handler 体里都有 `isPathAuthorized()`；授权入口写白名单；`check-paths` 两者都不做；形参带路径语义的新通道必须先归类 |
 | `tests/unit/devServerConfig.test.ts` | dev server 只监听回环（IPC 的前置面：渲染层不该被外部页面加载） |

@@ -55,9 +55,11 @@ function scan(files, pattern) {
   return hits;
 }
 
-const hooksFiles = walk(path.join(APP_ROOT, 'src/hooks'), /\.ts$/);
-const libFiles = walk(path.join(APP_ROOT, 'src/lib'), /\.ts$/);
-const componentFiles = walk(path.join(APP_ROOT, 'src/components'), /\.tsx$/);
+// 一律收 .ts 与 .tsx：原先按固定后缀过滤，`src/lib/foo/Bar.tsx` 这类文件会被静默跳过，
+// 分层规则对它们等于不存在，而空转自检只看「文件数 > 0」，查不出这种漏。
+const hooksFiles = walk(path.join(APP_ROOT, 'src/hooks'), /\.tsx?$/);
+const libFiles = walk(path.join(APP_ROOT, 'src/lib'), /\.tsx?$/);
+const componentFiles = walk(path.join(APP_ROOT, 'src/components'), /\.tsx?$/);
 const mainModuleFiles = walk(path.join(APP_ROOT, 'electron/main'), /\.cjs$/);
 
 /**

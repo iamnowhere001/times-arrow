@@ -103,7 +103,7 @@
 
 ### 4.6 缓存、媒体与性能
 
-- 进程内缓存统一用 `createLruCache()`（命中刷新 + 逐项淘汰 + volatile/sticky）；不要写「Map 满了 clear()」。
+- **渲染进程**的进程内缓存统一用 `createLruCache()`（命中刷新 + 逐项淘汰 + volatile/sticky）；不要写「Map 满了 clear()」。主进程是 CommonJS、分层守卫禁止 `electron → src`，用不了它，只能各自实现同语义的真 LRU（`media-pipeline.cjs` 的 `hashCacheGet/Set` 就是这种）；新增前先看 `tests/unit/lruSingleEntry.test.ts` 的豁免清单，别再开第三份。
 - 大图 / 视频**不得**以 base64 常驻渲染进程：原图与缩略图走 `pm://` 流式，视频要实现 HTTP Range（206）。
 - 缩略图按需生成（不导入时批量预生成），磁盘缓存 + LRU + 内存压力裁剪。
 - 缩略图请求走 `src/lib/cache/thumbQueue.ts` 的**双优先级队列**（视口内 `high` / 预取 `low`，同 key 去重、可就提升级、未开始可取消）；快速滚动状态由 `VirtualGrid` 判定并下发。

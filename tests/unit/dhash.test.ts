@@ -247,4 +247,27 @@ describe('跨入口一致性：渲染层与主进程必须走同一个函数', (
     );
     expect(importers.map((f) => f.replace(SRC, 'src'))).toEqual(['src/lib/media/photoHash.ts']);
   });
+
+  it('electron 侧也只有 dhash.cjs 一份算法实现', async () => {
+    // 上一条只扫 src；主进程侧再抄一份灰度权重不会被发现。
+    const { readFileSync, readdirSync, statSync } = await import('node:fs');
+    const { resolve, join } = await import('node:path');
+    const ELECTRON = resolve(__dirname, '../../electron');
+
+    const collect = (dir: string, acc: string[] = []): string[] => {
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) collect(full, acc);
+        else if (/\.cjs$/.test(entry)) acc.push(full);
+      }
+      return acc;
+    };
+
+    const implementers = collect(ELECTRON).filter((file) =>
+      /0\.299|0\.587|0\.114/.test(readFileSync(file, 'utf8'))
+    );
+    expect(implementers.map((f) => f.replace(ELECTRON, 'electron'))).toEqual([
+      'electron/lib/dhash.cjs',
+    ]);
+  });
 });

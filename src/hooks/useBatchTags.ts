@@ -101,7 +101,7 @@ export function useBatchTags({
         if (cancelRef.current) break;
         done = Math.min(done + BATCH_SIZE, changes.length);
         setProgress({ done, total: changes.length });
-        // eslint-disable-next-line no-await-in-loop
+        // eslint-disable-next-line no-await-in-loop — 分片之间必须顺序让出主线程，并发 yield 只会把「让出」变成「抢占」
         await yieldToMain();
       }
 

@@ -49,7 +49,7 @@ async function main() {
 
   const lines = [];
   for (const name of files) {
-    // eslint-disable-next-line no-await-in-loop
+    // eslint-disable-next-line no-await-in-loop -- 并发会打乱 lines 的顺序，而校验文件按行比对
     const digest = await sha256(path.join(RELEASE_DIR, name));
     lines.push(`${digest}  ${name}`);
   }
