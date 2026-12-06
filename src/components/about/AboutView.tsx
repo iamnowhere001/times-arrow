@@ -17,8 +17,8 @@ import type { UpdateCheckResult, UpdateDownloadState } from '@/types';
  * 菜单「检查更新…」与常驻胶囊也都落到设置的这个页签。
  *
  * 2026-11-30 重排：版本与更新从页尾提到第二屏 —— 它才是这个页面唯一的「可操作」内容，
- * 其余（功能、特色、技巧、计划、记录）都是说明性材料。品牌区收成一张带承诺的卡，
- * 后面按「能做什么 → 怎么用 → 往哪去 → 发生过什么」的顺序展开。
+ * 其余（功能、特色、技巧、记录）都是说明性材料。品牌区收成一张带承诺的卡，
+ * 后面按「能做什么 → 怎么用 → 发生过什么」的顺序展开。
  */
 
 interface AboutViewProps {
@@ -69,14 +69,6 @@ const Section: React.FC<{ title: string; hint?: string; children: React.ReactNod
     {children}
   </section>
 );
-
-const STATUS_CLASS: Record<string, string> = {
-  进行中:
-    'border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.12)] text-[var(--accent-blue)]',
-  已完成:
-    'border-[rgba(var(--accent-green-rgb),0.3)] bg-[rgba(var(--accent-green-rgb),0.12)] text-[var(--accent-green)]',
-  计划中: 'border-[var(--border-default)] text-[var(--text-tertiary)]',
-};
 
 /** 自动检查开关：设置页里的开关语义，点击切换整块而不是勾选一个方块 */
 const AutoCheckSwitch: React.FC<{ checked: boolean; onChange: (next: boolean) => void }> = ({
@@ -174,8 +166,6 @@ const AboutView: React.FC<AboutViewProps> = ({
         : statusText;
 
   const releases = ABOUT_CONTENT.releases;
-  // 已发布版本由下方「更新记录」呈现，这里只回答「往哪去」
-  const roadmap = ABOUT_CONTENT.roadmap.filter((item) => item.status !== '已完成');
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -389,29 +379,6 @@ const AboutView: React.FC<AboutViewProps> = ({
                 </li>
               ))}
             </ul>
-          </Section>
-
-          {/* 往哪去 */}
-          <Section title="迭代计划" hint="方向以 ROADMAP 为准">
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              {roadmap.map((item) => (
-                <div key={item.version} className={CARD}>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-body font-semibold text-[var(--text-primary)]">
-                      {item.version} · {item.theme}
-                    </span>
-                    <span
-                      className={`rounded-full border px-2 py-0.5 text-micro ${STATUS_CLASS[item.status] ?? STATUS_CLASS['计划中']}`}
-                    >
-                      {item.status}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-tertiary)]">
-                    {item.summary}
-                  </p>
-                </div>
-              ))}
-            </div>
           </Section>
 
           {/* 发生过什么：时间线比卡片列表更容易看出先后的密度 */}

@@ -44,14 +44,9 @@ describe('关于页内容', () => {
     }
   });
 
-  it('迭代计划的状态合法且字段完整', () => {
-    expect(ABOUT_CONTENT.roadmap.length).toBeGreaterThan(0);
-    for (const item of ABOUT_CONTENT.roadmap) {
-      expect(['已完成', '进行中', '计划中']).toContain(item.status);
-      expect(item.version).toMatch(/^(v\d+\.\d+(\.\d+)?|下一版)$/);
-      expect(item.theme.trim().length).toBeGreaterThan(0);
-      expect(item.summary.trim().length).toBeGreaterThan(0);
-    }
+  it('关于页不再展示迭代计划', () => {
+    expect(ABOUT_CONTENT).not.toHaveProperty('roadmap');
+    expect(read('src/components/about/AboutView.tsx')).not.toContain('迭代计划');
   });
 
   it('功能 / 特色 / 技巧 / 承诺都有标题与说明', () => {

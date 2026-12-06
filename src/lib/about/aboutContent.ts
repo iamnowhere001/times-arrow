@@ -7,18 +7,9 @@
  * 「更新记录第一条 = package.json 版本」，避免发版后忘记补记录。
  */
 
-export type RoadmapStatus = '已完成' | '进行中' | '计划中';
-
 export interface AboutEntry {
   title: string;
   description: string;
-}
-
-export interface RoadmapItem {
-  version: string;
-  theme: string;
-  summary: string;
-  status: RoadmapStatus;
 }
 
 export interface ReleaseNote {
@@ -50,7 +41,6 @@ export interface AboutContent {
   features: AboutEntry[];
   highlights: AboutEntry[];
   tips: AboutEntry[];
-  roadmap: RoadmapItem[];
   releases: ReleaseNote[];
 }
 
@@ -173,63 +163,6 @@ export const ABOUT_CONTENT: AboutContent = {
       description: '选中多张后右键，重命名、移动、导出、加标签都在同一处。',
     },
     { title: '⇧/ 查看全部快捷键', description: '不确定按键时按 ⇧ 加斜杠，随时唤出快捷键总览。' },
-  ],
-  roadmap: [
-    {
-      version: 'v0.7.4',
-      theme: '可托付 + 整理',
-      summary: '密钥加密、备份恢复与诊断包；手动相簿、标签管理和实况合并把「整理」补成闭环。',
-      status: '已完成',
-    },
-    {
-      version: 'v0.7.3',
-      theme: '挑片版',
-      summary: '全屏审片、键盘标记、一次删除：补上「这 500 张留哪些」的产品闭环。',
-      status: '已完成',
-    },
-    {
-      version: 'v0.7.2',
-      theme: '浏览版',
-      summary: '文件夹树、框选、位置感与万级库调度：先把「看清、找到、看得顺」做扎实。',
-      status: '已完成',
-    },
-    {
-      version: 'v0.7.1',
-      theme: '信任修补',
-      summary:
-        '不加功能，只把「不丢数据」变成可验证的性质：双开不覆盖、跨卷移动先校验、退出前落盘。',
-      status: '已完成',
-    },
-    {
-      version: 'v0.7.0',
-      theme: '重命名版',
-      summary: '模板、预设与冲突处理：一条规则表达完整命名逻辑，改完还能整批退回。',
-      status: '已完成',
-    },
-    {
-      version: 'v0.6.9',
-      theme: '去重版',
-      summary: '组内任意两张达标、并排核实、离开页面不重来：重复清理从「能用」到「敢删」。',
-      status: '已完成',
-    },
-    {
-      version: 'v0.6.8',
-      theme: '显影版',
-      summary: '更名为「显影」，并把一键安装更新、统一设置、顶栏情境条与视频播放器精修发出。',
-      status: '已完成',
-    },
-    {
-      version: 'v0.6.7',
-      theme: '收口版',
-      summary: '把已交付未发版的批量标签、身份层与崩溃记录发出去，不加新功能。',
-      status: '已完成',
-    },
-    {
-      version: '下一版',
-      theme: '任务与健康',
-      summary: '让长任务看得见、库的健康说得清：任务中心与库健康先做，版本号发布时再定。',
-      status: '计划中',
-    },
   ],
   releases: [
     {

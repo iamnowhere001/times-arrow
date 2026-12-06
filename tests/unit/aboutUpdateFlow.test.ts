@@ -125,12 +125,6 @@ describe('关于页更新流程护栏', () => {
     }
   });
 
-  it('迭代计划只展示未发布版本，已发布内容交给更新记录', () => {
-    const about = read('src/components/about/AboutView.tsx');
-    expect(about).toMatch(/roadmap\.filter\(\(item\) => item\.status !== '已完成'\)/);
-    expect(about).not.toContain('ABOUT_CONTENT.roadmap.map');
-  });
-
   it('自动检查开关只在关于页出现', () => {
     expect(read('src/components/about/AboutView.tsx')).toContain('onToggleAutoCheck');
   });
