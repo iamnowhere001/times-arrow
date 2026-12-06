@@ -8,25 +8,70 @@
  *
  * ## 三级解码降级
  * 计算哈希需要先把图缩到 9x8，不同来源的解码能力不同，因此依次尝试：
- *   1. 渲染进程 `createImageBitmap` —— 解码期直接缩放到 9x8，并行执行，最快；
+ *   1. 渲染进程 `createImageBitmap` —— 并行解码，最快；
  *   2. 主进程 `nativeImage` —— 可复用已落盘缩略图，覆盖浏览器解不了的格式（HEIC 等）；
  *   3. 渲染进程 `<img>` + canvas —— SVG 等最后的兜底。
  * 本模块提供第 1、3 级；第 2 级由调用方经 `get-image-hashes` IPC 走主进程。
+ *
+ * HEIC 不在上面三级里：走 `getHeicImageHash` 的 WebCodecs 硬解（优先内嵌缩略图），
+ * 避开主进程 libheif 软解（单张以秒计）。
+ *
+ * ## 跨会话复用
+ * 哈希只取决于图片内容，因此按 `fileId` 记入 localStorage 索引（可再生缓存），
+ * 重启后重复检测直接命中，不再解码 —— 冷启动后的第一次检测不再是最慢的一次。
  */
 
 import { Photo } from '@/types';
-import { createLruCache } from '@/lib/cache/cacheManager';
+import { createLruCache, type LruCache } from '@/lib/cache/cacheManager';
+import { pmRawFileUrl } from '@/lib/fs/pathUtils';
 import { HASH_WIDTH, HASH_HEIGHT, dHashFromRGBA } from '../../../electron/lib/dhash.cjs';
 
-/** 由 9x8 的 RGBA 像素计算 64 bit dHash（十六进制） */
-const dHashFromPixels = (data: Uint8ClampedArray): string => {
-  const hash = dHashFromRGBA(data, HASH_WIDTH, HASH_HEIGHT);
-  if (!hash) {
-    throw new Error(
-      `dHash 输入尺寸不合法：期望 ${HASH_WIDTH * HASH_HEIGHT * 4} 字节，实际 ${data?.length ?? 0}`
-    );
+/** HEIC 内嵌缩略图通常 320×240；解码上限与缩略图缓存的基础档位保持一致 */
+const HEIC_HASH_MAX_SIZE = 320;
+
+type HashCanvas = OffscreenCanvas | HTMLCanvasElement;
+type HashContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
+/**
+ * 全局复用的 9x8 采样画布。
+ *
+ * 万级检测要画一万次、读一万次像素。逐张 `document.createElement('canvas')`
+ * 会制造一万个画布与上下文（还有它们的回收），这部分分配/GC 与哈希本身无关。
+ * 画布只有一块，但绘制与读取必须在同一个同步块内完成 —— 中间一旦 `await`，
+ * 并发的另一张图就会把它覆盖。
+ */
+let hashCanvas: HashCanvas | null = null;
+let hashContext: HashContext | null = null;
+
+const getHashContext = (): HashContext | null => {
+  if (hashContext) return hashContext;
+  try {
+    hashCanvas =
+      typeof OffscreenCanvas !== 'undefined'
+        ? new OffscreenCanvas(HASH_WIDTH, HASH_HEIGHT)
+        : Object.assign(document.createElement('canvas'), {
+            width: HASH_WIDTH,
+            height: HASH_HEIGHT,
+          });
+    // willReadFrequently：这张画布只用于读回像素，别让浏览器把它放到 GPU 上再同步回读
+    hashContext = hashCanvas.getContext('2d', { willReadFrequently: true });
+  } catch {
+    hashCanvas = null;
+    hashContext = null;
   }
-  return hash;
+  return hashContext;
+};
+
+/** 把任意可绘制对象缩到 9x8 并算哈希；同步完成，失败返回 null */
+const hashFromDrawable = (drawable: CanvasImageSource): string | null => {
+  const context = getHashContext();
+  if (!context) return null;
+  context.drawImage(drawable, 0, 0, HASH_WIDTH, HASH_HEIGHT);
+  return dHashFromRGBA(
+    context.getImageData(0, 0, HASH_WIDTH, HASH_HEIGHT).data,
+    HASH_WIDTH,
+    HASH_HEIGHT
+  );
 };
 
 /**
@@ -38,18 +83,13 @@ export const getImageHash = async (imageUrl: string): Promise<string> => {
     const img = new Image();
     img.crossOrigin = 'Anonymous';
     img.onload = () => {
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        reject(new Error('Failed to get canvas context'));
-        return;
+      try {
+        const hash = hashFromDrawable(img);
+        if (hash) resolve(hash);
+        else reject(new Error('Failed to get canvas context'));
+      } catch (error) {
+        reject(error);
       }
-
-      canvas.width = HASH_WIDTH;
-      canvas.height = HASH_HEIGHT;
-      ctx.drawImage(img, 0, 0, HASH_WIDTH, HASH_HEIGHT);
-
-      resolve(dHashFromPixels(ctx.getImageData(0, 0, HASH_WIDTH, HASH_HEIGHT).data));
     };
 
     img.onerror = () => {
@@ -61,9 +101,11 @@ export const getImageHash = async (imageUrl: string): Promise<string> => {
 };
 
 /**
- * 更快的 dHash：用 createImageBitmap 让浏览器在「解码阶段」就把图像缩到 9x8，
- * 不再物化整张全尺寸位图。相比「完整解码 → canvas 缩小」可快数倍，
- * 且 Chromium 的解码在工作线程上并行执行，几千张时是主要的提速点。
+ * 更快的 dHash：`createImageBitmap` 解码成位图后直接缩到 9x8，
+ * 省掉物化整张 canvas 的步骤；解码本身在 Chromium 的工作线程上并行执行。
+ *
+ * 注意：`resizeWidth/resizeHeight` 只是缩小了输出位图，实测并不会让解码器按 9x8 解码
+ * （原图仍按原分辨率解一遍），因此这张图的耗时主要由原图分辨率决定。
  *
  * 少数格式（SVG、部分 HEIC）不支持该路径，会抛错交由调用方兜底。
  */
@@ -81,16 +123,46 @@ export const getImageHashFast = async (imageUrl: string): Promise<string> => {
   });
 
   try {
-    const canvas = document.createElement('canvas');
-    canvas.width = HASH_WIDTH;
-    canvas.height = HASH_HEIGHT;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Failed to get canvas context');
-
-    ctx.drawImage(bitmap, 0, 0, HASH_WIDTH, HASH_HEIGHT);
-    return dHashFromPixels(ctx.getImageData(0, 0, HASH_WIDTH, HASH_HEIGHT).data);
+    const hash = hashFromDrawable(bitmap);
+    if (!hash) throw new Error('Failed to get canvas context');
+    return hash;
   } finally {
     bitmap.close?.();
+  }
+};
+
+/**
+ * HEIC / HEIF 专用快速哈希：走渲染层 WebCodecs 硬解，**优先解容器内嵌的缩略图**。
+ *
+ * 为什么必须单独一条路：`pm://file` 对 HEIC 会触发主进程 libheif 软解并转成整张 JPEG
+ * （实测 25MB 样张约 7 秒），而内嵌缩略图只有 320×240，VideoToolbox 约几十毫秒。
+ * 同一条检测管线里，这两条路对万级 iPhone 图库是「几小时」与「几分钟」的差别。
+ *
+ * 拿不到缩略图时 `decodeHeicImage` 会退到主图硬解 —— 仍然远快于 libheif。
+ */
+export const canDecodeHeicInRenderer = (): boolean =>
+  typeof VideoDecoder !== 'undefined' && typeof EncodedVideoChunk !== 'undefined';
+
+export const getHeicImageHash = async (filePath: string): Promise<string> => {
+  if (!canDecodeHeicInRenderer()) throw new Error('HEIC：当前环境不支持 WebCodecs');
+  const response = await fetch(pmRawFileUrl(filePath));
+  if (!response.ok) throw new Error(`HEIC：读取原文件失败（HTTP ${response.status}）`);
+
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  // 动态引入：没有 HEIC 的图库不必为容器解析器付启动成本
+  const { decodeHeicImage } = await import('@/lib/heic/heicDecode');
+  const image = await decodeHeicImage(bytes, {
+    maxSize: HEIC_HASH_MAX_SIZE,
+    preferThumbnail: true,
+  });
+  try {
+    const hash = hashFromDrawable(image.canvas);
+    if (!hash) throw new Error('HEIC：哈希为空');
+    return hash;
+  } finally {
+    // 画布持有整块位图；万级扫描时晚一步释放就会堆出几百 MB
+    image.canvas.width = 0;
+    image.canvas.height = 0;
   }
 };
 
@@ -180,8 +252,11 @@ export const hammingDistance = (hash1: string, hash2: string): number => {
  * 必须限量：key 是完整磁盘路径（通常 60~120 字节），
  * 无上限时十万级图库会永久占用几十 MB 且不释放。
  * 这里用 LRU（命中刷新、超限逐项淘汰），淘汰只影响重算一次的代价。
+ *
+ * 上限取 5 万：跨会话索引（见下方 `seedHashesFromIndex`）一次最多接回 4 万条，
+ * 若内存缓存比它小，接回过程中就会把自己刚塞进去的条目挤掉，等于白接。
  */
-const HASH_CACHE_LIMIT = 20000;
+const HASH_CACHE_LIMIT = 50000;
 export const imageHashCache = createLruCache<string, string>(
   'imageHash',
   HASH_CACHE_LIMIT,
@@ -213,5 +288,148 @@ export const getHashWithCache = async (photo: Photo): Promise<string | null> => 
     return hash;
   } catch {
     return null;
+  }
+};
+
+// ---------------------------------------------------------------------------
+// 跨会话哈希索引（按内容指纹复用）
+// ---------------------------------------------------------------------------
+//
+// 哈希是图片内容的纯函数：同一份文件只要没变，算一次就够了。
+// 内存 LRU 只活到应用退出，重启后万级图库又要重新解码一遍 —— 冷启动后的
+// 第一次重复检测因此总是「很慢」。这里把 `fileId → dHash` 落到 localStorage：
+//
+// - key 用 `fileId`（内容指纹）而不是路径：改名 / 移动后依然命中；
+// - 内容变了 `fileId` 就变，旧条目自然失效，不需要额外的失效逻辑；
+// - 这是**可再生缓存**：损坏、超配额、被用户清掉都只意味着重算，不承载任何用户数据；
+// - 有上限且按写入顺序淘汰，不会无限增长。
+
+const HASH_INDEX_STORAGE_KEY = 'photominder.hashIndex.v1';
+/** 索引条数上限：4 万条约 2MB，远低于 localStorage 常见 5–10MB 配额 */
+const HASH_INDEX_LIMIT = 40000;
+/** 连续计算时不必每张都写一次 localStorage：攒几秒再落盘，避免反复序列化两兆 JSON */
+const HASH_INDEX_FLUSH_DELAY = 3000;
+
+/** localStorage 的最小接口：无 window（测试 / SSR）时退化为空实现 */
+interface HashIndexStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+const defaultHashIndexStorage = (): HashIndexStorage | null => {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+};
+
+/** 解析索引；损坏 / 版本不符一律当空表 —— 缓存坏了最多重算，不该阻断检测 */
+export const parseHashIndex = (raw: string | null): Map<string, string> => {
+  const index = new Map<string, string>();
+  if (!raw) return index;
+  try {
+    const parsed = JSON.parse(raw) as { v?: number; entries?: Record<string, string> };
+    if (!parsed || parsed.v !== 1 || !parsed.entries) return index;
+    for (const [fileId, hash] of Object.entries(parsed.entries)) {
+      // 只接受形如 16 位十六进制的哈希，避免把损坏条目带进距离计算
+      if (fileId && typeof hash === 'string' && /^[0-9a-f]{16}$/i.test(hash)) {
+        index.set(fileId, hash);
+      }
+    }
+  } catch {
+    /* 解析失败当作没有缓存 */
+  }
+  return index;
+};
+
+/** 序列化索引；超出上限时按写入顺序丢最旧的条目（迭代顺序 = 写入 / 最近使用顺序） */
+export const serializeHashIndex = (
+  entries: Iterable<[string, string]>,
+  limit: number = HASH_INDEX_LIMIT
+): string => {
+  const all = [...entries];
+  const kept = all.length > limit ? all.slice(all.length - limit) : all;
+  return JSON.stringify({ v: 1, entries: Object.fromEntries(kept) });
+};
+
+/**
+ * 进程内的索引副本。
+ *
+ * 用 `createLruCache` 而不是裸 Map + 手写淘汰：这是 AGENTS §4.6 的唯一淘汰实现要求，
+ * 也顺带获得「写入即刷新最近使用、超限淘汰最旧」的语义。
+ * 内存紧张时它可能被统一裁剪 —— 没关系，索引只是可再生缓存，缺的条目下次重算。
+ */
+let persistedHashIndex: LruCache<string, string> | null = null;
+let hashIndexFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+const getPersistedHashIndex = (): LruCache<string, string> => {
+  if (persistedHashIndex) return persistedHashIndex;
+  const cache = createLruCache<string, string>('dHashIndex', HASH_INDEX_LIMIT, 'sticky');
+  const storage = defaultHashIndexStorage();
+  let raw: string | null = null;
+  try {
+    raw = storage ? storage.getItem(HASH_INDEX_STORAGE_KEY) : null;
+  } catch {
+    raw = null;
+  }
+  for (const [fileId, hash] of parseHashIndex(raw)) cache.set(fileId, hash);
+  persistedHashIndex = cache;
+  return cache;
+};
+
+/** 可被 lookup 的最小接口：内存索引（LRU）与测试里的 Map 都满足 */
+export interface HashLookup {
+  get(key: string): string | undefined;
+}
+
+/**
+ * 把索引里已有的指纹灌进内存缓存；返回接回的张数。
+ * @param index 仅测试注入；默认读取跨会话索引
+ */
+export const seedHashesFromIndex = (
+  photos: Photo[],
+  index: HashLookup = getPersistedHashIndex()
+): number => {
+  let seeded = 0;
+  for (const photo of photos) {
+    if (!photo.fileId) continue;
+    const key = hashKeyOf(photo);
+    if (imageHashCache.has(key)) continue;
+    const hash = index.get(photo.fileId);
+    if (!hash) continue;
+    imageHashCache.set(key, hash);
+    seeded += 1;
+  }
+  return seeded;
+};
+
+const scheduleHashIndexFlush = (): void => {
+  if (hashIndexFlushTimer !== null) return;
+  hashIndexFlushTimer = setTimeout(() => {
+    hashIndexFlushTimer = null;
+    flushHashIndex();
+  }, HASH_INDEX_FLUSH_DELAY);
+};
+
+/** 记录一条新算出的指纹；同一 fileId 重复写入时刷新其「最近使用」位置 */
+export const rememberHashForFileId = (fileId: string | undefined, hash: string): void => {
+  if (!fileId || !hash) return;
+  const index = getPersistedHashIndex();
+  if (index.get(fileId) === hash) return;
+  index.set(fileId, hash);
+  scheduleHashIndexFlush();
+};
+
+/** 立即落盘（检测结束 / 页面卸载时调用）；失败静默 —— 缓存丢了最多重算 */
+export const flushHashIndex = (): void => {
+  const storage = defaultHashIndexStorage();
+  if (!storage) return;
+  const index = getPersistedHashIndex();
+  if (index.size === 0) return;
+  try {
+    storage.setItem(HASH_INDEX_STORAGE_KEY, serializeHashIndex(index.entries()));
+  } catch {
+    /* 配额满 / 存储被禁用：放弃本次落盘 */
   }
 };

@@ -1,6 +1,6 @@
 # 数据模型与持久化
 
-> **最后更新**：2026-12-03 · **适用版本**：0.7.4
+> **最后更新**：2026-12-06 · **适用版本**：0.7.4
 > **事实源**：`src/types/index.ts`（领域类型）、`electron/lib/fingerprint.cjs`（指纹算法）、`electron/main/store.cjs`（写盘）、`electron/main/migrations.cjs`（迁移）
 
 ## 本文负责什么
@@ -60,6 +60,10 @@
 | `faces.json` | 人像索引：人脸框、特征向量、人物分组与命名 | `face/service.cjs`（走 `store.cjs`） | 解析失败按空索引处理并提示重新扫描；重扫可重建 |
 | `faces/covers/` | 人像封面（160×160 JPEG） | `face/service.cjs` | 可整体删除；缺图时显示占位，重扫补齐 |
 | `models/buffalo_sc/` | 人脸模型（SCRFD + ArcFace onnx） | `face/model-store.cjs` | 缺失时人像页引导重新下载；下载先校验 SHA256 再解压 |
+
+另有一份**渲染层可再生缓存**不在 `userData`：`localStorage` 的 `photominder.hashIndex.v1` 保存
+`fileId → dHash`，让重复检测在重启后复用已算出的感知哈希。它不承载用户数据，因此不进备份、不进诊断包：
+有上限（按写入顺序淘汰最旧）、版本或 JSON 损坏即当空表、配额不足时放弃写入 —— 任何丢失都只意味着重新解码一次。
 
 **写盘规则（不可绕过）**：
 

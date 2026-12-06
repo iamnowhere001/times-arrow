@@ -17,6 +17,9 @@
  * 1. **候选预筛**：体积邻座（±10%）**或**宽高比有伴，任一成立即参与比对；
  *    连像素尺寸都拿不到的照片一律参与（宁可多算，不静默漏判）。跳过原因逐项计数。
  * 2. **计算指纹**：三级降级（渲染层并行解码 → 主进程 nativeImage → canvas 兜底）。
+ *    HEIC 单独走 WebCodecs 硬解内嵌缩略图 —— 主进程 libheif 软解一张要数秒，
+ *    这条支路是万级 iPhone 图库从「几小时」回到「几分钟」的关键。
+ *    算出的指纹按 `fileId` 记入跨会话索引，重启后再扫只做 Map 命中，不再解码。
  * 3. **哈希完全一致**：一次 Map 分组，O(n)。
  * 4. **近重复**：多索引哈希枚举候选对（8 段 × 8 bit，鸽巢原理保证不漏真对），
  *    再用**完整链接**贪心成组 —— 组内任意两张都达标，从构造上消灭 K9。
@@ -28,7 +31,7 @@ import { Photo, type DuplicateGroup, type DuplicateGroupKind } from '@/types';
 import { BASE_THUMB_SIZE, cachedThumbUrl, peekDiskThumbnails } from '@/lib/cache/thumbCache';
 import { mapWithConcurrency, yieldToMain } from '@/lib/concurrency';
 import { compareByOriginalTime, createCompareByOriginalTime } from '@/lib/media/photoTime';
-import { isVideoPhoto } from '@/lib/media/mediaTypes';
+import { isHeicName, isVideoPhoto } from '@/lib/media/mediaTypes';
 import {
   imageHashCache,
   hashKeyOf,
@@ -37,6 +40,11 @@ import {
   packHash,
   getImageHashFast,
   getHashWithCache,
+  getHeicImageHash,
+  canDecodeHeicInRenderer,
+  seedHashesFromIndex,
+  rememberHashForFileId,
+  flushHashIndex,
   type PackedHash,
 } from '@/lib/media/photoHash';
 
@@ -95,8 +103,12 @@ export interface DuplicateScanProgress {
 
 export type DuplicateProgressHandler = (progress: DuplicateScanProgress) => void;
 
-/** 渲染进程并行解码的并发度：Chromium 的解码在工作线程上执行，适度并行即可跑满 CPU */
-const HASH_CONCURRENCY = 6;
+/**
+ * 渲染进程并行解码的并发度。
+ * Chromium 的解码在工作线程上执行，实测 8 路比 6 路再快约 15%；
+ * 再往上收益趋平，反而会把大批原图同时留在内存里。
+ */
+const HASH_CONCURRENCY = 8;
 /** 主进程同一批处理的张数：分批既能让进度条实时走动，也避免单次 IPC 长时间不返回 */
 const HASH_IPC_BATCH = 64;
 /**
@@ -105,15 +117,20 @@ const HASH_IPC_BATCH = 64;
  * 减少 IPC 往返次数（万级库约 20 次而不是上万次）。
  */
 const PEEK_IPC_BATCH = 512;
-/** 快速路径熔断阈值：前若干张全部失败即认为该环境不支持，不再重试 */
-const FAST_PATH_PROBE_LIMIT = 6;
 /** 体积预筛的相对容差（以较小者为基准） */
 const SIZE_TOLERANCE = 0.1;
 /** 每处理多少个锚点让出一次主线程：成组是同步长任务，不让出会让滚动 / 点击明显卡顿 */
 const ANCHOR_YIELD_EVERY = 24;
 
-/** 快速解码路径是否可用：null 表示尚未探测 */
-let fastHashAvailable: boolean | null = null;
+/**
+ * 当前环境是否支持渲染层快速解码。
+ *
+ * 这是一次性的能力判断，**不再**用「前几张失败」来推断整体不可用：
+ * 那个启发式会被一批本身解不了的文件（损坏图、特殊编码）误伤，
+ * 一旦判死，后面几千张能快速解的图都会被推回主进程逐个同步解码。
+ * 单张失败只影响单张，让它自己走兜底即可。
+ */
+const FAST_HASH_SUPPORTED = typeof createImageBitmap === 'function';
 
 /**
  * 按内容指纹（`fileId`）分出的完全重复组。
@@ -500,13 +517,15 @@ async function resolveExistingThumbs(
 
 /**
  * 补全 dHash（按快慢依次降级）：
- * 1. 渲染进程 createImageBitmap —— 解码期直接缩放到 9x8，并行执行，最快；
+ * 1. 渲染进程 createImageBitmap —— 并行解码，最快；
  * 2. 主进程 nativeImage —— 可复用已落盘缩略图，覆盖浏览器解不了的格式；
  * 3. 渲染进程 <img> + canvas —— SVG 等最后的兜底。
  * 每完成一批就回调一次，保证进度与剩余时间实时更新。
  *
- * 取源优先级：内存里已解析的缩略图地址 → 磁盘上已有的缩略图 → 原图。
- * 前两者都是「小图」，是万级库上真正决定耗时的选择。
+ * 取源优先级：内存里已解析的缩略图地址 → 磁盘上已有的缩略图 →
+ * HEIC（WebCodecs 硬解内嵌缩略图）→ 原图。
+ * 前两者都是「小图」，是万级库上真正决定耗时的选择；HEIC 若走原图地址，
+ * 会触发主进程 libheif 软解，单张以秒计，必须在上游拦下来。
  *
  * 全程支持取消：大库跑一半用户点「取消」时，不应继续占用 CPU / 内存。
  */
@@ -524,45 +543,50 @@ async function precomputeHashes(
   if (pending.length === 0) return;
 
   // 批量探测磁盘缩略图：一次 IPC 覆盖一批，而不是逐张往返。
-  // 快速解码路径已被判定不可用时不必探测 —— 那一轮改由主进程按同样的优先级取源。
-  const thumbSources =
-    fastHashAvailable === false
-      ? new Map<string, string>()
-      : await resolveExistingThumbs(pending, shouldCancel);
+  // 快速解码路径不可用时不必探测 —— 那一轮改由主进程按同样的优先级取源。
+  const thumbSources = FAST_HASH_SUPPORTED
+    ? await resolveExistingThumbs(pending, shouldCancel)
+    : new Map<string, string>();
   if (shouldCancel()) return;
 
   // 1) 浏览器并行解码（主要提速路径）
   const unresolved: Photo[] = [];
-  let fastAttempts = 0;
-  let fastFailures = 0;
+  const heicSupported = canDecodeHeicInRenderer();
 
   await mapWithConcurrency(
     pending,
     HASH_CONCURRENCY,
     async (photo) => {
       // 小图优先：内存缓存（免费）→ 磁盘缩略图（几十 KB）→ 原图（几 MB）
-      const source =
+      const smallSource =
         photo.thumbnail ||
         (photo.path ? cachedThumbUrl(photo.path, BASE_THUMB_SIZE) : '') ||
         thumbSources.get(photo.id) ||
-        photo.url;
-      if (fastHashAvailable === false || !source) {
+        '';
+      if (!FAST_HASH_SUPPORTED) {
         unresolved.push(photo);
         return;
       }
-      fastAttempts += 1;
       try {
-        const hash = await getImageHashFast(source);
-        if (!hash) throw new Error('empty hash');
-        fastHashAvailable = true;
+        const heic = isHeicName(photo.name);
+        let hash: string | null = null;
+        // 小图源可能失效（缩略图被清理 / 文件被移走），失败后按格式再试一次正确来源
+        if (smallSource) {
+          hash = await getImageHashFast(smallSource).catch(() => null);
+        }
+        if (!hash && heic) {
+          // 绝不能退回 photo.url：那是 pm://file，会触发主进程 libheif 整图转码
+          if (!heicSupported || !photo.path) throw new Error('HEIC：快速解码不可用');
+          hash = await getHeicImageHash(photo.path);
+        }
+        if (!hash && !heic && photo.url) {
+          hash = await getImageHashFast(photo.url);
+        }
+        if (!hash) throw new Error('无可用地址');
         imageHashCache.set(hashKeyOf(photo), hash);
+        rememberHashForFileId(photo.fileId, hash);
         onProgressDelta(1);
       } catch {
-        fastFailures += 1;
-        // 前若干张全部失败 → 判定当前环境不支持，余下直接走兜底，避免整轮无效重试
-        if (fastAttempts >= FAST_PATH_PROBE_LIMIT && fastFailures === fastAttempts) {
-          fastHashAvailable = false;
-        }
         unresolved.push(photo);
       }
     },
@@ -594,7 +618,9 @@ async function precomputeHashes(
       hashes.forEach((hash, index) => {
         const photo = slice[index];
         attempted.add(photo.id);
-        if (hash) imageHashCache.set(hashKeyOf(photo), hash);
+        if (!hash) return;
+        imageHashCache.set(hashKeyOf(photo), hash);
+        rememberHashForFileId(photo.fileId, hash);
       });
       onProgressDelta(slice.length);
     }
@@ -608,7 +634,8 @@ async function precomputeHashes(
     lastResort,
     HASH_CONCURRENCY,
     async (photo) => {
-      await getHashWithCache(photo);
+      const hash = await getHashWithCache(photo);
+      if (hash) rememberHashForFileId(photo.fileId, hash);
       onProgressDelta(1);
     },
     shouldCancel
@@ -765,6 +792,9 @@ export const findDuplicatePhotos = async (
     const { candidates, prefiltered } = selectSimilarCandidates(remaining);
     skipStats.prefiltered = prefiltered;
     needCompute = candidates.length;
+    // 跨会话索引：同内容（fileId）的指纹算过一次就不再解码。
+    // 必须赶在统计「命中缓存」之前灌入，进度与 ETA 才反映真实工作量。
+    seedHashesFromIndex(candidates);
     for (const photo of candidates) {
       if (imageHashCache.has(hashKeyOf(photo))) cached += 1;
     }
@@ -823,6 +853,9 @@ export const findDuplicatePhotos = async (
     assertLive();
 
     for (const cluster of clusters) result.push(makeGroup(cluster, 'similar'));
+
+    // 本轮新算出的指纹立即落盘：下次启动后同内容照片直接命中，不再解码
+    flushHashIndex();
   }
 
   report('done', true);

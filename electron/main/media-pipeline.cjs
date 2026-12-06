@@ -459,6 +459,8 @@ function createMediaPipeline({
    * 也用于 HEIC 这类解码成本极高的格式。
    */
   const thumbKeySet = new Set();
+  /** key 集合是否已完整加载：就绪后「不在集合里」等同于「磁盘上没有」，不必再逐档 access */
+  let thumbKeysReady = false;
   const THUMB_SIZE_STEPS = [320, 480, 640, 800, 960, 1120, 1280];
   /**
    * key 集合的上限。它只是「某个 key 是否已落盘」的索引，
@@ -467,13 +469,18 @@ function createMediaPipeline({
   const THUMB_KEY_LIMIT = 150000;
 
   async function loadThumbKeys() {
+    thumbKeysReady = false;
     try {
       const entries = await readdir(getThumbDir());
+      // 按磁盘实际内容重建：清理缓存后旧 key 必须消失，否则会返回已被删除的缩略图地址
+      thumbKeySet.clear();
       for (const name of entries) {
         if (name.endsWith('.jpg')) thumbKeySet.add(name.slice(0, -4));
       }
     } catch {
       /* 目录不可读时退化为不使用缩略图 */
+    } finally {
+      thumbKeysReady = true;
     }
   }
 
@@ -579,7 +586,21 @@ function createMediaPipeline({
   async function peekAnyThumbnail(filePath) {
     try {
       const stats = await stat(filePath);
-      // 档位互不依赖，并发探测后取第一个命中的（数组顺序即档位从小到大）
+
+      // 集合已就绪：按档位从小到大算 key，命中即返回。
+      // 这一步把每张图的「7 次 sha1 + 7 次 access」降到「1 次 sha1」——
+      // 万级库上能省掉几万次系统调用，而它们只是为回答「缩略图在不在」。
+      if (thumbKeysReady) {
+        for (const size of THUMB_SIZE_STEPS) {
+          const key = thumbCacheKey(filePath, stats, size);
+          if (!thumbKeySet.has(key)) continue;
+          rememberThumbKey(key);
+          return thumbUrlForKey(key);
+        }
+        return null;
+      }
+
+      // 集合尚未就绪（刚启动 / 正在重建）：退回逐档探测，宁可慢也不误报
       const keys = THUMB_SIZE_STEPS.map((size) => thumbCacheKey(filePath, stats, size));
       const hits = await Promise.all(
         keys.map(async (key) => {
@@ -849,6 +870,10 @@ function createMediaPipeline({
         }
 
         if (!image) {
+          // nativeImage 解码是同步 C++，会占住整个主进程事件循环。
+          // 让出一次宏任务，把排在后面的 pm:// 请求 / IPC 先放行 ——
+          // 整批 64 张连续同步解码时，否则窗口消息会被卡住几秒。
+          await new Promise((resolve) => setImmediate(resolve));
           image = nativeImage.createFromPath(filePath);
           if (image.isEmpty() && isHeicFile(filePath)) {
             image = nativeImage.createFromBuffer(await readHeicAsJpeg(filePath));
