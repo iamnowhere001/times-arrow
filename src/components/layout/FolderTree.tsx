@@ -52,6 +52,14 @@ const idleRowClass =
 const ROW_SHAPE =
   'w-full flex items-center rounded-sm text-body font-medium transition-all duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
 
+/**
+ * 来源行的重扫 / 移除按钮在悬停**或键盘聚焦**时浮出。
+ * 右侧计数（及不可用警告）必须按同样的条件让位，否则焦点落在展开箭头时，
+ * 按钮会直接压在数字上；长文件名也要同步留出操作区，避免被按钮盖住。
+ */
+const SOURCE_META_HIDE = 'group-hover/source:opacity-0 group-focus-within/source:opacity-0';
+const SOURCE_ACTION_RESERVE = 'group-hover/source:pr-14 group-focus-within/source:pr-14';
+
 const Chevron: React.FC<{
   expanded: boolean;
   disabled?: boolean;
@@ -294,7 +302,7 @@ const FolderTree: React.FC<FolderTreeProps> = ({
                   : `${source.path}\n${source.totalCount} 项（含子文件夹）`
               }
               aria-current={active ? 'true' : undefined}
-              className="flex h-8 min-w-0 flex-1 items-center gap-1.5 pr-1 text-left focus-visible:outline-none"
+              className={`flex h-8 min-w-0 flex-1 items-center gap-1.5 pr-1 text-left focus-visible:outline-none ${SOURCE_ACTION_RESERVE}`}
             >
               <span
                 className={`shrink-0 transition-colors duration-150 ${
@@ -309,7 +317,9 @@ const FolderTree: React.FC<FolderTreeProps> = ({
               </span>
               <span className="truncate">{source.name}</span>
               {source.unavailable ? (
-                <span className="ml-auto shrink-0 text-[var(--accent-orange)] transition-opacity duration-150 group-hover/source:opacity-0">
+                <span
+                  className={`ml-auto shrink-0 text-[var(--accent-orange)] transition-opacity duration-150 ${SOURCE_META_HIDE}`}
+                >
                   <WarningIcon />
                 </span>
               ) : (
@@ -318,10 +328,8 @@ const FolderTree: React.FC<FolderTreeProps> = ({
                   emphasis="micro"
                   inheritColor
                   className={`ml-auto shrink-0 pl-1 transition-opacity duration-150 ${
-                    active
-                      ? 'opacity-75'
-                      : 'text-[var(--text-tertiary)] group-hover/source:opacity-0'
-                  }`}
+                    active ? 'opacity-75' : 'text-[var(--text-tertiary)]'
+                  } ${SOURCE_META_HIDE}`}
                 />
               )}
             </button>

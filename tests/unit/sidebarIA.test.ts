@@ -127,6 +127,28 @@ describe('侧栏信息架构（静态断言）', () => {
 });
 
 /**
+ * 位置来源行的右侧动作（2026-12-06）：重扫 / 移除在 hover 与键盘 focus-within
+ * 时都会出现，计数与不可用警告必须按同样的条件让位。此前只处理了 hover，
+ * 键盘走到展开箭头时数字会被按钮压住，长文件夹名也会被盖住。
+ */
+describe('位置来源行动作区（静态断言）', () => {
+  const folderTree = read('src/components/layout/FolderTree.tsx');
+
+  it('计数与不可用警告在按钮出现时同步隐藏', () => {
+    const hide = 'group-hover/source:opacity-0 group-focus-within/source:opacity-0';
+    expect(folderTree).toContain(`const SOURCE_META_HIDE = '${hide}';`);
+    // 一次给不可用警告，一次给普通来源的计数；不能只修其中一条分支
+    expect(folderTree.match(/\$\{SOURCE_META_HIDE\}/g)).toHaveLength(2);
+  });
+
+  it('长文件夹名在按钮出现时给操作区让位', () => {
+    const reserve = 'group-hover/source:pr-14 group-focus-within/source:pr-14';
+    expect(folderTree).toContain(`const SOURCE_ACTION_RESERVE = '${reserve}';`);
+    expect(folderTree).toContain('${SOURCE_ACTION_RESERVE}');
+  });
+});
+
+/**
  * 挑片入口收敛（2026-12-03）：原先侧栏、顶栏、情境条选中态与未选中态、
  * 菜单、C 键共 6 个通用入口，其中顶栏与情境条未选中态同一时刻重复出现。
  * 常驻入口只留侧栏 / 菜单 / C 键，情境条只在有选择时给「从这张开始」。
