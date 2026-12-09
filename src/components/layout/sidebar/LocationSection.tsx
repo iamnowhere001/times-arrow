@@ -12,7 +12,7 @@ import { GROUP_CARD, ROW_BASE, SectionLabel } from './parts';
  * 产品不建影子库，所以「我在哪个真实目录」应先于「我要什么分类」；
  * 树只展开当前层级，深度浏览交给 Finder。
  */
-interface LocationSectionProps {
+export interface LocationSectionProps {
   /** 常驻文件夹来源（新在前）：重启后可一键重开，是图库的「骨架」 */
   directorySources: LibrarySource[];
   /** 文件夹树（来源为根、子目录带计数）：与 directorySources 同源，但多了层级与计数 */

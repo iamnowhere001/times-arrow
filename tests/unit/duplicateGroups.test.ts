@@ -5,7 +5,6 @@ import type { Photo } from '@/types';
 import {
   MAX_IGNORED_GROUPS,
   buildScanReport,
-  EMPTY_SCAN_REPORT,
   filterIgnoredGroups,
   groupIdentityKey,
   isGroupIgnored,
@@ -255,11 +254,11 @@ describe('清理报告', () => {
   });
 
   it('缺省与非法数值不会让报告出现负数或 NaN', () => {
-    expect(
-      buildScanReport({ scanned: -1, groupsFound: -2, ignoredGroups: -3, groups: [] })
-    ).toMatchObject({
-      ...EMPTY_SCAN_REPORT,
-    });
+    const report = buildScanReport({ scanned: -1, groupsFound: -2, ignoredGroups: -3, groups: [] });
+    for (const value of Object.values(report)) {
+      expect(Number.isFinite(value)).toBe(true);
+      if (typeof value === 'number') expect(value).toBeGreaterThanOrEqual(0);
+    }
   });
 });
 

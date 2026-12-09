@@ -175,11 +175,6 @@ export const buildFilterFacets = (
 };
 
 /** 从当前库提取可选的相机 / 格式清单（随元数据后台补齐而动态增长） */
-export const buildFilterOptions = (photos: Photo[]): { cameras: string[]; formats: string[] } => {
-  const { cameras, formats } = buildFilterFacets(photos);
-  return { cameras, formats };
-};
-
 /** 高级筛选（日期 / 相机 / 格式 / 大小 / 时长）的启用项数：用于工具栏角标 */
 export const countAdvancedFilters = (filters: PhotoFilters): number => {
   let count = 0;
@@ -198,9 +193,6 @@ export const hasAdvancedFilters = (filters: PhotoFilters): boolean =>
 /** 是否存在任何会改变结果集的筛选（不含关键词搜索） */
 export const isFilterActive = (filters: PhotoFilters): boolean =>
   filters.favoritesOnly || filters.mediaFilter !== 'all' || hasAdvancedFilters(filters);
-
-/** 从当前库提取全部用户标签，供筛选面板与自动补全使用 */
-export const buildTagOptions = (photos: Photo[]): string[] => buildFilterFacets(photos).tags;
 
 /**
  * 参与搜索的文本片段。

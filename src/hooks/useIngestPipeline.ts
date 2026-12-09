@@ -21,9 +21,9 @@ import {
 } from 'react';
 import { logger } from '@/lib/logger';
 import { assetKeyOf } from '@/lib/media/photoIdentity';
+import { annotationPatch } from '@/lib/media/photoAnnotations';
 import { AiCacheEntry, Photo } from '@/types';
 import { mapWithConcurrency, mediaKindOf, mediaMimeType, pmFileUrl } from '@/utils';
-import { getVideoMeta } from '@/lib/media/videoMeta';
 import { ToastAction, type ToastType } from '@/types/toast';
 
 export interface UseIngestPipelineParams {
@@ -339,22 +339,14 @@ export function useIngestPipeline({
               dateCreated: info.created || undefined,
             };
             // 标注资产一律按内容指纹关联；文件挪过位置也能自动找回
-            const key = assetKeyOf(photo);
-            const override = dateOverridesRef.current.get(key);
-            const video = getVideoMeta(key);
-            const ai = aiCacheRef.current.get(key);
             batch.push({
               ...photo,
-              isFavorite: favoritesRef.current.has(key),
-              tags: tagsRef.current.get(key),
-              ...(override !== undefined ? { dateTaken: override, dateAdjusted: true } : null),
-              ...(video
-                ? {
-                    duration: video.duration,
-                    dimensions: { width: video.width, height: video.height },
-                  }
-                : null),
-              ...(ai ? { aiDescription: ai.description, aiTags: ai.tags } : null),
+              ...annotationPatch(photo, {
+                favorites: favoritesRef.current,
+                tags: tagsRef.current,
+                dateOverrides: dateOverridesRef.current,
+                aiCache: aiCacheRef.current,
+              }),
             });
           }
 

@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import { Photo } from '@/types';
 import { ThumbImage } from '@/components/grid/ThumbnailImage';
 import { formatVideoDuration, isVideoPhoto } from '@/utils';

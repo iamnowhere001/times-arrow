@@ -12,7 +12,6 @@
  */
 
 import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
-import { assetKeyOf } from '@/lib/media/photoIdentity';
 import {
   AiCacheEntry,
   DuplicateScope,
@@ -32,8 +31,8 @@ import {
 } from '@/lib/persistence/persistence';
 import { readSourcesFromConfig } from '@/lib/persistence/sources';
 import { loadAiCache } from '@/lib/persistence/aiCache';
+import { annotationPatch } from '@/lib/media/photoAnnotations';
 import {
-  getVideoMeta,
   seedVideoMeta,
   snapshotVideoMeta,
   subscribeVideoMeta,
@@ -294,25 +293,15 @@ export function useAppConfig({
 
       setPhotos((prev) => {
         if (prev.length === 0) return prev;
-        return prev.map((photo) => {
-          const key = assetKeyOf(photo);
-          const override = dateOverridesRef.current.get(key);
-          const video = getVideoMeta(key);
-          const ai = aiCacheRef.current.get(key);
-          return {
-            ...photo,
-            isFavorite: favoritesRef.current.has(key),
-            tags: tagsRef.current.get(key),
-            ...(override !== undefined ? { dateTaken: override, dateAdjusted: true } : null),
-            ...(video
-              ? {
-                  duration: video.duration,
-                  dimensions: { width: video.width, height: video.height },
-                }
-              : null),
-            ...(ai ? { aiDescription: ai.description, aiTags: ai.tags } : null),
-          };
-        });
+        return prev.map((photo) => ({
+          ...photo,
+          ...annotationPatch(photo, {
+            favorites: favoritesRef.current,
+            tags: tagsRef.current,
+            dateOverrides: dateOverridesRef.current,
+            aiCache: aiCacheRef.current,
+          }),
+        }));
       });
 
       // 首启向导标记：顶层字段，不塞进 preferences —— 它是一次性事件标记，

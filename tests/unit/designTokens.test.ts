@@ -168,7 +168,9 @@ describe('弹层基座统一（D17）', () => {
     expect(files).toHaveLength(15);
     for (const name of files) {
       const source = readFileSync(resolve(dir, name), 'utf8');
-      expect(source, `${name} 未接入基座`).toContain('<ModalShell');
+      // 确认类弹窗允许委托给 ConfirmModal —— 它才是 ModalShell 的使用者；
+      // 关键是「不自己另起一套焦点陷阱」，而不是必须直接出现 <ModalShell>
+      expect(source, `${name} 未接入基座`).toMatch(/<(ModalShell|ConfirmModal)/);
     }
     // 行为基座（焦点陷阱 / Esc / 焦点归还）与 dialog 语义收在 ModalShell 一处
     const shell = readFileSync(
@@ -223,9 +225,13 @@ describe('键盘与状态反馈回归', () => {
   });
 
   it('删除确认只响应焦点所在按钮，不再全局吞掉 Enter', () => {
-    const source = readSource('src/components/modal/DeleteConfirmModal.tsx');
+    // 焦点与 Enter 的处理集中在 ConfirmModal：删除 / 清空列表共用同一份实现
+    const source = readSource('src/components/modal/ConfirmModal.tsx');
     expect(source).toContain('confirmRef.current?.focus()');
     expect(source).not.toContain("window.addEventListener('keydown', onKey)");
+    for (const wrapper of ['DeleteConfirmModal.tsx', 'ClearListConfirmModal.tsx']) {
+      expect(readSource(`src/components/modal/${wrapper}`)).toContain('<ConfirmModal');
+    }
   });
 
   it('快捷键总览复用弹层焦点管理', () => {

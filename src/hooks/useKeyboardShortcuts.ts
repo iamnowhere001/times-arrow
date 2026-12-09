@@ -27,8 +27,8 @@ export interface UseKeyboardShortcutsParams {
   selectionAnchorRef: RefObject<string | null>;
   /** 扩展选择的游标（Shift+方向键从这里继续延伸） */
   selectionCursorRef: RefObject<string | null>;
-  /** Shift+方向键：把「锚点 → 目标」整段并入选择 */
-  handleExtendSelection: (targetId: string) => void;
+  /** Shift 区间选择：把「锚点 → 目标」整段并入选择（点击与键盘共用） */
+  handleRangeSelect: (targetId: string) => void;
   gridRef: RefObject<ImageGridHandle | null>;
   viewMode: 'grid' | 'list';
   /** 右键菜单是否打开：打开时方向键 / 空格 / Home / End 让行 */
@@ -77,7 +77,7 @@ export function useKeyboardShortcuts({
   setSelectedIds,
   selectionAnchorRef,
   selectionCursorRef,
-  handleExtendSelection,
+  handleRangeSelect,
   gridRef,
   viewMode,
   contextMenu,
@@ -176,7 +176,7 @@ export function useKeyboardShortcuts({
       if (nextIndex === currentIndex && !extend && selectedIds.size === 1) return;
       const nextId = ids[nextIndex];
       if (extend) {
-        handleExtendSelection(nextId);
+        handleRangeSelect(nextId);
         gridRef.current?.scrollToPhoto(nextId);
         return;
       }
@@ -187,7 +187,7 @@ export function useKeyboardShortcuts({
     },
     [
       gridRef,
-      handleExtendSelection,
+      handleRangeSelect,
       selectedIds.size,
       selectionAnchorRef,
       selectionCursorRef,
@@ -369,7 +369,7 @@ export function useKeyboardShortcuts({
           e.key === 'Home' ? visiblePhotos[0] : visiblePhotos[visiblePhotos.length - 1];
         if (e.shiftKey) {
           // Shift+Home / End：与 Shift+方向键同一条语义，扩到首 / 尾而不撤销已有选择
-          handleExtendSelection(target.id);
+          handleRangeSelect(target.id);
           gridRef.current?.scrollToPhoto(target.id);
           return;
         }
@@ -434,7 +434,7 @@ export function useKeyboardShortcuts({
     searchInputRef,
     selectionAnchorRef,
     selectionCursorRef,
-    handleExtendSelection,
+    handleRangeSelect,
     setContextMenu,
     setIsDeleteModalOpen,
     setIsShortcutsOpen,

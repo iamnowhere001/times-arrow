@@ -10,8 +10,6 @@ export const SLIDESHOW_INTERVAL_OPTIONS = [2, 3, 5, 8, 12] as const;
 export const SLIDESHOW_INTERVAL_STORAGE_KEY = 'pm:slideshow-interval';
 export const DEFAULT_SLIDESHOW_INTERVAL = 3;
 
-export type SlideshowInterval = (typeof SLIDESHOW_INTERVAL_OPTIONS)[number];
-
 /** 读取上次选择的间隔：与时光画廊的密度偏好同样落在 localStorage，失败静默回退默认值 */
 export function readSlideshowInterval(): number {
   try {

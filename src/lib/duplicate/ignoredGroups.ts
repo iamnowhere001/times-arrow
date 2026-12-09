@@ -203,20 +203,6 @@ export interface DuplicateScanReport {
   identical: number;
 }
 
-export const EMPTY_SCAN_REPORT: DuplicateScanReport = {
-  scanned: 0,
-  groupsFound: 0,
-  ignoredGroups: 0,
-  visibleGroups: 0,
-  releasableCount: 0,
-  releasableBytes: 0,
-  deletedCount: 0,
-  deletedBytes: 0,
-  skipped: 0,
-  undecodable: 0,
-  identical: 0,
-};
-
 export const buildScanReport = (input: {
   scanned: number;
   groupsFound: number;

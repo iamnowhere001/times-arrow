@@ -41,14 +41,6 @@ export const PhotosIcon = () => (
   </Icon>
 );
 
-export const PhotoIcon = () => (
-  <Icon size={18} strokeWidth={2}>
-    <rect x="2.5" y="4.5" width="19" height="15" rx="2.5"></rect>
-    <circle cx="8" cy="10" r="1.5"></circle>
-    <polyline points="21 15 16 10 5 19"></polyline>
-  </Icon>
-);
-
 export const VideoIcon = () => (
   <Icon size={18} strokeWidth={2}>
     <rect x="2" y="5" width="14" height="14" rx="2"></rect>

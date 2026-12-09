@@ -1,20 +1,19 @@
 import React from 'react';
-import { LibraryLocation, LibrarySource, ManualAlbum, MediaFilter, SmartAlbum } from '@/types';
+import { ManualAlbum, MediaFilter, SmartAlbum } from '@/types';
 import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill';
 import { hasLocation } from '@/lib/filter/location';
-import type { FolderTreeSource } from '@/lib/filter/folderTree';
 import { isElectronRuntime } from '@/lib/platform/runtime';
 import type { RankedTag } from '@/lib/tags/tagOperations';
 import { useSidebarResize, useSidebarScrollFade } from '@/hooks/useSidebarChrome';
 import { SettingsIcon } from './sidebarIcons';
-import LocationSection from './sidebar/LocationSection';
+import LocationSection, { type LocationSectionProps } from './sidebar/LocationSection';
 import PhotoSection from './sidebar/PhotoSection';
 import ViewSection from './sidebar/ViewSection';
 import OrganizeSection from './sidebar/OrganizeSection';
 import SidebarResizer from './sidebar/SidebarResizer';
 import { FolderPlusIcon } from './sidebar/parts';
 
-interface SidebarProps {
+interface SidebarProps extends LocationSectionProps {
   /** 统一导入：图片 / 视频文件与文件夹都能批量选择（顶部主按钮） */
   onImport: () => void;
   counts: {
@@ -66,25 +65,6 @@ interface SidebarProps {
   mediaFilter: MediaFilter;
   /** 选择图库分类（分类 + 媒体类型同时落地，避免出现「收藏夹里的视频」这类组合） */
   onSelectNav: (category: string, filter: MediaFilter) => void;
-  /** 常驻文件夹来源（新在前）：重启后可一键重开，是图库的「骨架」 */
-  directorySources: LibrarySource[];
-  /** 文件夹树（来源为根、子目录带计数）：与 directorySources 同源，但多了层级与计数 */
-  folderTree: FolderTreeSource[];
-  /** 当前位置（来源 / 文件夹）：树的高亮来源 */
-  location: LibraryLocation;
-  /** 点树节点收窄范围；`folderPath` 为 null 表示点的是来源根 */
-  onSelectFolder: (sourcePath: string, folderPath: string | null) => void;
-  /** 单独添加的文件来源：聚合成一行，点击原地补进列表 */
-  fileSources: LibrarySource[];
-  /** 当前不可用的来源路径（不存在 / 卷未挂载），单独标注而不是静默丢弃 */
-  unavailableSourcePaths: Set<string>;
-  /** 重新扫描来源：点击行改成「定位」之后，重扫需要独立出口 */
-  onRescanDirectorySource: (path: string) => void;
-  onRemoveDirectorySource: (path: string) => void;
-  /** 把照片拖到树节点上：移动进该目录（与「移动到文件夹…」同一套落盘逻辑） */
-  onDropFilesToFolder: (filePaths: string[], targetDir: string) => void;
-  onSelectFileSources: () => void;
-  onRemoveFileSources: () => void;
   /** 打开时光画廊（整页时间线视图） */
   onSelectTimeline: () => void;
   /** 当前是否处于时光画廊视图 */

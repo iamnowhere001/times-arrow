@@ -37,9 +37,8 @@ export interface SelectionResult {
   /** 扩展选择的游标：最近一次区间端点（Shift+方向键以此为起点继续延伸） */
   selectionCursorRef: RefObject<string | null>;
   handleToggleSelect: (id: string, multiSelect: boolean) => void;
+  /** 区间选择：Shift+点击 / Shift+方向键 / Shift+Home・End 共用（锚点不动，游标跟到目标） */
   handleRangeSelect: (targetId: string) => void;
-  /** Shift+方向键 / 框选：把「锚点 → 目标」整段并入选择，锚点不动 */
-  handleExtendSelection: (targetId: string) => void;
   /** 框选：整批替换或追加（`add` 为 Shift / ⌘ 拖拽） */
   handleMarqueeSelect: (ids: string[], mode: 'replace' | 'add') => void;
   handleSelectAllVisible: () => void;
@@ -117,30 +116,8 @@ export function useSelection({ photos, visiblePhotos }: UseSelectionParams): Sel
     selectionCursorRef.current = selectionAnchorRef.current;
   }, [visiblePhotos, selectedIds]);
 
-  /** 把「锚点 → 目标」整段并入选择；锚点不动，游标前移 */
-  const handleExtendSelection = useCallback(
-    (targetId: string) => {
-      const anchor = selectionAnchorRef.current ?? targetId;
-      const ids = visiblePhotos.map((p) => p.id);
-      const a = ids.indexOf(anchor);
-      const b = ids.indexOf(targetId);
-      setSelectedIds((prev) => {
-        const next = new Set(prev);
-        if (a < 0 || b < 0) {
-          next.add(targetId);
-          return next;
-        }
-        const [start, end] = a < b ? [a, b] : [b, a];
-        for (let i = start; i <= end; i++) next.add(ids[i]);
-        return next;
-      });
-      selectionCursorRef.current = targetId;
-    },
-    [visiblePhotos]
-  );
-
   /**
-   * 框选结果：`replace` 覆盖选择集，`add` 并入（Shift / ⌘ 拖拽）。
+   * 区间选择：`replace` 覆盖选择集，`add` 并入（Shift / ⌘ 拖拽）。
    * 拖出一个空矩形时按「清除选择」处理 —— 与 Finder 一致：
    * 在空白处拖一下，等于点一下空白。
    */
@@ -159,7 +136,11 @@ export function useSelection({ photos, visiblePhotos }: UseSelectionParams): Sel
     }
   }, []);
 
-  // Shift 区间选择：从锚点一路选到目标照片（在当前可见列表的顺序中取区间）
+  /**
+   * Shift 区间选择：从锚点一路选到目标照片（在当前可见列表的顺序中取区间）。
+   * Shift+点击、Shift+方向键、Shift+Home/End 共用这一条：锚点保持不动，
+   * 连续操作会以最初那张向两端延伸；游标跟到目标。
+   */
   const handleRangeSelect = useCallback(
     (targetId: string) => {
       const anchor = selectionAnchorRef.current ?? targetId;
@@ -176,7 +157,6 @@ export function useSelection({ photos, visiblePhotos }: UseSelectionParams): Sel
         for (let i = start; i <= end; i++) next.add(ids[i]);
         return next;
       });
-      // 锚点保持不变：连续 Shift 点击会以最初的照片向两端延伸；游标跟到目标
       selectionCursorRef.current = targetId;
     },
     [visiblePhotos]
@@ -205,7 +185,6 @@ export function useSelection({ photos, visiblePhotos }: UseSelectionParams): Sel
     selectionCursorRef,
     handleToggleSelect,
     handleRangeSelect,
-    handleExtendSelection,
     handleMarqueeSelect,
     handleSelectAllVisible,
     handleClearSelection,

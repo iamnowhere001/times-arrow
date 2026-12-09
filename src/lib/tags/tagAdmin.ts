@@ -91,25 +91,3 @@ export const planTagTransform = (
   }
   return changes;
 };
-
-/** 某个标签当前覆盖多少张照片（删除 / 合并前的确认文案用） */
-export const tagPhotoCount = (photos: readonly Photo[], tag: string): number => {
-  const name = normalizeTag(tag);
-  if (!name) return 0;
-  return photos.reduce((count, photo) => (photo.tags?.includes(name) ? count + 1 : count), 0);
-};
-
-/** 合并 / 重命名后会出现多少个标签名（确认弹窗提示「合并为 N 个」用） */
-export const distinctTagCount = (photos: readonly Photo[]): number => {
-  const names = new Set<string>();
-  for (const photo of photos) {
-    for (const tag of photo.tags ?? []) names.add(tag.toLocaleLowerCase());
-  }
-  return names.size;
-};
-
-/** 操作后这些标签是否还会存在（决定 Toast 文案用「已合并」还是「已删除」） */
-export const tagStillExists = (photos: readonly Photo[], tag: string): boolean => {
-  const name = normalizeTag(tag);
-  return photos.some((photo) => photo.tags?.includes(name));
-};

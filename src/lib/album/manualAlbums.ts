@@ -21,15 +21,6 @@ export const albumKeySet = (album: ManualAlbum): Set<string> => new Set(album.it
  * 侧栏把它们排在同一段「相簿」里，重名会让用户分不清点的是哪一本；
  * 因此保存 / 重命名时两边一起查重。
  */
-export const allAlbumNames = (
-  manualAlbums: readonly ManualAlbum[],
-  smartAlbums: readonly SmartAlbum[]
-): string[] => [
-  ...manualAlbums.map((album) => album.name),
-  ...smartAlbums.map((album) => album.name),
-];
-
-/** 名字是否已被任一相簿占用；excludeId 供重命名时排除自己 */
 export const isAlbumNameConflict = (
   manualAlbums: readonly ManualAlbum[],
   smartAlbums: readonly SmartAlbum[],
@@ -108,12 +99,6 @@ export const photosInAlbum = (
 ): Photo[] => {
   const keys = albumKeySet(album);
   return photos.filter((photo) => keys.has(keyOf(photo)));
-};
-
-/** 相簿里有多少成员当前不在图库中（换库 / 未导入 / 文件已删） */
-export const missingMemberCount = (photos: readonly Photo[], album: ManualAlbum): number => {
-  const present = new Set(photos.map(memberKeyOf));
-  return album.itemKeys.reduce((count, key) => (present.has(key) ? count : count + 1), 0);
 };
 
 /**
