@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { MediaFilter } from '@/types';
 import { navItemActive } from '@/lib/filter/viewContext';
 import {
@@ -9,20 +9,13 @@ import {
   SelfieIcon,
   VideoIcon,
 } from '../sidebarIcons';
-import {
-  DisclosureLabel,
-  GROUP_CARD,
-  GROUP_DIVIDER,
-  NavRow,
-  SectionLabel,
-  type SidebarNavItem,
-} from './parts';
+import { GROUP_CARD, GROUP_DIVIDER, NavRow, SectionLabel, type SidebarNavItem } from './parts';
 
 /**
  * 分组卡 · 照片：只看哪一类。
  *
  * 「图片」与「所有照片」几乎等价，不再单列；智能分类（自拍 / 实况 / 截屏）
- * 是本地启发式，折进一行可展开的「智能分类」，不再与主入口抢四行。
+ * 是本地启发式，常驻展开在「照片」组下半段 —— 左栏不拥挤，不必再藏一层折叠。
  */
 interface PhotoSectionProps {
   counts: {
@@ -51,9 +44,6 @@ const PhotoSection: React.FC<PhotoSectionProps> = ({
   isLocationActive,
   onSelectNav,
 }) => {
-  /** 智能分类默认收起：自拍 / 实况 / 截屏是本地启发式，不该常驻四行 */
-  const [isSmartOpen, setIsSmartOpen] = useState(false);
-
   // 「照片」：三个入口回答「我现在要看哪一类照片」。
   const photoItems: SidebarNavItem[] = [
     {
@@ -114,12 +104,6 @@ const PhotoSection: React.FC<PhotoSectionProps> = ({
   );
   const hasSmartItems = smartActive || smartItems.some((item) => item.count > 0);
 
-  // 通过筛选面板选中某个智能分类时自动展开，避免「已经筛了却看不见」。
-  // 用户仍可手动收起；只有 active 变化才会再次展开。
-  useEffect(() => {
-    if (smartActive) setIsSmartOpen(true);
-  }, [smartActive]);
-
   return (
     <section aria-label="照片" className={GROUP_CARD}>
       <SectionLabel title="按全部、收藏或媒体类型浏览照片">照片</SectionLabel>
@@ -140,29 +124,30 @@ const PhotoSection: React.FC<PhotoSectionProps> = ({
       {hasSmartItems && (
         <>
           <div aria-hidden="true" className={GROUP_DIVIDER} />
-          <DisclosureLabel
-            open={isSmartOpen}
-            onToggle={() => setIsSmartOpen((prev) => !prev)}
-            title="自拍 / 实况照片 / 截屏：本地启发式分类，点开查看"
-            active={smartActive}
-          >
-            智能分类
-          </DisclosureLabel>
-          {isSmartOpen && (
-            <ul className="space-y-0.5">
-              {smartItems.map((item) => (
-                <li key={item.id}>
-                  <NavRow
-                    icon={item.icon}
-                    label={item.label}
-                    count={item.count}
-                    active={navItemActive(item, activeCategory, mediaFilter, isLocationActive)}
-                    onClick={() => onSelectNav(item.category, item.filter)}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
+          <SectionLabel title="自拍 / 实况照片 / 截屏：本地启发式分类">
+            <span className="flex items-center gap-1">
+              智能分类
+              {smartActive && (
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-blue)]"
+                />
+              )}
+            </span>
+          </SectionLabel>
+          <ul className="space-y-0.5">
+            {smartItems.map((item) => (
+              <li key={item.id}>
+                <NavRow
+                  icon={item.icon}
+                  label={item.label}
+                  count={item.count}
+                  active={navItemActive(item, activeCategory, mediaFilter, isLocationActive)}
+                  onClick={() => onSelectNav(item.category, item.filter)}
+                />
+              </li>
+            ))}
+          </ul>
         </>
       )}
     </section>

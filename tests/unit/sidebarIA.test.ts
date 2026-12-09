@@ -131,6 +131,29 @@ describe('侧栏信息架构（静态断言）', () => {
  * 时都会出现，计数与不可用警告必须按同样的条件让位。此前只处理了 hover，
  * 键盘走到展开箭头时数字会被按钮压住，长文件夹名也会被盖住。
  */
+/**
+ * 智能分类常驻展开（2026-12-09）：左栏不拥挤，自拍 / 实况 / 截屏不必再藏进折叠标题。
+ * 常驻的同时保留标题右侧蓝点：筛选面板选中某一项时，方位仍可见。
+ */
+describe('智能分类常驻展开（静态断言）', () => {
+  const photo = sections.photo;
+
+  it('照片分组不再持有折叠状态与切换入口', () => {
+    expect(photo).not.toMatch(/useState|useEffect|DisclosureLabel|onToggle|setIsSmartOpen/);
+    expect(photo).not.toContain('点开查看');
+  });
+
+  it('三行智能分类直接渲染，标题仍提示选中态', () => {
+    expect(photo).toContain('智能分类');
+    expect(photo.match(/smartItems\.map/g)).toHaveLength(1);
+    for (const id of ['selfies', 'livePhotos', 'screenshots']) {
+      expect(photo).toContain(`id: '${id}'`);
+    }
+    expect(photo).toContain('smartActive &&');
+    expect(photo).toContain('bg-[var(--accent-blue)]');
+  });
+});
+
 describe('位置来源行动作区（静态断言）', () => {
   const folderTree = read('src/components/layout/FolderTree.tsx');
 
