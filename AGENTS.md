@@ -32,7 +32,7 @@
 | 核心承诺 | 文件操作直接作用于磁盘；除显式触发的 AI 分析、可关闭的更新检查、人像模型首次下载外不发起网络请求 |
 | 技术栈 | Electron 44 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4；主进程 CommonJS（`electron/**/*.cjs`），渲染进程 TS ESM（`src/`） |
 | 数据目录 | macOS：`~/Library/Application Support/PhotoMinder/` |
-| 当前版本 | `0.7.4`（2026-12-03 已发布，tag `v0.7.4`） |
+| 当前版本 | `0.7.5`（2026-12-09 已发布，tag `v0.7.5`） |
 | 当前批次 | 批次 A「工程收口」（F67–F71，`ROADMAP.md` §4.11）；产品优先级以 §4 为准，任务状态以 §10 为准 |
 | 质量基线 | `npm run check` 全绿；测试数量以命令输出为准，不写死 |
 
