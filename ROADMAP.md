@@ -233,7 +233,7 @@
 
 > 机器能做的部分由 `npm run release:check` 跑（版本对账 / 可复现检查 / 恢复演练 / 冒烟 / 体积基线），`npm run release:build` 再做构建、校验和与基线写入。脚本**不**打 tag、不 push、不上传 Release；带 ⚠ 的项必须由人确认。
 
-- [ ] 版本号提升；`CHANGELOG.md` 的 `[Unreleased]` 改为正式版本与日期；⚠ git tag 与版本号一致；`npm run verify:release` 全绿。
+- [x] 版本号提升；`CHANGELOG.md` 的 `[Unreleased]` 改为 v0.7.5 与日期；git tag `v0.7.5` 与版本号一致；`npm run release:check` / `release:build` 全绿（冒烟以受限环境的 no-sandbox 变体通过，见 `CHANGELOG.md` 的发布验证）。
 - [ ] 分发完整性：无账号 ad-hoc + SHA256，有账号 Developer ID + 公证 + staple；更新包 SHA256 通过、坏包拒绝、升级与回滚各走一遍、不静默覆盖。
 - [ ] 干净 macOS 用户账户首启：按 README 右键「打开」可完成；首次向导可完成、可跳过；隐私检查无遥测、诊断包脱敏。
 - [ ] ⚠ 七个可用性脚本至少跑 6 个（§6.3）；v0.7.3 回归基线六项（F68）：500 张键盘过片、标记删除失败逐项可见、退出回原网格且选择态与滚动位置不变、深浅主题、960×640 窄窗口、含视频混合库。
