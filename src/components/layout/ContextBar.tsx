@@ -2,6 +2,7 @@ import React from 'react';
 import type { PhotoFilters } from '@/types';
 import { buildViewContext, type ViewContextChip } from '@/lib/filter/viewContext';
 import { FunnelIcon } from '@/components/icons';
+import Glyph from '@/components/common/Glyph';
 
 interface ContextBarProps {
   /** 默认态：当前分类名与数量（原先在网格内部单独占一行） */
@@ -71,19 +72,9 @@ const CloseIcon = ({ size = 12 }: { size?: number }) => (
 
 /** 批量操作条上的图标：统一 14px / 1.8 线宽，与顶栏图标同一套笔触 */
 const barIcon = (path: React.ReactNode) => (
-  <svg
-    width="14"
-    height="14"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.8"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className="shrink-0"
-  >
+  <Glyph size={14} strokeWidth={1.8} className="shrink-0">
     {path}
-  </svg>
+  </Glyph>
 );
 
 /** 挑片：一张照片加一个勾，和「删除 / 移动」区分开 */
@@ -97,19 +88,9 @@ const CullIcon = () =>
   );
 
 const CheckIcon = () => (
-  <svg
-    width="14"
-    height="14"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.4"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className="shrink-0"
-  >
+  <Glyph size={14} strokeWidth={2.4} className="shrink-0">
     <polyline points="5 13 10 18 19 7" />
-  </svg>
+  </Glyph>
 );
 
 const HeartIcon = () =>

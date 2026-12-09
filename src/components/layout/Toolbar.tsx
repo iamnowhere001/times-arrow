@@ -6,6 +6,7 @@ import FilterPanel from '@/components/filter/FilterPanel';
 import SortControl from '@/components/layout/SortControl';
 import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill';
 import { FunnelIcon } from '@/components/icons';
+import Glyph from '@/components/common/Glyph';
 
 interface ToolbarProps {
   viewMode: ViewMode;
@@ -60,75 +61,39 @@ interface ToolbarProps {
 }
 
 const GridIcon = () => (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+  <Glyph size={16}>
     <rect x="3" y="3" width="7" height="7" rx="1"></rect>
     <rect x="14" y="3" width="7" height="7" rx="1"></rect>
     <rect x="14" y="14" width="7" height="7" rx="1"></rect>
     <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-  </svg>
+  </Glyph>
 );
 
 const ListIcon = () => (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+  <Glyph size={16}>
     <line x1="8" y1="6" x2="21" y2="6"></line>
     <line x1="8" y1="12" x2="21" y2="12"></line>
     <line x1="8" y1="18" x2="21" y2="18"></line>
     <line x1="3" y1="6" x2="3.01" y2="6"></line>
     <line x1="3" y1="12" x2="3.01" y2="12"></line>
     <line x1="3" y1="18" x2="3.01" y2="18"></line>
-  </svg>
+  </Glyph>
 );
 
 /** macOS 标准「侧边栏」图标：圆角矩形 + 实心左侧面板（SF Symbol sidebar.left），
     收起 / 展开共用同一图标，状态由侧栏本身表达 */
 const SidebarIcon = () => (
-  <svg
-    width="17"
-    height="17"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.8"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+  <Glyph size={17} strokeWidth={1.8}>
     <path d="M5 4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4V4H5Z" fill="currentColor" stroke="none"></path>
     <rect x="3" y="4" width="18" height="16" rx="2"></rect>
-  </svg>
+  </Glyph>
 );
 
 const PanelIcon = () => (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+  <Glyph size={16}>
     <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
     <line x1="15" y1="3" x2="15" y2="21"></line>
-  </svg>
+  </Glyph>
 );
 
 /** 网格缩放：对角双向箭头，标识右区的滑杆调整的是缩略图大小 */

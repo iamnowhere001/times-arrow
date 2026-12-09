@@ -161,11 +161,11 @@ describe('排版与圆角阶梯（P2-1 / P2-2）', () => {
 });
 
 describe('弹层基座统一（D17）', () => {
-  it('15 个 Modal 全部接入 ModalShell，基座保留 a11y 接线与 role=dialog / aria-modal', () => {
+  it('14 个 Modal 全部接入 ModalShell，基座保留 a11y 接线与 role=dialog / aria-modal', () => {
     const dir = resolve(process.cwd(), 'src/components/modal');
     const files = readdirSync(dir).filter((name) => name.endsWith('.tsx'));
     // 数量是刻意钉住的：新增弹层必须走同一个基座，不能自带一套焦点陷阱
-    expect(files).toHaveLength(15);
+    expect(files).toHaveLength(14);
     for (const name of files) {
       const source = readFileSync(resolve(dir, name), 'utf8');
       // 确认类弹窗允许委托给 ConfirmModal —— 它才是 ModalShell 的使用者；

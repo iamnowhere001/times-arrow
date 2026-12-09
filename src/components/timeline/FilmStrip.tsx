@@ -1,35 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Photo } from '@/types';
 import TimelineCard from './TimelineCard';
+import Glyph from '@/components/common/Glyph';
 
 const ChevronRightSmallIcon = () => (
-  <svg
-    width="14"
-    height="14"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+  <Glyph size={14} strokeWidth={2.2}>
     <polyline points="9 6 15 12 9 18"></polyline>
-  </svg>
+  </Glyph>
 );
 
 const ChevronLeftSmallIcon = () => (
-  <svg
-    width="14"
-    height="14"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+  <Glyph size={14} strokeWidth={2.2}>
     <polyline points="15 6 9 12 15 18"></polyline>
-  </svg>
+  </Glyph>
 );
 
 interface FilmStripProps {

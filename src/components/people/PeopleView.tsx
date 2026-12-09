@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FacePerson, Photo } from '@/types';
 import { useFaceRecognition } from '@/hooks/useFaceRecognition';
 import { ChevronLeftIcon } from '@/components/icons';
@@ -18,6 +18,15 @@ interface PeopleViewProps {
 function displayName(person: FacePerson): string {
   return person.name || '未命名';
 }
+
+/**
+ * 人物照片墙每次渲染的张数。
+ *
+ * 这里不用虚拟化网格：方形裁切与「人物 = 一组面孔」的浏览节奏更搭。
+ * 但一个主角可能有几千张，一次性铺开会同时挂载几千个卡片、并把缩略图队列
+ * 从「视口内优先」变成「按入库顺序排队」——所以分批追加，滚到底再要下一页。
+ */
+const PHOTO_PAGE = 200;
 
 const PeopleGlyph: React.FC<{ className?: string }> = ({ className }) => (
   <svg
@@ -83,6 +92,32 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
   const [draftName, setDraftName] = useState('');
   const renameCommitRef = useRef<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+
+  /** 人物照片墙的已渲染张数与触底哨兵：换人物时回到第一页 */
+  const [visiblePhotoCount, setVisiblePhotoCount] = useState(PHOTO_PAGE);
+  const photoSentinelRef = useRef<HTMLDivElement>(null);
+  const selectedPersonId = selectedPerson?.id ?? null;
+
+  useEffect(() => {
+    setVisiblePhotoCount(PHOTO_PAGE);
+  }, [selectedPersonId]);
+
+  useEffect(() => {
+    if (personPhotos.length <= visiblePhotoCount) return;
+    const node = photoSentinelRef.current;
+    if (!node || typeof IntersectionObserver !== 'function') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisiblePhotoCount((prev) => Math.min(personPhotos.length, prev + PHOTO_PAGE));
+        }
+      },
+      // 提前一屏开始追加，滚到底时不会先看到空白
+      { rootMargin: '600px' }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [personPhotos.length, visiblePhotoCount]);
 
   const modelState = model?.state ?? 'unknown';
   const modelReady = modelState === 'ready';
@@ -480,24 +515,34 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
 
           {selectedPerson ? (
             personPhotos.length > 0 ? (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
-                {personPhotos.map((photo) => (
-                  <button
-                    key={photo.id}
-                    type="button"
-                    onClick={() => onQuickLook(photo)}
-                    title={photo.name}
-                    className="group relative aspect-square overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] transition-colors hover:border-[var(--border-hover)]"
+              <>
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
+                  {personPhotos.slice(0, visiblePhotoCount).map((photo) => (
+                    <button
+                      key={photo.id}
+                      type="button"
+                      onClick={() => onQuickLook(photo)}
+                      title={photo.name}
+                      className="group relative aspect-square overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] transition-colors hover:border-[var(--border-hover)]"
+                    >
+                      <ThumbImage
+                        photo={photo}
+                        size={320}
+                        alt={photo.name}
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                    </button>
+                  ))}
+                </div>
+                {personPhotos.length > visiblePhotoCount && (
+                  <div
+                    ref={photoSentinelRef}
+                    className="flex items-center justify-center py-8 text-caption text-[var(--text-tertiary)]"
                   >
-                    <ThumbImage
-                      photo={photo}
-                      size={320}
-                      alt={photo.name}
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                    />
-                  </button>
-                ))}
-              </div>
+                    下滑继续加载 · 共 {personPhotos.length} 张
+                  </div>
+                )}
+              </>
             ) : (
               <p className="py-20 text-center text-body text-[var(--text-tertiary)]">
                 这位人物的照片已不在当前图库中
