@@ -31,7 +31,12 @@ import { useLibraryFilters } from '@/hooks/useLibraryFilters';
 import { useMainViewNavigation } from '@/hooks/useMainViewNavigation';
 import ImageGrid from '@/components/grid/ImageGrid';
 import type { ImageGridHandle } from '@/types/grid';
-import DetailsPane from '@/components/detail/DetailsPane';
+/**
+ * 详情面板按需加载：它带着 AI 分析、导出预览、批量标签等一整套交互，
+ * 但用户可能整场会话都只看网格。它仍会在图库渲染后立刻开始加载，
+ * 只是不再阻塞入口包的解析。
+ */
+const DetailsPane = lazy(() => import('@/components/detail/DetailsPane'));
 import ViewErrorFallback from '@/components/common/ViewErrorFallback';
 import type { ContextMenuItem } from '@/types/contextMenu';
 import ErrorBoundary from '@/components/common/ErrorBoundary';
@@ -1835,25 +1840,35 @@ const App: React.FC = () => {
             </div>
           }
         >
-          <DetailsPane
-            width={detailsPaneWidth}
-            onWidthChange={setDetailsPaneWidth}
-            selectedPhotos={selectedPhotos}
-            batchTags={{
-              rankedTags,
-              isApplying: isApplyingBatchTags,
-              progress: batchTagsProgress,
-              onApply: (op) => {
-                void applyBatchTag(op);
-              },
-              onCancel: cancelBatchTags,
-            }}
-            onUpdatePhoto={handleUpdatePhoto}
-            onRenamePhoto={handleRenamePhoto}
-            isDetailsPaneOpen={isDetailsPaneOpen}
-            onNotify={showToast}
-            onOpenAiSettings={handleOpenAiSettings}
-          />
+          <Suspense
+            fallback={
+              // 占位保持与面板一致的宽度，避免网格先铺满再被挤窄
+              <div
+                className="relative h-full shrink-0 overflow-hidden"
+                style={{ width: isDetailsPaneOpen ? detailsPaneWidth : 0 }}
+              />
+            }
+          >
+            <DetailsPane
+              width={detailsPaneWidth}
+              onWidthChange={setDetailsPaneWidth}
+              selectedPhotos={selectedPhotos}
+              batchTags={{
+                rankedTags,
+                isApplying: isApplyingBatchTags,
+                progress: batchTagsProgress,
+                onApply: (op) => {
+                  void applyBatchTag(op);
+                },
+                onCancel: cancelBatchTags,
+              }}
+              onUpdatePhoto={handleUpdatePhoto}
+              onRenamePhoto={handleRenamePhoto}
+              isDetailsPaneOpen={isDetailsPaneOpen}
+              onNotify={showToast}
+              onOpenAiSettings={handleOpenAiSettings}
+            />
+          </Suspense>
         </ErrorBoundary>
       )}
       {/* 设置：居中面板，不替换主内容区（P1-7） */}
