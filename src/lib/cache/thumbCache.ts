@@ -58,28 +58,6 @@ const queue = createThumbQueue(MAX_CONCURRENT_REQUESTS, LOW_PRIORITY_RESERVE);
  */
 let generation = 0;
 
-/** 给「借闸门跑任意任务」用的自增 key：这类任务之间不需要去重 */
-let slotSeq = 0;
-
-/**
- * 借用缩略图并发闸门执行任意任务。
- * 视频抓帧与图片缩略图共享同一个闸门，避免两者叠加把解码线程灌满。
- */
-export function withThumbSlot<T>(task: () => Promise<T>): Promise<T> {
-  const key = `slot:${(slotSeq += 1)}`;
-  return new Promise<T>((resolve, reject) => {
-    queue
-      .enqueue(key, 'high', async () => {
-        try {
-          resolve(await task());
-        } catch (error) {
-          reject(error);
-        }
-      })
-      .promise.catch(() => {});
-  });
-}
-
 /** 把目标像素对齐到固定档位，让不同缩放级别 / 窗口宽度复用同一份磁盘缓存 */
 export function quantizeThumbSize(px: number): number {
   const clamped = Math.max(BASE_THUMB_SIZE, Math.min(MAX_THUMB_SIZE, Math.round(px || 0)));

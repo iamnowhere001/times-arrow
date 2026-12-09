@@ -69,7 +69,7 @@ export function useSmartAlbums({
       const next = [...albums, album];
       setAlbums(next);
       void savePersistedConfig({ albums: next });
-      showToast(`已保存相簿「${trimmed}」`, 'success');
+      // 侧栏立刻多出一条，保存成功本身是看得见的，不再补一条 Toast
       return true;
     },
     [albums, filters, showToast]
@@ -81,9 +81,9 @@ export function useSmartAlbums({
       // K20：与侧栏分类跳转统一 —— 都保留搜索词，由条件条显式展示叠在一起的条件。
       // 相簿覆盖「筛选条件」是它的定义（一组保存的条件快照），不是另一套搜索词规则；
       // 差异由条件条完整呈现，用户可逐条清除，不再出现「点相簿搜索词凭空消失」。
-      showToast(`已应用相簿「${album.name}」的条件`, 'info');
+      // 选中后条件条与网格同时变样，这就是反馈，不必再弹「已应用」。
     },
-    [setFilters, showToast]
+    [setFilters]
   );
 
   const handleDeleteAlbum = useCallback(
@@ -98,9 +98,8 @@ export function useSmartAlbums({
         setFilters(createEmptyFilters());
         setSearchQuery('');
       }
-      showToast(removed ? `已删除相簿「${removed.name}」` : '已删除相簿', 'info');
     },
-    [albums, filters, setFilters, setSearchQuery, showToast]
+    [albums, filters, setFilters, setSearchQuery]
   );
 
   const handleRenameAlbum = useCallback(
@@ -116,7 +115,6 @@ export function useSmartAlbums({
       const next = albums.map((album) => (album.id === id ? { ...album, name: trimmed } : album));
       setAlbums(next);
       void savePersistedConfig({ albums: next });
-      showToast(`已重命名为「${trimmed}」`, 'success');
       return true;
     },
     [albums, showToast]

@@ -3,6 +3,7 @@ import { MediaFilter } from '@/types';
 import { Stat } from '@/components/common/Stat';
 import { PlusIcon } from '@/components/icons';
 import { ChevronRightIcon } from '../sidebarIcons';
+import Glyph from '@/components/common/Glyph';
 
 /**
  * 侧栏的行件工具箱：常量、行、标题、动作按钮。
@@ -183,18 +184,9 @@ export const DisclosureLabel: React.FC<{
         aria-hidden="true"
         className={`shrink-0 text-[var(--text-quaternary)] transition-transform duration-150 ${open ? 'rotate-90' : ''}`}
       >
-        <svg
-          width="10"
-          height="10"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
+        <Glyph size={10} strokeWidth={2.4}>
           <polyline points="9 5 16 12 9 19" />
-        </svg>
+        </Glyph>
       </span>
       <span className="truncate text-micro font-semibold tracking-[0.06em] text-[var(--text-group-heading)] transition-colors group-hover:text-[var(--text-secondary)]">
         {children}
@@ -233,19 +225,10 @@ export const SectionActionButton: React.FC<{
 
 /** macOS 风格的「添加」：文件夹 + 加号（文件与文件夹共用一个导入入口） */
 export const FolderPlusIcon = () => (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.8"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+  <Glyph size={16} strokeWidth={1.8}>
     <path d="M3.5 7.5a2 2 0 0 1 2-2h3.8l1.9 2.2h7.3a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.5z"></path>
     <path d="M8.5 13.5v4M6.5 15.5h4"></path>
-  </svg>
+  </Glyph>
 );
 
 /** 相簿内联重命名输入框：手动 / 智能相簿共用，差异只在提交回调和 aria 文案 */

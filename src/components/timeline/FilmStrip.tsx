@@ -1,35 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Photo } from '@/types';
 import TimelineCard from './TimelineCard';
+import Glyph from '@/components/common/Glyph';
 
 const ChevronRightSmallIcon = () => (
-  <svg
-    width="14"
-    height="14"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+  <Glyph size={14} strokeWidth={2.2}>
     <polyline points="9 6 15 12 9 18"></polyline>
-  </svg>
+  </Glyph>
 );
 
 const ChevronLeftSmallIcon = () => (
-  <svg
-    width="14"
-    height="14"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+  <Glyph size={14} strokeWidth={2.2}>
     <polyline points="15 6 9 12 15 18"></polyline>
-  </svg>
+  </Glyph>
 );
 
 interface FilmStripProps {
@@ -132,7 +115,7 @@ const FilmStrip: React.FC<FilmStripProps> = ({ photos, height, label, onQuickLoo
         ref={stripRef}
         role="group"
         aria-label={label}
-        className="custom-scrollbar flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain pb-3"
+        className="custom-scrollbar flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain pb-2"
       >
         {photos.map((photo) => (
           <TimelineCard
@@ -149,13 +132,13 @@ const FilmStrip: React.FC<FilmStripProps> = ({ photos, height, label, onQuickLoo
       {/* 边缘渐隐：只在对应方向还有内容时显示 */}
       <div
         aria-hidden
-        className={`pointer-events-none absolute left-0 top-0 bottom-3 w-7 bg-gradient-to-r from-[var(--bg-primary)] to-transparent transition-opacity duration-200 ${
+        className={`pointer-events-none absolute left-0 top-0 bottom-2 w-7 bg-gradient-to-r from-[var(--bg-primary)] to-transparent transition-opacity duration-200 ${
           edge.left ? 'opacity-100' : 'opacity-0'
         }`}
       />
       <div
         aria-hidden
-        className={`pointer-events-none absolute right-0 top-0 bottom-3 w-7 bg-gradient-to-l from-[var(--bg-primary)] to-transparent transition-opacity duration-200 ${
+        className={`pointer-events-none absolute right-0 top-0 bottom-2 w-7 bg-gradient-to-l from-[var(--bg-primary)] to-transparent transition-opacity duration-200 ${
           edge.right ? 'opacity-100' : 'opacity-0'
         }`}
       />

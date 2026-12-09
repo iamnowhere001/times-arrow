@@ -5,7 +5,6 @@ import {
   clamp,
   projectLngLat,
   mercatorYToLatitude,
-  mercatorXToLongitude,
   worldToScreen,
   clampCamera,
   zoomCameraAt,
@@ -68,7 +67,6 @@ describe('逆投影', () => {
       [151.2, -33.9],
     ] as const) {
       const p = projectLngLat(lng, lat);
-      expect(mercatorXToLongitude(p.x)).toBeCloseTo(lng, 6);
       expect(mercatorYToLatitude(p.y)).toBeCloseTo(lat, 6);
     }
   });

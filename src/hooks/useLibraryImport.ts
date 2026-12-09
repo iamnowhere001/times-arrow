@@ -324,20 +324,18 @@ export function useLibraryImport({
         const primaryDir = dirs.find((source) => !failedPaths.has(source.path));
         if (primaryDir && !cancelRequestedRef.current) void watchCurrentDir(primaryDir.path);
 
-        if (cancelRequestedRef.current) {
-          // 取消提示由 handleCancelLoading 统一给出，这里只在已有入库结果时补充说明
-          if (addedTotal > 0) showToast(`已取消恢复：已加入 ${addedTotal} 个项目`, 'info');
-        } else if (failedPaths.size > 0) {
+        // 恢复成功的提示不弹：这条链路的两个入口（启动自动恢复 / 手动恢复）
+        // 都以「网格里出现照片」为最直接的反馈，每次启动再报一遍数量只是噪音。
+        // 用户主动取消同样静默 —— 是他自己点的。只有「来源不可用」需要解释。
+        if (!cancelRequestedRef.current && failedPaths.size > 0) {
           showToast(
             addedTotal > 0
               ? `已恢复 ${addedTotal} 个项目；${failedPaths.size} 个来源不可用（已移动或未挂载），可在侧栏「文件夹」中移除`
               : `${failedPaths.size} 个来源不可用（已移动或未挂载），可在侧栏「文件夹」中移除`,
             'warning'
           );
-        } else if (addedTotal === 0) {
+        } else if (!cancelRequestedRef.current && addedTotal === 0) {
           showToast('来源内容已在列表中，无需重复恢复', 'info');
-        } else {
-          showToast(`已恢复 ${addedTotal} 个项目`, 'success');
         }
       } finally {
         cancelShowLoading();

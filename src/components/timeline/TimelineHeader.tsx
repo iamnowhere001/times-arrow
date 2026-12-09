@@ -22,8 +22,6 @@ interface TimelineHeaderProps {
   onDensityChange: (key: DensityKey) => void;
   /** 跳到今天所在的月份；未提供表示库里没有今天的照片 */
   onJumpToday?: () => void;
-  /** 跳到今年；未提供表示今年没有照片 */
-  onJumpThisYear?: () => void;
 }
 
 const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
@@ -36,7 +34,6 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
   density,
   onDensityChange,
   onJumpToday,
-  onJumpThisYear,
 }) => (
   <header
     className={`app-drag z-20 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] backdrop-blur-xl ${
@@ -83,30 +80,18 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
       </div>
 
       {/* 右侧：回顾入口 + 密度切换。
-          「这一天 / 这一年」只在库里确实有对应内容时出现，不新增侧栏一级入口（Q9）。 */}
+          「这一天」只在库里确实有对应内容时出现，不新增侧栏一级入口（Q9）。 */}
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        {(onJumpToday || onJumpThisYear) && (
+        {onJumpToday && (
           <div className="hidden items-center gap-1 sm:flex">
-            {onJumpThisYear && (
-              <button
-                type="button"
-                onClick={onJumpThisYear}
-                title="跳到今年的照片"
-                className="h-7 rounded-md border border-[var(--border-subtle)] px-2 text-micro font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
-              >
-                这一年
-              </button>
-            )}
-            {onJumpToday && (
-              <button
-                type="button"
-                onClick={onJumpToday}
-                title="跳到今天所在的月份"
-                className="h-7 rounded-md border border-[var(--border-subtle)] px-2 text-micro font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
-              >
-                这一天
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={onJumpToday}
+              title="跳到今天所在的月份"
+              className="h-7 rounded-md border border-[var(--border-subtle)] px-2 text-micro font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
+            >
+              这一天
+            </button>
           </div>
         )}
 

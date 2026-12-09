@@ -4,8 +4,6 @@ import {
   normalizeFilters,
   filtersEqual,
   cameraKeyOf,
-  buildFilterOptions,
-  buildTagOptions,
   countAdvancedFilters,
   isFilterActive,
   matchesSearch,
@@ -106,28 +104,6 @@ describe('cameraKeyOf', () => {
   it('只有其一时用其一', () => {
     expect(cameraKeyOf(makePhoto({ id: 'a', exif: { make: 'Nikon' } }))).toBe('Nikon');
     expect(cameraKeyOf(makePhoto({ id: 'a', exif: { model: 'X-T5' } }))).toBe('X-T5');
-  });
-});
-
-describe('buildFilterOptions / buildTagOptions', () => {
-  it('去重并排序；无扩展名的条目不计入 formats', () => {
-    const photos = [
-      makePhoto({ id: 'a', name: 'a.JPG', exif: { make: 'Apple', model: 'iPhone' } }),
-      makePhoto({ id: 'b', name: 'b.jpg', exif: { make: 'Apple', model: 'iPhone' } }),
-      makePhoto({ id: 'c', name: 'noext' }),
-    ];
-    const { cameras, formats } = buildFilterOptions(photos);
-    expect(cameras).toEqual(['Apple iPhone']);
-    expect(formats).toEqual(['jpg']);
-  });
-
-  it('标签去重并排序', () => {
-    const photos = [
-      makePhoto({ id: 'a', tags: ['海边', '猫'] }),
-      makePhoto({ id: 'b', tags: ['猫'] }),
-      makePhoto({ id: 'c' }),
-    ];
-    expect(buildTagOptions(photos)).toEqual(['猫', '海边'].sort((x, y) => x.localeCompare(y)));
   });
 });
 

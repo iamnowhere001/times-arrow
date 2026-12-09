@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { SortConfig, SortKey } from '@/types';
+import Glyph from '@/components/common/Glyph';
 
 /** 与列表视图表头的排序键保持一致：同一个排序能力只维护一份选项 */
 export const SORT_OPTIONS: Array<{ key: SortKey; label: string }> = [
@@ -11,54 +12,25 @@ export const SORT_OPTIONS: Array<{ key: SortKey; label: string }> = [
 ];
 
 const SortIcon = ({ size = 15 }: { size?: number }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.9"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+  <Glyph size={size} strokeWidth={1.9}>
     <path d="M7 4v16m0 0l-3-3m3 3l3-3" />
     <path d="M17 20V4m0 0l-3 3m3-3l3 3" />
-  </svg>
+  </Glyph>
 );
 
 const ChevronDown = () => (
-  <svg
-    width="10"
-    height="10"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.4"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className="shrink-0 text-[var(--text-quaternary)]"
-  >
+  <Glyph size={10} strokeWidth={2.4} className="shrink-0 text-[var(--text-quaternary)]">
     <polyline points="6 9 12 15 18 9" />
-  </svg>
+  </Glyph>
 );
 
 const SwapIcon = () => (
-  <svg
-    width="13"
-    height="13"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className="shrink-0"
-  >
+  <Glyph size={13} className="shrink-0">
     <polyline points="17 1 21 5 17 9" />
     <path d="M3 11V9a4 4 0 0 1 4-4h14" />
     <polyline points="7 23 3 19 7 15" />
     <path d="M21 13v2a4 4 0 0 1-4 4H3" />
-  </svg>
+  </Glyph>
 );
 
 interface SortControlProps {

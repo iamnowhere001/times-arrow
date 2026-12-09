@@ -50,13 +50,7 @@ export const commitTagChanges = (
   changes: readonly TagChange[]
 ): void => {
   if (changes.length === 0) return;
-  const byId = tagMapOf(changes);
-  setPhotos((prev) =>
-    prev.map((photo) => {
-      const next = byId.get(photo.id);
-      return next ? { ...photo, tags: [...next] } : photo;
-    })
-  );
+  setPhotos((prev) => applyChangesToPhotos(prev, changes));
   applyChangesToRef(tagsRef, changes);
   void savePersistedConfig({ tags: Object.fromEntries(tagsRef.current) });
 };

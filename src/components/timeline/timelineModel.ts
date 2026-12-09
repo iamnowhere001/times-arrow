@@ -19,11 +19,14 @@ export const MONTH_LABELS = [
   '十二月',
 ];
 
+/** 默认卡片高度；密度选项与兜底值共用，避免两处漂移 */
+export const DEFAULT_CARD_HEIGHT = 200;
+
 /** 卡片密度：紧凑 / 适中 / 沉浸（与图库的网格缩放同一心智） */
 export const DENSITY_OPTIONS = [
-  { key: 'compact', label: '紧凑', hint: '小图，一屏看更多', height: 116 },
-  { key: 'comfortable', label: '适中', hint: '默认密度', height: 164 },
-  { key: 'immersive', label: '沉浸', hint: '大图，近看细节', height: 224 },
+  { key: 'compact', label: '紧凑', hint: '小图，一屏看更多', height: 140 },
+  { key: 'comfortable', label: '适中', hint: '默认密度', height: DEFAULT_CARD_HEIGHT },
+  { key: 'immersive', label: '沉浸', hint: '大图，近看细节', height: 280 },
 ] as const;
 export type DensityKey = (typeof DENSITY_OPTIONS)[number]['key'];
 export const DENSITY_STORAGE_KEY = 'pm:timeline-density';

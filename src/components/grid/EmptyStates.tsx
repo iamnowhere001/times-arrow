@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Stat } from '@/components/common/Stat';
 // 种类定义与判定都在 lib 里（见 libraryViewState.ts），组件只负责按种类挑图形与语气
 import type { EmptyKind } from '@/lib/filter/libraryViewState';
 
@@ -349,11 +348,5 @@ export const QuietEmptyState: React.FC<QuietEmptyStateProps> = ({
     </div>
   );
 };
-
-/** 空状态里最常见的旁注数字：让「是不是条件太窄」有个参照 */
-export const EmptyStateHint: React.FC<{ value: React.ReactNode; unit: string }> = ({
-  value,
-  unit,
-}) => <Stat value={value} unit={unit} label="库中" emphasis="micro" />;
 
 export default WelcomeEmptyState;

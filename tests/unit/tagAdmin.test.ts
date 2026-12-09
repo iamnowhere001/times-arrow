@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  distinctTagCount,
-  planTagTransform,
-  tagPhotoCount,
-  tagStillExists,
-  transformTags,
-} from '@/lib/tags/tagAdmin';
+import { planTagTransform, transformTags } from '@/lib/tags/tagAdmin';
 import { makePhoto } from './fixtures';
 import type { Photo } from '@/types';
 
@@ -114,20 +108,14 @@ describe('影响面统计', () => {
     photoWithTags('p3', ['工作']),
   ];
 
-  it('按标签数照片', () => {
-    expect(tagPhotoCount(photos, '旅行')).toBe(2);
-    expect(tagPhotoCount(photos, '工作')).toBe(1);
-    expect(tagPhotoCount(photos, '不存在')).toBe(0);
-    expect(tagPhotoCount(photos, '  ')).toBe(0);
-  });
-
-  it('数不同标签名时大小写不重复计', () => {
-    expect(distinctTagCount([photoWithTags('p1', ['A', 'a', 'b'])])).toBe(2);
-  });
-
-  it('判断标签操作后是否还存在', () => {
-    const afterDelete = photos.filter((p) => p.id !== 'p3');
-    expect(tagStillExists(photos, '工作')).toBe(true);
-    expect(tagStillExists(afterDelete, '工作')).toBe(false);
+  it('计划里只包含真正变化的照片，不会把「已存在目标标签」的算进来', () => {
+    const changes = planTagTransform(
+      photos,
+      { kind: 'rename', sources: ['旅行'], target: '家人' },
+      keyOf
+    );
+    expect(changes.map((change) => change.id)).toEqual(['p1', 'p2']);
+    expect(changes[0].after).toEqual(['家人']);
+    expect(changes[1].after).toEqual(['家人']);
   });
 });

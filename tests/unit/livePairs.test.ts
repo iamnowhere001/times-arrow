@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLivePairs, buildLivePhotoIds } from '@/lib/media/mediaTypes';
+import { buildLivePairs } from '@/lib/media/mediaTypes';
 import { makePhoto } from './fixtures';
 import type { Photo } from '@/types';
 
@@ -98,11 +98,6 @@ describe('buildLivePairs · 实况照片配对', () => {
     const pairs = buildLivePairs([]);
     expect(pairs.livePhotoIds.size).toBe(0);
     expect(pairs.pairedVideoIds.size).toBe(0);
-  });
-
-  it('buildLivePhotoIds 与配对结果一致（旧调用点不受影响）', () => {
-    const photos = [image('i1', '/P/IMG_1.HEIC'), video('v1', '/P/IMG_1.MOV')];
-    expect([...buildLivePhotoIds(photos)]).toEqual([...buildLivePairs(photos).livePhotoIds]);
   });
 
   it('配对视频本身不会被标记为实况照片', () => {

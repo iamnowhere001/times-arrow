@@ -56,8 +56,6 @@ export const projectLngLat = (lng: number, lat: number): MercatorPoint => {
 export const mercatorYToLatitude = (y: number): number =>
   (180 / Math.PI) * Math.atan(Math.sinh(Math.PI * (1 - 2 * y)));
 
-export const mercatorXToLongitude = (x: number): number => x * 360 - 180;
-
 export const worldToScreen = (
   point: MercatorPoint,
   camera: MapCamera,

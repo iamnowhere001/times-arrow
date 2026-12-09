@@ -21,14 +21,12 @@ import {
 } from 'react';
 import { logger } from '@/lib/logger';
 import { assetKeyOf } from '@/lib/media/photoIdentity';
+import { annotationPatch } from '@/lib/media/photoAnnotations';
 import { AiCacheEntry, Photo } from '@/types';
 import { mapWithConcurrency, mediaKindOf, mediaMimeType, pmFileUrl } from '@/utils';
-import { getVideoMeta } from '@/lib/media/videoMeta';
-import { ToastAction, type ToastType } from '@/types/toast';
 
 export interface UseIngestPipelineParams {
   setPhotos: Dispatch<SetStateAction<Photo[]>>;
-  showToast: (message: string, type?: ToastType, action?: ToastAction) => void;
   /** 拍摄时间修正：入库与元数据补齐时优先于 EXIF */
   dateOverridesRef: RefObject<Map<string, number>>;
   favoritesRef: RefObject<Set<string>>;
@@ -84,7 +82,6 @@ export interface IngestPipelineResult {
 
 export function useIngestPipeline({
   setPhotos,
-  showToast,
   dateOverridesRef,
   favoritesRef,
   tagsRef,
@@ -165,8 +162,8 @@ export function useIngestPipeline({
 
     cancelShowLoading();
     clearLoading();
-    showToast(loadingKind === 'restore' ? '已取消恢复' : '已取消添加', 'info');
-  }, [cancelShowLoading, clearLoading, loadingKind, showToast]);
+    // 取消是用户自己点的，遮罩收起就是反馈，不再补一条「已取消添加」
+  }, [cancelShowLoading, clearLoading]);
 
   // 元数据（尺寸 / EXIF / 拍摄时间）批量补齐：
   // 主进程一次读取返回全部信息，渲染层按批合并成一次 setState
@@ -339,22 +336,14 @@ export function useIngestPipeline({
               dateCreated: info.created || undefined,
             };
             // 标注资产一律按内容指纹关联；文件挪过位置也能自动找回
-            const key = assetKeyOf(photo);
-            const override = dateOverridesRef.current.get(key);
-            const video = getVideoMeta(key);
-            const ai = aiCacheRef.current.get(key);
             batch.push({
               ...photo,
-              isFavorite: favoritesRef.current.has(key),
-              tags: tagsRef.current.get(key),
-              ...(override !== undefined ? { dateTaken: override, dateAdjusted: true } : null),
-              ...(video
-                ? {
-                    duration: video.duration,
-                    dimensions: { width: video.width, height: video.height },
-                  }
-                : null),
-              ...(ai ? { aiDescription: ai.description, aiTags: ai.tags } : null),
+              ...annotationPatch(photo, {
+                favorites: favoritesRef.current,
+                tags: tagsRef.current,
+                dateOverrides: dateOverridesRef.current,
+                aiCache: aiCacheRef.current,
+              }),
             });
           }
 

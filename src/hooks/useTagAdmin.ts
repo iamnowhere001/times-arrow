@@ -60,6 +60,7 @@ export function useTagAdmin({
 
       showToast(message, 'success', {
         label: '撤销',
+        undo: true,
         onClick: () => revertTagChanges(setPhotos, tagsRef, changes),
       });
       return count;

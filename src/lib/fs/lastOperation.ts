@@ -135,6 +135,8 @@ export async function undoLastOperation({
 export function createUndoActionFactory(deps: UndoDeps) {
   return (label = '撤销'): ToastAction => ({
     label,
+    // 可撤回：留给「刚做完就后悔」的那几秒，之后自动让位
+    undo: true,
     onClick: () => {
       void undoLastOperation(deps);
     },

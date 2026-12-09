@@ -354,10 +354,7 @@ export function useDuplicateDetection(
             setDuplicateProgress(progress);
           }
         );
-        const { visible, ignoredCount } = filterIgnoredGroups(
-          detectedDuplicates,
-          ignoredGroupsRef.current
-        );
+        const { visible } = filterIgnoredGroups(detectedDuplicates, ignoredGroupsRef.current);
         const skipStats = { ...(latestProgress.current?.skipStats ?? EMPTY_SKIP_STATS) };
         scanSummaryRef.current = {
           scanned: imagePhotos.length,
@@ -372,15 +369,8 @@ export function useDuplicateDetection(
           imagePhotos.length
         );
 
-        const modeLabel = runExactOnly ? '完全重复的照片' : '相似照片';
-        if (visible.length > 0) {
-          const hiddenNote = ignoredCount > 0 ? `（另 ${ignoredCount} 组已标记不是重复）` : '';
-          showToast(`找到 ${visible.length} 组${modeLabel}${hiddenNote}`, 'info');
-        } else if (ignoredCount > 0) {
-          showToast(`找到 ${ignoredCount} 组，均已标记为不是重复`, 'info');
-        } else {
-          showToast(runExactOnly ? '未找到完全重复的照片' : '未找到重复照片', 'success');
-        }
+        // 结果就在眼前：分组列表、空状态与摘要都写在这一页上，不再另发一条「找到 N 组」。
+        // 真正需要提示的是「用户已经离开这一页」的情况，见下方 finally 的后台提示。
       } catch (error) {
         // 取消是用户主动行为而非故障：静默收尾，不弹错误
         if (isDuplicateScanAbort(error)) {
@@ -465,8 +455,8 @@ export function useDuplicateDetection(
     // 把进度收回「尚未检测」：组件用 progress !== null 判断「跑过一轮」，
     // 留着它会把用户主动取消显示成「未检测到相似图片」—— 那是另一回事。
     setDuplicateProgress(null);
-    showToast('已取消重复检测', 'info');
-  }, [showToast]);
+    // 用户自己点的取消，进度条消失就是反馈，不必再弹一条「已取消」
+  }, []);
 
   /**
    * 离开重复检测页：**不取消扫描**（v0.8.0）。
@@ -553,13 +543,14 @@ export function useDuplicateDetection(
         return;
       }
       if (!next) {
-        showToast('这组已经标记为不是重复', 'info');
+        // 这一组已经记在「不是重复」里了：分组消失本身就是结果，不再补一条提示
         return;
       }
       applyIgnoredGroups(next);
       setDuplicateGroups((prev) => prev.filter((item) => groupIdentityKey(item.photos) !== key));
       showToast('已标记为不是重复，下次检测不再显示', 'info', {
         label: '撤销',
+        undo: true,
         onClick: () => {
           applyIgnoredGroups(removeIgnoredGroup(ignoredGroupsRef.current, key));
           void handleCheckDuplicates(undefined, 'repartition');
@@ -577,9 +568,8 @@ export function useDuplicateDetection(
       if (restored.length === current.length) return;
       applyIgnoredGroups(restored);
       void handleCheckDuplicates(undefined, 'repartition');
-      showToast('已恢复 1 组，正在重新检测', 'info');
     },
-    [applyIgnoredGroups, handleCheckDuplicates, showToast]
+    [applyIgnoredGroups, handleCheckDuplicates]
   );
 
   /**
@@ -622,12 +612,11 @@ export function useDuplicateDetection(
       phase: 'done',
     });
     onEnterDuplicates();
-    showToast(
-      missing > 0
-        ? `已接回 ${recovered} 组，另有 ${missing} 组的照片已不在图库`
-        : `已接回上次的 ${recovered} 组结果`,
-      'info'
-    );
+    // 接回成功不提示：那一页已经列出结果。只有「少了几组」需要解释，
+    // 否则用户会以为是这次的检测漏了照片。
+    if (missing > 0) {
+      showToast(`已接回 ${recovered} 组，另有 ${missing} 组的照片已不在图库`, 'info');
+    }
   }, [photos, onEnterDuplicates, showToast]);
 
   // 删除用户在重复检测面板中手动勾选的照片；

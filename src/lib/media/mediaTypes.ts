@@ -308,10 +308,3 @@ export const buildLivePairs = (photos: Photo[]): LivePairs => {
 
   return { livePhotoIds, videoOfImage, pairedVideoIds };
 };
-
-/**
- * 识别实况照片：同目录存在同名配对的图片 + 视频。
- * 返回应标记为「实况照片」的图片 id 集合。
- */
-export const buildLivePhotoIds = (photos: Photo[]): Set<string> =>
-  buildLivePairs(photos).livePhotoIds;

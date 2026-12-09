@@ -1,6 +1,7 @@
 import React from 'react';
 import type { RefObject } from 'react';
 import { SLIDESHOW_INTERVAL_OPTIONS } from '@/lib/media/slideshow';
+import Glyph from '@/components/common/Glyph';
 
 export interface QuickLookToolbarProps {
   showControls: boolean;
@@ -30,6 +31,33 @@ export interface QuickLookToolbarProps {
   onReset: () => void;
 }
 
+/** 工具栏按钮的统一外壳：间距 / 命中区 / 按下反馈只有一份 */
+const TOOL_BTN =
+  'w-10 h-10 flex items-center justify-center rounded-xl transition-all active:scale-90';
+/** 暗底上的次级动作：常态半透明白，悬停转实白 */
+const TOOL_TONE = 'text-[rgba(255,255,255,0.8)] hover:text-white hover:bg-[rgba(255,255,255,0.1)]';
+/** 选中态用强调色，未选中回到次级动作 */
+const tint = (active: boolean, color: string) =>
+  active ? `text-[var(--accent-${color})] bg-[rgba(var(--accent-${color}-rgb),0.15)]` : TOOL_TONE;
+
+const Divider = () => <div className="w-px h-5 bg-[rgba(255,255,255,0.2)] mx-1" />;
+
+/** 放大镜：`plus` 决定镜内是「+」还是「−」，两个按钮共用同一张镜 */
+const MagnifierIcon = ({ plus }: { plus?: boolean }) => (
+  <Glyph size={20}>
+    <circle cx="11" cy="11" r="8" />
+    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+    {plus ? (
+      <>
+        <line x1="11" y1="8" x2="11" y2="14" />
+        <line x1="8" y1="11" x2="14" y2="11" />
+      </>
+    ) : (
+      <line x1="8" y1="11" x2="14" y2="11" />
+    )}
+  </Glyph>
+);
+
 /**
  * QuickLook 底部工具栏（仅图片模式）。
  *
@@ -56,139 +84,87 @@ const QuickLookToolbar: React.FC<QuickLookToolbarProps> = ({
           <>
             <button
               onClick={onToggleFavorite}
-              className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all active:scale-90 ${
+              className={`${TOOL_BTN} ${
                 isFavorite
                   ? 'text-[var(--accent-pink)] hover:bg-[rgba(var(--accent-pink-rgb),0.15)]'
                   : 'text-[rgba(255,255,255,0.8)] hover:text-[var(--accent-pink)] hover:bg-[rgba(var(--accent-pink-rgb),0.12)]'
               }`}
               title={isFavorite ? '取消收藏（F）' : '收藏（F）'}
             >
-              <svg
-                width="20"
-                height="20"
-                fill={isFavorite ? 'currentColor' : 'none'}
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                strokeWidth="2"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
-                />
-              </svg>
+              <Glyph size={20} fill={isFavorite ? 'currentColor' : 'none'}>
+                <path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+              </Glyph>
             </button>
-            <div className="w-px h-5 bg-[rgba(255,255,255,0.2)] mx-1" />
+            <Divider />
           </>
         )}
 
         <div className="flex items-center">
           <button
             onClick={() => zoom.onZoom(-0.25)}
-            className="w-10 h-10 flex items-center justify-center text-[rgba(255,255,255,0.8)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] rounded-xl transition-all active:scale-90"
+            className={`${TOOL_BTN} ${TOOL_TONE}`}
             title="缩小（-）"
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              <line x1="8" y1="11" x2="14" y2="11" />
-            </svg>
+            <MagnifierIcon />
           </button>
           <button
             onClick={zoom.onFit}
-            className="px-2 h-10 flex items-center justify-center text-xs font-semibold tabular-nums text-[rgba(255,255,255,0.8)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] rounded-xl transition-all active:scale-90"
+            className={`px-2 h-10 flex items-center justify-center text-xs font-semibold tabular-nums rounded-xl transition-all active:scale-90 ${TOOL_TONE}`}
             title="适应窗口（0）"
           >
             {Math.round(zoom.scale * 100)}%
           </button>
           <button
             onClick={() => zoom.onZoom(0.25)}
-            className="w-10 h-10 flex items-center justify-center text-[rgba(255,255,255,0.8)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] rounded-xl transition-all active:scale-90"
+            className={`${TOOL_BTN} ${TOOL_TONE}`}
             title="放大（+）"
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              <line x1="11" y1="8" x2="11" y2="14" />
-              <line x1="8" y1="11" x2="14" y2="11" />
-            </svg>
+            <MagnifierIcon plus />
           </button>
         </div>
 
-        <div className="w-px h-5 bg-[rgba(255,255,255,0.2)] mx-1" />
+        <Divider />
 
         <div className="flex items-center">
           <button
             onClick={() => onRotate(-90)}
-            className="w-10 h-10 flex items-center justify-center text-[rgba(255,255,255,0.8)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] rounded-xl transition-all active:scale-90"
+            className={`${TOOL_BTN} ${TOOL_TONE}`}
             title="向左旋转（⇧R）"
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
+            <Glyph size={20}>
               <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
               <path d="M3 3v5h5" />
-            </svg>
+            </Glyph>
           </button>
           <button
             onClick={() => onRotate(90)}
-            className="w-10 h-10 flex items-center justify-center text-[rgba(255,255,255,0.8)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] rounded-xl transition-all active:scale-90"
+            className={`${TOOL_BTN} ${TOOL_TONE}`}
             title="向右旋转（R）"
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
+            <Glyph size={20}>
               <path d="M21 12a9 9 0 1 1-9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
               <path d="M21 3v5h-5" />
-            </svg>
+            </Glyph>
           </button>
         </div>
 
-        <div className="w-px h-5 bg-[rgba(255,255,255,0.2)] mx-1" />
+        <Divider />
 
         <button
           onClick={slideshow.onToggle}
-          className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all active:scale-90 ${
-            slideshow.active
-              ? 'text-[var(--accent-cyan)] bg-[rgba(var(--accent-cyan-rgb),0.15)]'
-              : 'text-[rgba(255,255,255,0.8)] hover:text-white hover:bg-[rgba(255,255,255,0.1)]'
-          }`}
+          className={`${TOOL_BTN} ${tint(slideshow.active, 'cyan')}`}
           title={slideshow.active ? '暂停幻灯片（空格）' : '幻灯片播放（空格）'}
         >
-          {slideshow.active ? (
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-              <rect x="6" y="4" width="4" height="16" rx="1" />
-              <rect x="14" y="4" width="4" height="16" rx="1" />
-            </svg>
-          ) : (
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+          <Glyph size={18} fill="currentColor" stroke="none" strokeWidth={0}>
+            {slideshow.active ? (
+              <>
+                <rect x="6" y="4" width="4" height="16" rx="1" />
+                <rect x="14" y="4" width="4" height="16" rx="1" />
+              </>
+            ) : (
               <polygon points="5 3 19 12 5 21 5 3" />
-            </svg>
-          )}
+            )}
+          </Glyph>
         </button>
 
         {/* 间隔：播放前后都能调，选中即记忆（顶栏会同步显示当前秒数） */}
@@ -232,18 +208,9 @@ const QuickLookToolbar: React.FC<QuickLookToolbarProps> = ({
                   >
                     <span className="font-numeric tabular-nums">{seconds} 秒</span>
                     {active && (
-                      <svg
-                        width="12"
-                        height="12"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
+                      <Glyph size={12} strokeWidth={2.5}>
+                        <polyline points="20 6 9 17 4 12" />
+                      </Glyph>
                     )}
                   </button>
                 );
@@ -252,7 +219,7 @@ const QuickLookToolbar: React.FC<QuickLookToolbarProps> = ({
           )}
         </div>
 
-        <div className="w-px h-5 bg-[rgba(255,255,255,0.2)] mx-1" />
+        <Divider />
 
         <button
           onClick={onReset}

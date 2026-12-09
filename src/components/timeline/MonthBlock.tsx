@@ -67,11 +67,11 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
     <div
       ref={setRef}
       data-month-key={month.key}
-      className="relative pb-8 last:pb-4"
+      className="relative pb-5 last:pb-2"
       aria-current={isActive ? 'true' : undefined}
     >
       {/* 月份节点：吸附在顶部的「里程碑」胶囊，节点圆点始终落在时间脊上 */}
-      <div className="sticky top-0 z-10 mb-3 flex items-center py-1.5">
+      <div className="sticky top-0 z-10 mb-2 flex items-center py-1.5">
         <span
           aria-hidden
           className={`absolute rounded-full transition-all duration-300 ${
@@ -113,8 +113,8 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
            同时一眼就能看出是「内容待加载」，而不是一块空白的板子 */
         <div
           aria-hidden
-          className="relative flex gap-3 overflow-hidden pb-3"
-          style={{ height: height + 12 }}
+          className="relative flex gap-3 overflow-hidden pb-2"
+          style={{ height: height + 8 }}
         >
           {/* 点阵底噪：加载态也属于产品语言，不用一块纯色板子等待（K30） */}
           <DotGrid

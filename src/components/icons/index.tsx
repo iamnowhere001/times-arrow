@@ -1,4 +1,4 @@
-import React from 'react';
+import Glyph from '@/components/common/Glyph';
 
 /**
  * 跨文件复用的通用图标 —— 唯一入口。
@@ -25,92 +25,43 @@ interface IconProps {
 }
 
 /** 返回 / 上一级：左向箭头。用于整页视图的返回按钮 */
-export const ChevronLeftIcon: React.FC<IconProps> = ({ size = 18, strokeWidth = 2, className }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
+export const ChevronLeftIcon = ({ size = 18, strokeWidth = 2, className }: IconProps) => (
+  <Glyph size={size} strokeWidth={strokeWidth} className={className}>
     <polyline points="15 18 9 12 15 6" />
-  </svg>
+  </Glyph>
 );
 
 /**
  * 刷新 / 重置：环形箭头。
  * 「重新检测」与「清空列表」共用同一图形 —— 两者对用户都是「从头再来一次」。
  */
-export const RefreshIcon: React.FC<IconProps> = ({ size = 16, strokeWidth = 1.8, className }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
+export const RefreshIcon = ({ size = 16, strokeWidth = 1.8, className }: IconProps) => (
+  <Glyph size={size} strokeWidth={strokeWidth} className={className}>
     <polyline points="23 4 23 10 17 10" />
     <polyline points="1 20 1 14 7 14" />
     <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
-  </svg>
+  </Glyph>
 );
 
 /** 筛选：漏斗。顶栏入口与条件条共用 */
-export const FunnelIcon: React.FC<IconProps> = ({ size = 14, strokeWidth = 1.9, className }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
+export const FunnelIcon = ({ size = 14, strokeWidth = 1.9, className }: IconProps) => (
+  <Glyph size={size} strokeWidth={strokeWidth} className={className}>
     <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />
-  </svg>
+  </Glyph>
 );
 
 /** 挑片：一张照片 + 勾，表达「逐张过片、留下好的」。侧栏与顶栏共用 */
-export const CullIcon: React.FC<IconProps> = ({ size = 17, strokeWidth = 1.9, className }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
+export const CullIcon = ({ size = 17, strokeWidth = 1.9, className }: IconProps) => (
+  <Glyph size={size} strokeWidth={strokeWidth} className={className}>
     <rect x="3" y="4" width="12" height="12" rx="2" />
     <path d="m7 10 2.2 2.2L13 7.5" />
     <path d="M18 8v9a2 2 0 0 1-2 2H7" />
-  </svg>
+  </Glyph>
 );
 
 /** 新增 / 放大：加号。侧栏「添加入口」与地图缩放共用 */
-export const PlusIcon: React.FC<IconProps> = ({ size = 14, strokeWidth = 2.2, className }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    className={className}
-  >
+export const PlusIcon = ({ size = 14, strokeWidth = 2.2, className }: IconProps) => (
+  <Glyph size={size} strokeWidth={strokeWidth} strokeLinejoin="miter" className={className}>
     <path d="M12 5v14M5 12h14" />
-  </svg>
+  </Glyph>
 );

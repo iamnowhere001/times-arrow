@@ -1,6 +1,6 @@
 import { ChevronLeftIcon } from '@/components/icons';
 import { Stat, StatPill } from '@/components/common/Stat';
-import { DotPinIcon } from '@/components/common/DotField';
+import { DotPinIcon } from '@/components/icons/dotPin';
 
 interface LocationMapHeaderProps {
   onBack: () => void;

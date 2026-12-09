@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import React, { lazy, Suspense, useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { Photo, SortConfig, ViewMode, SortKey, ManualAlbum } from '@/types';
 import { installMemoryPressureListener, startHeapWatch } from '@/lib/cache/cacheManager';
 import { buildContextMenuActions } from '@/lib/contextMenuActions';
@@ -31,7 +31,12 @@ import { useLibraryFilters } from '@/hooks/useLibraryFilters';
 import { useMainViewNavigation } from '@/hooks/useMainViewNavigation';
 import ImageGrid from '@/components/grid/ImageGrid';
 import type { ImageGridHandle } from '@/types/grid';
-import DetailsPane from '@/components/detail/DetailsPane';
+/**
+ * 详情面板按需加载：它带着 AI 分析、导出预览、批量标签等一整套交互，
+ * 但用户可能整场会话都只看网格。它仍会在图库渲染后立刻开始加载，
+ * 只是不再阻塞入口包的解析。
+ */
+const DetailsPane = lazy(() => import('@/components/detail/DetailsPane'));
 import ViewErrorFallback from '@/components/common/ViewErrorFallback';
 import type { ContextMenuItem } from '@/types/contextMenu';
 import ErrorBoundary from '@/components/common/ErrorBoundary';
@@ -40,7 +45,6 @@ import LoadingOverlay from '@/components/common/LoadingOverlay';
 import ContextBar from '@/components/layout/ContextBar';
 import type { DateAdjustment } from '@/components/modal/AdjustDateModal';
 import CullingSummaryModal from '@/components/modal/CullingSummaryModal';
-import OnboardingModal from '@/components/modal/OnboardingModal';
 import { savePersistedConfig } from '@/lib/persistence/persistence';
 import { useAppConfig } from '@/hooks/useAppConfig';
 import { useCollapseAnimation } from '@/hooks/useCollapseAnimation';
@@ -63,8 +67,11 @@ import { useTagAdmin } from '@/hooks/useTagAdmin';
 import { useUpdateChecker } from '@/hooks/useUpdateChecker';
 import { useWatcherSync } from '@/hooks/useWatcherSync';
 import type { UpdatePillState } from '@/components/common/UpdatePill';
-import SettingsSheet from '@/components/settings/SettingsSheet';
 import type { SettingsTab } from '@/components/settings/SettingsView';
+
+/** 设置面板与首启向导都只在用户真正打开时才需要，入口包不必带上它们 */
+const SettingsSheet = lazy(() => import('@/components/settings/SettingsSheet'));
+const OnboardingModal = lazy(() => import('@/components/modal/OnboardingModal'));
 
 /** 挑片总结的展示数据：纯统计 + 两个动作需要的上下文 */
 interface CullingSummaryData extends CullingSummary {
@@ -371,7 +378,6 @@ const App: React.FC = () => {
     selectionCursorRef,
     handleToggleSelect,
     handleRangeSelect,
-    handleExtendSelection,
     handleMarqueeSelect,
     handleSelectAllVisible,
     handleClearSelection,
@@ -432,7 +438,6 @@ const App: React.FC = () => {
     ingestFiles,
   } = useIngestPipeline({
     setPhotos,
-    showToast,
     dateOverridesRef,
     favoritesRef,
     tagsRef,
@@ -692,9 +697,8 @@ const App: React.FC = () => {
         showToast('所选项目没有磁盘路径，无法调整时间', 'warning');
       } else if (skipped > 0) {
         showToast(`已调整 ${applied} 项，${skipped} 项无磁盘路径已跳过`, 'warning');
-      } else {
-        showToast(`已调整 ${applied} 项的日期与时间`, 'success');
       }
+      // 全部成功时不提示：详情面板的日期已经改好，网格排序也会跟着动
     },
     [applyDateAdjustments, modals.adjustDate, showToast]
   );
@@ -937,7 +941,6 @@ const App: React.FC = () => {
     setUnavailableSourcePaths,
     cancelRequestedRef,
     unwatchCurrentDir,
-    showToast,
     clearListModal: modals.clearList,
   });
 
@@ -952,11 +955,8 @@ const App: React.FC = () => {
       chosen.map((p) => p.id),
       flipTo
     );
-    showToast(
-      flipTo ? `已收藏 ${chosen.length} 个项目` : `已取消收藏 ${chosen.length} 个项目`,
-      'success'
-    );
-  }, [photos, selectedIds, setFavorite, showToast]);
+    // 心形图标与「收藏」筛选同时变化，状态自己会说清楚，不另外弹提示
+  }, [photos, selectedIds, setFavorite]);
 
   // 单张照片的外部动作（复制图片 / 在访达中定位 / 复制路径 / 用默认应用打开）
   // 见 hooks/usePhotoActions —— 它们只依赖路径与 Toast，不属于图库编排
@@ -1452,7 +1452,7 @@ const App: React.FC = () => {
     setSelectedIds,
     selectionAnchorRef,
     selectionCursorRef,
-    handleExtendSelection,
+    handleRangeSelect,
     gridRef,
     viewMode,
     contextMenu,
@@ -1834,65 +1834,83 @@ const App: React.FC = () => {
             </div>
           }
         >
-          <DetailsPane
-            width={detailsPaneWidth}
-            onWidthChange={setDetailsPaneWidth}
-            selectedPhotos={selectedPhotos}
-            batchTags={{
-              rankedTags,
-              isApplying: isApplyingBatchTags,
-              progress: batchTagsProgress,
-              onApply: (op) => {
-                void applyBatchTag(op);
-              },
-              onCancel: cancelBatchTags,
-            }}
-            onUpdatePhoto={handleUpdatePhoto}
-            onRenamePhoto={handleRenamePhoto}
-            isDetailsPaneOpen={isDetailsPaneOpen}
-            onNotify={showToast}
-            onOpenAiSettings={handleOpenAiSettings}
-          />
+          <Suspense
+            fallback={
+              // 占位保持与面板一致的宽度，避免网格先铺满再被挤窄
+              <div
+                className="relative h-full shrink-0 overflow-hidden"
+                style={{ width: isDetailsPaneOpen ? detailsPaneWidth : 0 }}
+              />
+            }
+          >
+            <DetailsPane
+              width={detailsPaneWidth}
+              onWidthChange={setDetailsPaneWidth}
+              selectedPhotos={selectedPhotos}
+              batchTags={{
+                rankedTags,
+                isApplying: isApplyingBatchTags,
+                progress: batchTagsProgress,
+                onApply: (op) => {
+                  void applyBatchTag(op);
+                },
+                onCancel: cancelBatchTags,
+              }}
+              onUpdatePhoto={handleUpdatePhoto}
+              onRenamePhoto={handleRenamePhoto}
+              isDetailsPaneOpen={isDetailsPaneOpen}
+              onNotify={showToast}
+              onOpenAiSettings={handleOpenAiSettings}
+            />
+          </Suspense>
         </ErrorBoundary>
       )}
       {/* 设置：居中面板，不替换主内容区（P1-7） */}
-      <SettingsSheet
-        isOpen={settingsEntry.open}
-        onClose={handleCloseSettings}
-        suspended={modals.aiSettings.isOpen || modals.dataAssets.isOpen}
-        about={{
-          currentVersion: updateChecker.currentVersion,
-          autoCheck: updateChecker.autoCheck,
-          isChecking: updateChecker.isChecking,
-          checkResult: updateChecker.checkResult,
-          lastCheckedAt: updateChecker.lastCheckedAt,
-          error: updateChecker.error,
-          download: updateChecker.download,
-          onCheckUpdate: updateChecker.checkNow,
-          onToggleAutoCheck: updateChecker.setAutoCheck,
-          onOpenRelease: updateChecker.openReleasePage,
-          onStartDownload: updateChecker.startDownload,
-          onCancelDownload: updateChecker.cancelDownload,
-          onInstall: updateChecker.install,
-          onOpenDownload: updateChecker.openDownloaded,
-          onRevealDownload: updateChecker.revealDownloaded,
-        }}
-        themeMode={theme}
-        onThemeModeChange={setTheme}
-        gridDensity={gridDensity}
-        onGridDensityChange={setGridDensity}
-        onOpenDataAssets={handleOpenDataAssets}
-        onOpenAiSettings={handleOpenAiSettings}
-        hasUpdate={updateChecker.checkResult?.status === 'available'}
-        initialTab={settingsEntry.tab}
-        entryKey={settingsEntry.seq}
-      />
+      {settingsEntry.open && (
+        <Suspense fallback={null}>
+          <SettingsSheet
+            isOpen={settingsEntry.open}
+            onClose={handleCloseSettings}
+            suspended={modals.aiSettings.isOpen || modals.dataAssets.isOpen}
+            about={{
+              currentVersion: updateChecker.currentVersion,
+              autoCheck: updateChecker.autoCheck,
+              isChecking: updateChecker.isChecking,
+              checkResult: updateChecker.checkResult,
+              lastCheckedAt: updateChecker.lastCheckedAt,
+              error: updateChecker.error,
+              download: updateChecker.download,
+              onCheckUpdate: updateChecker.checkNow,
+              onToggleAutoCheck: updateChecker.setAutoCheck,
+              onOpenRelease: updateChecker.openReleasePage,
+              onStartDownload: updateChecker.startDownload,
+              onCancelDownload: updateChecker.cancelDownload,
+              onInstall: updateChecker.install,
+              onOpenDownload: updateChecker.openDownloaded,
+              onRevealDownload: updateChecker.revealDownloaded,
+            }}
+            themeMode={theme}
+            onThemeModeChange={setTheme}
+            gridDensity={gridDensity}
+            onGridDensityChange={setGridDensity}
+            onOpenDataAssets={handleOpenDataAssets}
+            onOpenAiSettings={handleOpenAiSettings}
+            hasUpdate={updateChecker.checkResult?.status === 'available'}
+            initialTab={settingsEntry.tab}
+            entryKey={settingsEntry.seq}
+          />
+        </Suspense>
+      )}
       {/* 首启向导：只有「配置已就绪 + 空库 + 从未完成」三个条件同时成立才出现 */}
-      <OnboardingModal
-        isOpen={isConfigLoaded && !onboardingDone && !onboardingDismissed && photos.length === 0}
-        onClose={() => finishOnboarding(false)}
-        onPickFolder={() => finishOnboarding(true)}
-      />
+      {isConfigLoaded && !onboardingDone && !onboardingDismissed && photos.length === 0 && (
+        <Suspense fallback={null}>
+          <OnboardingModal
+            isOpen
+            onClose={() => finishOnboarding(false)}
+            onPickFolder={() => finishOnboarding(true)}
+          />
+        </Suspense>
+      )}
       {/* 全部弹层与浮层：右键菜单 / Toast / 业务弹窗 / 全屏预览，见 AppOverlays */}
       <AppOverlays
         modals={modals}

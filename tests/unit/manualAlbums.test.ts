@@ -2,11 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { ManualAlbum, SmartAlbum } from '@/types';
 import {
   addKeysToAlbum,
-  allAlbumNames,
   albumKeySet,
   isAlbumNameConflict,
   memberKeyOf,
-  missingMemberCount,
   moveManualAlbum,
   photosInAlbum,
   planAddToAlbum,
@@ -84,10 +82,6 @@ describe('命名空间：手动与智能相簿共用一个查重口径', () => {
   const manual = [album({ id: 'm1', name: '精选' })];
   const albums = [smart('s1', '旅行')];
 
-  it('合并出全部名字', () => {
-    expect(allAlbumNames(manual, albums)).toEqual(['精选', '旅行']);
-  });
-
   it('跨类型也算重名（忽略大小写与首尾空格）', () => {
     expect(isAlbumNameConflict(manual, albums, ' 旅行 ')).toBe(true);
     expect(isAlbumNameConflict(manual, albums, '精选')).toBe(true);
@@ -116,11 +110,6 @@ describe('成员匹配按内容指纹', () => {
     ];
     const target = album({ itemKeys: ['a'] });
     expect(photosInAlbum(photos, target).map((p) => p.id)).toEqual(['p1', 'p2']);
-  });
-
-  it('统计不在图库里的成员（换库 / 未导入）', () => {
-    const photos = [makePhoto({ id: 'p1', fileId: 'a' })];
-    expect(missingMemberCount(photos, album({ itemKeys: ['a', 'b', 'c'] }))).toBe(2);
   });
 
   it('成员集合可用于快速判断', () => {

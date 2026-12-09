@@ -12,6 +12,13 @@ export interface ToastAction {
   onClick: () => void;
   /** 主操作（如「重启」）：用强调样式，与次级操作（重试 / 查看详情）区分 */
   prominent?: boolean;
+  /**
+   * 这是「可撤回」动作（撤销）。
+   *
+   * 它只服务于「刚做完就发现不对」的那几秒，绝大多数情况没人会点；
+   * 因此停留时长比「重试 / 查看」短（见 lib/ui/toastPolicy）。
+   */
+  undo?: boolean;
 }
 
 export interface ToastData {
