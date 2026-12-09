@@ -91,6 +91,10 @@ function loadMainProcess(options = {}) {
           on: (event, fn) => {
             (webContentsEvents[event] ??= []).push(fn);
           },
+          // 与 Electron 同名：真实实现只触发一次，这里复用同一份事件表即可
+          once: (event, fn) => {
+            (webContentsEvents[event] ??= []).push(fn);
+          },
           setWindowOpenHandler: (fn) => {
             windowOpenHandler = fn;
           },
@@ -104,6 +108,14 @@ function loadMainProcess(options = {}) {
       on(event, fn) {
         (this.windowEvents[event] ??= []).push(fn);
       }
+      once(event, fn) {
+        (this.windowEvents[event] ??= []).push(fn);
+      }
+      /** 测试环境默认视为「已显示」：show:false + ready-to-show 的显示链路无需真的驱动 */
+      isVisible() {
+        return true;
+      }
+      show() {}
       maximize() {}
       isMaximized() {
         return false;
