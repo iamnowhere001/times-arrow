@@ -10,6 +10,7 @@ import TimelineHeader from './TimelineHeader';
 import Glyph from '@/components/common/Glyph';
 import {
   CONTENT_PAD,
+  DEFAULT_CARD_HEIGHT,
   DENSITY_OPTIONS,
   DENSITY_STORAGE_KEY,
   MONTH_DOT,
@@ -108,7 +109,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
     }
     return 'comfortable';
   });
-  const cardHeight = DENSITY_OPTIONS.find((o) => o.key === density)?.height ?? 164;
+  const cardHeight = DENSITY_OPTIONS.find((o) => o.key === density)?.height ?? DEFAULT_CARD_HEIGHT;
 
   const handleDensityChange = useCallback((key: DensityKey) => {
     setDensity(key);
@@ -160,7 +161,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
   const maxYearTotal = useMemo(() => years.reduce((m, y) => Math.max(m, y.total), 0), [years]);
 
   /**
-   * 「这一天 / 这一年」的锚点。
+   * 「这一天」的锚点。
    *
    * 只做跳转，不新增一级入口：入口必须说得清它去哪，且库里确实有对应内容才出现，
    * 否则按钮会把用户带到一个空月份。Q9 已明确不从侧栏进入。
@@ -181,9 +182,6 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
     });
     return hasDay ? { monthKey } : null;
   }, [monthByKey]);
-  const thisYear = new Date().getFullYear();
-  const hasThisYear = years.some((group) => group.year === thisYear);
-
   // ---- 滚动状态：当前月份 / 年份、时间脊进度、回到顶部 ----
   const [activeMonthKey, setActiveMonthKey] = useState<string | null>(null);
   /** 时间脊点亮到「当前月份节点」的比例（0-1）：读的是你走到哪个月，而不是整页滚动进度 */
@@ -412,7 +410,6 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
         density={density}
         onDensityChange={handleDensityChange}
         onJumpToday={todayTarget ? () => scrollToMonth(todayTarget.monthKey) : undefined}
-        onJumpThisYear={hasThisYear ? () => scrollToYear(thisYear) : undefined}
       />
 
       {/* 屏幕阅读器播报：当前浏览到的年月，配合键盘导航成为可感知的状态 */}
@@ -436,7 +433,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
         {/* 右侧主时间线流：滚动层与浮层分离，否则浮层会随内容一起滚走 */}
         <div className="relative flex-1 overflow-hidden">
           <div ref={scrollRef} className="custom-scrollbar h-full overflow-y-auto">
-            <div className="mx-auto max-w-[1440px] px-5 py-8 sm:px-7 md:px-10">
+            <div className="mx-auto max-w-[1800px] px-4 py-4 sm:px-5 md:px-6">
               <div ref={contentRef} className="relative" style={{ paddingLeft: CONTENT_PAD }}>
                 {/* 时间脊：一条贯穿上下的细线。未读的一段向时间深处渐隐，
                     已读的一段点亮为安全灯琥珀，并停在当前月份的节点上——
@@ -466,8 +463,8 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
 
                 {/* 未知时间的照片：归到末尾，避免丢失 */}
                 {unknown.length > 0 && (
-                  <section aria-label="未知时间" className="relative pb-4">
-                    <div className="sticky top-0 z-10 mb-3 flex items-center py-1.5">
+                  <section aria-label="未知时间" className="relative pb-2">
+                    <div className="sticky top-0 z-10 mb-2 flex items-center py-1.5">
                       <span
                         aria-hidden
                         className="absolute rounded-full bg-[var(--border-hover)]"
@@ -490,7 +487,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
                         </span>
                       </span>
                     </div>
-                    <p className="-mt-1 mb-3 text-micro leading-relaxed text-[var(--text-quaternary)]">
+                    <p className="-mt-1 mb-2 text-micro leading-relaxed text-[var(--text-quaternary)]">
                       这些条目缺少拍摄时间，暂时按文件时间放在最后；可在详情面板里手动修正拍摄日期。
                     </p>
                     <FilmStrip
@@ -502,7 +499,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
                   </section>
                 )}
 
-                <div className="h-16" />
+                <div className="h-8" />
               </div>
             </div>
           </div>

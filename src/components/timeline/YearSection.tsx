@@ -35,10 +35,10 @@ const YearSectionBase: React.FC<YearSectionProps> = ({
       : `${MONTH_LABELS[earliest.month]} – ${MONTH_LABELS[latest.month]}`;
 
   return (
-    <section ref={setRef} className="mb-12" aria-label={`${group.year} 年`}>
+    <section ref={setRef} className="mb-6" aria-label={`${group.year} 年`}>
       {/* 年份大标题：New York 衬线。等宽数字是仪表刻度，衬线才像画册的年份——
           这一处是整个界面唯一「不工程化」的时刻，时间因此有了重量 */}
-      <div className="mb-7 mt-2 flex items-end gap-4 md:gap-6">
+      <div className="mb-4 flex items-end gap-4 md:gap-6">
         <span className="relative inline-block font-display lining-nums tabular-nums text-[44px] font-medium leading-[0.9] tracking-[-0.01em] text-[var(--text-primary)] sm:text-[56px] md:text-[68px]">
           <span
             aria-hidden
