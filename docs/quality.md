@@ -51,6 +51,9 @@ ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（t
 
 - 环境注入 `ELECTRON_RUN_AS_NODE=1` 时 Electron 按 node 模式启动，冒烟跑不了。
   `--check` 会跳过并明确提示；`--build` 直接失败，不允许「没冒烟就出包」。
+- 受限环境（CI / 沙箱容器里 Chromium sandbox 无法初始化）设 `PHOTOMINDER_DISABLE_SANDBOX=1`，
+  脚本改跑 `test:smoke:no-sandbox`：仍然真启动、仍然断言 0 CSP 违规 / 0 控制台错误，只是关掉进程隔离；
+  收尾会提示「发布前建议在正常终端补跑 `npm run verify:release`」。
 - `PM_REUSE_NODE_MODULES=1` 只用于本地演练：跳过 `npm ci`、复用现有依赖。正式发版不要设它。
 - 启动时间 / 首屏时间不在脚本里伪造：`capture-baseline.mjs` 只采 dist 与发布产物体积；
   真正测到之后用 `npm run baseline:times -- --startup <ms> --first-screen <ms>` 手动记入，

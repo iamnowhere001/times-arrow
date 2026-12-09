@@ -75,6 +75,7 @@ ok '.bak 恢复 / 路径重连 / 回收站撤销 / 配置导入导出 全部通�
 
 # ---------------------------------------------------------------- 3. 真启动冒烟
 SMOKE_SKIPPED=0
+SMOKE_NO_SANDBOX=0
 if [ "${ELECTRON_RUN_AS_NODE:-}" = "1" ]; then
   SMOKE_SKIPPED=1
   info 'ELECTRON_RUN_AS_NODE=1：冒烟无法在本环境运行'
@@ -82,8 +83,18 @@ if [ "${ELECTRON_RUN_AS_NODE:-}" = "1" ]; then
     fail '构建发布必须在正常终端跑过冒烟：请在干净终端执行 npm run verify:release'
   fi
 else
-  npm run test:smoke
-  ok 'Electron 真启动冒烟通过'
+  if [ "${PHOTOMINDER_DISABLE_SANDBOX:-0}" = "1" ]; then
+    # 受限环境（CI / 沙箱容器）里 Chromium 的 sandbox 无法初始化，Electron 会以
+    # SIGTRAP 退出。项目本来就有 no-sandbox 变体，这里沿用同一条判定：
+    # 仍然真启动、仍然断言 0 CSP 违规 / 0 控制台错误，只是关掉进程隔离。
+    info 'PHOTOMINDER_DISABLE_SANDBOX=1：以 no-sandbox 变体跑冒烟（受限环境）'
+    npm run test:smoke:no-sandbox
+    ok 'Electron 真启动冒烟通过（no-sandbox 变体）'
+    SMOKE_NO_SANDBOX=1
+  else
+    npm run test:smoke
+    ok 'Electron 真启动冒烟通过'
+  fi
 fi
 
 # ---------------------------------------------------------------- 4. 构建与基线
@@ -110,5 +121,8 @@ printf '  3. 浏览 / 去重 / 重命名三组核心回归脚本\n'
 printf '  4. 打 tag v%s，上传 DMG + ZIP + SHA256SUMS，核对 Release 与 tag 一致\n' "$VERSION"
 if [ "$SMOKE_SKIPPED" = '1' ]; then
   printf '\n  ⚠ 本环境未跑真启动冒烟，发布前必须补跑 npm run verify:release\n'
+fi
+if [ "$SMOKE_NO_SANDBOX" = '1' ]; then
+  printf '\n  ⚠ 冒烟以 no-sandbox 变体通过（受限环境）：发布前建议在正常终端补跑 npm run verify:release\n'
 fi
 printf '\n完成。发布动作（tag / push / 上传）由人执行。\n'
