@@ -1,4 +1,4 @@
-import { useMemo, type ComponentProps } from 'react';
+import { lazy, Suspense, useMemo, type ComponentProps, type ReactNode } from 'react';
 import type { ManualAlbum, Photo, PhotoFilters, SmartAlbum } from '@/types';
 import { isLivpName } from '@/lib/media/mediaTypes';
 import { pmLivpVideoUrl } from '@/lib/fs/pathUtils';
@@ -9,18 +9,9 @@ import type { RankedTag } from '@/lib/tags/tagOperations';
 import type { TagAdminRequest } from '@/lib/tags/tagAdmin';
 import ContextMenu from '@/components/common/ContextMenu';
 import ToastStack from '@/components/layout/ToastStack';
-import QuickLook from '@/components/detail/QuickLook';
-import RenameModal from '@/components/modal/RenameModal';
 import DeleteConfirmModal from '@/components/modal/DeleteConfirmModal';
 import ClearListConfirmModal from '@/components/modal/ClearListConfirmModal';
-import AiSettingsModal from '@/components/modal/AiSettingsModal';
-import DataAssetsModal from '@/components/modal/DataAssetsModal';
-import ExportModal from '@/components/modal/ExportModal';
-import AdjustDateModal from '@/components/modal/AdjustDateModal';
-import SaveAlbumModal from '@/components/modal/SaveAlbumModal';
 import AlbumNameModal from '@/components/modal/AlbumNameModal';
-import AddToAlbumModal from '@/components/modal/AddToAlbumModal';
-import TagManagerModal from '@/components/modal/TagManagerModal';
 import ConfirmModal from '@/components/modal/ConfirmModal';
 import ShortcutsOverlay from '@/components/common/ShortcutsOverlay';
 
@@ -47,6 +38,36 @@ import ShortcutsOverlay from '@/components/common/ShortcutsOverlay';
  * 带业务分支的流程（导出完成后的汇总判定）留在 App —— 它们是决策，
  * 不是「开关 → 渲染」的映射。这里只接收已决好的回调。
  */
+
+/**
+ * 重弹层按需加载。
+ *
+ * 重命名 / 数据与备份 / 导出 / 调整时间 / 相簿选择 / 标签管理 / AI 设置 / 全屏预览
+ * 合计占渲染层代码近两成，但它们只在用户主动打开时才需要。放在入口包里意味着
+ * 每次启动都要解析这批代码 —— 而大多数会话一次都不会打开其中任何一个。
+ *
+ * 确认类弹窗（删除 / 清空 / 相簿命名）刻意留在这里：它们只有几十行，
+ * 拆成独立 chunk 的调度开销比省下的解析还大。
+ */
+const QuickLook = lazy(() => import('@/components/detail/QuickLook'));
+const RenameModal = lazy(() => import('@/components/modal/RenameModal'));
+const AiSettingsModal = lazy(() => import('@/components/modal/AiSettingsModal'));
+const DataAssetsModal = lazy(() => import('@/components/modal/DataAssetsModal'));
+const ExportModal = lazy(() => import('@/components/modal/ExportModal'));
+const AdjustDateModal = lazy(() => import('@/components/modal/AdjustDateModal'));
+const SaveAlbumModal = lazy(() => import('@/components/modal/SaveAlbumModal'));
+const AddToAlbumModal = lazy(() => import('@/components/modal/AddToAlbumModal'));
+const TagManagerModal = lazy(() => import('@/components/modal/TagManagerModal'));
+
+/**
+ * 懒加载弹层的等待壳：本地 chunk 通常一帧内就绪，不铺任何视觉。
+ *
+ * 每个弹层单独一层 Suspense —— 共用一层的话，后打开的那个弹层在加载时
+ * 会把先打开的连人带表单状态一起卸载掉。
+ */
+const Deferred = ({ children }: { children: ReactNode }) => (
+  <Suspense fallback={null}>{children}</Suspense>
+);
 
 type RenameConfirm = ComponentProps<typeof RenameModal>['onConfirm'];
 type DeleteConfirm = ComponentProps<typeof DeleteConfirmModal>['onConfirm'];
@@ -233,15 +254,17 @@ export default function AppOverlays({
       <ToastStack toasts={toasts} onDismiss={onDismissToast} />
 
       {modals.rename.isOpen && (
-        <RenameModal
-          isOpen={modals.rename.isOpen}
-          onClose={modals.rename.close}
-          onConfirm={onRenameConfirm}
-          photos={renamePhotos}
-          count={selectedIds.size}
-          selectionOrder={renameOrder}
-          isBusy={isFileOpBusy}
-        />
+        <Deferred>
+          <RenameModal
+            isOpen={modals.rename.isOpen}
+            onClose={modals.rename.close}
+            onConfirm={onRenameConfirm}
+            photos={renamePhotos}
+            count={selectedIds.size}
+            selectionOrder={renameOrder}
+            isBusy={isFileOpBusy}
+          />
+        </Deferred>
       )}
       {modals.deleteConfirm.isOpen && (
         <DeleteConfirmModal
@@ -263,46 +286,60 @@ export default function AppOverlays({
       />
 
       {/* AI 分析设置：应用内配置 DeepSeek API Key / 接口地址 / 模型 */}
-      <AiSettingsModal
-        isOpen={modals.aiSettings.isOpen}
-        onClose={modals.aiSettings.close}
-        onNotify={onNotify}
-      />
+      {modals.aiSettings.isOpen && (
+        <Deferred>
+          <AiSettingsModal
+            isOpen={modals.aiSettings.isOpen}
+            onClose={modals.aiSettings.close}
+            onNotify={onNotify}
+          />
+        </Deferred>
+      )}
 
       {/* 数据与备份：配置导出导入 / 路径重连 / 操作日志与撤销 / 增量备份 */}
-      <DataAssetsModal
-        isOpen={modals.dataAssets.isOpen}
-        onClose={modals.dataAssets.close}
-        onNotify={onNotify}
-      />
+      {modals.dataAssets.isOpen && (
+        <Deferred>
+          <DataAssetsModal
+            isOpen={modals.dataAssets.isOpen}
+            onClose={modals.dataAssets.close}
+            onNotify={onNotify}
+          />
+        </Deferred>
+      )}
 
       {modals.exportModal.isOpen && (
-        <ExportModal
-          isOpen={modals.exportModal.isOpen}
-          photos={exportTargets}
-          onClose={onCloseExport}
-          onFinish={onExportFinish}
-        />
+        <Deferred>
+          <ExportModal
+            isOpen={modals.exportModal.isOpen}
+            photos={exportTargets}
+            onClose={onCloseExport}
+            onFinish={onExportFinish}
+          />
+        </Deferred>
       )}
 
       {modals.adjustDate.isOpen && (
-        <AdjustDateModal
-          isOpen={modals.adjustDate.isOpen}
-          photos={selectedPhotos}
-          onClose={modals.adjustDate.close}
-          onApply={onApplyDateAdjustment}
-        />
+        <Deferred>
+          <AdjustDateModal
+            isOpen={modals.adjustDate.isOpen}
+            photos={selectedPhotos}
+            onClose={modals.adjustDate.close}
+            onApply={onApplyDateAdjustment}
+          />
+        </Deferred>
       )}
 
       {modals.saveAlbum.isOpen && (
-        <SaveAlbumModal
-          isOpen={modals.saveAlbum.isOpen}
-          filters={filters}
-          matchCount={matchCount}
-          existingNames={albums.map((album) => album.name)}
-          onClose={modals.saveAlbum.close}
-          onSave={onSaveAlbum}
-        />
+        <Deferred>
+          <SaveAlbumModal
+            isOpen={modals.saveAlbum.isOpen}
+            filters={filters}
+            matchCount={matchCount}
+            existingNames={albums.map((album) => album.name)}
+            onClose={modals.saveAlbum.close}
+            onSave={onSaveAlbum}
+          />
+        </Deferred>
       )}
 
       {/* 手动相簿：新建命名 / 选择目标相簿 */}
@@ -314,23 +351,31 @@ export default function AppOverlays({
         onSubmit={onCreateManualAlbum}
       />
 
-      <AddToAlbumModal
-        isOpen={modals.addToAlbum.isOpen}
-        photos={addToAlbumPhotos}
-        albums={manualAlbums}
-        counts={manualAlbumCounts}
-        onClose={modals.addToAlbum.close}
-        onAdd={onAddToAlbumConfirm}
-        onCreate={onCreateManualAlbumForAdd}
-      />
+      {modals.addToAlbum.isOpen && (
+        <Deferred>
+          <AddToAlbumModal
+            isOpen={modals.addToAlbum.isOpen}
+            photos={addToAlbumPhotos}
+            albums={manualAlbums}
+            counts={manualAlbumCounts}
+            onClose={modals.addToAlbum.close}
+            onAdd={onAddToAlbumConfirm}
+            onCreate={onCreateManualAlbumForAdd}
+          />
+        </Deferred>
+      )}
 
       {/* 标签管理：重命名 / 合并 / 删除（F34） */}
-      <TagManagerModal
-        isOpen={modals.tagManager.isOpen}
-        tags={rankedTags}
-        onClose={modals.tagManager.close}
-        onApply={onApplyTagAdmin}
-      />
+      {modals.tagManager.isOpen && (
+        <Deferred>
+          <TagManagerModal
+            isOpen={modals.tagManager.isOpen}
+            tags={rankedTags}
+            onClose={modals.tagManager.close}
+            onApply={onApplyTagAdmin}
+          />
+        </Deferred>
+      )}
 
       {/* 删除相簿确认：手动 / 智能共用，文案按类型说清后果 */}
       <ConfirmModal
@@ -359,21 +404,23 @@ export default function AppOverlays({
       {modals.shortcuts.isOpen && <ShortcutsOverlay onClose={modals.shortcuts.close} />}
 
       {quickLookPhoto && (
-        <QuickLook
-          photo={quickLookPhoto}
-          onClose={onCloseQuickLook}
-          onNext={onQuickLookNext}
-          onPrev={onQuickLookPrev}
-          onFirst={quickLookList.length > 0 ? () => onQuickLookJump(quickLookList[0]) : undefined}
-          hasNext={quickLookIndex >= 0 && quickLookIndex < quickLookList.length - 1}
-          hasPrev={quickLookIndex > 0}
-          currentIndex={quickLookIndex}
-          totalCount={quickLookList.length}
-          onToggleFavorite={onToggleFavorite}
-          preloadSources={quickLookPreloadSources}
-          liveVideo={quickLookLiveVideo}
-          culling={culling}
-        />
+        <Deferred>
+          <QuickLook
+            photo={quickLookPhoto}
+            onClose={onCloseQuickLook}
+            onNext={onQuickLookNext}
+            onPrev={onQuickLookPrev}
+            onFirst={quickLookList.length > 0 ? () => onQuickLookJump(quickLookList[0]) : undefined}
+            hasNext={quickLookIndex >= 0 && quickLookIndex < quickLookList.length - 1}
+            hasPrev={quickLookIndex > 0}
+            currentIndex={quickLookIndex}
+            totalCount={quickLookList.length}
+            onToggleFavorite={onToggleFavorite}
+            preloadSources={quickLookPreloadSources}
+            liveVideo={quickLookLiveVideo}
+            culling={culling}
+          />
+        </Deferred>
       )}
     </>
   );

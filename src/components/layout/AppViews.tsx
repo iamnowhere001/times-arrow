@@ -1,16 +1,12 @@
-import type { ComponentProps } from 'react';
+import { lazy, Suspense, type ComponentProps } from 'react';
 import type { Photo } from '@/types';
 import ErrorBoundary from '@/components/common/ErrorBoundary';
 import ViewErrorFallback from '@/components/common/ViewErrorFallback';
-import DuplicateDetector from '@/components/duplicate/DuplicateDetector';
-import TimelineGallery from '@/components/timeline/TimelineGallery';
-import LocationMap from '@/components/map/LocationMap';
-import PeopleView from '@/components/people/PeopleView';
 
 /**
- * 整页视图路由：重复检测 / 时光画廊 / 按地点浏览 / 人像 / 关于更新。
+ * 整页视图路由：重复检测 / 时光画廊 / 按地点浏览 / 人像。
  *
- * ## 为什么只包含这五个
+ * ## 为什么只包含这四个
  *
  * 图库视图（工具栏 + 网格 + 详情面板）刻意留在这里之外 —— 它与 App 的状态
  * 有六十余处直接耦合，抽出去只能变成一次同规模的 props 转发，行数不减、
@@ -20,8 +16,19 @@ import PeopleView from '@/components/people/PeopleView';
  * 设置也不在这里（2026-12-02）：它已改为居中 sheet（见 `settings/SettingsSheet`），
  * 打开设置不再替换主内容区，用户整理到一半去改主题，回来还在原处。
  *
- * 这五个视图的共同点才是路由该管的事：各自接管整个主内容区、
+ * 这四个视图的共同点才是路由该管的事：各自接管整个主内容区、
  * 自带返回入口、共享同一份「渲染出错时回到图库」兜底。
+ *
+ * ## 为什么它们按需加载
+ *
+ * 四个视图合计约占渲染层代码的三成：相似检测要带上 dhHash 比对与整条检测
+ * 状态机，地图要带上地名索引与陆地遮罩，时光画廊与人像各有一套自己的
+ * 分组 / 扫脸逻辑。大多数会话只用到其中一个，甚至一个都不用。
+ * 放在入口包里意味着每次启动都要解析、编译这三十万字符，只为可能不发生的点击。
+ *
+ * 从 file:// 加载没有网络往返，切一个视图就是读一次本地文件（几十毫秒），
+ * 换来的是启动时少解析约四分之一的脚本。Suspense 只在首次进入时短暂挂起，
+ * 之后模块已缓存，切回不再等待。
  *
  * ## 为什么用 ComponentProps 推导而不是手写 props
  *
@@ -29,7 +36,15 @@ import PeopleView from '@/components/people/PeopleView';
  * 加字段时这里不需要跟着改，typecheck 会直接指向真正的调用点。
  */
 
+const DuplicateDetector = lazy(() => import('@/components/duplicate/DuplicateDetector'));
+const TimelineGallery = lazy(() => import('@/components/timeline/TimelineGallery'));
+const LocationMap = lazy(() => import('@/components/map/LocationMap'));
+const PeopleView = lazy(() => import('@/components/people/PeopleView'));
+
 type DuplicatesProps = ComponentProps<typeof DuplicateDetector>;
+type TimelineGalleryProps = ComponentProps<typeof TimelineGallery>;
+type LocationMapProps = ComponentProps<typeof LocationMap>;
+type PeopleViewProps = ComponentProps<typeof PeopleView>;
 
 export type FullPageView = 'duplicates' | 'timeline' | 'map' | 'people';
 
@@ -43,11 +58,27 @@ export interface AppViewsProps {
   duplicates: Omit<DuplicatesProps, 'isLeftPaneOpen'>;
   /** 时光画廊与地图同源：全部照片（带 GPS 的落成光点） */
   timelinePhotos: Photo[];
-  onTimelineQuickLook: ComponentProps<typeof TimelineGallery>['onQuickLook'];
-  onMapQuickLook: ComponentProps<typeof LocationMap>['onQuickLook'];
-  people: Omit<ComponentProps<typeof PeopleView>, 'onBack' | 'isLeftPaneOpen'>;
+  onTimelineQuickLook: TimelineGalleryProps['onQuickLook'];
+  onMapQuickLook: LocationMapProps['onQuickLook'];
+  people: Omit<PeopleViewProps, 'onBack' | 'isLeftPaneOpen'>;
   onBackFromPeople: () => void;
 }
+
+/**
+ * 按需加载的等待态。
+ *
+ * 本地文件读取通常在一两帧内完成，所以这里刻意不加进度文案、不加遮罩 ——
+ * 只需要让「正在换页」看起来是同一块暗底在准备，而不是白屏或图库残影。
+ */
+const ViewLoading = () => (
+  <div className="immersive-surface flex min-h-0 flex-1 items-center justify-center bg-[var(--bg-primary)]">
+    <div
+      role="status"
+      aria-label="正在载入视图"
+      className="h-8 w-8 animate-spin rounded-full border-2 border-[rgba(255,255,255,0.16)] border-t-[rgba(255,255,255,0.85)]"
+    />
+  </div>
+);
 
 export default function AppViews({
   view,
@@ -72,7 +103,9 @@ export default function AppViews({
           />
         }
       >
-        <DuplicateDetector {...duplicates} isLeftPaneOpen={isLeftPaneOpen} />
+        <Suspense fallback={<ViewLoading />}>
+          <DuplicateDetector {...duplicates} isLeftPaneOpen={isLeftPaneOpen} />
+        </Suspense>
       </ErrorBoundary>
     );
   }
@@ -89,12 +122,14 @@ export default function AppViews({
           />
         }
       >
-        <TimelineGallery
-          photos={timelinePhotos}
-          onQuickLook={onTimelineQuickLook}
-          onBack={onBackToLibrary}
-          isLeftPaneOpen={isLeftPaneOpen}
-        />
+        <Suspense fallback={<ViewLoading />}>
+          <TimelineGallery
+            photos={timelinePhotos}
+            onQuickLook={onTimelineQuickLook}
+            onBack={onBackToLibrary}
+            isLeftPaneOpen={isLeftPaneOpen}
+          />
+        </Suspense>
       </ErrorBoundary>
     );
   }
@@ -111,12 +146,14 @@ export default function AppViews({
           />
         }
       >
-        <LocationMap
-          photos={timelinePhotos}
-          onQuickLook={onMapQuickLook}
-          onBack={onBackToLibrary}
-          isLeftPaneOpen={isLeftPaneOpen}
-        />
+        <Suspense fallback={<ViewLoading />}>
+          <LocationMap
+            photos={timelinePhotos}
+            onQuickLook={onMapQuickLook}
+            onBack={onBackToLibrary}
+            isLeftPaneOpen={isLeftPaneOpen}
+          />
+        </Suspense>
       </ErrorBoundary>
     );
   }
@@ -134,7 +171,9 @@ export default function AppViews({
         />
       }
     >
-      <PeopleView {...people} onBack={onBackFromPeople} isLeftPaneOpen={isLeftPaneOpen} />
+      <Suspense fallback={<ViewLoading />}>
+        <PeopleView {...people} onBack={onBackFromPeople} isLeftPaneOpen={isLeftPaneOpen} />
+      </Suspense>
     </ErrorBoundary>
   );
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { DotPinIcon } from '@/components/common/DotField';
+import { DotPinIcon } from '@/components/icons/dotPin';
 import { PeopleIcon, TimelineIcon } from '../sidebarIcons';
 import { GROUP_CARD, NavRow, SectionLabel } from './parts';
 

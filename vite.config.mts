@@ -131,9 +131,11 @@ export default defineConfig({
     cssTarget: 'chrome152',
     // 压缩体积统计要对整包跑一遍 gzip，本地应用不需要这份报表；关掉省一次全量压缩。
     reportCompressedSize: false,
-    // 单页桌面应用从 file:// 加载，拆包不会带来网络缓存收益，反而多几次文件读取。
-    // 默认 500KB 的告警在这里是噪音；真要拆包时先看这条注释再改。
-    chunkSizeWarningLimit: 1100,
+    // 拆包口径见下：入口只带首屏必需的代码，整页视图与重弹层各自成 chunk
+    // （见 components/layout/AppViews.tsx 与 AppOverlays.tsx 的 lazy 说明）。
+    // 冷启动的解析量因此从 ~974 kB 降到 ~600 kB；单 chunk 告警阈值按最大的
+    // 那条 chunk 留出余量即可，默认 500 kB 在这里是噪音。
+    chunkSizeWarningLimit: 700,
   },
   optimizeDeps: {
     // 预打包首屏必用的依赖，避免 dev 首次请求时才发现、触发整页 reload

@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import React, { lazy, Suspense, useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { Photo, SortConfig, ViewMode, SortKey, ManualAlbum } from '@/types';
 import { installMemoryPressureListener, startHeapWatch } from '@/lib/cache/cacheManager';
 import { buildContextMenuActions } from '@/lib/contextMenuActions';
@@ -40,7 +40,6 @@ import LoadingOverlay from '@/components/common/LoadingOverlay';
 import ContextBar from '@/components/layout/ContextBar';
 import type { DateAdjustment } from '@/components/modal/AdjustDateModal';
 import CullingSummaryModal from '@/components/modal/CullingSummaryModal';
-import OnboardingModal from '@/components/modal/OnboardingModal';
 import { savePersistedConfig } from '@/lib/persistence/persistence';
 import { useAppConfig } from '@/hooks/useAppConfig';
 import { useCollapseAnimation } from '@/hooks/useCollapseAnimation';
@@ -63,8 +62,11 @@ import { useTagAdmin } from '@/hooks/useTagAdmin';
 import { useUpdateChecker } from '@/hooks/useUpdateChecker';
 import { useWatcherSync } from '@/hooks/useWatcherSync';
 import type { UpdatePillState } from '@/components/common/UpdatePill';
-import SettingsSheet from '@/components/settings/SettingsSheet';
 import type { SettingsTab } from '@/components/settings/SettingsView';
+
+/** 设置面板与首启向导都只在用户真正打开时才需要，入口包不必带上它们 */
+const SettingsSheet = lazy(() => import('@/components/settings/SettingsSheet'));
+const OnboardingModal = lazy(() => import('@/components/modal/OnboardingModal'));
 
 /** 挑片总结的展示数据：纯统计 + 两个动作需要的上下文 */
 interface CullingSummaryData extends CullingSummary {
@@ -1855,43 +1857,51 @@ const App: React.FC = () => {
         </ErrorBoundary>
       )}
       {/* 设置：居中面板，不替换主内容区（P1-7） */}
-      <SettingsSheet
-        isOpen={settingsEntry.open}
-        onClose={handleCloseSettings}
-        suspended={modals.aiSettings.isOpen || modals.dataAssets.isOpen}
-        about={{
-          currentVersion: updateChecker.currentVersion,
-          autoCheck: updateChecker.autoCheck,
-          isChecking: updateChecker.isChecking,
-          checkResult: updateChecker.checkResult,
-          lastCheckedAt: updateChecker.lastCheckedAt,
-          error: updateChecker.error,
-          download: updateChecker.download,
-          onCheckUpdate: updateChecker.checkNow,
-          onToggleAutoCheck: updateChecker.setAutoCheck,
-          onOpenRelease: updateChecker.openReleasePage,
-          onStartDownload: updateChecker.startDownload,
-          onCancelDownload: updateChecker.cancelDownload,
-          onInstall: updateChecker.install,
-          onOpenDownload: updateChecker.openDownloaded,
-          onRevealDownload: updateChecker.revealDownloaded,
-        }}
-        themeMode={theme}
-        onThemeModeChange={setTheme}
-        gridDensity={gridDensity}
-        onGridDensityChange={setGridDensity}
-        onOpenDataAssets={handleOpenDataAssets}
-        onOpenAiSettings={handleOpenAiSettings}
-        hasUpdate={updateChecker.checkResult?.status === 'available'}
-        initialTab={settingsEntry.tab}
-        entryKey={settingsEntry.seq}
-      />
+      {settingsEntry.open && (
+        <Suspense fallback={null}>
+          <SettingsSheet
+            isOpen={settingsEntry.open}
+            onClose={handleCloseSettings}
+            suspended={modals.aiSettings.isOpen || modals.dataAssets.isOpen}
+            about={{
+              currentVersion: updateChecker.currentVersion,
+              autoCheck: updateChecker.autoCheck,
+              isChecking: updateChecker.isChecking,
+              checkResult: updateChecker.checkResult,
+              lastCheckedAt: updateChecker.lastCheckedAt,
+              error: updateChecker.error,
+              download: updateChecker.download,
+              onCheckUpdate: updateChecker.checkNow,
+              onToggleAutoCheck: updateChecker.setAutoCheck,
+              onOpenRelease: updateChecker.openReleasePage,
+              onStartDownload: updateChecker.startDownload,
+              onCancelDownload: updateChecker.cancelDownload,
+              onInstall: updateChecker.install,
+              onOpenDownload: updateChecker.openDownloaded,
+              onRevealDownload: updateChecker.revealDownloaded,
+            }}
+            themeMode={theme}
+            onThemeModeChange={setTheme}
+            gridDensity={gridDensity}
+            onGridDensityChange={setGridDensity}
+            onOpenDataAssets={handleOpenDataAssets}
+            onOpenAiSettings={handleOpenAiSettings}
+            hasUpdate={updateChecker.checkResult?.status === 'available'}
+            initialTab={settingsEntry.tab}
+            entryKey={settingsEntry.seq}
+          />
+        </Suspense>
+      )}
       {/* 首启向导：只有「配置已就绪 + 空库 + 从未完成」三个条件同时成立才出现 */}
-      <OnboardingModal
-        isOpen={isConfigLoaded && !onboardingDone && !onboardingDismissed && photos.length === 0}
-        onClose={() => finishOnboarding(false)}
-        onPickFolder={() => finishOnboarding(true)}
-      />
+      {isConfigLoaded && !onboardingDone && !onboardingDismissed && photos.length === 0 && (
+        <Suspense fallback={null}>
+          <OnboardingModal
+            isOpen
+            onClose={() => finishOnboarding(false)}
+            onPickFolder={() => finishOnboarding(true)}
+          />
+        </Suspense>
+      )}
       {/* 全部弹层与浮层：右键菜单 / Toast / 业务弹窗 / 全屏预览，见 AppOverlays */}
       <AppOverlays
         modals={modals}
