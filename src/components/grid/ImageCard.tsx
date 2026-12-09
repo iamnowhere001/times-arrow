@@ -4,6 +4,19 @@ import { formatVideoDuration, isVideoPhoto } from '@/utils';
 import { cameraKeyOf } from '@/lib/filter/filters';
 import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
 import { useVideoPoster } from '@/hooks/useVideoPoster';
+import { createLruCache } from '@/lib/cache/cacheManager';
+
+/**
+ * 「这张图已经解码并显示过」的地址集合。
+ *
+ * 虚拟化会把滚出视口的卡片整个卸载，滚回来时是**重新挂载**：
+ * 如果每张卡片都从 `loaded = false` 起步，即便地址命中了内存缓存，
+ * 也要先画一帧占位、再播 300ms 淡入 —— 快速上下滚动时就是整屏闪。
+ * 这里跨挂载记住已解码的地址，重新挂载时直接以不透明状态出图。
+ *
+ * 走统一 LRU 而不是无界 Set：长时间浏览后它必须能被内存压力裁剪。
+ */
+const loadedThumbCache = createLruCache<string, true>('loadedThumb', 4000, 'volatile');
 
 /**
  * 网格中的一张卡片。
@@ -39,6 +52,11 @@ interface ImageCardProps {
   enterDelay?: number;
   /** 快速滚动中：延后请求缩略图，停稳后再补（v0.7.2 · F20） */
   deferLoad?: boolean;
+  /**
+   * 缩略图载入后回报实测宽高比（宽 / 高）。
+   * 入库时尺寸还没回填，网格只能按兜底比例铺；这是「看得见的那一张立刻收敛」的通道。
+   */
+  onMeasured?: (id: string, aspect: number) => void;
 }
 
 /**
@@ -86,9 +104,8 @@ const ImageCard = React.memo(
     isExiting,
     enterDelay,
     deferLoad = false,
+    onMeasured,
   }: ImageCardProps) => {
-    const [loaded, setLoaded] = useState(false);
-    const [loadError, setLoadError] = useState(false);
     const imgRef = useRef<HTMLImageElement>(null);
 
     const isVideo = isVideoPhoto(photo);
@@ -99,14 +116,45 @@ const ImageCard = React.memo(
     const src = useThumbnailSrc(photo, targetSize, { defer: deferLoad });
     // 视频首帧：命中缩略图直接当图片用；否则退化为 <video> 静帧
     const poster = useVideoPoster(photo, targetSize);
+    const mediaSrc = isVideo ? poster.src : src;
+
+    /**
+     * 初始已加载状态从缓存推断：这张地址在本会话里显示过，就直接以终态出现，
+     * 不再播「占位 → 淡入」。重新挂载（虚拟化回收）是这里唯一的判断场景。
+     */
+    const [loaded, setLoaded] = useState(() => (mediaSrc ? loadedThumbCache.has(mediaSrc) : false));
+    const [loadError, setLoadError] = useState(false);
+
+    const markLoaded = useCallback(() => {
+      if (mediaSrc) loadedThumbCache.set(mediaSrc, true);
+      setLoaded(true);
+    }, [mediaSrc]);
 
     const handleImageLoad = useCallback(() => {
-      setLoaded(true);
-    }, []);
+      markLoaded();
+    }, [markLoaded]);
+
+    /**
+     * 图片载入：除了翻「已加载」标志，顺手把真实宽高比回报给网格。
+     * 缩略图是等比缩放 + 已按 EXIF 方向校正的，所以这一段比例可信，且不必等主进程回填。
+     */
+    const handleImgLoad = useCallback(
+      (e: React.SyntheticEvent<HTMLImageElement>) => {
+        markLoaded();
+        if (!onMeasured) return;
+        const { naturalWidth, naturalHeight } = e.currentTarget;
+        if (naturalWidth > 0 && naturalHeight > 0) {
+          onMeasured(photo.id, naturalWidth / naturalHeight);
+        }
+      },
+      [markLoaded, onMeasured, photo.id]
+    );
 
     const handleImageError = useCallback(() => {
+      // 失败地址不要留在「已加载」表里，否则修好后重新挂载仍会直接出图并再次报错
+      if (mediaSrc) loadedThumbCache.delete(mediaSrc);
       setLoadError(true);
-    }, []);
+    }, [mediaSrc]);
 
     const retryLoading = useCallback(() => {
       setLoadError(false);
@@ -140,13 +188,19 @@ const ImageCard = React.memo(
       const timer = window.setTimeout(() => setLoadError(true), 8000);
       return () => window.clearTimeout(timer);
     }, [useVideoElement, loaded, loadError]);
-    const mediaSrc = isVideo ? poster.src : src;
     const mediaPending = isVideo ? !poster.src && !poster.failed : !src;
 
     // 视频时长角标：元数据只能由播放器加载后上报，未就绪时不显示（而不是显示 0:00）
     const durationLabel = isVideo ? formatVideoDuration(photo.duration) : '';
     // 统一相机标识（厂商 + 机型，自动去重前缀）；缺省 EXIF 时返回 null
     const cameraLabel = cameraKeyOf(photo);
+
+    /**
+     * 比例已知 → 按原形状完整显示（截屏里的文字、人脸边缘都不能裁）；
+     * 比例未知 → 先填满卡片。后者只在尺寸回填前的极短窗口出现，
+     * 用 contain 的话一张 3:4 竖图会在 1:1 卡片里空出两侧，满屏都是白洞。
+     */
+    const fitClass = photo.dimensions || photo.gridAspect ? 'object-contain' : 'object-cover';
 
     return (
       <div
@@ -317,7 +371,7 @@ const ImageCard = React.memo(
               preload="metadata"
               muted
               playsInline
-              className={`w-full h-full object-contain transition-[opacity,transform] duration-300 ease-entrance ${
+              className={`w-full h-full ${fitClass} transition-[opacity,transform] duration-300 ease-entrance ${
                 loaded
                   ? 'opacity-100 scale-100 group-hover:scale-[1.04] group-hover:duration-500'
                   : 'opacity-0 scale-105'
@@ -330,7 +384,7 @@ const ImageCard = React.memo(
               ref={imgRef}
               src={mediaSrc ?? undefined}
               alt={photo.name}
-              className={`w-full h-full object-contain transition-[opacity,transform] duration-300 ease-entrance ${
+              className={`w-full h-full ${fitClass} transition-[opacity,transform] duration-300 ease-entrance ${
                 loaded
                   ? 'opacity-100 scale-100 group-hover:scale-[1.04] group-hover:duration-500'
                   : 'opacity-0 scale-105'
@@ -339,7 +393,7 @@ const ImageCard = React.memo(
               decoding="async"
               /* <img> 默认可拖，会拖出一张半透明残影并触发全局导入遮罩 */
               draggable={false}
-              onLoad={handleImageLoad}
+              onLoad={handleImgLoad}
               onError={handleImageError}
             />
           )}

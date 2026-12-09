@@ -1,7 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Photo } from '@/types';
 import { isVideoPhoto } from '@/utils';
-import { BASE_THUMB_SIZE, quantizeThumbSize, requestThumbnail } from '@/lib/cache/thumbCache';
+import {
+  BASE_THUMB_SIZE,
+  peekThumbUrl,
+  quantizeThumbSize,
+  requestThumbnail,
+} from '@/lib/cache/thumbCache';
 import type { ThumbPriority } from '@/lib/cache/thumbQueue';
 
 /**
@@ -41,13 +46,33 @@ export function useThumbnailSrc(
   options: UseThumbnailSrcOptions = {}
 ): string | null {
   const { priority = 'high', defer = false } = options;
-  const baseSrc = photo.thumbnail || null;
-  const [src, setSrc] = useState<string | null>(baseSrc);
   const isVideo = isVideoPhoto(photo);
+  const want = quantizeThumbSize(targetSize);
+  /**
+   * 首帧同步命中内存里的解析结果。
+   *
+   * 只靠 effect 的话，虚拟化把卡片滚出再滚回来时会先渲染一帧 null（占位），
+   * 下一帧才补上地址 —— 快速上下滚动时就是整屏卡片在「白一下、再亮一下」。
+   * `peekThumbUrl` 是同步的，且这里每次渲染只查一次 Map，代价可以忽略。
+   */
+  const cachedSrc = !isVideo && photo.path ? (peekThumbUrl(`${photo.path}|${want}`) ?? null) : null;
+  const [src, setSrc] = useState<string | null>(() =>
+    isVideo ? null : photo.thumbnail || cachedSrc || null
+  );
+  /** 当前目标尺寸的最新值：只在「换了一张照片」时读取，不作为重置触发条件 */
+  const wantRef = useRef(want);
+  wantRef.current = want;
 
   useEffect(() => {
-    setSrc(isVideo ? null : photo.thumbnail || null);
-  }, [photo.id, photo.thumbnail, isVideo]);
+    if (isVideo) {
+      setSrc(null);
+      return;
+    }
+    const cached = photo.path ? (peekThumbUrl(`${photo.path}|${wantRef.current}`) ?? null) : null;
+    setSrc(photo.thumbnail || cached || null);
+    // 尺寸变化时不重置：保留当前这张图（略糊）继续请求更清晰的版本，
+    // 否则拖动缩放滑块时每张卡片都会先闪一帧空白。
+  }, [photo.id, photo.path, photo.thumbnail, isVideo]);
 
   useEffect(() => {
     // 视频首帧有独立的解析路径（见 useVideoPoster）
@@ -57,7 +82,13 @@ export function useThumbnailSrc(
     const filePath = photo.path;
     if (!filePath) return;
 
-    const want = quantizeThumbSize(targetSize);
+    // 同步命中内存缓存：直接落定，不占用队列，也不再走一次 Image 预解码
+    const cached = peekThumbUrl(`${filePath}|${want}`);
+    if (cached) {
+      setSrc(cached);
+      return;
+    }
+
     // 已有基础缩略图，且当前渲染尺寸不需要更大分辨率 → 无需请求
     if (photo.thumbnail && want <= BASE_THUMB_SIZE) return;
 
@@ -133,7 +164,17 @@ export function useThumbnailSrc(
         window.clearTimeout(idleHandle);
       }
     };
-  }, [photo.id, photo.path, photo.thumbnail, photo.url, targetSize, isVideo, priority, defer]);
+  }, [
+    photo.id,
+    photo.path,
+    photo.thumbnail,
+    photo.url,
+    targetSize,
+    want,
+    isVideo,
+    priority,
+    defer,
+  ]);
 
   return src;
 }

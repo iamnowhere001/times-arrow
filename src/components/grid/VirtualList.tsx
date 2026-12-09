@@ -1,8 +1,8 @@
 import React, {
   forwardRef,
   useCallback,
-  useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -235,9 +235,10 @@ const VirtualList = forwardRef<VirtualListHandle, VirtualListProps>(
     const rowHeightRef = useRef(rowHeight);
     rowHeightRef.current = rowHeight;
 
-    // 恢复上次离开图库时的列表滚动位置（占位行已给出内容高度，可直接落）
+    // 恢复上次离开图库时的列表滚动位置（占位行已给出内容高度，可直接落）。
+    // 同样必须在绘制前完成，否则会先画首行再跳走。
     const scrollRestoredRef = useRef(false);
-    useEffect(() => {
+    useLayoutEffect(() => {
       if (scrollRestoredRef.current || items.length === 0) return;
       scrollRestoredRef.current = true;
       const el = scrollRef.current;

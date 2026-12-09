@@ -32,6 +32,14 @@ export interface Photo {
   dateTaken?: number; // EXIF Content Creation Date
   exif?: ExifData; // Detailed EXIF metadata
   dimensions?: { width: number; height: number };
+  /**
+   * 网格铺排用的实测宽高比（缩略图加载后由渲染层回写）。
+   *
+   * 与 `dimensions` 分开：缩略图是缩放过的，`naturalWidth / naturalHeight` 只保证
+   * 比例正确、绝对值不是原图尺寸 —— 写进 `dimensions` 会让详情面板显示出错误的
+   * 「3200 × 2400」。这里只服务 `photoAspect()`，不参与任何对外展示的读数。
+   */
+  gridAspect?: number;
   aiDescription?: string;
   aiTags?: string[];
   isFavorite: boolean;

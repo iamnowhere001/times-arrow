@@ -44,7 +44,7 @@ interface ImageGridProps {
   onClearSelection: () => void;
   viewMode: ViewMode;
   scale: number;
-  /** 网格间距两档：舒适（净 8px）/ 紧凑（净 4px），见 lib/grid/gridDensity */
+  /** 网格间距两档：舒适（净 4px）/ 紧凑（净 2px），见 lib/grid/gridDensity */
   gridDensity: GridDensity;
   sortConfig: SortConfig;
   onSort: (key: SortKey) => void;
@@ -92,6 +92,11 @@ interface ImageGridProps {
   emptyHint?: React.ReactNode;
   /** 已删除、正在播塌陷动画的条目：卡片仍渲染，但淡出且不可交互 */
   exitingIds?: Set<string>;
+  /**
+   * 缩略图载入后回报的实测宽高比（宽 / 高），由卡片上报、App 落进 `Photo.gridAspect`。
+   * 不改布局算法，只补「这一张到底是什么形状」——尺寸回填没跑完时也能贴着真实比例铺。
+   */
+  onMeasuredAspect?: (id: string, aspect: number) => void;
 }
 
 /* 卡片见 ./ImageCard.tsx（浮层几何、缩略图按需解析、加载失败重试都在那里）。 */
@@ -108,6 +113,15 @@ const INTRO_STAGGER_MS = 8;
 /** 入场播完后立刻撤销标记：否则虚拟化重挂载卡片时会反复重播 */
 const INTRO_CLEAR_MS = 1200;
 const NO_INTRO_DELAYS: Map<string, number> = new Map();
+
+/**
+ * 首屏入场每次会话只播一次（清空列表后重新导入再播）。
+ *
+ * 组件在「图库 ↔ 时光画廊 / 重复检测」切换时是会卸载重建的：
+ * 若入场动画跟着每次挂载重播，用户每次返回图库都会看到前 12 张又淡入一遍 ——
+ * 这正是「切一下就闪一下」的来源之一。
+ */
+let hasPlayedIntro = false;
 
 /**
  * 表头排序箭头。定义在组件外：若定义在渲染函数内，每次渲染都是一个新的
@@ -186,6 +200,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
       showAllLabel = '前往「所有照片」',
       emptyHint,
       exitingIds = NO_EXITING_IDS,
+      onMeasuredAspect,
     },
     ref
   ) => {
@@ -331,6 +346,8 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
       if (photos.length === 0) {
         resetGridScrollMemory();
         resetListScrollMemory();
+        // 清空后下次导入应重新播一次入场；同一次浏览内的往返切换不重播
+        hasPlayedIntro = false;
       }
     }, [photos.length]);
 
@@ -342,7 +359,8 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
     const introDoneRef = useRef(false);
     const introTimerRef = useRef<number | null>(null);
     useEffect(() => {
-      if (introDoneRef.current || photos.length === 0) return;
+      if (hasPlayedIntro || introDoneRef.current || photos.length === 0) return;
+      hasPlayedIntro = true;
       introDoneRef.current = true;
 
       const delays = new Map<string, number>();
@@ -426,6 +444,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
           isExiting={exitingIds.has(photo.id)}
           enterDelay={introDelays.get(photo.id)}
           deferLoad={isFastScrolling}
+          onMeasured={onMeasuredAspect}
         />
       ),
       [
@@ -433,6 +452,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
         exitingIds,
         introDelays,
         isFastScrolling,
+        onMeasuredAspect,
         handleSelect,
         handleRange,
         handleOpen,
@@ -444,31 +464,26 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
     );
 
     /**
-     * 排序 / 分类切换后的整组淡入。
-     * 先无过渡地落到初始态（透明 + 下移 4px），等浏览器真正绘制出这一帧，
-     * 再切回终态由 transition 完成淡入。只动 opacity / transform，
-     * 因此不影响虚拟化布局计算与已滚动位置。
+     * 排序 / 分类切换后的「亮起」提示。
+     *
+     * 旧实现先把整组内容设成透明、等两帧再淡入，切换时画面会整块闪空一下；
+     * 这里改成直接从 0.82 的不透明度淡到 1 —— 变化仍然看得见，
+     * 但任何一帧都有内容，不会出现空白帧。用 Web Animations 重启动画，
+     * 不需要额外状态，也不会给滚动容器留下常驻 transform。
      */
     const reflowKey = `${sortConfig.key}|${sortConfig.direction}|${viewKey ?? ''}`;
-    const [isReflowing, setIsReflowing] = useState(false);
+    const reflowRef = useRef<HTMLDivElement>(null);
     const prevReflowKeyRef = useRef(reflowKey);
     useEffect(() => {
       if (prevReflowKeyRef.current === reflowKey) return;
       prevReflowKeyRef.current = reflowKey;
-      setIsReflowing(true);
-      let inner = 0;
-      const outer = requestAnimationFrame(() => {
-        inner = requestAnimationFrame(() => setIsReflowing(false));
+      const el = reflowRef.current;
+      if (!el || typeof el.animate !== 'function') return;
+      el.animate([{ opacity: 0.82 }, { opacity: 1 }], {
+        duration: 180,
+        easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
       });
-      return () => {
-        cancelAnimationFrame(outer);
-        cancelAnimationFrame(inner);
-      };
     }, [reflowKey]);
-
-    const reflowClass = isReflowing
-      ? 'opacity-0 translate-y-1'
-      : 'opacity-100 translate-y-0 transition-[opacity,transform] duration-200 ease-entrance';
 
     /* ============ 空状态：把“下一步能做什么”直接放在眼前 ============ */
     if (photos.length === 0) {
@@ -563,9 +578,9 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
 
       return (
         <div className="flex-1 flex flex-col w-full min-h-0">
-          {/* reflow 动画挂在包裹层：不要让滚动容器常驻 transform，否则整个滚动
+          {/* reflow 提示挂在包裹层：不要让滚动容器常驻 transform，否则整个滚动
             内容（几十万 px 高）会被提升成一个超大合成层 */}
-          <div className={`flex-1 min-h-0 flex flex-col ${reflowClass}`}>
+          <div ref={reflowRef} className="flex-1 min-h-0 flex flex-col">
             <VirtualList
               ref={virtualListRef}
               items={photos}
@@ -595,7 +610,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
       <div className="flex-1 flex flex-col w-full min-h-0">
         {/* 排序 / 缩放 / 分类名与批量操作都已上移到顶栏与 ContextBar，
             这里只剩滚动容器本身 —— 顶部不再有多余占位行，选中与否都不位移。 */}
-        <div className={`relative flex-1 flex flex-col min-h-0 ${reflowClass}`}>
+        <div ref={reflowRef} className="relative flex-1 flex flex-col min-h-0">
           <VirtualGrid
             ref={virtualGridRef}
             items={photos}

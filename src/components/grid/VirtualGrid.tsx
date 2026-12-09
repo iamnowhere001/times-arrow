@@ -212,7 +212,9 @@ const VirtualGrid = forwardRef<
     // 必须等布局算出内容高度（totalHeight > 0）再落一次：首帧容器宽度还没量到，
     // 内容高度为 0，此时写 scrollTop 会被浏览器夹回 0。
     const scrollRestoredRef = useRef(false);
-    useEffect(() => {
+    // 用 layout effect 在首次绘制前落位：普通 effect 会先画一帧顶部内容，
+    // 再跳到上次位置 —— 从时光画廊返回图库时那一下跳变就是可见的闪烁。
+    useLayoutEffect(() => {
       if (scrollRestoredRef.current || totalHeight <= 0) return;
       scrollRestoredRef.current = true;
       const el = scrollRef.current;

@@ -138,6 +138,10 @@ function createWindowManager({
     }
 
     mainWindow = new BrowserWindow({
+      // 先隐藏，等渲染进程画出第一帧再显示。
+      // 透明窗口在 React 挂载前只会露出一块未排版的材质 / 空白，
+      // 这正是启动时「闪一下」的来源；ready-to-show 之后显示，用户看到的第一个画面就是完整界面。
+      show: false,
       width: bounds?.width ?? DEFAULT_WINDOW_SIZE.width,
       height: bounds?.height ?? DEFAULT_WINDOW_SIZE.height,
       // v0.6.2：低于这个尺寸情境条与批量操作按钮会互相挤压甚至被裁切。
@@ -175,6 +179,23 @@ function createWindowManager({
         devTools: isDev,
       },
     });
+
+    /**
+     * `show: false` 之后必须有人负责显示窗口。
+     *
+     * `ready-to-show` 是首选（首帧已绘制，不会露出未排版的白底 / 空材质）；
+     * 但个别环境（离屏渲染、加载失败）不会触发它，所以再用 `did-finish-load`
+     * 与超时各兜一道 —— 宁可早一点看到界面，也不能让窗口永远不出现。
+     */
+    const revealWindow = () => {
+      if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isVisible()) return;
+      mainWindow.show();
+    };
+    mainWindow.once('ready-to-show', revealWindow);
+    mainWindow.webContents.once('did-finish-load', revealWindow);
+    const revealFallbackTimer = setTimeout(revealWindow, 3000);
+    revealFallbackTimer.unref?.();
+    mainWindow.once('closed', () => clearTimeout(revealFallbackTimer));
 
     // 触控板双指缩放会把整页放大成网页；原生照片应用不会缩放 chrome。
     mainWindow.webContents.setVisualZoomLevelLimits?.(1, 1)?.catch?.(() => {});

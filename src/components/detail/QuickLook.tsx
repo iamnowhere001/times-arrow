@@ -14,6 +14,7 @@ import { usePhotoFullSrc } from '@/hooks/usePhotoFullSrc';
 import { usePhotoZoom } from '@/hooks/usePhotoZoom';
 import { useSlideshow } from '@/hooks/useSlideshow';
 import { cullingProgress } from '@/lib/culling/culling';
+import { findCachedThumbUrl } from '@/lib/cache/thumbCache';
 import { revealInFolder } from '@/services/fileService';
 
 interface QuickLookProps {
@@ -119,8 +120,18 @@ const QuickLook: React.FC<QuickLookProps> = ({
 
   const imageReady = mediaStatus?.id === photo.id && mediaStatus.state === 'ready';
   const imageFailed = mediaStatus?.id === photo.id && mediaStatus.state === 'error';
-  /** 缩略图占位：先铺一层模糊小图，原图解码完成后再无缝替换 */
-  const placeholderSrc = !isVideo ? photo.thumbnail || '' : '';
+  /**
+   * 缩略图占位：先铺一层模糊小图，原图解码完成后再无缝替换。
+   *
+   * 大批量导入的条目没有 `photo.thumbnail`，但网格里通常已经解析过某个尺寸的
+   * 缩略图。这里顺手取「任意尺寸已缓存」的那一张，打开预览时立刻有画面，
+   * 而不是先黑一帧再等原图解码。
+   */
+  const placeholderSrc = useMemo(
+    () =>
+      !isVideo ? photo.thumbnail || (photo.path ? findCachedThumbUrl(photo.path) : null) || '' : '',
+    [isVideo, photo.thumbnail, photo.path]
+  );
 
   const {
     containerRef,
@@ -399,8 +410,17 @@ const QuickLook: React.FC<QuickLookProps> = ({
 
   /* ------------------------------ 顶栏信息 ------------------------------ */
   const dims = photo.dimensions;
-  /** 宽高比：用于按比例撑开占位容器（缺失时退化为不做占位） */
-  const aspectRatio = dims?.width && dims?.height ? dims.width / dims.height : 0;
+  /**
+   * 宽高比：用于按比例撑开占位容器。
+   * 尺寸还没回填时退回网格实测的 `gridAspect` —— 没有它占位分支不会启用，
+   * 首帧就只剩一层纯黑底。
+   */
+  const aspectRatio =
+    dims?.width && dims?.height
+      ? dims.width / dims.height
+      : photo.gridAspect && photo.gridAspect > 0
+        ? photo.gridAspect
+        : 0;
   const durationText = isVideo ? formatVideoDuration(photo.duration) : '';
   const chromeClass = showControls ? 'opacity-100' : 'opacity-0 pointer-events-none';
 

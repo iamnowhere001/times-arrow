@@ -1,9 +1,10 @@
 /**
- * 网格间距的两档偏好（P2-4 · 2026-12-02）。
+ * 网格间距的两档偏好。
  *
- * 审查结论是「净 4px 太密」：卡片间距 2px + 两侧各 1px 内边距，照片之间只剩
- * 一条缝。但把默认值直接改成 8px 会推翻 v0.7.x 里「网格更紧凑」的刻意决策，
- * 所以做成两档：舒适（净 8px）默认，紧凑（净 4px）保留给习惯看更多照片的人。
+ * 2026-12-09 收紧：原先「舒适 8px / 紧凑 4px」在任何主流照片应用里都找不到对应值，
+ * 照片之间被一条明显的走廊隔开，浏览时视线落在缝上而不是画面上。
+ * Apple Photos 的照片缝 1~2px，Google Photos 2~4px；间距的作用是「分开」而不是「留白」，
+ * 呼吸感应该由行高（缩放滑块）给，不该由缝给。
  *
  * 这里只定义「卡片之间的 gap」，卡片自己的内边距仍由 justifiedLayout 的
  * CARD_PADDING 唯一决定 —— 两处必须一起变，见 tests/unit/gridLayout.test.ts。
@@ -16,11 +17,11 @@ const STORAGE_KEY = 'photominder.gridDensity';
 
 /**
  * 行内 gap（CSS px）。净留白 = gap + CARD_PADDING * 2：
- * 紧凑 2 + 2 = 4px；舒适 6 + 2 = 8px。
+ * 紧凑 0 + 2 = 2px（几乎贴齐）；舒适 2 + 2 = 4px（一条细缝）。
  */
 export const GRID_GAP_BY_DENSITY: Record<GridDensity, number> = {
-  compact: 2,
-  comfortable: 6,
+  compact: 0,
+  comfortable: 2,
 };
 
 export const DEFAULT_GRID_DENSITY: GridDensity = 'comfortable';

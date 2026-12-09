@@ -81,7 +81,7 @@ const App: React.FC = () => {
   // Default to dateTaken desc so the grouped view is active by default for new users
   const [sortConfig, setSortConfig] = useState<SortConfig>({ key: 'dateTaken', direction: 'desc' });
   const [scale, setScale] = useState(1);
-  // 网格间距：舒适（净 8px）/ 紧凑（净 4px），默认舒适（P2-4）
+  // 网格间距：舒适（净 4px）/ 紧凑（净 2px），默认舒适（见 lib/grid/gridDensity）
   const { gridDensity, setGridDensity } = useGridDensity();
   // 十个弹层 / 面板的开关集中管理：加一个弹窗只改 useAppModals，这里零改动
   const modals = useAppModals();
@@ -123,6 +123,13 @@ const App: React.FC = () => {
   // 常驻来源的状态与增删（sources / unavailableSourcePaths / 启动自动恢复）见 hooks/useLibrarySources
   /** 配置是否已读取完成：完成前不写偏好，避免用默认值覆盖已存配置 */
   const [isConfigLoaded, setIsConfigLoaded] = useState(false);
+  /**
+   * 本次启动的自动恢复是否已经跑完（成功 / 失败 / 取消都算）。
+   *
+   * 用途只有一个：在「配置已读回、来源已就绪、照片还没进来」的窗口期里
+   * 不要先闪一遍空图库欢迎页，等恢复结束后再决定显示内容还是空状态。
+   */
+  const [restoreSettled, setRestoreSettled] = useState(false);
   /**
    * 首启向导（F38）。
    *
@@ -421,6 +428,7 @@ const App: React.FC = () => {
     beginDropWork,
     endDropWork,
     handleCancelLoading,
+    noteMeasuredAspect,
     ingestFiles,
   } = useIngestPipeline({
     setPhotos,
@@ -856,7 +864,9 @@ const App: React.FC = () => {
   useEffect(() => {
     if (!shouldAutoRestore) return;
     setShouldAutoRestore(false);
-    void restoreLibrary(sourcesRef.current);
+    // 恢复期间主内容区先显示中性占位（见 isBootstrapping）：
+    // 不能让用户在扫描完成前先看到「空图库 / 立即导入」的欢迎页。
+    void restoreLibrary(sourcesRef.current).finally(() => setRestoreSettled(true));
   }, [restoreLibrary, setShouldAutoRestore, shouldAutoRestore, sourcesRef]);
 
   // 按路径导入 / 统一导入对话框 / 来源交互（点击重扫、移除）
@@ -1526,6 +1536,16 @@ const App: React.FC = () => {
 
   // 空状态 / 情境条文案的派生（isEmptyLibrary / gridViewTitle 等）已并入 hooks/useLibraryDerived
 
+  /**
+   * 启动 / 恢复窗口期：主内容区不渲染工具栏与空状态。
+   *
+   * 两个来源：配置还没读回（几十毫秒），或来源已读回、自动恢复尚未结束。
+   * 这两种情况下 photos 必然为空，直接渲染图库会先闪一遍欢迎页与 0 张的计数，
+   * 等扫描完成后再换成真实内容 —— 这是启动时最明显的一次闪屏。
+   */
+  const isBootstrapping =
+    !isConfigLoaded || (photos.length === 0 && sources.length > 0 && !restoreSettled);
+
   return (
     <div
       className={`app-container flex h-screen ${isLight ? 'light-theme' : ''}`}
@@ -1652,6 +1672,12 @@ const App: React.FC = () => {
             people={{ photos: timelinePhotos, onQuickLook: setQuickLookPhoto }}
             onBackFromPeople={backToLibrary}
           />
+        ) : isBootstrapping ? (
+          // 启动 / 恢复窗口期：只留一块与主内容同底色的中性占位，
+          // 避免先渲染出「空图库欢迎页 + 0 张计数」再被真实内容替换。
+          <div className="flex flex-1 items-center justify-center min-h-0 text-[var(--text-tertiary)]">
+            <span className="text-sm animate-pulse select-none">正在载入图库…</span>
+          </div>
         ) : (
           <>
             {/* 工具栏单独兜底：它挂掉时图库与快捷键仍应可用，
@@ -1745,6 +1771,7 @@ const App: React.FC = () => {
                 onMarqueeSelect={handleMarqueeSelect}
                 onSelectAll={handleSelectAllVisible}
                 onClearSelection={handleClearSelection}
+                onMeasuredAspect={noteMeasuredAspect}
                 viewMode={viewMode}
                 scale={scale}
                 gridDensity={gridDensity}

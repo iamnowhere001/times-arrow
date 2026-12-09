@@ -36,7 +36,7 @@ interface SettingsViewProps {
   about: AboutProps;
   themeMode: Theme;
   onThemeModeChange: (mode: Theme) => void;
-  /** 网格间距：舒适（净 8px）/ 紧凑（净 4px） */
+  /** 网格间距：舒适（净 4px）/ 紧凑（净 2px） */
   gridDensity: GridDensity;
   onGridDensityChange: (density: GridDensity) => void;
   /** 打开数据与备份弹窗（配置导入导出 / 备份 / 操作日志） */
@@ -416,8 +416,8 @@ interface AppearancePanelProps {
 
 /** 网格间距只给两档：再多就又变成「每个组件自己判断 11 还是 12」 */
 const DENSITY_OPTIONS: { id: GridDensity; label: string; desc: string }[] = [
-  { id: 'comfortable', label: '舒适', desc: '照片之间净留白 8px，浏览时更有呼吸' },
-  { id: 'compact', label: '紧凑', desc: '净留白 4px，同一屏看到更多照片' },
+  { id: 'comfortable', label: '舒适', desc: '照片之间留一条 4px 细缝，看得清边界又不打断画面' },
+  { id: 'compact', label: '紧凑', desc: '净留白 2px，照片几乎贴齐，同一屏看到更多' },
 ];
 
 const AppearancePanel: React.FC<AppearancePanelProps> = ({

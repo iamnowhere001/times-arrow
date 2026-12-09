@@ -51,7 +51,7 @@ const mixedItems = () => [
   photo('a', 4000, 3000),
   photo('b', 3000, 4000),
   photo('c', 5000, 1000),
-  photo('d'), // dimensions 未回填，走 4:3 兜底
+  photo('d'), // dimensions 未回填，走 1:1 兜底
   photo('e', 1080, 2340), // 手机截屏
   photo('f', 1000, 200), // 超宽全景（会被钳到 5:1）
   photo('g', 100, 500), // 超长竖图（会被钳到 0.2:1）
@@ -94,13 +94,14 @@ describe('justified 行布局几何', () => {
     }
   });
 
-  it('两档净留白：紧凑 4px / 舒适 8px，默认舒适', () => {
-    // P2-4：净留白 = 行内 gap + 卡片两侧内边距
-    expect(GRID_GAP_BY_DENSITY.compact + CARD_PADDING * 2).toBe(4);
-    expect(GRID_GAP_BY_DENSITY.comfortable + CARD_PADDING * 2).toBe(8);
+  it('两档净留白：紧凑 2px / 舒适 4px，默认舒适', () => {
+    // 2026-12-09 收紧：照片之间的缝只负责「分开」，呼吸感交给行高（缩放滑块）。
+    // 净留白 = 行内 gap + 卡片两侧内边距
+    expect(GRID_GAP_BY_DENSITY.compact + CARD_PADDING * 2).toBe(2);
+    expect(GRID_GAP_BY_DENSITY.comfortable + CARD_PADDING * 2).toBe(4);
     expect(DEFAULT_GRID_DENSITY).toBe('comfortable');
     expect(CARD_CHROME_HEIGHT).toBe(CARD_PADDING * 2);
-    // 兼容常量仍是紧凑档，未被误改成舒适档
+    // 缺省常量必须与紧凑档一致：忘了传 gap 时不该反而变宽
     expect(GRID_GAP).toBe(GRID_GAP_BY_DENSITY.compact);
 
     const gap = GRID_GAP_BY_DENSITY.comfortable;
@@ -142,10 +143,22 @@ describe('justified 行布局几何', () => {
     expect(findRowAt(layout.rows, Number.MAX_SAFE_INTEGER)).toBe(layout.rows.length - 1);
   });
 
-  it('宽高比按极端值钳制，缺失尺寸走 4:3 兜底', () => {
+  it('宽高比按极端值钳制，缺失尺寸走 1:1 兜底', () => {
     expect(photoAspect(photo('a', 1000, 100))).toBe(5);
     expect(photoAspect(photo('b', 100, 1000))).toBeCloseTo(0.2, 5);
-    expect(photoAspect(makePhoto({ id: 'c' }))).toBeCloseTo(4 / 3, 5);
+    // 1:1 而不是 4:3：兜底比例的意义是「最不坏」，不该让竖图两侧空出 22%
+    expect(photoAspect(makePhoto({ id: 'c' }))).toBe(1);
+  });
+
+  it('实测比例（gridAspect）优先于元数据尺寸', () => {
+    // 缩略图按 EXIF 方向校正后量出来的比例，比 dimensions 更贴近眼睛看到的形状
+    const measured = makePhoto({ id: 'm', dimensions: { width: 4000, height: 3000 } });
+    measured.gridAspect = 3 / 4;
+    expect(photoAspect(measured)).toBeCloseTo(0.75, 5);
+    // 实测值同样受极端值钳制，避免一张全景把整行撑爆
+    const panorama = makePhoto({ id: 'p' });
+    panorama.gridAspect = 40;
+    expect(photoAspect(panorama)).toBe(5);
   });
 });
 

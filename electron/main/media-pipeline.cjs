@@ -10,6 +10,8 @@ const { dHashFromBGRA } = require('../lib/dhash.cjs');
 const { parseExifBuffer, readImageSize } = require('./media/exif.cjs');
 // HEIC 转码在 worker 线程里执行：libheif 是同步 WASM，留在主线程会卡住整个应用
 const { createHeicConverter } = require('../lib/heic-converter.cjs');
+// 图片尺寸缓存：同一文件只解一次，重启不必重新解码（详见 media/size-cache.cjs）
+const { createSizeCache } = require('./media/size-cache.cjs');
 
 const readFile = promisify(fs.readFile);
 const writeFile = promisify(fs.writeFile);
@@ -121,6 +123,16 @@ function createMediaPipeline({
 
   const MAX_SCAN_DEPTH = 12;
   const THUMB_CACHE_LIMIT = 20000;
+
+  /**
+   * 图片尺寸缓存落在 userData 根下，由一个独立的 JSON 文件承载 ——
+   * 不并进 config.json：那是「用户配置 + 标注资产」，写它会轮转 .bak、影响恢复链路，
+   * 而尺寸是可以随时重建的派生数据，不该混进去。
+   */
+  const sizeCache = createSizeCache({
+    filePath: path.join(userDataDir, 'metadata-size-cache.json'),
+    logger,
+  });
 
   /**
    * 缩略图渲染管线版本。
@@ -745,15 +757,26 @@ function createMediaPipeline({
     }
 
     let dimensions;
+    /** 命中缓存时标记：缓存里已经是「显示尺寸」，不能按 EXIF 方向再换一次 */
+    let dimensionsFromCache = false;
+    // 缓存 key 要等 stat 拿到体积与修改时间才能拼，先占位
+    let cacheKey = null;
     // EXIF 通常位于文件头部，先只读前 512KB；失败再退回完整读取
     let meta = { dateTaken: undefined, exif: undefined };
     try {
       const handle = await fs.promises.open(filePath, 'r');
       try {
-        const { size } = await handle.stat();
-        const chunk = Buffer.alloc(Math.min(512 * 1024, size));
+        const stats = await handle.stat();
+        cacheKey = sizeCache.keyOf(filePath, stats);
+        // 命中缓存就不必再解析文件头尺寸 —— 更关键的是不必再走下面的整图解码
+        const cached = sizeCache.get(cacheKey);
+        if (cached) {
+          dimensions = cached;
+          dimensionsFromCache = true;
+        }
+        const chunk = Buffer.alloc(Math.min(512 * 1024, stats.size));
         await handle.read(chunk, 0, chunk.length, 0);
-        dimensions = readImageSize(chunk) || undefined;
+        if (!dimensions) dimensions = readImageSize(chunk) || undefined;
         meta = parseExifBuffer(chunk);
       } finally {
         await handle.close();
@@ -779,10 +802,21 @@ function createMediaPipeline({
 
     // 竖拍照片的「文件存储宽高」与「用户实际看到的宽高」相差 90°。
     // 这里统一换算成显示尺寸：网格 / 时间线的卡片比例才能与已校正方向的缩略图对齐。
+    // HEIC 不走这条：它的旋转由 irot 盒子给出，`readHeifSize` 里已经换算过。
     const orientation = Number(meta.orientationValue);
-    if (dimensions && orientation >= 5 && orientation <= 8) {
+    if (
+      dimensions &&
+      !dimensionsFromCache &&
+      !isHeicFile(filePath) &&
+      orientation >= 5 &&
+      orientation <= 8
+    ) {
       dimensions = { width: dimensions.height, height: dimensions.width };
     }
+
+    // 只缓存换算成「显示尺寸」之后的值：网格与详情面板读到的必须是同一个数，
+    // 否则同一条记录在缓存命中前后会给出两个不同的比例。
+    if (dimensions && cacheKey) sizeCache.set(cacheKey, dimensions);
 
     return { dimensions, dateTaken: meta.dateTaken, exif: meta.exif };
   }
@@ -1001,6 +1035,8 @@ function createMediaPipeline({
     peekThumbnail,
     cacheThumbnail,
     readMetadata,
+    /** 退出前同步落盘图片尺寸缓存（异步 flush 可能来不及跑完） */
+    flushSizeCache: () => sizeCache.flushSync(),
     computeImageHash,
     registerMediaPipelineIpc,
   };

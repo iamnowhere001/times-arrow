@@ -264,6 +264,25 @@ export function cachedThumbUrl(filePath: string, size: number): string | undefin
 }
 
 /**
+ * 查这张图**任意尺寸**下已解析过的缩略图地址。
+ *
+ * 只给「一张、且需要立刻铺底」的场景用（全屏预览占位、详情面板首帧）：
+ * 网格里的卡片按当前行高请求的档位不一定等于目标尺寸，精确命中会落空，
+ * 于是明明有一张解码好的小图，却要等新尺寸生成完才有画面。
+ *
+ * 复杂度与缓存条目数线性相关（上限 6000），**不要**在虚拟列表的每张卡片里调用。
+ */
+export function findCachedThumbUrl(filePath: string): string | null {
+  if (!filePath) return null;
+  const prefix = `${filePath}|`;
+  let found: string | null = null;
+  for (const [key, url] of resolvedCache.entries()) {
+    if (key.startsWith(prefix)) found = url;
+  }
+  return found;
+}
+
+/**
  * 批量探测「磁盘上已经有哪张缩略图」，**不触发生成**。
  *
  * 重复检测的核心成本是「把每张原图读进来解码」，万级库动辄几十 GB 读盘。

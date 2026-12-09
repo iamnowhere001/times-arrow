@@ -170,11 +170,92 @@ function readJpegSize(buffer) {
   return null;
 }
 
+/** HEIF 家族的 ftyp 品牌：iPhone 拍的是 heic，AVIF 是 avif */
+const HEIF_BRANDS = new Set([
+  'heic',
+  'heix',
+  'heim',
+  'heis',
+  'hevc',
+  'hevx',
+  'mif1',
+  'msf1',
+  'avif',
+  'avis',
+]);
+
+/**
+ * 解析 ISO-BMFF 盒子树，取出 `ispe`（空间尺寸）与 `irot`（旋转）。
+ *
+ * 为什么值得单独实现：`nativeImage` 在 macOS 上解不了 HEIC（`createFromPath` 返回空图），
+ * 而 HEIC 是 iPhone 的主力格式 —— 拿不到尺寸，网格只能按兜底比例铺，
+ * 竖拍照片两侧就会空出一大片。`ispe` 就在文件头部几百字节里，纯 Buffer 解析几乎零成本。
+ *
+ * 只深入 `meta → iprp → ipco` 这一条链：尺寸与旋转都挂在那里，
+ * 遍历整棵树会被 `mdat` 的几十 MB 拖慢。
+ */
+function readHeifSize(buffer) {
+  if (!buffer || buffer.length < 16) return null;
+  // ftyp 必须是第一个盒子
+  if (buffer.toString('ascii', 4, 8) !== 'ftyp') return null;
+  if (!HEIF_BRANDS.has(buffer.toString('ascii', 8, 12))) return null;
+
+  let best = null;
+  /** 逆时针 90° 的倍数（irot 的低 2 位） */
+  let rotation = 0;
+
+  const visit = (start, end) => {
+    let offset = start;
+    while (offset + 8 <= end) {
+      let size = buffer.readUInt32BE(offset);
+      const type = buffer.toString('ascii', offset + 4, offset + 8);
+      let headerSize = 8;
+      if (size === 1) {
+        // 64 位长度（large size）：再走 8 字节
+        if (offset + 16 > end) return;
+        size = Number(buffer.readBigUInt64BE(offset + 8));
+        headerSize = 16;
+      }
+      // size 为 0 表示「到文件末尾」；越界说明头部被截断，后面的兄弟盒子已经看不见了
+      if (size < headerSize || offset + size > end) return;
+      const dataStart = offset + headerSize;
+      const boxEnd = offset + size;
+
+      if (type === 'meta') {
+        // full box：跳过 4 字节 version / flags
+        visit(dataStart + 4, boxEnd);
+      } else if (type === 'iprp' || type === 'ipco') {
+        visit(dataStart, boxEnd);
+      } else if (type === 'ispe') {
+        // full box + 宽 + 高；一个文件可能有多个 ispe（缩略图 + 主图），取面积最大的
+        if (dataStart + 12 <= boxEnd) {
+          const width = buffer.readUInt32BE(dataStart + 4);
+          const height = buffer.readUInt32BE(dataStart + 8);
+          const area = width * height;
+          if (width > 0 && height > 0 && (!best || area > best.area)) {
+            best = { width, height, area };
+          }
+        }
+      } else if (type === 'irot' && dataStart < boxEnd) {
+        rotation = buffer[dataStart] & 0x03;
+      }
+
+      offset = boxEnd;
+    }
+  };
+
+  visit(0, buffer.length);
+  if (!best) return null;
+  // libheif 解码时会应用 irot，所以这里直接给出「用户看到的方向」
+  if (rotation === 1 || rotation === 3) return { width: best.height, height: best.width };
+  return { width: best.width, height: best.height };
+}
+
 /**
  * 只从文件头解析图片尺寸。
  * 相比 nativeImage.createFromPath（会完整解码），这让元数据读取快了 1~2 个数量级，
  * 几万张的图库里这是能否流畅补齐 metadata 的关键。
- * 解析不到（HEIC / TIFF 等）时由调用方退回解码一次。
+ * 解析不到（TIFF 等）时由调用方退回解码一次。
  */
 function readImageSize(buffer) {
   if (!buffer || buffer.length < 30) return null;
@@ -202,6 +283,9 @@ function readImageSize(buffer) {
     if (buffer[0] === 0xff && buffer[1] === 0xd8) {
       return readJpegSize(buffer);
     }
+    // HEIC / HEIF / AVIF：iPhone 主力格式，nativeImage 解不了，只能走盒子解析
+    const heif = readHeifSize(buffer);
+    if (heif) return heif;
   } catch {
     /* 解析失败交由调用方兜底 */
   }
@@ -211,6 +295,7 @@ function readImageSize(buffer) {
 module.exports = {
   parseExifBuffer,
   readImageSize,
+  readHeifSize,
   toDecimalGps,
   readWebpSize,
   readJpegSize,

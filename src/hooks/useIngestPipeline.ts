@@ -67,6 +67,14 @@ export interface IngestPipelineResult {
   handleCancelLoading: () => void;
   /** 元数据（尺寸 / EXIF / 拍摄时间）批量补齐：主进程一次读取，渲染层按批合并成一次 setState */
   loadMetadata: (targets: Photo[]) => Promise<void>;
+  /**
+   * 缩略图加载后回报的实测宽高比（宽 / 高）。
+   *
+   * 入库时 `dimensions` 还没到，网格只能拿兜底比例铺；缩略图一加载就能读到真实形状，
+   * 这是**不依赖 IPC 批处理进度**的校正通道 —— 用户滚到哪，哪一片就立刻收敛。
+   * 写进 `Photo.gridAspect`（不是 `dimensions`）：缩略图是缩放过的，绝对值不可信。
+   */
+  noteMeasuredAspect: (id: string, aspect: number) => void;
   /** 统一导入管线：只登记「磁盘路径 + pm:// 原图地址」，返回真正加入列表的条目数 */
   ingestFiles: (
     infos: FileInfo[],
@@ -229,6 +237,49 @@ export function useIngestPipeline({
     [dateOverridesRef, setPhotos]
   );
 
+  /**
+   * 缩略图实测比例 → 合并提交。
+   *
+   * 一屏几十张卡片会几乎同时 load，逐张 setPhotos 等于把整库排序 + 分组跑几十遍；
+   * 这里攒 250ms 一次提交，并且对「和已记录值几乎一样」（0.5% 以内）的条目直接跳过 ——
+   * 否则虚拟化重挂载会让同一张反复触发，行高抖动看得见。
+   */
+  const measuredPendingRef = useRef<Map<string, number>>(new Map());
+  const measuredTimerRef = useRef<number | null>(null);
+  const noteMeasuredAspect = useCallback(
+    (id: string, aspect: number) => {
+      if (!Number.isFinite(aspect) || aspect <= 0) return;
+      measuredPendingRef.current.set(id, aspect);
+      if (measuredTimerRef.current !== null) return;
+      measuredTimerRef.current = window.setTimeout(() => {
+        measuredTimerRef.current = null;
+        const patch = measuredPendingRef.current;
+        measuredPendingRef.current = new Map();
+        if (patch.size === 0) return;
+        setPhotos((prev) => {
+          let changed = false;
+          const next = prev.map((photo) => {
+            const value = patch.get(photo.id);
+            if (value === undefined) return photo;
+            const current = photo.gridAspect;
+            if (current && Math.abs(current - value) / value < 0.005) return photo;
+            changed = true;
+            return { ...photo, gridAspect: value };
+          });
+          return changed ? next : prev;
+        });
+      }, 250);
+    },
+    [setPhotos]
+  );
+
+  useEffect(
+    () => () => {
+      if (measuredTimerRef.current !== null) window.clearTimeout(measuredTimerRef.current);
+    },
+    []
+  );
+
   // 统一导入管线：
   // 只向主进程索取「磁盘缩略图 + pm:// 原图地址」，不再把整张图片以 base64 读进内存
   // 只登记「磁盘路径 + pm:// 原图地址」，缩略图改为卡片进入视口时按需生成。
@@ -348,6 +399,7 @@ export function useIngestPipeline({
     endDropWork,
     handleCancelLoading,
     loadMetadata,
+    noteMeasuredAspect,
     ingestFiles,
   };
 }

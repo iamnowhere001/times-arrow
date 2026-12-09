@@ -13,11 +13,21 @@ import type { Photo } from '@/types';
 export const CARD_PADDING = 1;
 /** 卡片中图片区之外占用的固定高度：只剩上下内边距 */
 export const CARD_CHROME_HEIGHT = CARD_PADDING * 2;
-/** 卡片间距：加上两侧内边距后，相邻图片净留白 4px */
-export const GRID_GAP = 2;
+/**
+ * 缺省间距（= 紧凑档）。真实调用方总会显式传 `GRID_GAP_BY_DENSITY[density]`，
+ * 这个默认值只服务于纯函数单测与「忘了传」的兜底，必须与紧凑档保持一致。
+ * 两张相邻卡片各带 1px 内边距，所以 gap=0 时照片之间仍有 2px 的缝。
+ */
+export const GRID_GAP = 0;
 
-/** 尺寸未知时的兜底比例（宽 / 高） */
-const FALLBACK_IMAGE_ASPECT = 4 / 3;
+/**
+ * 尺寸未知时的兜底比例（宽 / 高）。
+ *
+ * 曾经用 4:3：一张 3:4 的竖拍照片被塞进 4:3 的卡片，`object-contain` 只占 56% 宽，
+ * 两侧各空 22% —— 图库里看到的就是一片片白洞。兜底比例的意义是「最不坏」，
+ * 而 1:1 对竖拍、横拍、截屏都只差一半，不会把任何一类撑得离谱。
+ */
+const FALLBACK_IMAGE_ASPECT = 1;
 /** 极端长图 / 全景的比例钳制，避免单张卡片把整行撑得不可用 */
 const MIN_IMAGE_ASPECT = 0.2;
 const MAX_IMAGE_ASPECT = 5;
@@ -48,8 +58,18 @@ export interface GridLayout {
  * 取照片的展示宽高比。
  * 手机截屏（约 9:19.5）、竖幅人像、全景都会被如实保留 —— 长图因此得到更高的卡片，
  * 配合图片区的 object-contain，画面内容（含截屏里的文字）不会被裁掉。
+ *
+ * 取值优先级（三级，全项目只走这一个入口）：
+ * 1. `gridAspect`：缩略图加载后实测的宽高比。缩略图已按 EXIF 方向校正、且保持原比例，
+ *    所以它比元数据更贴近「眼睛看到的形状」，且不依赖 IPC 回填是否跑完；
+ * 2. `dimensions`：磁盘元数据里的真实像素尺寸；
+ * 3. 1:1 兜底。
  */
 export function photoAspect(photo: Photo): number {
+  const measured = photo.gridAspect;
+  if (measured && Number.isFinite(measured) && measured > 0) {
+    return Math.min(MAX_IMAGE_ASPECT, Math.max(MIN_IMAGE_ASPECT, measured));
+  }
   const dim = photo.dimensions;
   if (!dim || !dim.width || !dim.height) return FALLBACK_IMAGE_ASPECT;
   const aspect = dim.width / dim.height;

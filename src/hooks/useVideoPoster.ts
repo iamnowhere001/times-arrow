@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Photo } from '@/types';
 import { isVideoPhoto } from '@/utils';
 import {
@@ -166,10 +166,25 @@ async function captureVideoPoster(photo: Photo, size: number): Promise<string | 
   });
 }
 
+/** 视频首帧在共享缓存里的键：与图片缩略图共用同一份地址缓存，前缀区分来源 */
+function videoPosterKey(photo: Photo, size: number): string {
+  return `video|${photo.path || photo.id}|${quantizeThumbSize(size)}`;
+}
+
+/**
+ * 同步读取已抓好的视频首帧。
+ *
+ * 卡片被虚拟化卸载再挂载时，先同步拿到缓存的地址直接渲染，
+ * 不要先经历一帧「null = 占位」再等 effect 补上 —— 那就是滚动时的闪烁。
+ */
+export function peekVideoPoster(photo: Photo, size: number): string | null {
+  return peekThumbUrl(videoPosterKey(photo, size)) ?? null;
+}
+
 /** 与图片缩略图共用同一份 pm:// 地址缓存，键前缀区分来源 */
 async function resolveVideoPoster(photo: Photo, size: number): Promise<string | null> {
   const target = quantizeThumbSize(size);
-  const key = `video|${photo.path || photo.id}|${target}`;
+  const key = videoPosterKey(photo, size);
 
   const cached = peekThumbUrl(key);
   if (cached) return cached;
@@ -220,10 +235,13 @@ export function useVideoPoster(
   failed: boolean;
 } {
   const isVideo = isVideoPhoto(photo);
-  const [state, setState] = useState<{ src: string | null; failed: boolean }>({
-    src: null,
+  // 首帧同样同步取缓存：虚拟化重挂载时直接有画面，不闪一下占位
+  const [state, setState] = useState<{ src: string | null; failed: boolean }>(() => ({
+    src: isVideo ? peekVideoPoster(photo, targetSize) : null,
     failed: false,
-  });
+  }));
+  /** 上一次解析归属的照片：区分「换了一张」与「同一张只是缩放尺寸变了」 */
+  const identityRef = useRef(`${photo.id}|${photo.path ?? ''}`);
 
   useEffect(() => {
     if (!isVideo) {
@@ -231,9 +249,19 @@ export function useVideoPoster(
       return;
     }
 
-    let cancelled = false;
-    setState({ src: null, failed: false });
+    const identity = `${photo.id}|${photo.path ?? ''}`;
+    const photoChanged = identityRef.current !== identity;
+    identityRef.current = identity;
 
+    const cached = peekVideoPoster(photo, targetSize);
+    if (cached) {
+      setState((prev) => (prev.src === cached ? prev : { src: cached, failed: false }));
+    } else {
+      // 换了一张才清空；尺寸变化保留旧首帧继续显示，避免拖动缩放时每张卡片闪一帧
+      setState((prev) => (photoChanged || !prev.src ? { src: null, failed: false } : prev));
+    }
+
+    let cancelled = false;
     const run = async () => {
       const src = await resolveVideoPoster(photo, targetSize);
       if (cancelled) return;
