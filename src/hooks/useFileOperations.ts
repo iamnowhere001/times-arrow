@@ -423,6 +423,7 @@ export function useFileOperations({
     } else {
       showToast(`已重命名 ${updates.length} 项${noteText}`, 'success', {
         label: '撤销本次改名',
+        undo: true,
         onClick: () => {
           void undoRenameBatch(batchId);
         },

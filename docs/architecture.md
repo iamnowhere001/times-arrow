@@ -307,6 +307,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 标签变换 | `src/lib/tags/tagAdmin.ts` | `tests/unit/tagAdmin.test.ts` | 重命名 / 合并 / 删除是同一个映射变换（删除 = 映射成空）；只返回真正变化的照片，影响面数字不虚高 |
 | 标签变更落盘 | `src/lib/tags/applyTagChanges.ts` | 代码审查 | 批量标签与标签管理共用「改 state + 改 tagsRef + 一次写盘」；撤销按 `before` 反向提交，不各写一份 |
 | 实况照片配对 | `buildLivePairs`（`src/lib/media/mediaTypes.ts`） | `tests/unit/livePairs.test.ts` | 配对键是「目录 + 主干名小写」；配对视频从展示集合里排除，但仍在原始 `photos` 中（就地播放要按 id 取回）；同名多视频只吸收第一个 |
+| 提示停留时长 | `resolveToastDuration`（`src/lib/ui/toastPolicy.ts`） | `tests/unit/toastPolicy.test.ts` | 错误常驻、可撤回 5s、带重试 / 查看 8s、其余按类型；组件与调用点都不各自写死毫秒数（ADR-026） |
 
 ---
 

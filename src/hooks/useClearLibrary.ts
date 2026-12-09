@@ -12,7 +12,6 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { useCallback } from 'react';
 import type { LibrarySource, Photo, PhotoFilters } from '@/types';
-import type { ToastAction, ToastType } from '@/types/toast';
 import type { ModalHandle } from '@/hooks/useAppModals';
 import { createEmptyFilters } from '@/lib/filter/filters';
 import { savePersistedConfig } from '@/lib/persistence/persistence';
@@ -39,7 +38,6 @@ export interface UseClearLibraryParams {
   cancelRequestedRef: RefObject<boolean>;
   /** 列表已清空后停掉目录监听，避免外部变动事件打到空列表上 */
   unwatchCurrentDir: () => void;
-  showToast: (message: string, type?: ToastType, action?: ToastAction) => void;
   /** 二次确认弹层（开关本身由 useAppModals 拥有） */
   clearListModal: ModalHandle;
 }
@@ -67,7 +65,6 @@ export function useClearLibrary({
   setUnavailableSourcePaths,
   cancelRequestedRef,
   unwatchCurrentDir,
-  showToast,
   clearListModal,
 }: UseClearLibraryParams): ClearLibraryResult {
   // 清空照片列表：只清空列表与派生缓存，磁盘文件不动
@@ -102,9 +99,9 @@ export function useClearLibrary({
     releaseMemory('soft', 'clear-list');
     // 列表已清空：停掉目录监听，避免外部变动事件打到空列表上产生噪音提示
     unwatchCurrentDir();
-    showToast('已清空照片列表', 'info');
+    // 列表空了就是最直接的反馈；再弹一条「已清空」只是噪音
     // oxlint-disable-next-line react-hooks/exhaustive-deps — 其余调用均为稳定 setter / ref，读取 .current 不构成 stale 风险
-  }, [photos, showToast, unwatchCurrentDir]);
+  }, [photos, unwatchCurrentDir]);
 
   // 入口只负责「请求」，确认与执行分开走
   const handleRequestClearList = clearListModal.open;

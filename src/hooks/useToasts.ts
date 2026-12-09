@@ -1,7 +1,7 @@
 /**
  * Toast 队列 Hook（从 App 抽出）。
  *
- * 支持多条同时展示、错误级常驻；最多保留最近 4 条。
+ * 支持多条同时展示、最多保留最近 4 条；停留时长见 `lib/ui/toastPolicy`。
  * 同一条消息重复触发时只保留一份（换新 id 以重置倒计时与按钮回调），
  * 避免反复退出重复检测页时堆叠出一模一样的「后台继续」提示。
  * 仅管理队列数据，渲染由 App 负责（底部居中堆叠）。
@@ -49,7 +49,7 @@ export function useToasts(): UseToastsResult {
     (
       message: string,
       type: ToastType = 'info',
-      /** 可选操作按钮（如「重试」）：带按钮的 Toast 不会自动消失 */
+      /** 可选操作按钮（如「重试」「撤销」）：停留时长按 lib/ui/toastPolicy 决定 */
       action?: ToastAction
     ) => {
       const id = ++toastIdRef.current;

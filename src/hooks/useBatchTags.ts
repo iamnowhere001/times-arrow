@@ -119,7 +119,7 @@ export function useBatchTags({
           ? `已为 ${applied.length} 张${verb}标签（已取消剩余项）`
           : `已为 ${applied.length} 张照片${verb}标签「${tag}」`,
         'success',
-        { label: '撤销', onClick: () => restore(applied) }
+        { label: '撤销', undo: true, onClick: () => restore(applied) }
       );
     },
     [isApplying, photos, restore, selectedIds, setPhotos, showToast, tagsRef]

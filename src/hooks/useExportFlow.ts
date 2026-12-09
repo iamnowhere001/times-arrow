@@ -97,10 +97,14 @@ export function useExportFlow({
       // 汇总里的「失败」只算真正可重试的：文件消失的条目已单独提示并剔除
       const retriableFailed = failed - gone.length;
       if (cancelled) {
-        showToast(
-          `导出已取消：完成 ${succeeded} 张${retriableFailed > 0 ? `，失败 ${retriableFailed} 张${reason}` : ''}`,
-          'warning'
-        );
+        // 一张都没导出就被取消：用户自己点的，弹层关掉就是结果，不必再弹一条。
+        // 已经有文件落到外部目录时才需要说明 —— 那部分结果在应用里看不见。
+        if (succeeded > 0 || retriableFailed > 0) {
+          showToast(
+            `导出已取消：完成 ${succeeded} 张${retriableFailed > 0 ? `，失败 ${retriableFailed} 张${reason}` : ''}`,
+            'warning'
+          );
+        }
       } else if (retriableFailed === 0) {
         showToast(`已导出 ${succeeded} 张${where}`, 'success');
       } else if (succeeded > 0) {

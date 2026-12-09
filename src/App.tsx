@@ -438,7 +438,6 @@ const App: React.FC = () => {
     ingestFiles,
   } = useIngestPipeline({
     setPhotos,
-    showToast,
     dateOverridesRef,
     favoritesRef,
     tagsRef,
@@ -698,9 +697,8 @@ const App: React.FC = () => {
         showToast('所选项目没有磁盘路径，无法调整时间', 'warning');
       } else if (skipped > 0) {
         showToast(`已调整 ${applied} 项，${skipped} 项无磁盘路径已跳过`, 'warning');
-      } else {
-        showToast(`已调整 ${applied} 项的日期与时间`, 'success');
       }
+      // 全部成功时不提示：详情面板的日期已经改好，网格排序也会跟着动
     },
     [applyDateAdjustments, modals.adjustDate, showToast]
   );
@@ -943,7 +941,6 @@ const App: React.FC = () => {
     setUnavailableSourcePaths,
     cancelRequestedRef,
     unwatchCurrentDir,
-    showToast,
     clearListModal: modals.clearList,
   });
 
@@ -958,11 +955,8 @@ const App: React.FC = () => {
       chosen.map((p) => p.id),
       flipTo
     );
-    showToast(
-      flipTo ? `已收藏 ${chosen.length} 个项目` : `已取消收藏 ${chosen.length} 个项目`,
-      'success'
-    );
-  }, [photos, selectedIds, setFavorite, showToast]);
+    // 心形图标与「收藏」筛选同时变化，状态自己会说清楚，不另外弹提示
+  }, [photos, selectedIds, setFavorite]);
 
   // 单张照片的外部动作（复制图片 / 在访达中定位 / 复制路径 / 用默认应用打开）
   // 见 hooks/usePhotoActions —— 它们只依赖路径与 Toast，不属于图库编排

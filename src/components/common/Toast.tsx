@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { resolveToastDuration } from '@/lib/ui/toastPolicy';
 import type { ToastAction, ToastType } from '@/types/toast';
 
 interface ToastProps {
   message: string;
   type?: ToastType;
   onClose: () => void;
-  /** 自动关闭时长；0 表示不自动关闭（错误级 / 带操作按钮时常驻，需用户处理） */
+  /** 显式指定停留时长（毫秒）；不传则按 lib/ui/toastPolicy 的默认策略 */
   duration?: number;
   /** 操作按钮：点击后执行回调并关闭本条通知 */
   action?: ToastAction;
@@ -13,8 +14,8 @@ interface ToastProps {
 
 /** 单条 Toast 卡片：定位与堆叠由外层容器负责 */
 const Toast: React.FC<ToastProps> = ({ message, type = 'info', onClose, duration, action }) => {
-  // 错误级 / 带操作按钮的默认常驻，其余 3.2s 自动消失
-  const autoDismiss = duration !== undefined ? duration : type === 'error' || action ? 0 : 3200;
+  // 停留策略：错误常驻、可撤回 5s、带重试 / 查看 8s、其余按类型（成功最短）
+  const autoDismiss = resolveToastDuration(type, action, duration);
   const [isVisible, setIsVisible] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   /** 指针停在卡片上时同时冻结「倒计时」与它的进度线，两者不能各走各的 */

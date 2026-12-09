@@ -100,7 +100,7 @@ export function useManualAlbums({
       const next = [...albums, album];
       setAlbums(next);
       persist(next);
-      showToast(`已新建相簿「${trimmed}」`, 'success');
+      // 侧栏立刻多出一本相簿，不再另发一条「已新建」—— 看得见的结果不必再说一遍
       return album;
     },
     [albums, setAlbums, showToast, smartAlbums]
@@ -121,7 +121,6 @@ export function useManualAlbums({
       );
       setAlbums(next);
       persist(next);
-      showToast(`已重命名为「${trimmed}」`, 'success');
       return true;
     },
     [albums, setAlbums, showToast, smartAlbums]
@@ -142,6 +141,7 @@ export function useManualAlbums({
         'info',
         {
           label: '撤销',
+          undo: true,
           // 撤销回到原来的位置：先定位它原来在第几位，再插回去
           onClick: () => {
             const index = albums.findIndex((album) => album.id === id);
@@ -181,6 +181,7 @@ export function useManualAlbums({
       persist(next);
       showToast(`已把 ${change.changedCount} 张照片加入「${album.name}」`, 'success', {
         label: '撤销',
+        undo: true,
         onClick: () => {
           const reverted = revertMembership(next, change);
           setAlbums(reverted);
@@ -208,6 +209,7 @@ export function useManualAlbums({
         'success',
         {
           label: '撤销',
+          undo: true,
           onClick: () => {
             const reverted = revertMembership(next, change);
             setAlbums(reverted);
