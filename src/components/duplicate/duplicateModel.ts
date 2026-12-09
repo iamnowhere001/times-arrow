@@ -2,8 +2,15 @@ import type { DuplicateGroup, DuplicateGroupKind, Photo } from '@/types';
 import { hammingDistance } from '@/utils';
 import { formatBytes } from '@/lib/format/format';
 
-/** 检测完成后默认展开的组数：首屏直接看到内容，又不至于把页面拉得过长 */
-export const DEFAULT_EXPANDED_GROUPS = 10;
+/**
+ * 检测完成后默认展开的组数。
+ *
+ * 2026-12-09 由 10 上调到 50（产品要求：打开页面就能连着往下看，不必逐组点开）。
+ * 代价是首屏会挂载约 5 倍的卡片 —— 未展开的组仍然完全不产生 DOM 与缩略图请求，
+ * 但「已展开」这一层不再是小数目。若之后出现打开页面卡顿 / 缩略图风暴，
+ * 先回到这里调低，而不是去改卡片组件的懒加载逻辑。
+ */
+export const DEFAULT_EXPANDED_GROUPS = 50;
 
 /**
  * 取末两级目录做展示标签（`…/2024/01`）。

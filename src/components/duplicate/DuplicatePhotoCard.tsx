@@ -95,7 +95,9 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
             : 'border-[var(--border-subtle)] hover:border-[var(--border-hover)]'
       }`}
     >
-      <div className="relative aspect-square bg-[var(--bg-card)]">
+      {/* 4:5 竖幅：相册里竖拍占多数，方形裁切会把上下裁掉太多；
+          同时整张卡片也更高，日期与体积两行不再挤在一起 */}
+      <div className="relative aspect-[4/5] bg-[var(--bg-card)]">
         {src ? (
           <img
             src={src}

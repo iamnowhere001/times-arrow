@@ -50,12 +50,14 @@ interface DuplicateGroupRowProps {
  *   - 已处理 / 待处理的可见状态（对勾），让用户回看时知道哪些组已经做过决定；
  *   - 推荐项的风险提示（有更大副本），避免「更早但更糊」的那张被一键留下。
  *
- * ## 为什么展开后操作要单独占一行
+ * ## 组头只有一行
  *
- * 组名 + 状态胶囊 + 类型胶囊 + 风险胶囊 + 四个操作挤在 960–1100 宽的一行里，
- * 组名会被压成省略号、胶囊互相重叠（2026-12-03 在 1024 窗口实测）。
- * 展开时把操作放到第二行：第一行完整回答「这是哪一组、几张、什么状态」，
- * 第二行才是「要做什么」。折叠时仍是一行，操作只在悬停 / 键盘聚焦时浮现。
+ * 身份（组名 / 张数 / 类型 / 风险 / 原图时间）与操作（留这张 / 并排对比 /
+ * 全选本组 / 忽略此组）同处一行：展开时操作常驻，折叠时只在悬停 / 键盘聚焦时浮现。
+ *
+ * 早先展开时把操作下沉到第二行，是为了 960–1100 宽下不挤掉组名；2026-12-09
+ * 按产品要求收成一行 —— 组名允许省略（title 仍可看全名），一行放不下时
+ * 让整组操作换行，而不是把按钮压扁或裁掉。
  */
 export default function DuplicateGroupRow({
   group,
@@ -142,16 +144,21 @@ export default function DuplicateGroupRow({
       style={{ animationDelay: `${Math.min(index, 11) * 28}ms` }}
       className="group/row rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-glass)] overflow-hidden animate-fadeInUp [content-visibility:auto] [contain-intrinsic-size:auto_46px]"
     >
-      {/* Group header：第一行是身份与状态，第二行（仅展开时）是操作 */}
+      {/* Group header：身份、状态与操作同处一行；一行放不下时整组操作换行 */}
       <div className="w-full transition-colors duration-150 hover:bg-[var(--bg-glass-hover)]">
-        <div className="flex items-center justify-between px-3 py-2.5 gap-2">
+        <div
+          className={`flex items-center gap-x-2 px-3 py-2.5 ${expanded ? 'flex-wrap gap-y-1' : ''}`}
+        >
           <button
             onClick={() => onToggleGroup(groupKey)}
             aria-expanded={expanded}
             aria-controls={`duplicate-group-panel-${index}`}
             title={expanded ? '收起本组' : '展开本组'}
             aria-label={`第 ${index + 1} 组，共 ${totalGroups} 组：${groupName} 等 ${group.photos.length} 张，${confidence}${showCaveat && caveat ? `，${caveat.label}` : ''}，${decided ? '已处理' : '待处理'}，${expanded ? '收起' : '展开'}`}
-            className="flex items-center gap-2.5 min-w-0 flex-1 text-left select-none"
+            className={`flex items-center gap-2.5 flex-1 overflow-hidden text-left select-none ${
+              // 展开时给身份区一个下限：窄窗下先让整组操作换行，而不是把胶囊压到按钮外面
+              expanded ? 'min-w-[300px]' : 'min-w-0'
+            }`}
           >
             {/* 箭头专属热区：折叠时弱化、悬停 / 展开时提亮 */}
             <span
@@ -227,24 +234,27 @@ export default function DuplicateGroupRow({
                 {caveat.label}
               </span>
             )}
-            {/* 展开时第一行有整行宽度，日期一直留着；折叠时右侧要放悬停操作，
-                窗口窄于 1100 就先让位 —— 组名比「哪张更早」更不能被省略 */}
+            {/* 展开时操作与状态同一行，日期一直留着；折叠时右侧要放悬停操作，
+                窗口窄于 1100 就先让位 —— 组名比「哪张更早」更不能被省略。
+                极窄时日期自己先截断，别把胶囊挤到操作按钮上。 */}
             <span
-              className={`${expanded ? 'inline' : 'hidden min-[1100px]:inline'} text-xs text-[var(--text-tertiary)] shrink-0 truncate tabular-nums`}
+              className={`${expanded ? 'inline' : 'hidden min-[1100px]:inline'} text-xs text-[var(--text-tertiary)] min-w-0 truncate tabular-nums`}
             >
               原图 {formatDateTime(photoOriginalTime(original))}
             </span>
           </button>
-          {/* 折叠时操作只在悬停 / 键盘聚焦时浮现；展开时移到第二行 */}
-          {!expanded && (
-            <div className="flex items-center gap-2 shrink-0 opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 transition-opacity duration-200">
-              {actions}
-            </div>
-          )}
+          {/* 操作与状态同一行：展开时常驻，折叠时只在悬停 / 键盘聚焦时浮现。
+              折叠时保留占位，鼠标移上去不会整行重新排版。 */}
+          <div
+            className={`ml-auto flex items-center gap-2 shrink-0 transition-opacity duration-200 ${
+              expanded
+                ? ''
+                : 'opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100'
+            }`}
+          >
+            {actions}
+          </div>
         </div>
-        {expanded && (
-          <div className="flex items-center justify-end gap-2 px-3 pb-2 -mt-0.5">{actions}</div>
-        )}
       </div>
 
       {/* Group content：用 grid-template-rows 0fr → 1fr 做展开过渡。
@@ -257,7 +267,8 @@ export default function DuplicateGroupRow({
       >
         <div className="overflow-hidden min-h-0">
           {renderCards && (
-            <div className="border-t border-[var(--border-subtle)] p-3">
+            // 上下内边距比左右小：这里每一像素都让给照片，横向仍与组头文字对齐
+            <div className="border-t border-[var(--border-subtle)] px-3 py-1.5">
               {/* 自适应列宽：卡片永远不小于 150px，避免「1 保留 + 1 拷贝」的小组里
                   日期被截断 —— 而时间恰好是判断哪张是原图的关键信息 */}
               <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5">
