@@ -1,5 +1,7 @@
 import { useMemo, type ComponentProps } from 'react';
 import type { ManualAlbum, Photo, PhotoFilters, SmartAlbum } from '@/types';
+import { isLivpName } from '@/lib/media/mediaTypes';
+import { pmLivpVideoUrl } from '@/lib/fs/pathUtils';
 import type { ContextMenuItem } from '@/types/contextMenu';
 import type { ToastData } from '@/types/toast';
 import type { AppModals } from '@/hooks/useAppModals';
@@ -191,6 +193,31 @@ export default function AppOverlays({
   );
   const renameOrder = useMemo(() => Array.from(selectedIds), [selectedIds]);
 
+  /**
+   * 全屏预览里的实况视频来源。
+   *
+   * - 普通配对：视频已从展示集合里剔除，但仍在完整 `photos` 中，按 id 取回；
+   * - `.livp`：主图与视频在同一个压缩包里，没有独立条目，这里构造一个只用于播放的
+   *   临时 Photo（地址走 `pm://livp-video`，主进程按包内偏移流式返回）。
+   */
+  const quickLookLiveVideo = useMemo<Photo | undefined>(() => {
+    if (!quickLookPhoto) return undefined;
+    const pairedId = liveVideoOfImage.get(quickLookPhoto.id);
+    const paired = pairedId ? photos.find((item) => item.id === pairedId) : undefined;
+    if (paired) return paired;
+    if (isLivpName(quickLookPhoto.name) && quickLookPhoto.path) {
+      return {
+        ...quickLookPhoto,
+        id: `${quickLookPhoto.id}#livp-video`,
+        // 包内视频没有独立文件名，用包名推导一个供提示文案使用
+        name: quickLookPhoto.name.replace(/\.livp$/i, '.MOV'),
+        kind: 'video',
+        url: pmLivpVideoUrl(quickLookPhoto.path),
+      };
+    }
+    return undefined;
+  }, [liveVideoOfImage, photos, quickLookPhoto]);
+
   return (
     <>
       {contextMenu && (
@@ -344,10 +371,7 @@ export default function AppOverlays({
           totalCount={quickLookList.length}
           onToggleFavorite={onToggleFavorite}
           preloadSources={quickLookPreloadSources}
-          liveVideo={
-            // 配对视频不在 visiblePhotos 里，但仍在完整 photos 中：按 id 取回那一条
-            photos.find((item) => item.id === liveVideoOfImage.get(quickLookPhoto.id)) ?? undefined
-          }
+          liveVideo={quickLookLiveVideo}
           culling={culling}
         />
       )}

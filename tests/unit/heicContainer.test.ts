@@ -268,6 +268,8 @@ describe('isHeicPath', () => {
   it('大小写不敏感，只认 heic / heif 扩展名', () => {
     expect(isHeicPath('/a/b/IMG_0001.HEIC')).toBe(true);
     expect(isHeicPath('/a/b/IMG_0001.heif')).toBe(true);
+    // .livp 是压缩包，但主进程 pm://raw 返回的是包内主图，仍走硬解链路
+    expect(isHeicPath('/a/b/IMG_0001.livp')).toBe(true);
     expect(isHeicPath('/a/b/IMG_0001.jpg')).toBe(false);
     expect(isHeicPath('/a/b/heic')).toBe(false);
     expect(isHeicPath('')).toBe(false);

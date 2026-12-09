@@ -12,6 +12,8 @@ const { parseExifBuffer, readImageSize } = require('./media/exif.cjs');
 const { createHeicConverter } = require('../lib/heic-converter.cjs');
 // 图片尺寸缓存：同一文件只解一次，重启不必重新解码（详见 media/size-cache.cjs）
 const { createSizeCache } = require('./media/size-cache.cjs');
+// .livp 实况照片包：主图与实况视频按条目偏移从原包里读，不解压落盘
+const livp = require('./livp.cjs');
 
 const readFile = promisify(fs.readFile);
 const writeFile = promisify(fs.writeFile);
@@ -89,6 +91,8 @@ function createMediaPipeline({
     '.bmp',
     '.tif',
     '.tiff',
+    // 实况照片包（内部是 HEIC/JPEG + MOV），按图片入口导入，显示与播放见 livp.cjs
+    '.livp',
   ]);
 
   // 常见视频容器。Chromium 原生可解码的主要是 mp4/m4v/mov(H.264)/webm/ogv，
@@ -200,6 +204,9 @@ function createMediaPipeline({
       case '.heic':
       case '.heif':
         return 'image/heic';
+      // pm://file 对 .livp 会先取出包内主图并转成 JPEG，因此对外按 JPEG 提供
+      case '.livp':
+        return 'image/jpeg';
       default:
         return 'application/octet-stream';
     }
@@ -299,6 +306,55 @@ function createMediaPipeline({
       const raw = await readFile(filePath);
       // 走 worker 线程：同步 WASM 留在主线程会把 IPC 与窗口消息一起卡住
       const buffer = await heicConverter.convert(raw);
+      await writeFile(cachePath, buffer);
+      return buffer;
+    });
+  }
+
+  /**
+   * 读取 `.livp` 包内主图并转成 JPEG，转换结果落盘缓存。
+   *
+   * 与 `readHeicAsJpeg` 分开是因为数据来源不同：HEIC 直接是文件本身，
+   * 而 .livp 要先按中央目录找到主图条目、再按偏移取字节。缓存 key 同样带上
+   * 体积与 mtime，包被替换后旧缓存自然失效。
+   */
+  async function readLivpAsJpeg(filePath) {
+    const stats = await stat(filePath);
+    const key = `livp-${crypto
+      .createHash('sha1')
+      .update(`${filePath}|${stats.size}|${Math.floor(stats.mtimeMs)}`)
+      .digest('hex')}`;
+    const cachePath = path.join(getThumbDir(), `${key}.jpg`);
+
+    const readCache = async () => {
+      try {
+        return await readFile(cachePath);
+      } catch {
+        return null;
+      }
+    };
+
+    const cached = await readCache();
+    if (cached) return cached;
+
+    return heicLimiter(async () => {
+      const hit = await readCache();
+      if (hit) return hit;
+
+      const extracted = await livp.readImageBuffer(filePath);
+      if (!extracted) throw new Error(`未能读取 .livp 主图: ${filePath}`);
+
+      const entryExt = path.extname(extracted.entry.name).toLowerCase();
+      let buffer;
+      if (entryExt === '.heic' || entryExt === '.heif') {
+        // 包内是 HEIC：复用同一条 worker 线程软解链路
+        buffer = await heicConverter.convert(extracted.buffer);
+      } else {
+        // 少数包内是 JPEG / PNG：交给 nativeImage 归一成 JPEG
+        const image = nativeImage.createFromBuffer(extracted.buffer);
+        if (image.isEmpty()) throw new Error(`.livp 主图无法解码: ${filePath}`);
+        buffer = image.toJPEG(92);
+      }
       await writeFile(cachePath, buffer);
       return buffer;
     });
@@ -423,9 +479,12 @@ function createMediaPipeline({
     // 记录是否由 nativeImage 原生解码：只有这条路径才需要自行套用 EXIF 方向
     const nativelyDecoded = !image.isEmpty();
 
-    // HEIC/HEIF 等 nativeImage 无法直接解码的格式，先转成 JPEG（带缓存）
+    // HEIC/HEIF 等 nativeImage 无法直接解码的格式，先转成 JPEG（带缓存）；
+    // .livp 是压缩包，同样先从包内取出主图再转
     if (!nativelyDecoded && isHeicFile(filePath)) {
       image = nativeImage.createFromBuffer(await readHeicAsJpeg(filePath));
+    } else if (!nativelyDecoded && livp.isLivpFile(filePath)) {
+      image = nativeImage.createFromBuffer(await readLivpAsJpeg(filePath));
     }
 
     if (image.isEmpty()) {
@@ -751,6 +810,44 @@ function createMediaPipeline({
   // EXIF / 图片尺寸解析见 ./media/exif.cjs（纯 Buffer 逻辑，单独维护）
 
   async function readMetadata(filePath) {
+    // .livp 是压缩包：元数据在包内主图上，按条目偏移取出后复用同一套解析
+    if (livp.isLivpFile(filePath)) {
+      let statistics;
+      try {
+        statistics = await stat(filePath);
+      } catch {
+        return { dimensions: undefined, dateTaken: undefined, exif: undefined };
+      }
+
+      const cacheKey = sizeCache.keyOf(filePath, statistics);
+      let dimensions = sizeCache.get(cacheKey) || undefined;
+      let meta = { dateTaken: undefined, exif: undefined };
+
+      if (!dimensions) {
+        try {
+          const extracted = await livp.readImageBuffer(filePath);
+          if (extracted) {
+            dimensions = readImageSize(extracted.buffer) || undefined;
+            meta = parseExifBuffer(extracted.buffer);
+          }
+        } catch {
+          /* 包损坏时退回下面的解码兜底 */
+        }
+      }
+
+      if (!dimensions) {
+        try {
+          const image = nativeImage.createFromBuffer(await readLivpAsJpeg(filePath));
+          dimensions = image.isEmpty() ? undefined : image.getSize();
+        } catch {
+          /* 忽略 */
+        }
+      }
+
+      if (dimensions) sizeCache.set(cacheKey, dimensions);
+      return { dimensions, dateTaken: meta.dateTaken, exif: meta.exif };
+    }
+
     // 视频不做图片式元数据解析：nativeImage 解不了，还要白读一大块文件头
     if (isVideoFile(filePath)) {
       return { dimensions: undefined, dateTaken: undefined, exif: undefined };
@@ -911,6 +1008,8 @@ function createMediaPipeline({
           image = nativeImage.createFromPath(filePath);
           if (image.isEmpty() && isHeicFile(filePath)) {
             image = nativeImage.createFromBuffer(await readHeicAsJpeg(filePath));
+          } else if (image.isEmpty() && livp.isLivpFile(filePath)) {
+            image = nativeImage.createFromBuffer(await readLivpAsJpeg(filePath));
           }
         }
         if (image.isEmpty()) return null;
@@ -1024,6 +1123,12 @@ function createMediaPipeline({
     isMediaFile,
     mimeTypeFor,
     readHeicAsJpeg,
+    /** .livp 包内主图 → JPEG（带缓存）；read-file / copy-image / pm://file 共用 */
+    readLivpAsJpeg,
+    /** .livp 扩展名判定（扫描 / 对话框 / 文件类 IPC 共用） */
+    isLivpFile: livp.isLivpFile,
+    /** .livp 包解析（协议层按条目偏移提供原图与实况视频） */
+    livp,
     getThumbDir,
     pruneThumbCache,
     noteThumbAccess,

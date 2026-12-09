@@ -1,6 +1,6 @@
 # 架构说明
 
-> **最后更新**：2026-12-03 · **适用版本**：0.7.4
+> **最后更新**：2026-12-09 · **适用版本**：0.7.4
 > **事实源**：`electron/main.cjs`、`electron/main/`、`electron/lib/`、`src/`（分层与依赖方向由 `tests/main-process/layering.test.cjs` 断言）
 >
 > 这是「系统怎么分层、依赖往哪走、改一处要动哪些地方」的唯一技术地图。
@@ -148,6 +148,7 @@ electron/
 │   ├── config-backup.cjs     升级前快照 / 列表 / 恢复 / 运行版本记录
 │   ├── diagnostics.cjs       诊断包：脱敏汇总环境 / 配置规模 / 健康 / 崩溃 / 下一步
 │   ├── media-pipeline.cjs    扫描 / 缩略图 / HEIC 兜底转码 / dHash 编排
+│   ├── livp.cjs              .livp 实况照片包解析（主图 / 视频条目偏移，不解压落盘）
 │   ├── migrations.cjs        config / ai-cache 的版本迁移
 │   ├── store.cjs             JSON 存储、原子写、损坏备份
 │   ├── updater.cjs           GitHub Release 检查 / zip·DMG 下载 / SHA256 校验 / 安装入口

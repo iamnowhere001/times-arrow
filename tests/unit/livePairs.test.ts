@@ -109,4 +109,21 @@ describe('buildLivePairs · 实况照片配对', () => {
     const pairs = buildLivePairs([image('i1', '/P/IMG_1.HEIC'), video('v1', '/P/IMG_1.MOV')]);
     expect(pairs.livePhotoIds.has('v1')).toBe(false);
   });
+
+  it('.livp 包本身就是实况照片，不依赖同目录配对', () => {
+    const pairs = buildLivePairs([
+      image('i1', '/Photos/livp/2020-06-26 134049.livp'),
+      image('i2', '/Photos/livp/2021-06-25 153627.livp'),
+    ]);
+    expect([...pairs.livePhotoIds].sort()).toEqual(['i1', 'i2']);
+    // 包内视频不走「独立视频条目」那套配对，不能凭空产生 videoOfImage
+    expect(pairs.videoOfImage.size).toBe(0);
+    expect(pairs.pairedVideoIds.size).toBe(0);
+  });
+
+  it('没有配对视频时 .livp 仍然被标记（不能提前返回丢掉它）', () => {
+    const pairs = buildLivePairs([image('i1', '/Photos/a.livp'), image('i2', '/Photos/b.jpg')]);
+    expect(pairs.livePhotoIds.has('i1')).toBe(true);
+    expect(pairs.livePhotoIds.has('i2')).toBe(false);
+  });
 });

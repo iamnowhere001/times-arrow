@@ -248,28 +248,31 @@ export const extOfName = (name: string): string => {
  * base64url 编码（`+`→`-`、`/`→`_`、去掉 `=`）是必须的：标准 base64 的 `/`
  * 会被 URL 解析成路径分隔符，整个路径就断了。
  */
-export const pmFileUrl = (filePath: string): string => {
+const pmUrlFor = (kind: string, filePath: string): string => {
   const bytes = new TextEncoder().encode(filePath);
   let binary = '';
   for (let i = 0; i < bytes.length; i++) {
     binary += String.fromCharCode(bytes[i]);
   }
   const base64url = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  return `pm://local/file/${base64url}`;
+  return `pm://local/${kind}/${base64url}`;
 };
+
+export const pmFileUrl = (filePath: string): string => pmUrlFor('file', filePath);
 
 /**
  * 原始字节地址：与 `pmFileUrl` 走同一道授权闸门，但主进程不做任何转码。
  *
  * HEIC 的 `<img>` 路径会被主进程转成 JPEG（慢）；渲染层要用 WebCodecs 自己硬解时，
  * 必须拿到原始文件字节。用协议流式返回，避免把几 MB 文件塞进 IPC / base64。
+ * 对 `.livp`，主进程返回的是包内主图条目，而不是整个 ZIP。
  */
-export const pmRawFileUrl = (filePath: string): string => {
-  const bytes = new TextEncoder().encode(filePath);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  const base64url = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  return `pm://local/raw/${base64url}`;
-};
+export const pmRawFileUrl = (filePath: string): string => pmUrlFor('raw', filePath);
+
+/**
+ * `.livp` 包内实况视频地址。
+ *
+ * 视频没有独立文件可引用，主进程按包内条目偏移流式返回并支持 Range；
+ * 授权仍以 `.livp` 文件路径为准。
+ */
+export const pmLivpVideoUrl = (filePath: string): string => pmUrlFor('livp-video', filePath);

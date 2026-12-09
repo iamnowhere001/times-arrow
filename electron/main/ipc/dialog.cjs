@@ -39,6 +39,8 @@ const formatMb = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)}MB`;
  * @param {(p: string) => boolean} deps.isMediaFile
  * @param {(p: string) => boolean} deps.isHeicFile
  * @param {(p: string) => Promise<Buffer>} deps.readHeicAsJpeg
+ * @param {(p: string) => boolean} deps.isLivpFile
+ * @param {(p: string) => Promise<Buffer>} deps.readLivpAsJpeg
  * @param {(dir: string) => void} deps.authorizeRoot
  * @param {(paths: string[]) => void} deps.authorizePaths
  * @param {(p: string) => boolean} deps.isPathAuthorized
@@ -54,6 +56,8 @@ function createDialogIpc({
   isMediaFile,
   isHeicFile,
   readHeicAsJpeg,
+  isLivpFile,
+  readLivpAsJpeg,
   authorizeRoot,
   authorizePaths,
   isPathAuthorized,
@@ -154,8 +158,10 @@ function createDialogIpc({
       );
     }
 
-    if (isHeicFile(filePath)) {
-      const jpeg = await readHeicAsJpeg(filePath);
+    if (isHeicFile(filePath) || isLivpFile(filePath)) {
+      const jpeg = isHeicFile(filePath)
+        ? await readHeicAsJpeg(filePath)
+        : await readLivpAsJpeg(filePath);
       // 转码后可能显著变大（HEIC 压缩率高），对产物再判一次
       if (jpeg.length > MAX_READ_FILE_BYTES) {
         return fail(`转码后体积过大（${formatMb(jpeg.length)}），超过单次读取上限`);

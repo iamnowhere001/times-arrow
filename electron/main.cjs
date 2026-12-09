@@ -153,6 +153,9 @@ const {
   isMediaFile,
   mimeTypeFor,
   readHeicAsJpeg,
+  readLivpAsJpeg,
+  isLivpFile,
+  livp,
   getThumbDir,
   ensureThumbnail,
   pruneThumbCache,
@@ -173,6 +176,8 @@ const pmProtocol = createPmProtocol({
   isPathAuthorized,
   isHeicFile,
   readHeicAsJpeg,
+  readLivpAsJpeg,
+  livp,
   mimeTypeFor,
 });
 const cspInstaller = createCspInstaller({ logger });
@@ -236,6 +241,8 @@ const { openImportDialog } = createDialogIpc({
   isMediaFile,
   isHeicFile,
   readHeicAsJpeg,
+  isLivpFile,
+  readLivpAsJpeg,
   authorizeRoot,
   authorizePaths,
   isPathAuthorized,
@@ -402,6 +409,8 @@ createFileIpc({
   recordOperation,
   isHeicFile,
   readHeicAsJpeg,
+  isLivpFile,
+  readLivpAsJpeg,
 });
 
 app.on('ready', () => {

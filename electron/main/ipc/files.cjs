@@ -99,6 +99,8 @@ async function resolveDragIcon(filePath) {
  * @param {(entry: object) => Promise<void>} deps.recordOperation 操作日志（撤销的依据）
  * @param {(p: string) => boolean} deps.isHeicFile
  * @param {(p: string) => Promise<Buffer>} deps.readHeicAsJpeg 带磁盘缓存的 HEIC 转换
+ * @param {(p: string) => boolean} deps.isLivpFile
+ * @param {(p: string) => Promise<Buffer>} deps.readLivpAsJpeg .livp 包内主图转 JPEG
  */
 function createFileIpc({
   handle,
@@ -110,6 +112,8 @@ function createFileIpc({
   recordOperation,
   isHeicFile,
   readHeicAsJpeg,
+  isLivpFile,
+  readLivpAsJpeg,
 }) {
   // 重命名：目标不存在直接改；目标已存在（且不是自身）时自动追加序号，绝不覆盖
   // batchId 由渲染层在一次批量重命名里生成，日志据此把多条 rename 聚成一组（撤销的依据）
@@ -446,6 +450,8 @@ function createFileIpc({
     let image = nativeImage.createFromPath(filePath);
     if (image.isEmpty() && isHeicFile(filePath)) {
       image = nativeImage.createFromBuffer(await readHeicAsJpeg(filePath));
+    } else if (image.isEmpty() && isLivpFile(filePath)) {
+      image = nativeImage.createFromBuffer(await readLivpAsJpeg(filePath));
     }
     if (image.isEmpty()) {
       return fail('无法读取图片');

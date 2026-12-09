@@ -38,6 +38,8 @@ export const IMAGE_EXTENSIONS = new Set([
   'bmp',
   'tif',
   'tiff',
+  // 实况照片包（HEIC/JPEG + MOV 的 ZIP），主图与实况视频由主进程按条目读取
+  'livp',
 ]);
 
 /** 视频扩展名（不含点） */
@@ -108,6 +110,14 @@ export const isHeicName = (name: string): boolean => {
   return ext === 'heic' || ext === 'heif';
 };
 
+/**
+ * `.livp` 实况照片包判定。
+ *
+ * 这类文件是一个 ZIP，内部同时装着主图与配套视频；它**不是** HEIC 文件本身，
+ * 但主进程会按条目取出主图，因此渲染层的 HEIC 硬解链路同样适用于它。
+ */
+export const isLivpName = (name: string): boolean => extOfName(name) === 'livp';
+
 /** 文件名 / 路径 → 媒体类型 */
 export const mediaKindOf = (name: string): MediaKind => (isVideoName(name) ? 'video' : 'image');
 
@@ -115,6 +125,8 @@ export const mediaKindOf = (name: string): MediaKind => (isVideoName(name) ? 'vi
 export const mediaMimeType = (name: string): string => {
   const ext = extOfName(name);
   if (VIDEO_EXTENSIONS.has(ext)) return VIDEO_MIME_BY_EXT[ext] || 'video/mp4';
+  // .livp 由主进程取出包内主图并转成 JPEG，因此对外按 JPEG 提供
+  if (ext === 'livp') return 'image/jpeg';
   if (ext === 'heic' || ext === 'heif') return 'image/jpeg';
   return `image/${ext || 'jpeg'}`;
 };
@@ -255,7 +267,7 @@ export interface LivePairs {
 }
 
 /**
- * 识别实况照片配对：同目录、同主干名的一张图片 + 一个视频。
+ * 识别实况照片配对：同目录、同主干名的一张图片 + 一个视频；`.livp` 包直接算实况。
  *
  * 同名多图（`IMG_1.HEIC` + `IMG_1.JPG`）都算实况照片，共享同一个配对视频；
  * 同名多视频时只吸收第一个，其余仍作为普通视频保留 —— 宁可多留一条，
@@ -275,6 +287,11 @@ export const buildLivePairs = (photos: Photo[]): LivePairs => {
   const livePhotoIds = new Set<string>();
   const videoOfImage = new Map<string, string>();
   const pairedVideoIds = new Set<string>();
+  // `.livp` 本身就是实况照片包（主图 + 视频在同一个文件里），不依赖同目录配对。
+  // 必须在下面的「没有配对视频就提前返回」之前标记，否则整批 .livp 会被漏掉。
+  for (const photo of photos) {
+    if (!isVideoPhoto(photo) && isLivpName(photo.name)) livePhotoIds.add(photo.id);
+  }
   if (videosByKey.size === 0) return { livePhotoIds, videoOfImage, pairedVideoIds };
 
   for (const photo of photos) {

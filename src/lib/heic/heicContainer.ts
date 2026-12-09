@@ -17,7 +17,7 @@
  * auxl（人像蒙版 / 景深）、Exif、mime 等附属 item 不参与显示，直接忽略。
  */
 
-import { isHeicName } from '@/lib/media/mediaTypes';
+import { isHeicName, isLivpName } from '@/lib/media/mediaTypes';
 
 export interface HeicExtent {
   offset: number;
@@ -84,9 +84,13 @@ interface Location {
 
 const HEVC_PROFILE_SPACE = ['', 'A', 'B', 'C'];
 
-/** .heic / .heif 判定（扩展名表在 `mediaTypes`，这里只做转接） */
+/**
+ * 需要走「取出主图 → WebCodecs 硬解」链路的文件判定。
+ *
+ * `.livp` 也算：`pm://raw` 会返回包内的 HEIC 条目，而不是整个 ZIP。
+ */
 export function isHeicPath(filePath: string): boolean {
-  return isHeicName(filePath);
+  return isHeicName(filePath) || isLivpName(filePath);
 }
 
 const fourCCAt = (bytes: Uint8Array, offset: number): string =>
