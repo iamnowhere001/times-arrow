@@ -144,6 +144,27 @@ describe('文档一致性', () => {
   });
 
   /**
+   * git hook 里 `npm run <name>` 引用的脚本必须真实存在。
+   *
+   * 钩子是提交前唯一的自动闸门；脚本一旦改名 / 删除，钩子要么直接报
+   * 「Missing script」把提交全拦下，要么（更糟）被改成一条不跑验证的命令。
+   * 这类漂移没有守卫就只能靠人记得，所以在这里钉死。
+   */
+  it('git hooks 引用的 npm 脚本都真实存在', () => {
+    const hooksDir = resolve(ROOT, '.githooks');
+    if (!existsSync(hooksDir)) return;
+
+    const missing: string[] = [];
+    for (const hook of readdirSync(hooksDir)) {
+      if (hook.startsWith('.')) continue;
+      for (const match of read(`.githooks/${hook}`).matchAll(/npm run ([\w:.-]+)/g)) {
+        if (!pkg.scripts[match[1]]) missing.push(`${hook} → npm run ${match[1]}`);
+      }
+    }
+    expect(missing, `hook 引用了不存在的脚本：\n${missing.join('\n')}`).toEqual([]);
+  });
+
+  /**
    * 分层文档必须自报「最后更新 / 适用版本」。
    * 没有这一行，读者无法判断手上这份文档是描述现在的代码，还是半年前的。
    */

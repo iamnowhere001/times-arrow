@@ -312,9 +312,33 @@ const tempDir = (prefix) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 async function waitForMainWindow(app, timeoutMs = 5000) {
   const deadline = Date.now() + timeoutMs;
   while (app.getWindowInstances() === 0 && Date.now() < deadline) {
+    // eslint-disable-next-line no-await-in-loop -- 轮询等待必须一次接一次
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   return app.getWindowInstances();
+}
+
+/**
+ * 等 ready 的异步装配链真正跑完（读配置 → 密钥迁移 → 结构迁移 → 写报告）。
+ *
+ * `migration-report.json` 是这条链的**最后一个落盘动作**，因此它的出现
+ * 等价于「启动期不会再改 storeCache / 磁盘」。用例若只等固定 80ms，
+ * 迁移可能恰好在测试写入之后才执行：测试刚存进去的 v1 配置会被迁移
+ * 当成旧结构拆成 orphans，断言随机失败（2026-12-09 在 storage-recovery 复现）。
+ *
+ * 不用 `waitForMainWindow` 代替：建窗在迁移之后，但它依赖窗口桩；
+ * 这里只需要「存储装配完成」这一个事实，用报告文件更直接。
+ */
+async function waitForStartup(userData, timeoutMs = 5000) {
+  const marker = path.join(userData, 'migration-report.json');
+  const deadline = Date.now() + timeoutMs;
+  while (!fs.existsSync(marker) && Date.now() < deadline) {
+    // eslint-disable-next-line no-await-in-loop -- 轮询等待必须一次接一次
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  if (!fs.existsSync(marker)) {
+    throw new Error(`等待启动装配超时（${timeoutMs}ms）：未出现 ${marker}`);
+  }
 }
 
 module.exports = {
@@ -322,6 +346,7 @@ module.exports = {
   createChecker,
   tempDir,
   waitForMainWindow,
+  waitForStartup,
   APP_ROOT,
   MAIN_ENTRY,
 };

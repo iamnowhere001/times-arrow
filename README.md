@@ -55,7 +55,7 @@
 
 ## 快速开始
 
-**环境要求**：Node.js 20.19+ 或 22.12+
+**环境要求**：Node.js 22.13+ / 24.x / 26+（23、25 不支持）
 
 ```bash
 git clone <仓库地址> photominder && cd photominder

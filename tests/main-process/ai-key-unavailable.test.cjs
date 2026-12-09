@@ -12,7 +12,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { loadMainProcess, createChecker, tempDir } = require('./harness.cjs');
+const { loadMainProcess, createChecker, tempDir, waitForStartup } = require('./harness.cjs');
 
 const { check, section, summary } = createChecker();
 const LEGACY_SECRET = 'sk-legacy-plaintext-a1b2';
@@ -25,7 +25,7 @@ const configPath = path.join(userData, 'ai-config.json');
 fs.writeFileSync(configPath, JSON.stringify({ apiKey: LEGACY_SECRET }));
 
 const { call } = loadMainProcess({ userData, encryptionAvailable: false });
-const settleStartup = () => new Promise((resolve) => setTimeout(resolve, 80));
+const settleStartup = () => waitForStartup(userData);
 
 (async () => {
   await settleStartup();

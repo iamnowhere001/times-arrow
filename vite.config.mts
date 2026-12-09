@@ -119,6 +119,25 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 3000,
     strictPort: true,
+    // 启动时先转译入口及其静态依赖，首屏请求不必再排队等冷转译
+    warmup: { clientFiles: ['./src/main.tsx'] },
+  },
+  // 渲染层只跑在 Electron 里，不需要为旧浏览器降级。默认 target 会按
+  // 「广泛可用浏览器」把可选链、类字段等降级成更长的写法，白付体积与解析成本。
+  // 这里的版本必须跟 Electron 内置 Chromium 对齐（Electron 44.10.2 → Chromium 152）。
+  // 升级 Electron 后同步改这两行；`npx electron -e "console.log(process.versions.chrome)"` 可查。
+  build: {
+    target: 'chrome152',
+    cssTarget: 'chrome152',
+    // 压缩体积统计要对整包跑一遍 gzip，本地应用不需要这份报表；关掉省一次全量压缩。
+    reportCompressedSize: false,
+    // 单页桌面应用从 file:// 加载，拆包不会带来网络缓存收益，反而多几次文件读取。
+    // 默认 500KB 的告警在这里是噪音；真要拆包时先看这条注释再改。
+    chunkSizeWarningLimit: 1100,
+  },
+  optimizeDeps: {
+    // 预打包首屏必用的依赖，避免 dev 首次请求时才发现、触发整页 reload
+    include: ['react', 'react-dom', 'react-dom/client'],
   },
   plugins: [react(), tailwindcss(), sharedCjsAsEsm(), injectCspMeta()],
   resolve: {

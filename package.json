@@ -5,24 +5,24 @@
   "main": "electron/main.cjs",
   "type": "commonjs",
   "engines": {
-    "node": "^20.19.0 || >=22.12.0"
+    "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
   },
   "scripts": {
-    "dev": "vite --host 0.0.0.0 --port 3000",
+    "dev": "vite --port 3000",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "lint": "npm run lint:js && npm run lint:ts",
-    "lint:js": "eslint .",
+    "lint:js": "eslint . --cache --cache-location node_modules/.cache/eslint/",
     "lint:ts": "oxlint --type-aware src tests/unit vite.config.mts",
     "lint:fix": "npm run lint:js -- --fix && npm run lint:ts -- --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "format:check": "prettier --check . --cache --cache-location node_modules/.cache/prettier/.prettier-cache",
     "test": "npm run test:main && npm run test:unit",
     "test:main": "node tests/main-process/run.cjs",
     "verify": "npm run typecheck && npm run lint && npm run format:check && npm run test",
     "check": "sh scripts/check-agent.sh",
-    "verify:ci": "npm ci && npm run verify && npm run build",
+    "verify:ci": "npm ci --no-audit --no-fund && npm run verify && npm run test:recovery && npm run build",
     "verify:full": "npm run verify && npm run build",
     "release:check": "sh scripts/release.sh --check",
     "release:build": "sh scripts/release.sh --build",
@@ -39,7 +39,7 @@
     "icon:build": "node build/make-icon.cjs"
   },
   "dependencies": {
-    "adm-zip": "^0.5.16",
+    "adm-zip": "^0.6.1",
     "exifreader": "^4.45.0",
     "heic-convert": "^2.1.0",
     "onnxruntime-node": "^1.31.1"
@@ -61,6 +61,7 @@
     "prettier": "^3.9.6",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
+    "semver": "^7.8.5",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
     "vite": "^8.3.0",

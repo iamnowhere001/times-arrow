@@ -14,7 +14,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { loadMainProcess, createChecker, tempDir } = require('./harness.cjs');
+const { loadMainProcess, createChecker, tempDir, waitForStartup } = require('./harness.cjs');
 
 const check = createChecker();
 
@@ -26,7 +26,7 @@ fs.writeFileSync(configPath, ORIGINAL);
 fs.chmodSync(configPath, 0o000);
 
 const app = loadMainProcess({ userData });
-const settleStartup = () => new Promise((resolve) => setTimeout(resolve, 80));
+const settleStartup = () => waitForStartup(userData);
 
 (async () => {
   await settleStartup();

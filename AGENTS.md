@@ -44,7 +44,7 @@
 
 | 命令 | 用途 |
 | --- | --- |
-| `npm install` | Node.js 20.19+ 或 22.12+ |
+| `npm install` | Node.js 22.13+ / 24.x / 26+（23、25 不支持） |
 | `npm run dev` | 仅 Web（`http://127.0.0.1:3000`） |
 | `npm run electron:dev` | Electron 桌面应用（指向 `127.0.0.1:3000`） |
 | `npm run check` | **提交前只跑这个**：`verify` 的静默包装，全量日志落 `.logs/verify.log`，成功只回一行；agent 默认入口 |

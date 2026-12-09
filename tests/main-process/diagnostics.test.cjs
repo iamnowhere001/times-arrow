@@ -12,7 +12,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { loadMainProcess, createChecker, tempDir } = require('./harness.cjs');
+const { loadMainProcess, createChecker, tempDir, waitForStartup } = require('./harness.cjs');
 
 const { check, section, summary } = createChecker();
 const SECRET = 'sk-diagnostics-must-not-leak-42xz';
@@ -38,7 +38,7 @@ fs.writeFileSync(
 
 const app = loadMainProcess({ userData });
 const { call, fakeElectron } = app;
-const settleStartup = () => new Promise((resolve) => setTimeout(resolve, 80));
+const settleStartup = () => waitForStartup(userData);
 
 (async () => {
   await settleStartup();

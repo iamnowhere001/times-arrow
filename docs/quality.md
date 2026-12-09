@@ -1,6 +1,6 @@
 # 质量基线
 
-> **最后更新**：2026-12-04 · **适用版本**：0.7.4
+> **最后更新**：2026-12-09 · **适用版本**：0.7.4
 > **事实源**：`package.json` 的 `scripts`、`tests/`、`vitest.config.mts`
 >
 > **一条命令证明没改坏：`npm run verify`。**
@@ -15,7 +15,7 @@
 | `npm run verify` | `typecheck` + `lint` + `format:check` + `test` | 每次提交前（默认） |
 | `npm run check` | `verify` 的静默包装：日志落 `.logs/verify.log`，成功只回一行 | agent / 脚本调用（省上下文，判定标准不变） |
 | `npm run verify:full` | `verify` + `build` | 改构建 / 打包 / 入口时 |
-| `npm run verify:ci` | `npm ci` → `verify` → `build` | 干净机器 / 换机复现；不依赖托管 CI |
+| `npm run verify:ci` | `npm ci` → `verify` → 恢复演练 → `build` | 干净机器 / 换机复现；与 CI 同链路 |
 | `npm run release:check` | 版本对账 → 可复现检查 → 恢复演练 → 冒烟 → 基线对比（**不产出安装包**） | 每次发版前 |
 | `npm run release:build` | 上述全部 + `dist:mac` + SHA256SUMS + 写入基线 | 真正出包时 |
 | `npm run baseline` | 只采集并对比 dist / 发布产物体积 | 查体积回归 |
@@ -76,27 +76,31 @@ ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（t
 | --- | --- | --- | --- | --- |
 | 纯函数单测 | `tests/unit/*.test.ts` | Vitest，自动发现 | 算法、筛选、时间语义、布局、格式化、静态断言 | DOM、IPC、文件系统 |
 | 主进程集成 | `tests/main-process/*.test.cjs` | Node + 打桩 electron，自动发现 | IPC 契约、安全边界、存储、迁移、更新、崩溃、人脸算法 | 真实窗口、真实渲染 |
-| 端到端冒烟 | `tests/smoke/electron-smoke.cjs` | 真启动 Electron | 启动、CSP、控制台错误、基本渲染 | 细粒度逻辑 |
+| 端到端冒烟 | `tests/smoke/electron-smoke.cjs` | 真启动 Electron（临时 `appData`，不碰真实配置） | 启动、CSP、控制台错误、基本渲染 | 细粒度逻辑 |
 | 恢复演练 | `tests/recovery/run.cjs` | Node + 打桩 electron，临时 HOME / userData | `.bak` 恢复、`orphans` 重连、回收站撤销、配置导入导出 | 真实 GUI 操作 |
 | 静态守卫 | 混在上两层 | 读源码断言 | 分层、唯一入口、品牌、文档一致、设计令牌、网络出口、授权写入点、持久化身份 | 运行时行为 |
 
 ### 自动发现
 
 - **单测**：`vitest.config.mts` 的 `include: ['tests/unit/**/*.test.ts']`。
-- **主进程**：`tests/main-process/run.cjs` 扫描同目录 `*.test.cjs`，按文件名排序逐个以独立进程运行。
+- **主进程**：`tests/main-process/run.cjs` 扫描同目录 `*.test.cjs`，按文件名排序，每个文件独立进程；
+  默认最多 4 路并发（不超过 CPU 核数；`PM_TEST_CONCURRENCY=1` 退回串行），输出按文件名顺序整块回放。
 
 新增测试**不需要改 `package.json`**。这是为了避免「加了测试但忘了挂进脚本」的基线漏洞。
 
-### 主进程测试的三条硬约束
+### 主进程测试的四条硬约束
 
 1. 用 `tests/main-process/harness.cjs` 的 `loadMainProcess()`，不要真启动 Electron。
 2. 一个文件一个进程：harness 在同一进程里不能二次 `require(main.cjs)`。
 3. 断言失败要给出可定位信息（文件:行号 / 实际 vs 期望），不要只写 `assert failed`。
+4. 等启动装配用 `waitForStartup(userData)`，等窗口用 `waitForMainWindow(app)`，**不要写固定延时**。
 
-**不要用固定延时等启动装配**：窗口与守卫都建在 `ready` 的异步链上（读配置 → 迁移 → create），
+**为什么不能用固定延时**：窗口与守卫都建在 `ready` 的异步链上（读配置 → 密钥迁移 → 结构迁移 → create），
 实测建窗 70–80ms，机器有负载时更久。写死 `setTimeout(50)` 会在发版跑全量时假失败
-（2026-12-01 先后在单实例与导航守卫两处复现）。等窗口一律用 `waitForMainWindow(app)`，
-它只负责等，等不到仍然是 0 个窗口、断言照样失败。
+（2026-12-01 先后在单实例与导航守卫两处复现）。更隐蔽的是 `setTimeout(80)`：
+它可能让测试在**迁移写盘之前**就存入配置，迁移随后把刚写的数据当成旧结构拆进 `orphans`
+（2026-12-09 在 `storage-recovery.test.cjs` 复现，表现为随机失败）。
+`waitForStartup` 以 `migration-report.json`（装配链的最后一个落盘动作）为准，不猜时间。
 
 ---
 

@@ -1,6 +1,9 @@
 {
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    // tsBuildInfoFile 只有在 incremental 打开时才生效；只写前者等于每次全量重查。
+    // 实测冷跑 0.52s → 热跑 0.35s，改动越多收益越大。
+    "incremental": true,
     "target": "ES2022",
     // strict 全开（2026-12-01）：三个 project 实测均为 0 错误。
     // 此前文档写「strictNullChecks 代价集中在 null 收窄」，那是旧快照；
@@ -11,7 +14,9 @@
     "module": "ESNext",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "skipLibCheck": true,
-    "types": ["node"],
+    // 渲染层跑在 Chromium 里，不应看见 Node 全局（process / Buffer / require）。
+    // 需要 Node 类型的只有测试与构建脚本，它们在 tsconfig.test.json / node.json 里单独声明。
+    "types": [],
     "moduleResolution": "bundler",
     // 地名表外置为 places.data.json（P2-27）：Vite 原生支持 JSON 导入，
     // 但 tsc 需要显式打开才会给它推导类型，否则 typecheck 直接报错。

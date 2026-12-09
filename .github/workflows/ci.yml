@@ -1,4 +1,4 @@
-# 质量闸门 CI：与本地 npm run verify 同一基线，外加一次生产构建。
+# 质量闸门 CI：与本地 npm run verify 同一基线，外加恢复演练与一次生产构建。
 # 不跑 test:smoke（需要真实 Electron 窗口环境）；发布前仍由本地 verify:release 兜底。
 name: CI
 
@@ -21,13 +21,32 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+
+      # Electron 的二进制不走 npm registry，setup-node 的 npm 缓存覆盖不到它。
+      # 每次冷下载约 100MB；缓存后安装步骤通常能省 20–40s。
+      - name: 缓存 Electron 二进制
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/electron
+          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            electron-${{ runner.os }}-
+
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
+
       - name: 安装依赖
-        run: npm ci
+        run: npm ci --no-audit --no-fund
+
       - name: 质量基线（typecheck / lint / format / test）
         run: npm run verify
+
+      # 恢复演练只有 0.3s 量级，却覆盖 .bak 恢复 / orphans 重连 / 回收站撤销，
+      # 属于「出问题最贵」的路径；放在 CI 里比留在发布脚本里更早暴露。
+      - name: 恢复演练
+        run: npm run test:recovery
+
       - name: 生产构建
         run: npm run build

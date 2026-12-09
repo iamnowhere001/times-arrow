@@ -8,7 +8,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { loadMainProcess, createChecker, tempDir } = require('./harness.cjs');
+const { loadMainProcess, createChecker, tempDir, waitForStartup } = require('./harness.cjs');
 
 const { check, section, summary } = createChecker();
 const userData = tempDir('pm-userdata-backup-');
@@ -29,7 +29,7 @@ fs.writeFileSync(
 
 const app = loadMainProcess({ userData });
 const { call } = app;
-const settleStartup = () => new Promise((resolve) => setTimeout(resolve, 80));
+const settleStartup = () => waitForStartup(userData);
 const readDiskConfig = () => JSON.parse(fs.readFileSync(configPath, 'utf8'));
 const listBackupFiles = () =>
   fs.existsSync(backupDir) ? fs.readdirSync(backupDir).filter((n) => n.endsWith('.json')) : [];
@@ -93,6 +93,7 @@ const listBackupFiles = () =>
 
   section('4. 拒绝非法标识（防路径穿越）');
   for (const bad of ['../config.json', '/etc/passwd', 'config-backup-x.json', '', null]) {
+    // eslint-disable-next-line no-await-in-loop -- 逐个校验，失败信息要按入参定位
     const res = await call('config-backup-restore', bad);
     check(`拒绝 ${JSON.stringify(bad)}`, res.ok === false, JSON.stringify(res));
   }

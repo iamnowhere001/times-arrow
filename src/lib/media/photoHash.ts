@@ -23,6 +23,7 @@
 
 import { Photo } from '@/types';
 import { createLruCache, type LruCache } from '@/lib/cache/cacheManager';
+import { decodeHeicImage } from '@/lib/heic/heicDecode';
 import { pmRawFileUrl } from '@/lib/fs/pathUtils';
 import { HASH_WIDTH, HASH_HEIGHT, dHashFromRGBA } from '../../../electron/lib/dhash.cjs';
 
@@ -149,8 +150,8 @@ export const getHeicImageHash = async (filePath: string): Promise<string> => {
   if (!response.ok) throw new Error(`HEIC：读取原文件失败（HTTP ${response.status}）`);
 
   const bytes = new Uint8Array(await response.arrayBuffer());
-  // 动态引入：没有 HEIC 的图库不必为容器解析器付启动成本
-  const { decodeHeicImage } = await import('@/lib/heic/heicDecode');
+  // 静态引入：heicDisplay / heicThumbnail 已经把它带进主包，动态 import
+  // 并不会产生独立 chunk（构建期会报 INEFFECTIVE_DYNAMIC_IMPORT），只多一次空转。
   const image = await decodeHeicImage(bytes, {
     maxSize: HEIC_HASH_MAX_SIZE,
     preferThumbnail: true,

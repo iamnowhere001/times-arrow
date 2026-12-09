@@ -44,6 +44,16 @@ describe('dev server 只监听回环地址', () => {
   });
 });
 
+describe('dev 脚本不得绕过回环限制', () => {
+  it('npm run dev 没有 --host 参数', () => {
+    // CLI 参数优先级高于 vite.config.mts：`--host 0.0.0.0` 会让配置里的
+    // 127.0.0.1 失效，而只读配置文件的守卫对此完全无感（2026-12-09 实测）。
+    const devScript = pkg.scripts.dev ?? '';
+    expect(devScript, 'dev 脚本缺失').toContain('vite');
+    expect(devScript, 'dev 脚本用 --host 覆盖了配置里的回环地址').not.toMatch(/--host(\s|=|$)/);
+  });
+});
+
 describe('端口两处必须一致', () => {
   it('vite server.port 与 electron:dev 的 ELECTRON_START_URL 端口相同', () => {
     const port = /port:\s*(\d+)/.exec(serverBlock())?.[1];

@@ -12,7 +12,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { loadMainProcess, createChecker, tempDir } = require('./harness.cjs');
+const { loadMainProcess, createChecker, tempDir, waitForStartup } = require('./harness.cjs');
 const {
   computeFileFingerprint,
   computeFileFingerprints,
@@ -50,7 +50,7 @@ fs.writeFileSync(path.join(userData, 'config.json'), JSON.stringify(v1Config));
 fs.writeFileSync(path.join(userData, 'ai-cache.json'), JSON.stringify(v1AiCache));
 
 const { call, fakeElectron } = loadMainProcess({ userData });
-const settleStartup = () => new Promise((resolve) => setTimeout(resolve, 250));
+const settleStartup = () => waitForStartup(userData);
 
 (async () => {
   section('1. 内容指纹与路径无关');

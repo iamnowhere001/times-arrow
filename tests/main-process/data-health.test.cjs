@@ -10,7 +10,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { createChecker, loadMainProcess, tempDir } = require('./harness.cjs');
+const { createChecker, loadMainProcess, tempDir, waitForStartup } = require('./harness.cjs');
 
 const { check, section, summary } = createChecker();
 
@@ -83,7 +83,7 @@ const app = loadMainProcess({ userData });
 (async () => {
   // ready 回调会异步跑一次迁移并把本次结果写进 migration-report.json；
   // 等它落地后再放回我们准备的「上次迁移」记录，断言才有确定对象。
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  await waitForStartup(userData);
   fs.writeFileSync(
     path.join(userData, 'migration-report.json'),
     JSON.stringify({

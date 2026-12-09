@@ -1,7 +1,10 @@
 {
   "extends": "./tsconfig.app.json",
   "compilerOptions": {
-    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo"
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
+    "incremental": true,
+    // 测试用 node:fs / node:path 直接读源码，需要 Node 全局；渲染层本身不需要
+    "types": ["node"]
   },
   "include": ["tests/unit", "src/types/global.d.ts"]
 }

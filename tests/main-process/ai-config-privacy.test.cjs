@@ -14,7 +14,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { loadMainProcess, createChecker, tempDir } = require('./harness.cjs');
+const { loadMainProcess, createChecker, tempDir, waitForStartup } = require('./harness.cjs');
 
 const { check, section, summary } = createChecker();
 const SECRET = 'sk-photominder-test-secret-ABCD';
@@ -30,7 +30,7 @@ fs.writeFileSync(
 );
 
 const { call } = loadMainProcess({ userData });
-const settleStartup = () => new Promise((resolve) => setTimeout(resolve, 80));
+const settleStartup = () => waitForStartup(userData);
 
 (async () => {
   await settleStartup();

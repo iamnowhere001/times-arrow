@@ -18,6 +18,8 @@
  *   开发环境下加 `PHOTOMINDER_DISABLE_SANDBOX=1` 走逃生口。
  */
 const electron = require('electron');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const app = electron?.app;
@@ -35,6 +37,26 @@ const APP_DIR = path.resolve(__dirname, '../..');
 const violations = [];
 const errors = [];
 let windowLoaded = false;
+
+/**
+ * 冒烟用独立的 appData，不碰开发者的真实配置。
+ *
+ * main.cjs 会把 userData 钉在 `<appData>/PhotoMinder`；不隔离的话，每跑一次冒烟
+ * 都会在真实数据目录里轮转备份、写迁移报告（实测日志里出现 config-backup-*）。
+ * 顺带避开单实例锁：真实应用正开着时，冒烟不会被抢锁退出。
+ */
+const smokeAppData = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-smoke-'));
+app.setPath('appData', smokeAppData);
+
+/** 清理临时目录后再退出；app.exit 不触发 will-quit，清理必须显式做 */
+function finish(code) {
+  try {
+    fs.rmSync(smokeAppData, { recursive: true, force: true });
+  } catch {
+    /* 临时目录清不掉不影响冒烟判定 */
+  }
+  app.exit(code);
+}
 
 app.on('browser-window-created', (_e, win) => {
   win.webContents.on('console-message', (...args) => {
@@ -101,9 +123,9 @@ setTimeout(() => {
     console.error(
       '[smoke] 说明本机无法初始化 Chromium 沙箱，请加 PHOTOMINDER_DISABLE_SANDBOX=1 重跑。'
     );
-    app.exit(3);
+    finish(3);
     return;
   }
 
-  app.exit(violations.length === 0 && errors.length === 0 ? 0 : 1);
+  finish(violations.length === 0 && errors.length === 0 ? 0 : 1);
 }, 15000);

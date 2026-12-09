@@ -16,7 +16,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { loadMainProcess, createChecker, tempDir } = require('./harness.cjs');
+const { loadMainProcess, createChecker, tempDir, waitForStartup } = require('./harness.cjs');
 
 const { check, section, summary } = createChecker();
 
@@ -31,14 +31,14 @@ fs.writeFileSync(path.join(userData, 'ai-config.json'), CORRUPT_AI);
 const { call } = loadMainProcess({ userData });
 
 /**
- * 等启动期的预读落地。
+ * 等启动期的预读与结构迁移全部落地。
  *
- * `app.on('ready')` 里的 `Promise.all([readStore(...), readStore(...)])` 是
- * fire-and-forget（没有 await），而 readStore 内部要 await readFile / rename。
- * 因此 loadMainProcess 返回时，改名备份可能还没完成 —— 直接 readdirSync 会看不到。
- * 这里等一个宏任务让它们跑完。
+ * `app.on('ready')` 的装配链是异步的（读配置 → 密钥迁移 → 结构迁移 → 写报告）。
+ * 固定延时在这里是错的：迁移可能恰好在第 5 步的写入**之后**才执行，
+ * 把刚存的 v1 配置当旧结构拆成 orphans（2026-12-09 实测复现）。
+ * 改用迁移报告文件作为「装配完成」的确定性信号。
  */
-const settleStartup = () => new Promise((resolve) => setTimeout(resolve, 80));
+const settleStartup = () => waitForStartup(userData);
 
 (async () => {
   await settleStartup();
