@@ -106,8 +106,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   crashNotices: () => ipcRenderer.invoke('crash-notices'),
   /** 打开崩溃日志（路径由主进程决定，渲染层不传路径） */
   openCrashLog: () => ipcRenderer.invoke('open-crash-log'),
-  /** 数据健康检查：配置备份、orphans、缩略图缓存、崩溃与迁移记录 */
+  /** 数据健康检查：配置备份、orphans、来源、缩略图缓存、存储分布、崩溃与迁移记录 */
   getDataHealth: () => ipcRenderer.invoke('get-data-health'),
+  /** 清理缩略图缓存：mode 'corrupt' 只清空 / 无效文件，'all' 全清；用户取消时 data 为 null */
+  clearThumbCache: (mode) => ipcRenderer.invoke('clear-thumb-cache', mode),
   /**
    * 同步菜单上下文：渲染层只报告「是否有选中 / 是否有照片」。
    * 「能否撤销 / 撤销什么」由主进程从操作日志推导，避免两份状态漂移。

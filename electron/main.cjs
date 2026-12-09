@@ -295,6 +295,7 @@ const health = createHealthCheck({
   crashReporter,
   logger,
   thumbCacheLimit: THUMB_CACHE_LIMIT,
+  dialog,
 });
 health.registerIpc({ handle, ok, fail });
 

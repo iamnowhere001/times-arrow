@@ -16,6 +16,11 @@ const { check, section, summary } = createChecker();
 
 const userData = tempDir('pm-health-');
 
+// 一个可用来源 + 一个已消失的来源：健康检查只回答「还在不在」，不写白名单
+const okSource = path.join(userData, 'source-ok');
+fs.mkdirSync(okSource, { recursive: true });
+const missingSource = path.join(userData, 'source-missing');
+
 const config = {
   version: 2,
   favorites: ['fid-1'],
@@ -23,7 +28,10 @@ const config = {
   dateOverrides: {},
   videoMeta: {},
   albums: [],
-  sources: [],
+  sources: [
+    { path: okSource, kind: 'directory', addedAt: Date.now() },
+    { path: missingSource, kind: 'directory', addedAt: Date.now() },
+  ],
   preferences: {},
   orphans: { favorites: ['/old/a.jpg'], tags: { '/old/b.jpg': ['旧标签'] } },
 };
@@ -35,6 +43,8 @@ const thumbDir = path.join(userData, 'thumbnails');
 fs.mkdirSync(thumbDir, { recursive: true });
 fs.writeFileSync(path.join(thumbDir, 'a.jpg'), Buffer.alloc(100));
 fs.writeFileSync(path.join(thumbDir, 'b.jpg'), Buffer.alloc(200));
+// 0 字节的缩略图：不读内容就能断定的「不可用」
+fs.writeFileSync(path.join(thumbDir, 'c.jpg'), Buffer.alloc(0));
 
 const ops = [
   { id: '1', at: Date.now() - 3000, type: 'rename', from: '/x/a.jpg', to: '/x/b.jpg' },
@@ -106,8 +116,26 @@ const app = loadMainProcess({ userData });
   check('orphans 计数正确（1 + 1）', report?.orphans === 2, String(report?.orphans));
   check(
     '缩略图缓存统计文件数与字节数',
-    report?.thumbCache.files === 2 && report.thumbCache.bytes === 300,
+    report?.thumbCache.files === 3 && report.thumbCache.bytes === 300,
     JSON.stringify(report?.thumbCache)
+  );
+  check(
+    '识别 0 字节缩略图',
+    report?.thumbCache.corrupt === 1 && report.thumbCache.corruptBytes === 0,
+    JSON.stringify(report?.thumbCache)
+  );
+  check(
+    '来源可用性：1 可用 / 1 不可用',
+    report?.sources.total === 2 &&
+      report.sources.available === 1 &&
+      report.sources.unavailable[0]?.path === missingSource,
+    JSON.stringify(report?.sources)
+  );
+  const thumbItem = report?.storage?.items?.find((item) => item.key === 'thumbnails');
+  check(
+    '存储分布包含缩略图且合计不低于缩略图占用',
+    thumbItem?.bytes === 300 && report.storage.totalBytes >= 300,
+    JSON.stringify(report?.storage)
   );
   check(
     '操作日志条数 / 最近时间',
@@ -127,6 +155,8 @@ const app = loadMainProcess({ userData });
   const text = warnings.join(' | ');
   check('备份不可解析进入 warnings', text.includes('config.json.bak.1'));
   check('待重连孤儿进入 warnings', text.includes('2 条标注等待路径重连'));
+  check('不可用来源进入 warnings', text.includes('1 个来源不可用'));
+  check('无效缩略图进入 warnings', text.includes('1 个空或无效文件'));
   check('崩溃记录进入 warnings', text.includes('崩溃日志里有 1 条记录'));
   check('损坏备份进入 warnings', text.includes('损坏备份'));
 
@@ -137,6 +167,51 @@ const app = loadMainProcess({ userData });
     notices.ok && notices.data.length === 1,
     JSON.stringify(notices)
   );
+
+  section('7. 清理缩略图缓存');
+  app.fakeElectron.dialog.showMessageBox = async () => ({ response: 1 });
+  const clearedCorrupt = await app.call('clear-thumb-cache', 'corrupt');
+  check(
+    '只清理损坏项：删除 1 个',
+    clearedCorrupt.ok && clearedCorrupt.data?.removed === 1,
+    JSON.stringify(clearedCorrupt)
+  );
+  check(
+    '正常缩略图不受影响',
+    !fs.existsSync(path.join(thumbDir, 'c.jpg')) &&
+      fs.existsSync(path.join(thumbDir, 'a.jpg')) &&
+      fs.existsSync(path.join(thumbDir, 'b.jpg'))
+  );
+  const afterCorrupt = await app.call('get-data-health');
+  check(
+    '清理后损坏计数归零',
+    afterCorrupt.ok && afterCorrupt.data?.thumbCache.corrupt === 0,
+    JSON.stringify(afterCorrupt.ok ? afterCorrupt.data?.thumbCache : afterCorrupt)
+  );
+
+  const invalidMode = await app.call('clear-thumb-cache', 'nope');
+  check('无效清理模式被拒绝', invalidMode.ok === false, JSON.stringify(invalidMode));
+
+  app.fakeElectron.dialog.showMessageBox = async () => ({ response: 0 });
+  const cancelled = await app.call('clear-thumb-cache', 'all');
+  check(
+    '取消清理返回 ok(null)，不是失败',
+    cancelled.ok === true && cancelled.data === null,
+    JSON.stringify(cancelled)
+  );
+  check(
+    '取消后文件仍在',
+    fs.existsSync(path.join(thumbDir, 'a.jpg')) && fs.existsSync(path.join(thumbDir, 'b.jpg'))
+  );
+
+  app.fakeElectron.dialog.showMessageBox = async () => ({ response: 1 });
+  const clearedAll = await app.call('clear-thumb-cache', 'all');
+  check(
+    '清理全部：删除剩余 2 个',
+    clearedAll.ok && clearedAll.data?.removed === 2,
+    JSON.stringify(clearedAll)
+  );
+  check('缩略图目录已清空', fs.readdirSync(thumbDir).length === 0);
 
   process.exit(summary() === 0 ? 0 : 1);
 })().catch((error) => {

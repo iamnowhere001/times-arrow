@@ -5,8 +5,9 @@
  *
  * 回答的是「我现在能不能安心把照片库交给它」：
  *   - 配置有没有备份、备份还能不能解析；
- *   - 迁移留下的 orphans 有多少，是否需要路径重连；
- *   - 缩略图缓存占了多少磁盘；
+ *   - 迁移留下的 orphans 有多少，常驻来源是否都还在；
+ *   - 缩略图缓存占了多少磁盘、有多少空 / 无效文件；
+ *   - 应用数据目录的空间分布（不含照片）；
  *   - 上次迁移做了什么、有没有失败；
  *   - 崩溃日志里有没有未处理的事件。
  *
@@ -25,7 +26,25 @@ const BACKUP_FILES = ['config.json.bak', 'config.json.bak.1'];
 const OPERATION_LOG = 'operation-log.jsonl';
 const MIGRATION_REPORT = 'migration-report.json';
 const CORRUPT_PREFIX = '.corrupt-';
+const CONFIG_CORRUPT_PREFIX = 'config.json.corrupt-';
 const DIR_USAGE_CONCURRENCY = 32;
+
+/** 用户数据目录里由本模块单独分组统计的条目；其余落进「其他」 */
+const KNOWN_TOP_LEVEL = new Set([
+  CONFIG_FILE,
+  ...BACKUP_FILES,
+  'backups',
+  'thumbnails',
+  'faces.json',
+  'faces',
+  'models',
+  'ai-cache.json',
+  'ai-config.json',
+  OPERATION_LOG,
+  'crash-log.jsonl',
+  'crash-pending.json',
+  'update-helper-error.txt',
+]);
 
 async function fileSummary(filePath) {
   try {
@@ -46,34 +65,179 @@ function canParse(filePath) {
   }
 }
 
-/** 目录用量：并发上限内统计文件数与字节数，避免上万缩略图逐个串行等待 */
-async function dirUsage(dirPath) {
+/**
+ * 目录用量：并发上限内统计文件数与字节数，避免上万缩略图逐个串行等待。
+ *
+ * `corruptCheck` 只对当前层生效：缩略图目录是平的，定义为 0 字节或非 `.jpg` 文件 ——
+ * 这是不读文件内容就能断定的「不可用」，不把健康检查变成一次全量解码。
+ * `recursive` 用于人像封面 / 模型这类有子目录的数据，深度有上限。
+ */
+async function dirUsage(dirPath, { recursive = false, corruptCheck = false } = {}, depth = 0) {
   let names;
   try {
     names = await fs.promises.readdir(dirPath);
   } catch {
-    return { files: 0, bytes: 0 };
+    return { files: 0, bytes: 0, corrupt: 0, corruptBytes: 0 };
   }
 
   let files = 0;
   let bytes = 0;
+  let corrupt = 0;
+  let corruptBytes = 0;
   let index = 0;
+  const subdirs = [];
   const worker = async () => {
     while (true) {
       const i = index;
       index += 1;
       if (i >= names.length) return;
-      const stat = await fs.promises.stat(path.join(dirPath, names[i])).catch(() => null);
-      if (stat?.isFile()) {
+      const name = names[i];
+      const fullPath = path.join(dirPath, name);
+      const stat = await fs.promises.stat(fullPath).catch(() => null);
+      if (!stat) continue;
+      if (stat.isFile()) {
         files += 1;
         bytes += stat.size;
+        if (corruptCheck && (stat.size === 0 || !name.endsWith('.jpg'))) {
+          corrupt += 1;
+          corruptBytes += stat.size;
+        }
+      } else if (recursive && stat.isDirectory() && depth < 8) {
+        subdirs.push(fullPath);
       }
     }
   };
   await Promise.all(
     Array.from({ length: Math.min(DIR_USAGE_CONCURRENCY, names.length || 1) }, worker)
   );
-  return { files, bytes };
+
+  for (const subdir of subdirs) {
+    const child = await dirUsage(subdir, { recursive, corruptCheck: false }, depth + 1);
+    files += child.files;
+    bytes += child.bytes;
+  }
+  return { files, bytes, corrupt, corruptBytes };
+}
+
+/** 单个文件或目录的用量；路径不存在时归零，不抛错 */
+async function pathUsage(targetPath) {
+  const stat = await fs.promises.stat(targetPath).catch(() => null);
+  if (!stat) return { files: 0, bytes: 0 };
+  if (stat.isFile()) return { files: 1, bytes: stat.size };
+  if (stat.isDirectory()) {
+    const usage = await dirUsage(targetPath, { recursive: true });
+    return { files: usage.files, bytes: usage.bytes };
+  }
+  return { files: 0, bytes: 0 };
+}
+
+/**
+ * 来源可用性：每个来源只 stat 一次，按 kind 判断文件 / 目录是否还在。
+ * 不可用不等于数据丢失 —— 外部卷没挂载时也会落到这里，出口是「路径重连」。
+ */
+async function sourceAvailability(config) {
+  const sources = (Array.isArray(config.sources) ? config.sources : []).filter(
+    (source) => source && typeof source.path === 'string'
+  );
+  const results = await Promise.all(
+    sources.map(async (source) => {
+      const stat = await fs.promises.stat(source.path).catch(() => null);
+      const available = Boolean(
+        stat && (source.kind === 'file' ? stat.isFile() : stat.isDirectory())
+      );
+      return { path: source.path, kind: source.kind === 'file' ? 'file' : 'directory', available };
+    })
+  );
+  const unavailable = results
+    .filter((item) => !item.available)
+    .map(({ path: sourcePath, kind }) => ({ path: sourcePath, kind }));
+  return { total: results.length, available: results.length - unavailable.length, unavailable };
+}
+
+/**
+ * 存储分布：只统计应用自己的数据目录，不扫照片来源。
+ * 分组之间互不重叠，合计等于 `userData` 的实际占用；无法读取的条目按 0 计。
+ */
+async function storageBreakdown(userDataDir, thumbUsage) {
+  const names = await fs.promises.readdir(userDataDir).catch(() => []);
+  const items = [];
+
+  let configFiles = 0;
+  let configBytes = 0;
+  const addFile = async (filePath) => {
+    const summary = await fileSummary(filePath);
+    if (!summary.exists) return;
+    configFiles += 1;
+    configBytes += summary.size;
+  };
+  for (const name of [CONFIG_FILE, ...BACKUP_FILES]) {
+    await addFile(path.join(userDataDir, name));
+  }
+  for (const name of names) {
+    if (name.startsWith(CONFIG_CORRUPT_PREFIX)) {
+      await addFile(path.join(userDataDir, name));
+    }
+  }
+  items.push({ key: 'config', label: '配置与备份', files: configFiles, bytes: configBytes });
+
+  const groups = [
+    { key: 'backups', label: '配置快照', paths: [path.join(userDataDir, 'backups')] },
+    {
+      key: 'faces',
+      label: '人像索引与封面',
+      paths: [path.join(userDataDir, 'faces.json'), path.join(userDataDir, 'faces')],
+    },
+    { key: 'models', label: '人像模型', paths: [path.join(userDataDir, 'models')] },
+    { key: 'aiCache', label: 'AI 分析缓存', paths: [path.join(userDataDir, 'ai-cache.json')] },
+    { key: 'aiConfig', label: 'AI 配置', paths: [path.join(userDataDir, 'ai-config.json')] },
+    {
+      key: 'logs',
+      label: '操作与崩溃日志',
+      paths: [
+        path.join(userDataDir, OPERATION_LOG),
+        path.join(userDataDir, 'crash-log.jsonl'),
+        path.join(userDataDir, 'crash-pending.json'),
+        path.join(userDataDir, 'update-helper-error.txt'),
+      ],
+    },
+  ];
+
+  // 缩略图已在 buildReport 里扫过，直接复用，避免同一目录读两遍
+  items.push({
+    key: 'thumbnails',
+    label: '缩略图缓存',
+    files: thumbUsage.files,
+    bytes: thumbUsage.bytes,
+  });
+
+  for (const group of groups) {
+    let files = 0;
+    let bytes = 0;
+    for (const target of group.paths) {
+      const usage = await pathUsage(target);
+      files += usage.files;
+      bytes += usage.bytes;
+    }
+    items.push({ key: group.key, label: group.label, files, bytes });
+  }
+
+  let otherFiles = 0;
+  let otherBytes = 0;
+  for (const name of names) {
+    if (KNOWN_TOP_LEVEL.has(name) || name.startsWith(CONFIG_CORRUPT_PREFIX)) continue;
+    const usage = await pathUsage(path.join(userDataDir, name));
+    otherFiles += usage.files;
+    otherBytes += usage.bytes;
+  }
+  items.push({ key: 'other', label: '其他', files: otherFiles, bytes: otherBytes });
+
+  const totalBytes = items.reduce((total, item) => total + item.bytes, 0);
+  return {
+    totalBytes,
+    items: items
+      .filter((item) => item.bytes > 0 || item.files > 0)
+      .sort((a, b) => b.bytes - a.bytes),
+  };
 }
 
 /** 操作日志只数条数与最后时间：日志本身可能有上千行，不把内容带进健康报告 */
@@ -151,7 +315,28 @@ async function corruptBackups(userDataDir) {
   return found.sort((a, b) => (b.mtime ?? 0) - (a.mtime ?? 0)).slice(0, 5);
 }
 
-function createHealthCheck({ store, media, userDataDir, crashReporter, logger, thumbCacheLimit }) {
+/** 主进程里的简短字节格式：只用于确认框文案，不引入渲染层依赖 */
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${unit === 0 || value >= 100 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+}
+
+function createHealthCheck({
+  store,
+  media,
+  userDataDir,
+  crashReporter,
+  logger,
+  thumbCacheLimit,
+  dialog,
+}) {
   async function buildReport() {
     const configPath = path.join(userDataDir, CONFIG_FILE);
     const config = await store.readStore(CONFIG_FILE);
@@ -171,12 +356,14 @@ function createHealthCheck({ store, media, userDataDir, crashReporter, logger, t
     }
 
     const thumbDir = media.getThumbDir();
-    const thumbUsage = await dirUsage(thumbDir);
+    const thumbUsage = await dirUsage(thumbDir, { corruptCheck: true });
     const logStats = await operationLogStats(path.join(userDataDir, OPERATION_LOG));
     const crashes = crashReporter.stats();
     const corrupt = await corruptBackups(userDataDir);
     const migration = readMigrationReport(userDataDir);
     const orphanCount = countOrphans(config.orphans);
+    const sources = await sourceAvailability(config);
+    const storage = await storageBreakdown(userDataDir, thumbUsage);
 
     const warnings = [];
     if (configSummary.exists && !canParse(configPath)) {
@@ -189,6 +376,14 @@ function createHealthCheck({ store, media, userDataDir, crashReporter, logger, t
     }
     if (orphanCount > 0) {
       warnings.push(`有 ${orphanCount} 条标注等待路径重连（数据与备份 → 路径重连）`);
+    }
+    if (sources.unavailable.length > 0) {
+      warnings.push(
+        `有 ${sources.unavailable.length} 个来源不可用（可能卷未挂载或目录已移动），可在「路径重连」重新定位`
+      );
+    }
+    if (thumbUsage.corrupt > 0) {
+      warnings.push(`缩略图缓存里有 ${thumbUsage.corrupt} 个空或无效文件，可清理后按需重建`);
     }
     if (corrupt.length > 0) {
       warnings.push(
@@ -219,18 +414,91 @@ function createHealthCheck({ store, media, userDataDir, crashReporter, logger, t
         backups,
       },
       orphans: orphanCount,
+      sources,
       thumbCache: {
         dir: thumbDir,
         files: thumbUsage.files,
         bytes: thumbUsage.bytes,
+        corrupt: thumbUsage.corrupt,
+        corruptBytes: thumbUsage.corruptBytes,
         limit: thumbCacheLimit,
       },
+      storage,
       operationLog: logStats,
       crashLog: crashes,
       migration,
       corruptBackups: corrupt,
       warnings,
     };
+  }
+
+  /** 待清理的缩略图：corrupt 只收 0 字节 / 非 .jpg，all 收全部文件 */
+  async function collectThumbTargets(mode) {
+    const dir = media.getThumbDir();
+    let names;
+    try {
+      names = await fs.promises.readdir(dir);
+    } catch {
+      return [];
+    }
+    const targets = [];
+    for (const name of names) {
+      const fullPath = path.join(dir, name);
+      const stat = await fs.promises.stat(fullPath).catch(() => null);
+      if (!stat?.isFile()) continue;
+      if (mode === 'all' || stat.size === 0 || !name.endsWith('.jpg')) {
+        targets.push({ fullPath, size: stat.size });
+      }
+    }
+    return targets;
+  }
+
+  /**
+   * 清理缩略图缓存。只动 `userData/thumbnails/`，不接收渲染层路径。
+   * 用户取消返回 null（IpcResult 里表示「用户取消」，不是失败）。
+   */
+  async function clearThumbCache(mode) {
+    const targets = await collectThumbTargets(mode);
+    if (targets.length === 0) return { removed: 0, freedBytes: 0 };
+
+    if (dialog?.showMessageBox) {
+      const label = mode === 'all' ? '清理全部缩略图缓存' : '清理损坏的缩略图';
+      const freed = targets.reduce((total, target) => total + target.size, 0);
+      const answer = await dialog.showMessageBox({
+        type: 'warning',
+        buttons: ['取消', label],
+        defaultId: 0,
+        cancelId: 0,
+        message: `${label}？`,
+        detail: `将删除 ${targets.length} 个文件（${formatBytes(freed)}）。缩略图会在下次浏览时按需重建，不影响照片与标注。`,
+      });
+      if (answer.response !== 1) return null;
+    }
+
+    let removed = 0;
+    let freedBytes = 0;
+    let index = 0;
+    const worker = async () => {
+      while (true) {
+        const i = index;
+        index += 1;
+        if (i >= targets.length) return;
+        const target = targets[i];
+        try {
+          await fs.promises.unlink(target.fullPath);
+          removed += 1;
+          freedBytes += target.size;
+        } catch {
+          /* 单个文件删不掉不影响其余项；计数只算真正删掉的 */
+        }
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(DIR_USAGE_CONCURRENCY, targets.length) }, worker)
+    );
+    // 删完必须重建 key 索引，否则 pm:// 还会尝试读取已删除的缩略图
+    await media.loadThumbKeys?.();
+    return { removed, freedBytes };
   }
 
   function registerIpc({ handle, ok, fail }) {
@@ -240,6 +508,16 @@ function createHealthCheck({ store, media, userDataDir, crashReporter, logger, t
       } catch (error) {
         logger?.warn?.('[health] 数据健康检查失败:', error.message);
         return fail(`健康检查失败：${error.message}`);
+      }
+    });
+
+    handle('clear-thumb-cache', async (event, mode) => {
+      if (mode !== 'all' && mode !== 'corrupt') return fail('无效的清理模式');
+      try {
+        return ok(await clearThumbCache(mode));
+      } catch (error) {
+        logger?.warn?.('[health] 清理缩略图缓存失败:', error.message);
+        return fail(`清理缩略图缓存失败：${error.message}`);
       }
     });
   }

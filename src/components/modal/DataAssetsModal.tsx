@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import ModalShell from '@/components/common/ModalShell';
 import { formatBytes } from '@/lib/format/format';
-import { loadDataHealth, openCrashLogFile } from '@/lib/dataAssets/health';
+import { clearThumbCache, loadDataHealth, openCrashLogFile } from '@/lib/dataAssets/health';
 import {
   cancelBackup,
   createConfigBackup,
@@ -94,6 +94,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
   const [health, setHealth] = useState<DataHealthReport | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
   const [healthLoading, setHealthLoading] = useState(false);
+  const [clearingCache, setClearingCache] = useState<'all' | 'corrupt' | null>(null);
 
   // ---- 配置备份与恢复（F41）与诊断包（F39）----
   const [backups, setBackups] = useState<ConfigBackupItem[]>([]);
@@ -127,6 +128,30 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
   const handleOpenCrashLog = async () => {
     const error = await openCrashLogFile();
     if (error) onNotify?.(error, 'error');
+  };
+
+  /** 清理缩略图缓存：主进程二次确认，取消时 data 为 null */
+  const handleClearThumbCache = async (mode: 'all' | 'corrupt') => {
+    setClearingCache(mode);
+    try {
+      const res = await clearThumbCache(mode);
+      if (!res) return;
+      if (!res.ok) {
+        onNotify?.(res.error, 'error');
+        return;
+      }
+      if (!res.data) return;
+      const { removed, freedBytes } = res.data;
+      onNotify?.(
+        removed > 0
+          ? `已清理 ${removed} 个缩略图，释放 ${formatBytes(freedBytes)}`
+          : '没有需要清理的缩略图',
+        removed > 0 ? 'success' : 'info'
+      );
+      await loadHealth();
+    } finally {
+      setClearingCache(null);
+    }
   };
 
   useEffect(() => {
@@ -480,7 +505,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
           <>
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs text-[var(--text-tertiary)]">
-                只读取本机统计：配置与备份、路径重连、缩略图缓存、迁移与崩溃记录。不上传任何内容。
+                只读取本机统计：配置与备份、来源、缩略图缓存、存储分布、迁移与崩溃记录。不上传任何内容。
               </p>
               <button
                 className={smallBtn}
@@ -564,6 +589,15 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
                     <p className="mt-1 text-sm font-semibold tabular-nums text-[var(--text-primary)]">
                       {health.orphans} 条
                     </p>
+                    {health.orphans > 0 && (
+                      <button
+                        className={`${smallBtn} mt-1.5`}
+                        disabled={busy}
+                        onClick={() => setTab('relink')}
+                      >
+                        去重连
+                      </button>
+                    )}
                   </div>
                   <div>
                     <p className="text-[var(--text-quaternary)]">缩略图缓存</p>
@@ -573,6 +607,11 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
                     <p className="mt-0.5 text-micro text-[var(--text-quaternary)]">
                       上限 {health.thumbCache.limit} 个，超过时启动自动修剪
                     </p>
+                    {health.thumbCache.corrupt > 0 && (
+                      <p className="mt-0.5 text-micro text-[var(--accent-orange)]">
+                        {health.thumbCache.corrupt} 个空 / 无效文件
+                      </p>
+                    )}
                   </div>
                   <div>
                     <p className="text-[var(--text-quaternary)]">操作日志</p>
@@ -604,6 +643,119 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
                       </button>
                     )}
                   </div>
+                </div>
+
+                <div className={card}>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-xs font-medium text-[var(--text-secondary)]">常驻来源</p>
+                    <p className="text-micro text-[var(--text-quaternary)] tabular-nums">
+                      可用 {health.sources.available} / {health.sources.total}
+                    </p>
+                  </div>
+                  {health.sources.total === 0 ? (
+                    <p className="mt-2 text-micro text-[var(--text-tertiary)]">还没有常驻来源。</p>
+                  ) : health.sources.unavailable.length === 0 ? (
+                    <p className="mt-2 text-micro text-[var(--text-tertiary)]">
+                      所有来源都能访问。
+                    </p>
+                  ) : (
+                    <div className="mt-2 space-y-2">
+                      {health.sources.unavailable.map((source) => (
+                        <div key={source.path} className="flex items-center justify-between gap-3">
+                          <p className="min-w-0 text-micro font-mono text-[var(--text-secondary)] break-all">
+                            {source.path}
+                          </p>
+                          <button
+                            className={smallBtn}
+                            disabled={busy}
+                            onClick={() => setTab('relink')}
+                          >
+                            去重连
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className={card}>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-xs font-medium text-[var(--text-secondary)]">缩略图缓存</p>
+                    <p className="text-micro text-[var(--text-quaternary)] tabular-nums">
+                      {health.thumbCache.files} 个 · {formatBytes(health.thumbCache.bytes)}
+                    </p>
+                  </div>
+                  <p className="mt-1.5 text-micro leading-relaxed text-[var(--text-tertiary)]">
+                    {health.thumbCache.corrupt > 0
+                      ? `其中 ${health.thumbCache.corrupt} 个空或无效文件（${formatBytes(health.thumbCache.corruptBytes)}）。`
+                      : '未发现空或无效的缩略图文件。'}
+                    清理后会在浏览时按需重建，不影响照片与标注。
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button
+                      className={smallBtn}
+                      disabled={busy || clearingCache !== null || health.thumbCache.corrupt === 0}
+                      onClick={() => void handleClearThumbCache('corrupt')}
+                    >
+                      {clearingCache === 'corrupt' ? '清理中…' : '清理损坏项'}
+                    </button>
+                    <button
+                      className={smallBtn}
+                      disabled={busy || clearingCache !== null || health.thumbCache.files === 0}
+                      onClick={() => void handleClearThumbCache('all')}
+                    >
+                      {clearingCache === 'all' ? '清理中…' : '清理全部缩略图'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className={card}>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-xs font-medium text-[var(--text-secondary)]">存储分布</p>
+                    <p className="text-micro text-[var(--text-quaternary)] tabular-nums">
+                      合计 {formatBytes(health.storage.totalBytes)}
+                    </p>
+                  </div>
+                  <p className="mt-1 text-micro text-[var(--text-quaternary)]">
+                    统计应用自己的数据目录（配置、缓存、人像模型），不含你的照片。
+                  </p>
+                  {health.storage.items.length === 0 ? (
+                    <p className="mt-2 text-micro text-[var(--text-tertiary)]">
+                      还没有可统计的数据。
+                    </p>
+                  ) : (
+                    <div className="mt-3 space-y-2">
+                      {health.storage.items.map((item) => (
+                        <div key={item.key}>
+                          <div className="flex items-center justify-between gap-3 text-micro">
+                            <span className="text-[var(--text-secondary)]">{item.label}</span>
+                            <span className="tabular-nums text-[var(--text-tertiary)]">
+                              {formatBytes(item.bytes)}
+                              {item.files > 0 ? ` · ${item.files} 个文件` : ''}
+                            </span>
+                          </div>
+                          <div className="mt-1 h-1 rounded-full bg-[var(--bg-glass-hover)] overflow-hidden">
+                            <div
+                              className="h-full bg-[var(--accent-blue)]"
+                              style={{
+                                width: `${
+                                  health.storage.totalBytes
+                                    ? Math.max(
+                                        2,
+                                        Math.round((item.bytes / health.storage.totalBytes) * 100)
+                                      )
+                                    : 0
+                                }%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <p className="mt-2 text-micro leading-relaxed text-[var(--text-quaternary)]">
+                    可回收的只有缩略图缓存；配置、人像索引与人像模型请通过备份或重新扫描恢复，不要直接删除。
+                  </p>
                 </div>
 
                 <div className={card}>

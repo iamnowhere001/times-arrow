@@ -99,6 +99,7 @@ const CHANNELS = [
   'cancel-scan',
   'check-paths',
   'choose-directory',
+  'clear-thumb-cache',
   'compute-file-ids',
   'config-backup-create',
   'config-backup-list',

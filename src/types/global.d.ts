@@ -226,7 +226,26 @@ declare global {
       }[];
     };
     orphans: number;
-    thumbCache: { dir: string; files: number; bytes: number; limit: number };
+    /** 常驻来源可用性：不可用不等于数据丢失，出口是「路径重连」 */
+    sources: {
+      total: number;
+      available: number;
+      unavailable: { path: string; kind: 'directory' | 'file' }[];
+    };
+    thumbCache: {
+      dir: string;
+      files: number;
+      bytes: number;
+      /** 0 字节或非 .jpg 的不可用缩略图 */
+      corrupt: number;
+      corruptBytes: number;
+      limit: number;
+    };
+    /** 应用数据目录的占用分布；不含照片 */
+    storage: {
+      totalBytes: number;
+      items: { key: string; label: string; files: number; bytes: number }[];
+    };
     operationLog: { entries: number; lastAt: number | null; bytes: number };
     crashLog: { entries: number; lastAt: number | null; path: string };
     migration: {
@@ -388,6 +407,10 @@ declare global {
       openCrashLog: () => Promise<IpcResult<boolean>>;
       /** 数据健康检查：配置备份、orphans、缩略图缓存、崩溃与迁移记录 */
       getDataHealth: () => Promise<IpcResult<DataHealthReport>>;
+      /** 清理缩略图缓存；用户取消时 data 为 null。缩略图可再生，不影响照片与标注 */
+      clearThumbCache: (
+        mode: 'all' | 'corrupt'
+      ) => Promise<IpcResult<{ removed: number; freedBytes: number } | null>>;
       /** 同步菜单上下文（是否有选中 / 是否有照片）；撤销状态由主进程从操作日志推导 */
       updateMenuState: (state: {
         hasSelection: boolean;
