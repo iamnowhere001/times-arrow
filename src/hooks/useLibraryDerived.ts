@@ -99,15 +99,18 @@ export interface LibraryDerivedResult {
   isFavoritesEmpty: boolean;
   /** 媒体类型筛选下为空 */
   isMediaFilterEmpty: boolean;
-  /** 网格视图标题（收藏夹 / 所有媒体 / 具体媒体类型） */
+  /**
+   * 当前分类的标识（仅用于切换分类时重置网格入场动画）。
+   * 界面上不显示它 —— 可见的那行标题统一走 `libraryViewLabel`。
+   */
   gridViewTitle: string;
   /** 当前空状态的种类（仅当可见列表为 0 时有意义，判定与取值见 libraryViewState） */
   emptyKind: EmptyKind;
   /** 空状态的文案与主按钮（由 emptyKind 派生，App 只把 action 映射成回调） */
   emptyCopy: ReturnType<typeof deriveEmptyStateCopy>;
   /**
-   * 左栏收起时顶栏补位的「现在在看什么」。
-   * 侧栏展开时这件事由高亮行回答，顶栏不重复。
+   * 「现在在看什么」的一行名字：情境条标题与左栏高亮行共用这一份口径。
+   * 侧栏展开时两者互相印证；收起时它是界面上唯一的方位提示。
    */
   libraryViewLabel: string;
 }
@@ -319,7 +322,7 @@ export function useLibraryDerived({
     activeAlbumId,
     filterOptions,
     ...viewState,
-    /** 相簿视图的标题是用户起的名字，比「所有媒体」更能说明现在在看什么 */
+    /** 相簿视图的标识用用户起的名字，比「所有照片」更能说明现在是哪一组 */
     gridViewTitle: manualAlbum?.name ?? viewState.gridViewTitle,
     emptyCopy,
     libraryViewLabel,

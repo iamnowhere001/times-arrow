@@ -348,7 +348,8 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
       >
         <div className="p-5 border-b border-[var(--border-subtle)]">
           <h2 className="text-sm font-semibold text-[var(--text-primary)] uppercase tracking-wide">
-            {isMulti ? `已选择 ${selectedPhotos.length} 张照片` : '详情'}
+            {/* 与情境条的「已选 N 项」同一口径：两处同时可见，不能一个「已选」一个「已选择」 */}
+            {isMulti ? `已选 ${selectedPhotos.length} 项` : '详情'}
           </h2>
         </div>
 

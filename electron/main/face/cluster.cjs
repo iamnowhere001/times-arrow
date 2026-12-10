@@ -15,6 +15,15 @@
 /** 同一人脸的余弦相似度阈值（buffalo_sc 的经验值，偏保守以减少误合并） */
 const SIMILARITY_THRESHOLD = 0.36;
 
+/**
+ * 「相似人物」建议阈值。
+ *
+ * 比归组阈值更低：归组错了会让两张不同的脸永久混在一起，所以宁可多分一组；
+ * 建议只是把「可能同一人」的组合摆到用户面前，由人确认后再合并，
+ * 漏掉比误报更难受。实测异人余弦低于 0.14，0.3 仍留有足够安全距离。
+ */
+const SUGGESTION_THRESHOLD = 0.3;
+
 function dot(a, b) {
   let sum = 0;
   for (let i = 0; i < a.length; i += 1) sum += a[i] * b[i];
@@ -67,10 +76,43 @@ function findClosest(centroids, embedding, threshold = SIMILARITY_THRESHOLD) {
   return { index: bestIndex, similarity: bestSimilarity };
 }
 
+/**
+ * 在给定的人物质心之间找出可能属于同一人的组合。
+ *
+ * 只做两两余弦比较，不做聚类：建议的产物是「候选对」，合并动作仍由用户确认。
+ * 质心已归一化，因此点积即余弦；向量长度不一致（模型更换后残留的旧数据）直接跳过。
+ *
+ * @param {{id:string, vector:Float32Array}[]} entries
+ * @param {{threshold?:number, limit?:number}} [options]
+ * @returns {{aId:string, bId:string, similarity:number}[]}
+ */
+function suggestPairs(entries, { threshold = SUGGESTION_THRESHOLD, limit = 20 } = {}) {
+  const pairs = [];
+  for (let i = 0; i < entries.length; i += 1) {
+    const a = entries[i];
+    if (!a || !a.vector?.length) continue;
+    for (let j = i + 1; j < entries.length; j += 1) {
+      const b = entries[j];
+      if (!b || !b.vector?.length || b.vector.length !== a.vector.length) continue;
+      const similarity = dot(a.vector, b.vector);
+      if (similarity < threshold) continue;
+      pairs.push({
+        aId: a.id,
+        bId: b.id,
+        similarity: Math.round(similarity * 1000) / 1000,
+      });
+    }
+  }
+  pairs.sort((x, y) => y.similarity - x.similarity);
+  return pairs.slice(0, Math.max(1, limit));
+}
+
 module.exports = {
   SIMILARITY_THRESHOLD,
+  SUGGESTION_THRESHOLD,
   dot,
   normalize,
   centroidOf,
   findClosest,
+  suggestPairs,
 };

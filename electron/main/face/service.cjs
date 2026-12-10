@@ -35,6 +35,9 @@ const COVER_SIZE = 160;
 const MIN_FACE_SIZE = 24;
 const MAX_FACES_PER_PHOTO = 16;
 const MAX_NAME_LENGTH = 40;
+/** 相似人物建议只比较人脸最多的一部分：人物上千时两两比较会卡住主进程 */
+const SUGGEST_PEOPLE_LIMIT = 600;
+const SUGGEST_PAIR_LIMIT = 20;
 
 const MODEL_MISSING_MESSAGE = '人脸模型尚未下载';
 const IMAGE_EXTENSION = /\.(jpe?g|png|heic|heif|webp|tiff?|bmp)$/i;
@@ -371,6 +374,26 @@ function createFaceService({
   }
 
   /**
+   * 按当前 assignments 重算每个人物的人脸数。
+   *
+   * 与 buildCentroids 的区别：改归属后只需要计数，不必解码全部特征向量。
+   * @returns {Map<string, number>} personId → 有效人脸数
+   */
+  function recountPeople(current) {
+    const counts = new Map();
+    for (const [key, personId] of Object.entries(current.assignments)) {
+      const parsed = parseFaceKey(key);
+      if (!parsed || !personId) continue;
+      if (!current.entries[parsed.fileId]?.faces?.[parsed.index]) continue;
+      counts.set(personId, (counts.get(personId) || 0) + 1);
+    }
+    for (const person of current.people) {
+      person.faceCount = counts.get(person.id) || 0;
+    }
+    return counts;
+  }
+
+  /**
    * 给新脸分配人物。只处理尚未 assignment 的脸，避免重扫把用户手动合并的结果冲掉。
    * @param {{fileId:string, index:number, embedding:Float32Array}[]} newFaces
    */
@@ -661,6 +684,88 @@ function createFaceService({
     return { moved, targetId };
   }
 
+  /**
+   * 把指定照片从一个人物移到另一个人物；targetId 为空表示只解除归属。
+   *
+   * 只改 assignments，不动 entries 里的特征与封面：照片本身、磁盘文件与其他
+   * 人物的归属都不受影响。若源人物因此没有任何人脸，直接从索引里移除。
+   */
+  async function reassignPhotos(personId, targetId, fileIds) {
+    const current = await loadIndex();
+    const source = current.people.find((person) => person.id === personId);
+    if (!source) throw new Error('人物不存在');
+    const target = targetId ? current.people.find((person) => person.id === targetId) : null;
+    if (targetId && !target) throw new Error('目标人物不存在');
+    if (target && target.id === source.id) throw new Error('不能移动到同一个人物');
+
+    const ids = new Set(
+      (Array.isArray(fileIds) ? fileIds : []).filter((id) => typeof id === 'string' && id)
+    );
+    if (ids.size === 0) throw new Error('请选择照片');
+
+    let moved = 0;
+    for (const [key, assigned] of Object.entries(current.assignments)) {
+      if (assigned !== source.id) continue;
+      const parsed = parseFaceKey(key);
+      if (!parsed || !ids.has(parsed.fileId)) continue;
+      if (target) current.assignments[key] = target.id;
+      else delete current.assignments[key];
+      moved += 1;
+    }
+    if (moved === 0) throw new Error('所选照片里没有该人物的面孔');
+
+    const counts = recountPeople(current);
+    const personRemoved = (counts.get(source.id) || 0) === 0;
+    if (personRemoved) {
+      current.people = current.people.filter((person) => person.id !== source.id);
+    }
+    await saveIndex();
+    return { moved, personRemoved, targetId: target ? target.id : null };
+  }
+
+  /**
+   * 找出「可能属于同一人」的人物组合。
+   *
+   * 只做建议，不自动合并：把两个不同的人并到一起比漏合并更难补救。
+   * 计算按需触发（用户点「相似人物」），且人物过多时只比较照片最多的一部分，
+   * 避免在主进程同步解码几十万个特征向量。
+   */
+  async function similarPeople() {
+    const current = await loadIndex();
+    // 先按人脸数排序再决定比较谁：只解码入选人物的特征，避免为一次建议
+    // 把整个索引（可能是十万张脸）全部解码进内存。
+    const counts = recountPeople(current);
+    const ranked = current.people
+      .filter((person) => (counts.get(person.id) || 0) > 0)
+      .sort((a, b) => (counts.get(b.id) || 0) - (counts.get(a.id) || 0));
+    const truncated = ranked.length > SUGGEST_PEOPLE_LIMIT;
+    const chosen = ranked.slice(0, SUGGEST_PEOPLE_LIMIT);
+    const wanted = new Set(chosen.map((person) => person.id));
+
+    const buckets = new Map();
+    for (const [key, personId] of Object.entries(current.assignments)) {
+      if (!wanted.has(personId)) continue;
+      const parsed = parseFaceKey(key);
+      if (!parsed) continue;
+      const face = current.entries[parsed.fileId]?.faces?.[parsed.index];
+      if (!face?.embedding) continue;
+      if (!buckets.has(personId)) buckets.set(personId, []);
+      buckets.get(personId).push(arcface.decodeEmbedding(face.embedding));
+    }
+
+    const entries = chosen.flatMap((person) => {
+      const vectors = buckets.get(person.id);
+      if (!vectors?.length) return [];
+      return [{ id: person.id, vector: cluster.centroidOf(vectors) }];
+    });
+
+    return {
+      pairs: cluster.suggestPairs(entries, { limit: SUGGEST_PAIR_LIMIT }),
+      checked: entries.length,
+      truncated,
+    };
+  }
+
   async function clearIndex() {
     index = emptyIndex();
     await saveIndex();
@@ -708,6 +813,17 @@ function createFaceService({
     handle('face-person-merge', async (event, payload) =>
       ok(await mergePeople(String(payload?.targetId || ''), payload?.sourceIds))
     );
+    // 照片级纠正：从人物移除（targetId 为空）或移到另一位人物
+    handle('face-person-reassign', async (event, payload) =>
+      ok(
+        await reassignPhotos(
+          String(payload?.personId || ''),
+          payload?.targetId ? String(payload.targetId) : null,
+          payload?.fileIds
+        )
+      )
+    );
+    handle('face-people-similar', async () => ok(await similarPeople()));
     handle('face-index-clear', async () => ok(await clearIndex()));
   }
 
@@ -718,6 +834,8 @@ function createFaceService({
     personPhotos,
     renamePerson,
     mergePeople,
+    reassignPhotos,
+    similarPeople,
     clearIndex,
     startScan,
     cancelScan,

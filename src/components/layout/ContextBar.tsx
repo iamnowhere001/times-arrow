@@ -5,7 +5,10 @@ import { FunnelIcon } from '@/components/icons';
 import Glyph from '@/components/common/Glyph';
 
 interface ContextBarProps {
-  /** 默认态：当前分类名与数量（原先在网格内部单独占一行） */
+  /**
+   * 默认态最左侧的「我在看什么」。
+   * 与侧栏高亮行同名（见 `libraryViewName`）：同一处视图不允许有两种叫法。
+   */
   viewTitle: string;
   visibleCount: number;
   totalCount: number;
@@ -502,7 +505,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
             className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-[var(--accent-blue)] transition-colors duration-200 hover:bg-[rgba(var(--accent-blue-rgb),0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
           >
             <SaveIcon />
-            存为相簿
+            存为智能相簿
           </button>
 
           <button

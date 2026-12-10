@@ -161,4 +161,38 @@ section('缩略图引用');
   );
 }
 
+section('相似人物建议');
+{
+  const a = cluster.normalize(Float32Array.from([1, 0]));
+  const near = cluster.normalize(Float32Array.from([1, 0.1]));
+  const far = cluster.normalize(Float32Array.from([0, 1]));
+  const pairs = cluster.suggestPairs([
+    { id: 'a', vector: a },
+    { id: 'b', vector: near },
+    { id: 'c', vector: far },
+  ]);
+  check(
+    '只给出相似度达到阈值的组合',
+    pairs.length === 1 && pairs[0].aId === 'a' && pairs[0].bId === 'b'
+  );
+  check('相似度按余弦返回且降序', pairs[0].similarity > 0.99 && pairs[0].similarity <= 1);
+  check(
+    'limit 限制返回数量',
+    cluster.suggestPairs(
+      [
+        { id: 'a', vector: a },
+        { id: 'b', vector: near },
+      ],
+      { limit: 1 }
+    ).length === 1
+  );
+  check(
+    '维度不一致的旧数据直接跳过',
+    cluster.suggestPairs([
+      { id: 'a', vector: a },
+      { id: 'b', vector: Float32Array.from([1, 0, 0]) },
+    ]).length === 0
+  );
+}
+
 process.exit(summary());

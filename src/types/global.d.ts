@@ -561,6 +561,14 @@ declare global {
         targetId: string,
         sourceIds: string[]
       ) => Promise<IpcResult<{ moved: number; targetId: string }>>;
+      /** 照片级纠正：targetId 为 null 表示从该人物移除，否则移动到目标人物 */
+      reassignFacePhotos: (payload: {
+        personId: string;
+        targetId: string | null;
+        fileIds: string[];
+      }) => Promise<IpcResult<import('@/types').FaceReassignResult>>;
+      /** 相似人物建议：按人物质心余弦相似度列出可能同一人的组合 */
+      findSimilarFacePeople: () => Promise<IpcResult<import('@/types').FaceSimilarResult>>;
       /** 清空人脸索引与封面（不删原图） */
       clearFaceIndex: () => Promise<IpcResult<{ cleared: boolean }>>;
       onFaceModelProgress: (

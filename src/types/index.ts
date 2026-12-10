@@ -397,6 +397,33 @@ export interface FacePersonPhotoRef {
   faceCount: number;
 }
 
+/** 一对「可能是同一人」的人物组合（相似人物建议） */
+export interface FaceSimilarPair {
+  aId: string;
+  bId: string;
+  /** 两人物质心的余弦相似度（0–1，越大越像） */
+  similarity: number;
+}
+
+/** 相似人物建议结果 */
+export interface FaceSimilarResult {
+  pairs: FaceSimilarPair[];
+  /** 实际参与比较的人物数 */
+  checked: number;
+  /** 人物过多时只比较了人脸最多的一部分 */
+  truncated: boolean;
+}
+
+/** 照片级人物归属操作结果（从人物移除 / 移动到其他人物） */
+export interface FaceReassignResult {
+  /** 实际改归属的人脸数（一张照片可能有多张脸） */
+  moved: number;
+  /** 源人物已没有留下任何人脸，索引里已被移除 */
+  personRemoved: boolean;
+  /** 目标人物；null 表示只解除了归属 */
+  targetId: string | null;
+}
+
 /** 扫描完成汇总 */
 export interface FaceScanDone extends FaceStats {
   failed: number;

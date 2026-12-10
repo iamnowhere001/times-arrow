@@ -239,6 +239,59 @@ export function useFaceRecognition(photos: Photo[]) {
     [people, refreshPeople]
   );
 
+  /**
+   * 照片级纠正：把选中的照片从当前人物移除（targetId=null），或移到另一位人物。
+   * 只改人物归属，不删除照片，也不影响其他人物。
+   */
+  const reassignPersonPhotos = useCallback(
+    async (personId: string, targetId: string | null, fileIds: string[]) => {
+      if (!personId || fileIds.length === 0) return null;
+      setBusy(true);
+      try {
+        const result = await window.electronAPI.reassignFacePhotos({
+          personId,
+          targetId,
+          fileIds,
+        });
+        if (!result.ok) {
+          setError(result.error);
+          return null;
+        }
+        const { personRemoved } = result.data;
+        setPersonPhotos((prev) =>
+          prev.filter((photo) => !photo.fileId || !fileIds.includes(photo.fileId))
+        );
+        const target = targetId ? people.find((person) => person.id === targetId) : null;
+        setNotice(
+          target
+            ? `已把 ${fileIds.length} 张照片移到「${target.name || '未命名'}」`
+            : `已从该人物移除 ${fileIds.length} 张照片，照片仍在图库`
+        );
+        setSelectedPerson((prev) => {
+          if (!prev || prev.id !== personId) return prev;
+          if (personRemoved) return null;
+          return { ...prev, photoCount: Math.max(0, prev.photoCount - fileIds.length) };
+        });
+        if (personRemoved) setPersonPhotos([]);
+        await Promise.all([refreshPeople(), refreshStatus()]);
+        return result.data;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [people, refreshPeople, refreshStatus]
+  );
+
+  /** 相似人物建议：只在用户点开面板时计算，避免每次进入人像页都解码全部特征 */
+  const findSimilarPeople = useCallback(async () => {
+    const result = await window.electronAPI.findSimilarFacePeople();
+    if (!result.ok) {
+      setError(result.error);
+      return null;
+    }
+    return result.data;
+  }, []);
+
   const openPerson = useCallback(
     async (person: FacePerson) => {
       setSelectedPerson(person);
@@ -283,6 +336,8 @@ export function useFaceRecognition(photos: Photo[]) {
     clearIndex,
     renamePerson,
     mergePeople,
+    reassignPersonPhotos,
+    findSimilarPeople,
     openPerson,
     closePerson,
   };

@@ -352,10 +352,8 @@ const GeneralPanel: React.FC<GeneralPanelProps> = ({
   onGoAbout,
 }) => (
   <div className={PAGE}>
-    <PageHeading
-      title="通用"
-      desc="应用级的数据、AI 与更新入口。所有整理结果默认只写入本机磁盘。"
-    />
+    {/* 本机留存的承诺由下方那条说明统一承担，这里只报三个入口，不重复说第二遍 */}
+    <PageHeading title="通用" desc="数据备份、AI 分析与更新入口。" />
 
     <div className={`${CARD} divide-y divide-[var(--border-subtle)]`}>
       <SettingRow

@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FacePerson, Photo } from '@/types';
+import { FacePerson, FaceSimilarPair, Photo } from '@/types';
 import { useFaceRecognition } from '@/hooks/useFaceRecognition';
 import { ChevronLeftIcon } from '@/components/icons';
 import ImmersiveView from '@/components/common/ImmersiveView';
 import { ThumbImage } from '@/components/grid/ThumbnailImage';
+import MovePhotosModal from '@/components/people/MovePhotosModal';
+import SimilarPeopleModal from '@/components/people/SimilarPeopleModal';
 
 interface PeopleViewProps {
   /** 图库里未被隐藏的照片；扫描只用这些，人物照片也按 fileId 回连 */
@@ -82,6 +84,8 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
     clearIndex,
     renamePerson,
     mergePeople,
+    reassignPersonPhotos,
+    findSimilarPeople,
     openPerson,
     closePerson,
   } = useFaceRecognition(photos);
@@ -93,6 +97,20 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
   const renameCommitRef = useRef<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
 
+  /** 人物详情里的照片多选：用于「移动到其他人物 / 从该人物移除」 */
+  const [photoSelectionMode, setPhotoSelectionMode] = useState(false);
+  const [selectedPhotoIds, setSelectedPhotoIds] = useState<string[]>([]);
+  const [confirmRemovePhotos, setConfirmRemovePhotos] = useState(false);
+  const [moveTargetOpen, setMoveTargetOpen] = useState(false);
+
+  /** 相似人物建议：按需计算，避免每次进入人像页都解码全部特征 */
+  const [similarOpen, setSimilarOpen] = useState(false);
+  const [similarPairs, setSimilarPairs] = useState<FaceSimilarPair[]>([]);
+  const [similarMeta, setSimilarMeta] = useState<{ checked: number; truncated: boolean } | null>(
+    null
+  );
+  const [similarLoading, setSimilarLoading] = useState(false);
+
   /** 人物照片墙的已渲染张数与触底哨兵：换人物时回到第一页 */
   const [visiblePhotoCount, setVisiblePhotoCount] = useState(PHOTO_PAGE);
   const photoSentinelRef = useRef<HTMLDivElement>(null);
@@ -100,6 +118,11 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
 
   useEffect(() => {
     setVisiblePhotoCount(PHOTO_PAGE);
+    // 换人物或返回列表时，照片多选必须一起清掉，否则会把上一人物的选择带过去
+    setPhotoSelectionMode(false);
+    setSelectedPhotoIds([]);
+    setConfirmRemovePhotos(false);
+    setMoveTargetOpen(false);
   }, [selectedPersonId]);
 
   useEffect(() => {
@@ -130,6 +153,18 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
     [people]
   );
 
+  /** 可参与多选的照片：归属操作按 fileId 记录，没有 fileId 的条目不能提交 */
+  const selectablePhotoIds = useMemo(
+    () => personPhotos.flatMap((photo) => (photo.fileId ? [photo.fileId] : [])),
+    [personPhotos]
+  );
+  const allPhotosSelected =
+    selectablePhotoIds.length > 0 && selectedPhotoIds.length === selectablePhotoIds.length;
+
+  const toggleSelectAllPhotos = useCallback(() => {
+    setSelectedPhotoIds(allPhotosSelected ? [] : selectablePhotoIds);
+  }, [allPhotosSelected, selectablePhotoIds]);
+
   const toggleSelection = useCallback((id: string) => {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
@@ -157,6 +192,68 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
     setEditingId(person.id);
     setDraftName(person.name);
   }, []);
+
+  // ------------------------------------------------------------ 人物照片整理
+
+  const togglePhotoSelection = useCallback((fileId: string) => {
+    setSelectedPhotoIds((prev) =>
+      prev.includes(fileId) ? prev.filter((id) => id !== fileId) : [...prev, fileId]
+    );
+  }, []);
+
+  const exitPhotoSelection = useCallback(() => {
+    setPhotoSelectionMode(false);
+    setSelectedPhotoIds([]);
+    setConfirmRemovePhotos(false);
+  }, []);
+
+  const handleRemovePhotos = useCallback(async () => {
+    if (!selectedPerson || selectedPhotoIds.length === 0) return;
+    const ids = selectedPhotoIds;
+    setConfirmRemovePhotos(false);
+    const result = await reassignPersonPhotos(selectedPerson.id, null, ids);
+    if (result) exitPhotoSelection();
+  }, [selectedPerson, selectedPhotoIds, reassignPersonPhotos, exitPhotoSelection]);
+
+  const handleMovePhotos = useCallback(
+    async (target: FacePerson) => {
+      if (!selectedPerson || selectedPhotoIds.length === 0) return;
+      const ids = selectedPhotoIds;
+      setMoveTargetOpen(false);
+      const result = await reassignPersonPhotos(selectedPerson.id, target.id, ids);
+      if (result) exitPhotoSelection();
+    },
+    [selectedPerson, selectedPhotoIds, reassignPersonPhotos, exitPhotoSelection]
+  );
+
+  const loadSimilarPeople = useCallback(async () => {
+    setSimilarLoading(true);
+    try {
+      const data = await findSimilarPeople();
+      // 失败时关掉面板，让背后的错误提示可见，而不是显示「没有相似人物」
+      if (!data) {
+        setSimilarOpen(false);
+        return;
+      }
+      setSimilarPairs(data.pairs);
+      setSimilarMeta({ checked: data.checked, truncated: data.truncated });
+    } finally {
+      setSimilarLoading(false);
+    }
+  }, [findSimilarPeople]);
+
+  const openSimilarPeople = useCallback(() => {
+    setSimilarOpen(true);
+    void loadSimilarPeople();
+  }, [loadSimilarPeople]);
+
+  const handleMergeSimilar = useCallback(
+    async (a: FacePerson, b: FacePerson) => {
+      const merged = await mergePeople([a.id, b.id]);
+      if (merged) await loadSimilarPeople();
+    },
+    [mergePeople, loadSimilarPeople]
+  );
 
   const commitRename = useCallback(async () => {
     if (!editingId || renameCommitRef.current === editingId) return;
@@ -417,13 +514,30 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
           </span>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => startRename(selectedPerson)}
-            className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-micro font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
-          >
-            重命名
-          </button>
+          {personPhotos.length > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                photoSelectionMode ? exitPhotoSelection() : setPhotoSelectionMode(true)
+              }
+              className={`rounded-lg border px-2.5 py-1 text-micro font-medium transition-colors ${
+                photoSelectionMode
+                  ? 'border-[var(--accent-blue)] text-[var(--accent-blue)]'
+                  : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {photoSelectionMode ? '取消选择' : '选择照片'}
+            </button>
+          )}
+          {!photoSelectionMode && (
+            <button
+              type="button"
+              onClick={() => startRename(selectedPerson)}
+              className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-micro font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+            >
+              重命名
+            </button>
+          )}
         </div>
       </div>
     </header>
@@ -453,6 +567,16 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
         </div>
         {modelReady && (
           <div className="ml-auto flex shrink-0 items-center gap-2">
+            {people.length > 1 && (
+              <button
+                type="button"
+                onClick={openSimilarPeople}
+                title="找出可能是同一个人的分组"
+                className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-micro font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+              >
+                相似人物
+              </button>
+            )}
             {people.length > 1 && (
               <button
                 type="button"
@@ -517,22 +641,62 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
             personPhotos.length > 0 ? (
               <>
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
-                  {personPhotos.slice(0, visiblePhotoCount).map((photo) => (
-                    <button
-                      key={photo.id}
-                      type="button"
-                      onClick={() => onQuickLook(photo)}
-                      title={photo.name}
-                      className="group relative aspect-square overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] transition-colors hover:border-[var(--border-hover)]"
-                    >
-                      <ThumbImage
-                        photo={photo}
-                        size={320}
-                        alt={photo.name}
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                      />
-                    </button>
-                  ))}
+                  {personPhotos.slice(0, visiblePhotoCount).map((photo) => {
+                    const selected = Boolean(
+                      photo.fileId && selectedPhotoIds.includes(photo.fileId)
+                    );
+                    return (
+                      <button
+                        key={photo.id}
+                        type="button"
+                        aria-pressed={photoSelectionMode ? selected : undefined}
+                        onClick={() => {
+                          if (!photoSelectionMode) {
+                            onQuickLook(photo);
+                            return;
+                          }
+                          if (photo.fileId) togglePhotoSelection(photo.fileId);
+                        }}
+                        title={
+                          photoSelectionMode ? (selected ? '取消选择' : '选择这张照片') : photo.name
+                        }
+                        className={`group relative aspect-square overflow-hidden rounded-xl border bg-[var(--bg-card)] transition-colors ${
+                          selected
+                            ? 'border-[var(--accent-blue)] ring-2 ring-[var(--accent-blue)]/30'
+                            : 'border-[var(--border-subtle)] hover:border-[var(--border-hover)]'
+                        }`}
+                      >
+                        <ThumbImage
+                          photo={photo}
+                          size={320}
+                          alt={photo.name}
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                        />
+                        {photoSelectionMode && (
+                          <span
+                            className={`absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full border ${
+                              selected
+                                ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-[var(--accent-contrast)]'
+                                : 'border-[var(--border-default)] bg-[var(--bg-overlay)]'
+                            }`}
+                          >
+                            {selected && (
+                              <svg viewBox="0 0 16 16" className="h-3 w-3" aria-hidden>
+                                <path
+                                  d="M3.5 8.5l3 3 6-6.5"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="1.8"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                              </svg>
+                            )}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
                 {personPhotos.length > visiblePhotoCount && (
                   <div
@@ -540,6 +704,74 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
                     className="flex items-center justify-center py-8 text-caption text-[var(--text-tertiary)]"
                   >
                     下滑继续加载 · 共 {personPhotos.length} 张
+                  </div>
+                )}
+                {photoSelectionMode && (
+                  <div className="sticky bottom-4 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 shadow-[var(--shadow-lg)]">
+                    <div className="flex items-center gap-3">
+                      <span className="text-caption text-[var(--text-secondary)]">
+                        已选 {selectedPhotoIds.length} 张照片
+                      </span>
+                      {!confirmRemovePhotos && selectablePhotoIds.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={toggleSelectAllPhotos}
+                          className="text-micro text-[var(--text-tertiary)] underline decoration-[var(--border-default)] underline-offset-2 transition-colors hover:text-[var(--text-secondary)]"
+                        >
+                          {allPhotosSelected ? '取消全选' : '全选'}
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {confirmRemovePhotos ? (
+                        <>
+                          <span className="text-caption text-[var(--text-secondary)]">
+                            确认移除？照片不会被删除
+                          </span>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleRemovePhotos()}
+                            className="rounded-lg border border-[var(--color-signal-danger)]/50 px-3 py-1.5 text-caption font-medium text-[var(--color-signal-danger)] transition-colors hover:bg-[var(--color-signal-danger)]/10 disabled:opacity-40"
+                          >
+                            移除
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmRemovePhotos(false)}
+                            className="rounded-lg px-2.5 py-1 text-caption text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-secondary)]"
+                          >
+                            取消
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            disabled={selectedPhotoIds.length === 0 || busy}
+                            onClick={() => setMoveTargetOpen(true)}
+                            className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-caption font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
+                          >
+                            移动到…
+                          </button>
+                          <button
+                            type="button"
+                            disabled={selectedPhotoIds.length === 0 || busy}
+                            onClick={() => setConfirmRemovePhotos(true)}
+                            className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-caption font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
+                          >
+                            从该人物移除
+                          </button>
+                          <button
+                            type="button"
+                            onClick={exitPhotoSelection}
+                            className="rounded-lg px-2.5 py-1 text-caption text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-secondary)]"
+                          >
+                            取消
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                 )}
               </>
@@ -645,6 +877,28 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
           )}
         </div>
       </div>
+
+      <MovePhotosModal
+        isOpen={moveTargetOpen}
+        people={people.filter((person) => person.id !== selectedPerson?.id)}
+        count={selectedPhotoIds.length}
+        busy={busy}
+        onClose={() => setMoveTargetOpen(false)}
+        onMove={(target) => void handleMovePhotos(target)}
+      />
+
+      <SimilarPeopleModal
+        isOpen={similarOpen}
+        people={people}
+        pairs={similarPairs}
+        checked={similarMeta?.checked ?? 0}
+        truncated={similarMeta?.truncated ?? false}
+        loading={similarLoading}
+        busy={busy}
+        onClose={() => setSimilarOpen(false)}
+        onMerge={(a, b) => void handleMergeSimilar(a, b)}
+        onRefresh={() => void loadSimilarPeople()}
+      />
     </ImmersiveView>
   );
 };

@@ -253,6 +253,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke('face-person-rename', { personId, name }),
   mergeFacePeople: (targetId, sourceIds) =>
     ipcRenderer.invoke('face-person-merge', { targetId, sourceIds }),
+  /** 照片级纠正：targetId 为空表示从该人物移除，否则移动到目标人物 */
+  reassignFacePhotos: (payload) => ipcRenderer.invoke('face-person-reassign', payload),
+  findSimilarFacePeople: () => ipcRenderer.invoke('face-people-similar'),
   clearFaceIndex: () => ipcRenderer.invoke('face-index-clear'),
   /** 模型下载进度；返回取消订阅函数 */
   onFaceModelProgress: (callback) => {

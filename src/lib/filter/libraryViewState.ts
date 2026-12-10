@@ -46,7 +46,11 @@ export interface LibraryViewState {
   isAlbumEmpty: boolean;
   /** 当前位置的面包屑文案（空状态指名道姓用） */
   locationLabel: string;
-  /** 网格视图标题（收藏夹 / 所有媒体 / 具体媒体类型） */
+  /**
+   * 当前分类的标识（如「所有照片」「截屏」）。
+   * 只用于切换分类时让网格整组淡入，不作为界面上的一行标题 ——
+   * 标题由 `libraryViewName` 统一给出，两处必须同名。
+   */
   gridViewTitle: string;
 }
 
@@ -123,7 +127,7 @@ export function deriveLibraryViewState(input: LibraryViewStateInput): LibraryVie
     activeCategory === 'favorites'
       ? '收藏夹'
       : mediaFilter === 'all'
-        ? '所有媒体'
+        ? '所有照片'
         : MEDIA_FILTER_LABELS[mediaFilter];
 
   // 空状态种类：与上面各判定的优先级一致，集中排一次序，
@@ -239,8 +243,9 @@ export function deriveEmptyStateCopy({
       case 'library':
         return {
           title: '打开你的图库',
-          description:
-            '把照片、视频或整个文件夹拖进来。打开过的文件夹会被记住，所有整理都留在本机。',
+          // 拖进来怎么做由下方的投放区自己说；这段只补它没说的事：
+          // 文件夹会被记住、导入可以中途取消。
+          description: '打开过的文件夹会被记住，下次启动自动重开；导入过程中随时可以取消。',
           action: 'import',
         };
       case 'search':

@@ -17,16 +17,7 @@ interface ToolbarProps {
   hasPhotos: boolean;
   isLeftPaneOpen: boolean;
   setIsLeftPaneOpen: (isOpen: boolean) => void;
-  /**
-   * 左栏收起时顶栏补位显示的「现在在看什么」。
-   *
-   * 侧栏展开时这件事由高亮行回答；收起后不补位，左上角就只剩一个开关按钮，
-   * 用户会瞬时失去方位（这也是系统照片 App 收起侧栏后显示「人物 / 7 个项目」的原因）。
-   */
-  viewName?: string;
-  /** 与 viewName 同行的数量，只在收起态出现 */
-  viewCount?: number;
-  /** 搜索关键词（文件名 / 相机 / 格式） */
+  /** 搜索关键词（文件名 / 相机 / 标签） */
   searchQuery: string;
   onSearchQueryChange: (query: string) => void;
   /** ⌘F 聚焦搜索框 */
@@ -225,10 +216,9 @@ const ToolButton: React.FC<ToolButtonProps> = ({
 
 /**
  * 顶栏：三段式布局。
- * 左「侧栏开关（+ 收起侧栏后的视图名）」→ 中「搜索 + 筛选」→
- * 右「排序 + 网格缩放 + 视图控制」。
+ * 左「侧栏开关」→ 中「搜索 + 筛选」→ 右「排序 + 网格缩放 + 视图控制」。
  *
- * 顶栏只放「作用于当前视图」的东西：左区只剩方位，右区是浏览设置
+ * 顶栏只放「作用于当前视图」的东西：左区只剩开关，右区是浏览设置
  * （排序 / 缩放）与视图开关（网格 / 列表、详情面板）。导入、挑片、相似照片、
  * 清空照片列表等动作都归侧栏 / 菜单 —— 顶栏不该同时挤着四层界面区。
  *
@@ -236,8 +226,8 @@ const ToolButton: React.FC<ToolButtonProps> = ({
  * 还与「网格 / 列表」这对同级开关分居两处。现在合进顶栏右区，顶栏之下只留一条
  * 随上下文切换的情境条（见 ContextBar），杂志式的一排「工具条」到此收敛。
  *
- * 唯一的例外是左栏收起后的视图名：它不作用于视图，但正是视图的方位本身，
- * 缺席会让人不知道自己站在哪儿。
+ * 「现在在看什么」只由情境条回答：侧栏展开时还有高亮行佐证，收起时它就是唯一
+ * 的方位提示。顶栏再写一遍视图名与数量，只是两张相邻的横条互相复读。
  */
 const Toolbar: React.FC<ToolbarProps> = ({
   viewMode,
@@ -247,8 +237,6 @@ const Toolbar: React.FC<ToolbarProps> = ({
   hasPhotos,
   isLeftPaneOpen,
   setIsLeftPaneOpen,
-  viewName,
-  viewCount,
   searchQuery,
   onSearchQueryChange,
   searchInputRef,
@@ -283,8 +271,8 @@ const Toolbar: React.FC<ToolbarProps> = ({
       }`}
     >
       <div className="app-no-drag flex items-center gap-2 h-full">
-        {/* ===== 左：主要导航与常用操作 ===== */}
-        {/* 分组本身允许收缩（按钮各自 shrink-0）：收起左栏后这里要容纳视图名，窄窗口靠它截断 */}
+        {/* ===== 左：侧栏开关（+ 收起后的更新胶囊） ===== */}
+        {/* 分组允许收缩、按钮各自 shrink-0：收起左栏后空出的宽度归搜索框 */}
         <div className="flex min-w-0 items-center gap-1.5">
           {/* 侧边栏开关：裸图标（与参考稿一致），靠悬停底色与 Tooltip 识别。
               不再常驻输入框式底座，避免和搜索框抢同一档视觉重量 */}
@@ -299,28 +287,9 @@ const Toolbar: React.FC<ToolbarProps> = ({
             <SidebarIcon />
           </button>
 
-          {/*
-            收起左栏后的方位提示：当前视图名 + 数量，紧跟开关按钮 ——
-            顺序与系统照片 App 一致（开关 → 我在哪）。导入 / 挑片等动作都收进
-            侧栏与菜单，左区不再在方位后面缀一个按钮。
-          */}
-          {!isLeftPaneOpen && viewName && (
-            <div className="flex min-w-0 shrink items-baseline gap-1.5">
-              <span
-                className="truncate text-body font-semibold text-[var(--text-primary)]"
-                title={viewName}
-              >
-                {viewName}
-              </span>
-              {typeof viewCount === 'number' && (
-                <span className="shrink-0 font-numeric text-xs tabular-nums text-[var(--text-tertiary)]">
-                  {viewCount} 项
-                </span>
-              )}
-            </div>
-          )}
-
-          {/* 左栏收起后侧栏顶带一起消失，更新胶囊在这里补位，保证入口常驻 */}
+          {/* 左区只留开关：方位（我当前在看什么）由下一行的情境条回答，
+              顶栏再写一遍当前视图，就是两条相邻横条在复读同一句话。
+              左栏收起后侧栏顶带一起消失，更新胶囊在这里补位，入口保持常驻。 */}
           {!isLeftPaneOpen && updatePill && <UpdatePill {...updatePill} />}
         </div>
 
@@ -349,7 +318,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
                 }
               }}
               className="w-full h-8 pl-9 pr-8 xl:pr-14 rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)] text-body text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden transition-[background-color,border-color,box-shadow] duration-200 focus:bg-[var(--bg-glass)] focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)] hover:border-[var(--border-hover)]"
-              placeholder="搜索照片、相机、格式…"
+              placeholder="搜索名称、相机或标签…"
               aria-label="搜索照片"
             />
             {searchQuery ? (

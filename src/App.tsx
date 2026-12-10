@@ -1744,8 +1744,6 @@ const App: React.FC = () => {
                 hasPhotos={photos.length > 0}
                 isLeftPaneOpen={isLeftPaneOpen}
                 setIsLeftPaneOpen={setIsLeftPaneOpen}
-                viewName={libraryViewLabel}
-                viewCount={visiblePhotos.length}
                 searchQuery={searchQuery}
                 onSearchQueryChange={setSearchQuery}
                 searchInputRef={searchInputRef}
@@ -1763,7 +1761,7 @@ const App: React.FC = () => {
               />
             </ErrorBoundary>
             <ContextBar
-              viewTitle={gridViewTitle}
+              viewTitle={libraryViewLabel}
               visibleCount={visiblePhotos.length}
               totalCount={counts.all}
               locationLabel={locationBreadcrumb?.label ?? null}
