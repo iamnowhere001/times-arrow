@@ -21,7 +21,7 @@ interface SidebarProps extends LocationSectionProps {
     images: number;
     videos: number;
     favorites: number;
-    /** 智能分类计数（本地启发式，见 mediaTypes.ts） */
+    /** 本地媒体分类计数（启发式规则，见 mediaTypes.ts） */
     selfies: number;
     livePhotos: number;
     screenshots: number;

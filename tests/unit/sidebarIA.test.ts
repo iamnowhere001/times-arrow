@@ -132,25 +132,29 @@ describe('侧栏信息架构（静态断言）', () => {
  * 键盘走到展开箭头时数字会被按钮压住，长文件夹名也会被盖住。
  */
 /**
- * 智能分类常驻展开（2026-12-09）：左栏不拥挤，自拍 / 实况 / 截屏不必再藏进折叠标题。
- * 常驻的同时保留标题右侧蓝点：筛选面板选中某一项时，方位仍可见。
+ * 媒体分类并入照片组（2026-12-10）：自拍 / 实况 / 截屏此前从折叠标题里放出，
+ * 但仍以「智能分类」小标题与分隔线单独占一段。现在六类入口同属「照片」，
+ * 不再有二级标题；选中态由行本身高亮，不需要标题旁的蓝点补方位。
  */
-describe('智能分类常驻展开（静态断言）', () => {
+describe('媒体分类并入照片组（静态断言）', () => {
   const photo = sections.photo;
 
-  it('照片分组不再持有折叠状态与切换入口', () => {
-    expect(photo).not.toMatch(/useState|useEffect|DisclosureLabel|onToggle|setIsSmartOpen/);
+  it('照片分组不再持有折叠状态、二级标题、分隔线与蓝点', () => {
+    expect(photo).not.toMatch(
+      /useState|useEffect|DisclosureLabel|onToggle|setIsSmartOpen|GROUP_DIVIDER|智能分类|smartActive|bg-\[var\(--accent-blue\)\]/
+    );
     expect(photo).not.toContain('点开查看');
   });
 
-  it('三行智能分类直接渲染，标题仍提示选中态', () => {
-    expect(photo).toContain('智能分类');
-    expect(photo.match(/smartItems\.map/g)).toHaveLength(1);
-    for (const id of ['selfies', 'livePhotos', 'screenshots']) {
+  it('六类照片入口同属一组，直接渲染', () => {
+    expect(photo.match(/photoItems\.map/g)).toHaveLength(1);
+    expect(photo.match(/<ul className="space-y-0\.5">/g)).toHaveLength(1);
+    for (const id of ['all', 'favorites', 'videos', 'selfies', 'livePhotos', 'screenshots']) {
       expect(photo).toContain(`id: '${id}'`);
     }
-    expect(photo).toContain('smartActive &&');
-    expect(photo).toContain('bg-[var(--accent-blue)]');
+    for (const label of ['所有照片', '收藏夹', '视频', '自拍', '实况照片', '截屏']) {
+      expect(photo).toContain(`label: '${label}'`);
+    }
   });
 });
 

@@ -9,13 +9,13 @@ import {
   SelfieIcon,
   VideoIcon,
 } from '../sidebarIcons';
-import { GROUP_CARD, GROUP_DIVIDER, NavRow, SectionLabel, type SidebarNavItem } from './parts';
+import { GROUP_CARD, NavRow, SectionLabel, type SidebarNavItem } from './parts';
 
 /**
  * 分组卡 · 照片：只看哪一类。
  *
- * 「图片」与「所有照片」几乎等价，不再单列；智能分类（自拍 / 实况 / 截屏）
- * 是本地启发式，常驻展开在「照片」组下半段 —— 左栏不拥挤，不必再藏一层折叠。
+ * 「图片」与「所有照片」几乎等价，不再单列；自拍 / 实况 / 截屏
+ * 也是本地启发式分类，与全部 / 收藏 / 视频同属这一组，不再单设小标题。
  */
 interface PhotoSectionProps {
   counts: {
@@ -23,7 +23,7 @@ interface PhotoSectionProps {
     images: number;
     videos: number;
     favorites: number;
-    /** 智能分类计数（本地启发式，见 mediaTypes.ts） */
+    /** 本地媒体分类计数（启发式规则，见 mediaTypes.ts） */
     selfies: number;
     livePhotos: number;
     screenshots: number;
@@ -44,7 +44,7 @@ const PhotoSection: React.FC<PhotoSectionProps> = ({
   isLocationActive,
   onSelectNav,
 }) => {
-  // 「照片」：三个入口回答「我现在要看哪一类照片」。
+  // 「照片」：六行回答「我现在要看哪一类照片」，媒体类型不另起小标题。
   const photoItems: SidebarNavItem[] = [
     {
       id: 'all',
@@ -70,9 +70,6 @@ const PhotoSection: React.FC<PhotoSectionProps> = ({
       count: counts.videos,
       icon: <VideoIcon />,
     },
-  ];
-
-  const smartItems: SidebarNavItem[] = [
     {
       id: 'selfies',
       label: '自拍',
@@ -99,11 +96,6 @@ const PhotoSection: React.FC<PhotoSectionProps> = ({
     },
   ];
 
-  const smartActive = smartItems.some((item) =>
-    navItemActive(item, activeCategory, mediaFilter, isLocationActive)
-  );
-  const hasSmartItems = smartActive || smartItems.some((item) => item.count > 0);
-
   return (
     <section aria-label="照片" className={GROUP_CARD}>
       <SectionLabel title="按全部、收藏或媒体类型浏览照片">照片</SectionLabel>
@@ -120,36 +112,6 @@ const PhotoSection: React.FC<PhotoSectionProps> = ({
           </li>
         ))}
       </ul>
-
-      {hasSmartItems && (
-        <>
-          <div aria-hidden="true" className={GROUP_DIVIDER} />
-          <SectionLabel title="自拍 / 实况照片 / 截屏：本地启发式分类">
-            <span className="flex items-center gap-1">
-              智能分类
-              {smartActive && (
-                <span
-                  aria-hidden="true"
-                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-blue)]"
-                />
-              )}
-            </span>
-          </SectionLabel>
-          <ul className="space-y-0.5">
-            {smartItems.map((item) => (
-              <li key={item.id}>
-                <NavRow
-                  icon={item.icon}
-                  label={item.label}
-                  count={item.count}
-                  active={navItemActive(item, activeCategory, mediaFilter, isLocationActive)}
-                  onClick={() => onSelectNav(item.category, item.filter)}
-                />
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
     </section>
   );
 };

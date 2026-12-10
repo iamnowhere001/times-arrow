@@ -161,7 +161,7 @@ export const SectionLabel: React.FC<{
 /**
  * 可展开的分段标题：与 SectionLabel 同一套字号与高度，只在行首多一个箭头。
  *
- * 用于「智能分类」与「标签与相簿」这类二级入口：默认收起，让侧栏先回答
+ * 用于「标签与相簿」这类二级入口：默认收起，让侧栏先回答
  * 「我现在能做什么」；被筛选命中时标题右侧亮一个点，收起也不会丢方位。
  */
 export const DisclosureLabel: React.FC<{
