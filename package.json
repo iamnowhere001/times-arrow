@@ -26,6 +26,7 @@
     "verify:full": "npm run verify && npm run build",
     "release:check": "sh scripts/release.sh --check",
     "release:build": "sh scripts/release.sh --build",
+    "release:checklist": "node scripts/release-checklist.cjs",
     "baseline": "node scripts/capture-baseline.mjs",
     "baseline:times": "node scripts/record-times.mjs",
     "verify:release": "npm run verify:full && npm run test:smoke",

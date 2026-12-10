@@ -1,6 +1,6 @@
 # 质量基线
 
-> **最后更新**：2026-12-09 · **适用版本**：0.7.5
+> **最后更新**：2026-12-10 · **适用版本**：0.7.5
 > **事实源**：`package.json` 的 `scripts`、`tests/`、`vitest.config.mts`
 >
 > **一条命令证明没改坏：`npm run verify`。**
@@ -18,6 +18,7 @@
 | `npm run verify:ci` | `npm ci` → `verify` → 恢复演练 → `build` | 干净机器 / 换机复现；与 CI 同链路 |
 | `npm run release:check` | 版本对账 → 可复现检查 → 恢复演练 → 冒烟 → 基线对比（**不产出安装包**） | 每次发版前 |
 | `npm run release:build` | 上述全部 + `dist:mac` + SHA256SUMS + 写入基线 | 真正出包时 |
+| `npm run release:checklist` | 秒级、只读：把 §9 里机器能判定的部分逐项核对，判不了的标「需人工」 | 发版前先跑一次；随时想确认状态时 |
 | `npm run baseline` | 只采集并对比 dist / 发布产物体积 | 查体积回归 |
 | `npm run baseline:times` | 手动记录启动 / 首屏时间到当前版本基线 | 有真实测量结果时 |
 | `npm run verify:release` | `verify:full` + `test:smoke`（真沙箱） | 发版前；受限环境改用 `test:smoke:no-sandbox` |
@@ -58,6 +59,16 @@ ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（t
 - 启动时间 / 首屏时间不在脚本里伪造：`capture-baseline.mjs` 只采 dist 与发布产物体积；
   真正测到之后用 `npm run baseline:times -- --startup <ms> --first-screen <ms>` 手动记入，
   基线条目会标 `timesSource: 'manual'`。基线一旦掺假，之后所有「有没有回归」的判断都失去意义。
+
+### 发布清单：机器项与人工项分开
+
+`npm run release:checklist`（F68）是 §9 人工清单的**机器可判定部分**，与 `release.sh` 互补：
+
+- `release.sh` **真跑** verify / 恢复演练 / 冒烟 / 构建，慢但完整；
+- `release:checklist` 只核对状态与产物是否就位（版本号对账、`[Unreleased]`、tag、lock、CI 与本地链路一致、`.nvmrc`、
+  体积基线、恢复与冒烟套件是否在）。秒级、只读，随时可跑。
+- **判不了的项一律标 ☐ / [人工]，绝不打勾**：七个可用性脚本、六项回归基线、首启放行、分发完整性、发布说明。
+  守卫是 `tests/unit/releaseChecklist.test.ts`（挂载点、只读、`ok: null` 不被当成通过）。
 
 ### 文档守卫也在 verify 里
 
@@ -162,5 +173,5 @@ Node 版本由 `.nvmrc` 提供，时区在 `vitest.config.mts` 里钉死，与 c
 
 - `npm run verify:ci` 把同样的链路固化成一条本地命令，换一台干净机器就能证明「不是我这儿碰巧能跑」。
 - CI **不做**签名、公证、打 tag、上传 Release；发布前仍必须本地跑 `verify:release`（含真启动冒烟）与 `release:check`。
-- 人工回归基线（v0.7.3 六项 + §6.3 的 7 个可用性脚本）**不在 CI 里**；由 F68 固化为可勾选清单 + 机器可判定部分，见 `ROADMAP.md` §4.11 / §9。
+- 人工回归基线（v0.7.3 六项 + §6.3 的 7 个可用性脚本）**不在 CI 里**；由 F68 固化为 `npm run release:checklist`（机器可判定部分）+ 清单里的 [人工] 项，见 `ROADMAP.md` §4.11 / §9。
 - 干净 clone 的基线是 CI 绿；签名 / 公证等账号相关步骤由 F36 接管，不进 CI。

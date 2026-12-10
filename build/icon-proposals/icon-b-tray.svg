@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="plateBg" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#35312c"/>
+      <stop offset="0.42" stop-color="#1e1b18"/>
+      <stop offset="1" stop-color="#0a0908"/>
+    </linearGradient>
+    <linearGradient id="plateSheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="0.35" stop-color="#ffffff" stop-opacity="0.03"/>
+      <stop offset="0.62" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="plateRim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="paperFront" x1="0.02" y1="0" x2="0.55" y2="1">
+      <stop offset="0" stop-color="#fefcf9"/>
+      <stop offset="0.5" stop-color="#f4f0e7"/>
+      <stop offset="1" stop-color="#ddd6c7"/>
+    </linearGradient>
+    <linearGradient id="skyGrad" x1="0.1" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#ffe4b0"/>
+      <stop offset="0.2" stop-color="#f6c274"/>
+      <stop offset="0.44" stop-color="#e8a33d"/>
+      <stop offset="0.66" stop-color="#b87a22"/>
+      <stop offset="0.82" stop-color="#6a4112"/>
+      <stop offset="1" stop-color="#241505"/>
+    </linearGradient>
+    <linearGradient id="trayMetal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#514a40"/>
+      <stop offset="0.45" stop-color="#2c2822"/>
+      <stop offset="1" stop-color="#121110"/>
+    </linearGradient>
+    <linearGradient id="liquid" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0" stop-color="#ffd18c"/>
+      <stop offset="0.35" stop-color="#e8a33d"/>
+      <stop offset="0.8" stop-color="#a96c1d"/>
+      <stop offset="1" stop-color="#6a4112"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fffdf4" stop-opacity="0.95"/>
+      <stop offset="0.28" stop-color="#ffe6bb" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#ffe6bb" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="trayHalo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.3" stop-color="#e8a33d" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#e8a33d" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="blurHalo" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="52"/>
+    </filter>
+    <filter id="blurSun" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <filter id="blurCardShadow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+    <clipPath id="photoClipB">
+      <rect x="412" y="288" width="200" height="248" rx="4"/>
+    </clipPath>
+    <clipPath id="liquidClip">
+      <rect x="270" y="608" width="484" height="112" rx="12"/>
+    </clipPath>
+  </defs>
+
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#plateBg)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#plateSheen)"/>
+
+  <ellipse cx="512" cy="650" rx="340" ry="240" fill="url(#trayHalo)" filter="url(#blurHalo)"/>
+
+  <!-- 显影盘：盘体（含前壁），液面是盘口到前壁顶之间的那一条 -->
+  <rect x="236" y="560" width="552" height="250" rx="30"
+        fill="#000000" opacity="0.55" filter="url(#blurCardShadow)"/>
+  <rect x="232" y="546" width="560" height="256" rx="30" fill="url(#trayMetal)"/>
+  <rect x="270" y="608" width="484" height="140" rx="12" fill="url(#liquid)"/>
+
+  <!-- 相纸：下半截在药液里，底边被前壁挡住 -->
+  <rect x="378" y="232" width="278" height="440" rx="14"
+        fill="#000000" opacity="0.5" filter="url(#blurCardShadow)"/>
+  <rect x="374" y="216" width="280" height="450" rx="14" fill="url(#paperFront)"/>
+
+  <rect x="412" y="268" width="204" height="252" rx="4" fill="url(#skyGrad)"/>
+  <g clip-path="url(#photoClipB)">
+    <ellipse cx="556" cy="388" rx="88" ry="72" fill="url(#sunGlow)"/>
+    <circle cx="556" cy="390" r="23" fill="#fffbf1" opacity="0.94" filter="url(#blurSun)"/>
+    <path d="M412 414 L460 384 L494 402 L540 374 L586 406 L616 392 L616 470 L412 470 Z"
+          fill="#7a4c1c" opacity="0.85"/>
+    <path d="M412 432 L454 408 L486 424 L532 398 L574 422 L604 410 L616 418 L616 470 L412 470 Z"
+          fill="#43290f"/>
+    <path d="M412 452 L452 436 L486 450 L520 430 L560 452 L598 440 L616 450 L616 470 L412 470 Z"
+          fill="#1c1108"/>
+  </g>
+  <rect x="412" y="268" width="204" height="252" rx="4" fill="none"
+        stroke="#000000" stroke-opacity="0.26" stroke-width="3"/>
+  <rect x="374" y="216" width="280" height="450" rx="14" fill="none"
+        stroke="#ffffff" stroke-opacity="0.6" stroke-width="2.5"/>
+
+  <!-- 水面涟漪：从相纸根部荡开，压在相纸上才是「浸进去」 -->
+  <g clip-path="url(#liquidClip)">
+    <ellipse cx="514" cy="664" rx="128" ry="16" fill="none"
+             stroke="#ffe3ad" stroke-opacity="0.5" stroke-width="3.5"/>
+    <ellipse cx="514" cy="664" rx="176" ry="24" fill="none"
+             stroke="#ffe3ad" stroke-opacity="0.3" stroke-width="3"/>
+    <ellipse cx="514" cy="664" rx="226" ry="33" fill="none"
+             stroke="#ffe3ad" stroke-opacity="0.18" stroke-width="2.5"/>
+    <ellipse cx="514" cy="664" rx="280" ry="42" fill="none"
+             stroke="#ffe3ad" stroke-opacity="0.1" stroke-width="2"/>
+    <rect x="270" y="608" width="484" height="30" fill="#ffe0a6" opacity="0.28"/>
+  </g>
+
+  <!-- 盘前壁：遮住相纸底边，形成浸入关系 -->
+  <path d="M232 660 L792 660 L792 772 Q792 802 762 802 L262 802 Q232 802 232 772 Z"
+        fill="url(#trayMetal)"/>
+  <path d="M232 660 L792 660" stroke="#ffffff" stroke-opacity="0.24" stroke-width="2.5"/>
+  <path d="M236 668 L788 668" stroke="#000000" stroke-opacity="0.45" stroke-width="4"/>
+  <path d="M232 660 L792 660" stroke="#ffd18c" stroke-opacity="0.35" stroke-width="1.5"/>
+
+  <!-- 药液在前壁上的反光：一道暖色高光，让金属盘不显得是一块黑 */
+  <path d="M300 704 L724 704" stroke="#e8a33d" stroke-opacity="0.16" stroke-width="26"
+        stroke-linecap="round"/>
+  <rect x="232" y="546" width="560" height="256" rx="30" fill="none"
+        stroke="#ffffff" stroke-opacity="0.18" stroke-width="2.5"/>
+  <rect x="101" y="101" width="822" height="822" rx="184"
+        fill="none" stroke="url(#plateRim)" stroke-width="2"/>
+</svg>

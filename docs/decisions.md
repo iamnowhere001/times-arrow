@@ -738,6 +738,26 @@ Google Photos / Flickr 那一套：行满宽、按比例分宽、不裁切。
 
 ---
 
+## ADR-028 · 构建链上的 CVE 不跨进产物：用离线守卫代替 `npm audit`（2026-12-10）
+
+**决策**：`npm audit` 报出的 CVE 一律按「在不在运行时的那棵树里」分类处置，并把分类结论固化成**离线可判定**的守卫，而不是把 `npm audit` 挂进 CI 或发布脚本。
+
+1. **运行时树 = `dependencies` 的传递闭包**。打包时 `electron-builder` 只带 `dependencies`，`devDependencies`（eslint / electron-builder 自己的构建链）不进 DMG。
+2. **已知脆弱包只允许以 dev 身份存在**。当前清单：`cross-spawn`、`glob`、`tar`、`brace-expansion`、`minimatch`（2026-12 审计：24 个 CVE，`npm audit --omit=dev` 为 0）。要挪进 `dependencies`，先要么升级到安全版本，要么换替代实现。
+3. **不进 CI、不进 `release.sh`**。`npm audit` 需要联网与 advisory 元数据，和「主进程测试全程打桩、干净 clone 只读」的约定冲突；换网络、换镜像都会改变判定，这不是一条可靠的闸门。
+
+**理由**：漏洞的实际风险 = 这段代码有没有被加载进用户进程。构建期的 `tar` 只在打包时解 electron 二进制，`cross-spawn` 的 Windows 参数注入在 macOS-only 的应用里没有入口。把它们一起报成「11 critical」只会训练人忽略安全报告。真正要防的是**有人把这些包挪进运行时依赖**——那是一个安静的、一次 pull request 就能引入的回归，正好适合静态守卫。
+
+**后果**：
+
+- 新增运行时依赖前先跑 `npm ls --omit=dev <包名>`：出现在输出里就意味着它会进产物，必须是没有 CVE 的版本。
+- 拿到新审计结果时，先看 `npm audit --omit=dev`：为 0 就只更新清单注释，不为 0 才走「升级 / 替换」。
+- 修补落地后从守卫清单里删条目，清单**只降不升**（棘轮）。
+
+**守卫**：`tests/unit/dependencyHealth.test.ts`（运行时闭包里无已知脆弱包、脆弱包在 lock 里都带 `dev: true`、清单长度只降不升）。
+
+---
+
 ## 待决策
 
 | 事项 | 现状 | 需要什么才能拍板 |

@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="plateBg" x1="0.12" y1="0" x2="0.88" y2="1">
+      <stop offset="0" stop-color="#3a352f"/>
+      <stop offset="0.45" stop-color="#211d19"/>
+      <stop offset="1" stop-color="#0a0908"/>
+    </linearGradient>
+    <linearGradient id="plateSheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="0.32" stop-color="#ffffff" stop-opacity="0.035"/>
+      <stop offset="0.6" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="plateRim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="paperFront" x1="0.02" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#fffdfa"/>
+      <stop offset="0.5" stop-color="#f5f1e8"/>
+      <stop offset="1" stop-color="#d8d1c1"/>
+    </linearGradient>
+    <linearGradient id="paperBack" x1="0" y1="0" x2="0.45" y2="1">
+      <stop offset="0" stop-color="#ddd5c5"/>
+      <stop offset="1" stop-color="#a89d88"/>
+    </linearGradient>
+    <linearGradient id="skyGrad" x1="0.08" y1="0" x2="0.38" y2="1">
+      <stop offset="0" stop-color="#ffe7b8"/>
+      <stop offset="0.16" stop-color="#f8c87c"/>
+      <stop offset="0.4" stop-color="#e8a33d"/>
+      <stop offset="0.62" stop-color="#b87a22"/>
+      <stop offset="0.8" stop-color="#5c3710"/>
+      <stop offset="1" stop-color="#1c1105"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fffdf4" stop-opacity="0.96"/>
+      <stop offset="0.26" stop-color="#ffe6bb" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#ffe6bb" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cardHalo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.25" stop-color="#e8a33d" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="#e8a33d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="photoTopShade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000000" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="blurHalo" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="54"/>
+    </filter>
+    <filter id="blurSun" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <filter id="blurStackShadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="30"/>
+    </filter>
+    <filter id="blurCardShadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+    <clipPath id="photoClip">
+      <rect x="338" y="282" width="348" height="396" rx="4"/>
+    </clipPath>
+  </defs>
+
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#plateBg)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#plateSheen)"/>
+
+  <!-- 安全灯暖光：从相纸堆背后透出 -->
+  <ellipse cx="512" cy="530" rx="340" ry="330" fill="url(#cardHalo)" filter="url(#blurHalo)"/>
+
+  <!-- 整叠相纸的落影 -->
+  <rect x="252" y="218" width="520" height="620" rx="36"
+        fill="#000000" opacity="0.5" filter="url(#blurStackShadow)"/>
+
+  <!-- 背面两张相纸：照片是一叠的，不是孤零零一张 -->
+  <g transform="translate(0 16) rotate(-8 512 512)">
+    <rect x="292" y="232" width="440" height="560" rx="20" fill="url(#paperBack)"/>
+    <rect x="292" y="232" width="440" height="560" rx="20" fill="none"
+          stroke="#ffffff" stroke-opacity="0.3" stroke-width="2"/>
+  </g>
+  <g transform="translate(0 16) rotate(8 512 512)">
+    <rect x="292" y="232" width="440" height="560" rx="20" fill="url(#paperBack)"/>
+    <rect x="292" y="232" width="440" height="560" rx="20" fill="none"
+          stroke="#ffffff" stroke-opacity="0.3" stroke-width="2"/>
+  </g>
+
+  <!-- 正面相纸 -->
+  <rect x="292" y="248" width="440" height="560" rx="20"
+        fill="#000000" opacity="0.6" filter="url(#blurCardShadow)"/>
+  <rect x="292" y="232" width="440" height="560" rx="20" fill="url(#paperFront)"/>
+
+  <!-- 影窗：琥珀黄昏 -->
+  <rect x="338" y="282" width="348" height="396" rx="4" fill="url(#skyGrad)"/>
+  <g clip-path="url(#photoClip)">
+    <ellipse cx="566" cy="498" rx="140" ry="110" fill="url(#sunGlow)"/>
+    <circle cx="566" cy="500" r="30" fill="#fffbf1" opacity="0.95" filter="url(#blurSun)"/>
+    <path d="M338 556 L412 514 L466 542 L532 500 L600 544 L638 526 L686 556 L686 678 L338 678 Z"
+          fill="#7c4e1d" opacity="0.9"/>
+    <path d="M338 582 L400 552 L448 574 L508 540 L570 574 L616 558 L686 588 L686 678 L338 678 Z"
+          fill="#452a10"/>
+    <path d="M338 610 L396 590 L444 606 L490 584 L544 608 L596 594 L686 618 L686 678 L338 678 Z"
+          fill="#1d1108"/>
+    <rect x="338" y="282" width="348" height="64" fill="url(#photoTopShade)"/>
+  </g>
+  <rect x="338" y="282" width="348" height="396" rx="4" fill="none"
+        stroke="#000000" stroke-opacity="0.26" stroke-width="4"/>
+
+  <!-- 相纸边缘：受光侧亮，避免白边在暗底上糊成一团 -->
+  <rect x="292" y="232" width="440" height="560" rx="20" fill="none"
+        stroke="#ffffff" stroke-opacity="0.62" stroke-width="2.5"/>
+  <rect x="293.5" y="233.5" width="437" height="557" rx="18"
+        fill="none" stroke="#8a8272" stroke-opacity="0.26" stroke-width="2"/>
+
+  <rect x="101" y="101" width="822" height="822" rx="184"
+        fill="none" stroke="url(#plateRim)" stroke-width="2"/>
+</svg>
