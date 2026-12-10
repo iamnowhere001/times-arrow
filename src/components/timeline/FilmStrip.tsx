@@ -25,9 +25,14 @@ interface FilmStripProps {
 /**
  * 单个月份的水平滚动胶片条。
  * 边缘渐隐提示「还有更多」，悬停出现滚动箭头；proximity 吸附不抢手感。
+ *
+ * 横向滚动条是 overlay 的：原生滚动条会占掉 9px 布局高度（等于每月少一截图片），
+ * 所以关掉原生滚动条，用一条浮在卡片底边上的细条替代 —— 几何直接写进 DOM style，
+ * 不走 state，滚动时不会牵动整条胶片条重渲染。
  */
 const FilmStrip: React.FC<FilmStripProps> = ({ photos, height, label, onQuickLook }) => {
   const stripRef = useRef<HTMLDivElement>(null);
+  const thumbRef = useRef<HTMLDivElement>(null);
   const ioRef = useRef<IntersectionObserver | null>(null);
   const cardElsRef = useRef(new Map<string, HTMLButtonElement>());
   const [edge, setEdge] = useState({ left: false, right: false });
@@ -84,10 +89,26 @@ const FilmStrip: React.FC<FilmStripProps> = ({ photos, height, label, onQuickLoo
   const updateEdge = useCallback(() => {
     const el = stripRef.current;
     if (!el) return;
+    const { scrollLeft, clientWidth, scrollWidth } = el;
     setEdge({
-      left: el.scrollLeft > 4,
-      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
+      left: scrollLeft > 4,
+      right: scrollLeft + clientWidth < scrollWidth - 4,
     });
+
+    // overlay 滚动条几何：内容不溢出时整条隐藏（display，而不是 opacity ——
+    // 否则会盖掉 CSS 里「悬停 / 滚动才显现」的 opacity 规则）
+    const thumb = thumbRef.current;
+    if (!thumb) return;
+    const maxScroll = scrollWidth - clientWidth;
+    if (maxScroll <= 1) {
+      thumb.style.display = 'none';
+      return;
+    }
+    thumb.style.display = '';
+    const width = Math.max(28, Math.round((clientWidth / scrollWidth) * clientWidth));
+    const offset = (scrollLeft / maxScroll) * (clientWidth - width);
+    thumb.style.width = `${width}px`;
+    thumb.style.transform = `translateX(${offset}px)`;
   }, []);
 
   useEffect(() => {
@@ -110,12 +131,12 @@ const FilmStrip: React.FC<FilmStripProps> = ({ photos, height, label, onQuickLoo
   };
 
   return (
-    <div className="group/strip relative">
+    <div className="film-strip group/strip relative">
       <div
         ref={stripRef}
         role="group"
         aria-label={label}
-        className="custom-scrollbar flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain pb-2"
+        className="film-strip-scroll flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain"
       >
         {photos.map((photo) => (
           <TimelineCard
@@ -129,16 +150,23 @@ const FilmStrip: React.FC<FilmStripProps> = ({ photos, height, label, onQuickLoo
         ))}
       </div>
 
+      {/* overlay 横向滚动条：浮在卡片底边上，不占布局高度 */}
+      <div
+        ref={thumbRef}
+        aria-hidden
+        className="film-strip-thumb pointer-events-none absolute bottom-[3px] left-0 h-[3px] rounded-full"
+      />
+
       {/* 边缘渐隐：只在对应方向还有内容时显示 */}
       <div
         aria-hidden
-        className={`pointer-events-none absolute left-0 top-0 bottom-2 w-7 bg-gradient-to-r from-[var(--bg-primary)] to-transparent transition-opacity duration-200 ${
+        className={`pointer-events-none absolute left-0 top-0 bottom-0 w-7 bg-gradient-to-r from-[var(--bg-primary)] to-transparent transition-opacity duration-200 ${
           edge.left ? 'opacity-100' : 'opacity-0'
         }`}
       />
       <div
         aria-hidden
-        className={`pointer-events-none absolute right-0 top-0 bottom-2 w-7 bg-gradient-to-l from-[var(--bg-primary)] to-transparent transition-opacity duration-200 ${
+        className={`pointer-events-none absolute right-0 top-0 bottom-0 w-7 bg-gradient-to-l from-[var(--bg-primary)] to-transparent transition-opacity duration-200 ${
           edge.right ? 'opacity-100' : 'opacity-0'
         }`}
       />

@@ -728,6 +728,32 @@ html[data-electron] .app-container {
   height: 9px;
 }
 
+/* 胶片条（时光画廊每月一条的水平横条）的 overlay 横向滚动条。
+   原生滚动条会实打实占掉 9px 布局高度 —— 每个月就少一截图片。
+   这里关掉原生滚动条，改由 JS 量出 thumb 宽度与位移（见 FilmStrip.updateEdge），
+   画一条浮在卡片底边上的细条；显隐交给 CSS，与全局滚动条同一套语言：
+   默认隐形，悬停整条或正在滚动（is-scrolling）时才显现。 */
+.film-strip-scroll {
+  scrollbar-width: none;
+}
+
+.film-strip-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.film-strip-thumb {
+  opacity: 0;
+  background-color: var(--scroll-thumb-hover);
+  /* 照片本身亮度不可控，加一道极淡的暗描边保证亮图上也有边界 */
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.18);
+  transition: opacity var(--transition-fast);
+}
+
+.film-strip:hover .film-strip-thumb,
+.film-strip:has(.is-scrolling) .film-strip-thumb {
+  opacity: 1;
+}
+
 ::selection {
   background: rgba(var(--accent-cyan-rgb), 0.3);
   color: var(--text-primary);

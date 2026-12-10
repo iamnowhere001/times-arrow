@@ -110,12 +110,9 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
         />
       ) : (
         /* 未挂载时用一排「卡片形状」的骨架占位：高度与真实胶片条一致（滚动条长度不漂移），
-           同时一眼就能看出是「内容待加载」，而不是一块空白的板子 */
-        <div
-          aria-hidden
-          className="relative flex gap-3 overflow-hidden pb-2"
-          style={{ height: height + 8 }}
-        >
+           同时一眼就能看出是「内容待加载」，而不是一块空白的板子。
+           真实胶片条的横向滚动条是 overlay、不占高度，所以骨架就是卡片本身的高度。 */
+        <div aria-hidden className="relative flex gap-3 overflow-hidden" style={{ height }}>
           {/* 点阵底噪：加载态也属于产品语言，不用一块纯色板子等待（K30） */}
           <DotGrid
             cols={48}
