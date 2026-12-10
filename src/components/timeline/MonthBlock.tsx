@@ -1,30 +1,48 @@
-import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Photo } from '@/types';
 import { DotGrid } from '@/components/common/DotField';
+import { buildGridLayout, CARD_PADDING } from '@/lib/grid/justifiedLayout';
 import FilmStrip from './FilmStrip';
+import TimelineMosaic from './TimelineMosaic';
 import {
   MONTH_DOT,
   MONTH_DOT_LEFT,
   MONTH_LABELS,
+  MOSAIC_GAP,
   monthRangeLabel,
   type MonthGroup,
+  type TimelineLayout,
 } from './timelineModel';
 
 interface MonthBlockProps {
   month: MonthGroup;
+  /** 胶片视图的卡片高度 */
   height: number;
+  /** 长卷视图的目标行高 */
+  rowHeight: number;
+  /** 长卷视图的可用宽度；0 表示尚未测量 */
+  width: number;
+  layout: TimelineLayout;
   isActive: boolean;
   onQuickLook: (photo: Photo) => void;
   registerMonth: (key: string, el: HTMLElement | null) => void;
 }
 
 /**
- * 月份区块：滚动临近视口时才真正挂载胶片条（IntersectionObserver 预载），
+ * 月份区块：滚动临近视口时才真正挂载照片（IntersectionObserver 预载），
  * 未挂载时保留等高骨架，保证滚动条长度恒等于真实布局，恢复滚动位置也不会漂移。
+ *
+ * 骨架高度必须与真实内容严格一致：
+ * - 胶片视图是一行，高度就是密度档位；
+ * - 长卷视图的高度由 justified 布局算出来（宽度 × 比例），所以这里也预跑一次
+ *   `buildGridLayout`。只是算几何，不创建 DOM，也不请求缩略图。
  */
 const MonthBlockBase: React.FC<MonthBlockProps> = ({
   month,
   height,
+  rowHeight,
+  width,
+  layout,
   isActive,
   onQuickLook,
   registerMonth,
@@ -33,8 +51,6 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
   const [mounted, setMounted] = useState(false);
 
   // 双向惰性挂载：进入 900px 预载区挂载，离开后卸载。
-  // 之前只挂载不卸载（一次性闩锁），浏览完整条时间线后每个月份的照片卡片、缩略图与
-  // 它们的 IntersectionObserver 都会常驻，DOM 与内存随时间只增不减。
   // 卸载后用等高骨架占位，滚动条长度不变，因此不会造成滚动位置漂移。
   useEffect(() => {
     const el = blockRef.current;
@@ -61,7 +77,17 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
     [registerMonth, month.key]
   );
 
+  // 只有长卷需要预跑行几何；胶片视图下方这块布局用不到，别为大月份白算一遍。
+  const mosaic = useMemo(
+    () =>
+      layout === 'mosaic' && width > 0
+        ? buildGridLayout(month.photos, width, rowHeight, MOSAIC_GAP)
+        : null,
+    [layout, month.photos, width, rowHeight]
+  );
+  const placeholderHeight = mosaic ? mosaic.totalHeight : height;
   const range = monthRangeLabel(month.photos);
+  const skeletonRows = mosaic ? mosaic.rows.slice(0, 6) : [];
 
   return (
     <div
@@ -70,7 +96,8 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
       className="relative pb-5 last:pb-2"
       aria-current={isActive ? 'true' : undefined}
     >
-      {/* 月份节点：吸附在顶部的「里程碑」胶囊，节点圆点始终落在时间脊上 */}
+      {/* 月份节点：吸附在顶部的「里程碑」胶囊，节点圆点始终落在时间脊上。
+          年份也写进胶囊 —— 滚到年中时，大年份标题早已离开视口，不能只剩一个「七月」 */}
       <div className="sticky top-0 z-10 mb-2 flex items-center py-1.5">
         <span
           aria-hidden
@@ -88,6 +115,9 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
           }}
         />
         <span className="inline-flex h-7 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)] pl-3 pr-2 shadow-[var(--shadow-sm)]">
+          <span className="font-numeric text-xs tabular-nums text-[var(--text-quaternary)]">
+            {month.year}
+          </span>
           <span className="text-body font-semibold text-[var(--text-primary)]">
             {MONTH_LABELS[month.month]}
           </span>
@@ -98,34 +128,82 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
           <span className="rounded-full bg-[var(--bg-glass)] px-1.5 py-0.5 font-numeric text-xs tabular-nums text-[var(--text-tertiary)]">
             {month.photos.length}
           </span>
+          {month.videos > 0 && (
+            <span className="font-numeric text-xs tabular-nums text-[var(--text-quaternary)]">
+              视频 {month.videos}
+            </span>
+          )}
         </span>
       </div>
 
       {mounted ? (
-        <FilmStrip
-          photos={month.photos}
-          height={height}
-          label={`${month.year}年${MONTH_LABELS[month.month]}`}
-          onQuickLook={onQuickLook}
-        />
+        layout === 'mosaic' ? (
+          <TimelineMosaic
+            photos={month.photos}
+            width={width}
+            rowHeight={rowHeight}
+            label={`${month.year}年${MONTH_LABELS[month.month]}`}
+            onQuickLook={onQuickLook}
+          />
+        ) : (
+          <FilmStrip
+            photos={month.photos}
+            height={height}
+            label={`${month.year}年${MONTH_LABELS[month.month]}`}
+            onQuickLook={onQuickLook}
+          />
+        )
       ) : (
-        /* 未挂载时用一排「卡片形状」的骨架占位：高度与真实胶片条一致（滚动条长度不漂移），
-           同时一眼就能看出是「内容待加载」，而不是一块空白的板子。
-           真实胶片条的横向滚动条是 overlay、不占高度，所以骨架就是卡片本身的高度。 */
-        <div aria-hidden className="relative flex gap-3 overflow-hidden" style={{ height }}>
+        /* 未挂载时用一排「照片形状」的骨架占位：高度与真实内容一致（滚动条长度不漂移），
+           同时一眼就能看出是「内容待加载」，而不是一块空白的板子。 */
+        <div
+          aria-hidden
+          className="relative overflow-hidden"
+          style={{ height: Math.max(placeholderHeight, 1) }}
+        >
           {/* 点阵底噪：加载态也属于产品语言，不用一块纯色板子等待（K30） */}
           <DotGrid
             cols={48}
             rows={6}
             className="pointer-events-none absolute inset-0 h-full w-full text-[var(--text-quaternary)] opacity-[0.07]"
           />
-          {[1.4, 1, 1.6, 1.05, 1.35, 0.9].map((aspect, i) => (
-            <div
-              key={i}
-              className="skeleton shrink-0 rounded-[6px] border border-[var(--border-subtle)]"
-              style={{ height, width: Math.round(height * aspect) }}
-            />
-          ))}
+          {layout === 'mosaic' ? (
+            <div className="flex flex-col" style={{ gap: MOSAIC_GAP }}>
+              {skeletonRows.map((row, rowIndex) => (
+                <div
+                  key={rowIndex}
+                  className="flex"
+                  style={{
+                    height: row.height + CARD_PADDING * 2,
+                    paddingTop: CARD_PADDING,
+                    paddingBottom: CARD_PADDING,
+                    gap: MOSAIC_GAP,
+                  }}
+                >
+                  {row.cells.map((cell) => (
+                    <div
+                      key={cell.photo.id}
+                      className="skeleton rounded-[6px] border border-[var(--border-subtle)]"
+                      style={{
+                        width: cell.width,
+                        height: row.height,
+                      }}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex gap-3 overflow-hidden" style={{ height }}>
+              {[1.4, 1, 1.6, 1.05, 1.35, 0.9].map((aspect, i) => (
+                <div
+                  key={i}
+                  className="skeleton shrink-0 rounded-[6px] border border-[var(--border-subtle)]"
+                  style={{ height, width: Math.round(height * aspect) }}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

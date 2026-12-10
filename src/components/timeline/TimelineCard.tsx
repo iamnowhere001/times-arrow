@@ -1,8 +1,8 @@
-import { memo, useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Photo } from '@/types';
 import { ThumbImage } from '@/components/grid/ThumbnailImage';
 import { formatVideoDuration, isVideoPhoto } from '@/utils';
-import { cardWidth, formatMonthDay } from './timelineModel';
+import { cardWidth, formatDayTime, photoTimestamp } from './timelineModel';
 
 /** 视频：画面中央一个克制的播放标识，保证「这是视频」一眼可辨 */
 const PlayOverlay = () => (
@@ -10,7 +10,7 @@ const PlayOverlay = () => (
     aria-hidden
     className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
   >
-    <span className="flex items-center justify-center w-9 h-9 rounded-full bg-black/45 text-white/95 ring-1 ring-white/20 backdrop-blur-[1px] transition-transform duration-300 ease-entrance group-hover:scale-110">
+    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white/95 ring-1 ring-white/20 backdrop-blur-[1px] transition-transform duration-300 ease-entrance group-hover:scale-110">
       <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
         <polygon points="6 3 20 12 6 21 6 3"></polygon>
       </svg>
@@ -26,7 +26,7 @@ const DurationBadge = ({ text }: { text: string }) => (
 
 const FavoriteBadge = () => (
   <span
-    className="absolute left-1.5 top-1.5 z-20 flex items-center justify-center w-5 h-5 rounded-full bg-black/50 backdrop-blur-xs"
+    className="absolute right-1.5 top-1.5 z-20 flex h-5 w-5 items-center justify-center rounded-full bg-black/50 backdrop-blur-xs"
     title="收藏"
   >
     <svg width="10" height="10" viewBox="0 0 24 24" fill="var(--accent-blue)">
@@ -35,60 +35,110 @@ const FavoriteBadge = () => (
   </span>
 );
 
+/** 视频悬停预览的延迟：快速扫过卡片时不启动解码，真的停下来才播放 */
+const HOVER_PREVIEW_DELAY = 420;
+
 interface TimelineCardProps {
   photo: Photo;
   height: number;
+  /** 显式宽度：长卷由 justified 布局给出；胶片不传，按原始比例推 */
+  width?: number;
   /** 是否已进入视口邻域：只有它变 true 才开始解析缩略图 */
   active: boolean;
   onOpen: (photo: Photo) => void;
   registerRef: (id: string, el: HTMLButtonElement | null) => void;
+  /** 当天第一张照片的日期胶囊（如「4月12日」） */
+  dayLabel?: string;
 }
 
 /**
- * 时间线上的单张照片卡片：高度随密度，宽度按原始比例自适应。
+ * 时间线上的单张照片卡片：高度随密度，宽度按原始比例或长卷布局决定。
  *
- * 缩略图按需加载——卡片初次进入视口邻域（含一屏预载）时才真正请求并解码，
- * 之后保持挂载，避免来回滚动反复解码。可视区域外的卡片只保留等高占位，
- * 因此一个包含数百张照片的月份也不会一次性压垮内存与 CPU。
+ * 缩略图按需加载——卡片初次进入视口邻域（含预载）时才真正请求并解码，
+ * 之后保持挂载，避免来回滚动反复解码。视频停在卡片上约 0.4s 后会静音预览，
+ * 让“这张是视频”从角标变成可感知的内容；减少动态偏好下不自动播放。
  */
 const TimelineCard = memo(function TimelineCard({
   photo,
   height,
+  width,
   active,
   onOpen,
   registerRef,
+  dayLabel,
 }: TimelineCardProps) {
   const isVideo = isVideoPhoto(photo);
-  const width = cardWidth(photo, height);
+  const resolvedWidth = width ?? cardWidth(photo, height);
+  // 缩略图按显示尺寸 × 屏幕像素比请求：长卷里一张全景可能横跨两三倍行高，
+  // 只按高度要图会在 Retina 上明显发糊。
+  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  const thumbSize = Math.round(Math.max(resolvedWidth, height) * dpr);
   const [everActive, setEverActive] = useState(active);
+  const [previewActive, setPreviewActive] = useState(false);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const previewTimer = useRef(0);
 
   useEffect(() => {
     // 一次性闩锁：离开视口后不必再卸载，省下重新解码
     if (active && !everActive) setEverActive(true);
   }, [active, everActive]);
 
+  useEffect(
+    () => () => {
+      if (previewTimer.current) window.clearTimeout(previewTimer.current);
+    },
+    []
+  );
+
   const setRef = useCallback(
     (el: HTMLButtonElement | null) => registerRef(photo.id, el),
     [registerRef, photo.id]
   );
 
+  const handlePointerEnter = useCallback(() => {
+    if (!isVideo || previewFailed) return;
+    if (
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return;
+    if (previewTimer.current) window.clearTimeout(previewTimer.current);
+    previewTimer.current = window.setTimeout(() => setPreviewActive(true), HOVER_PREVIEW_DELAY);
+  }, [isVideo, previewFailed]);
+
+  const handlePointerLeave = useCallback(() => {
+    if (previewTimer.current) {
+      window.clearTimeout(previewTimer.current);
+      previewTimer.current = 0;
+    }
+    setPreviewActive(false);
+  }, []);
+
+  const ts = photoTimestamp(photo);
+  const dateLabel = ts ? formatDayTime(ts) : '';
+  const deviceLabel = photo.exif?.model ?? '';
   const duration = isVideo ? formatVideoDuration(photo.duration) : '';
-  const dateLabel = photo.dateTaken ? formatMonthDay(photo.dateTaken) : '';
 
   return (
     <button
       ref={setRef}
       data-photo-id={photo.id}
       type="button"
-      onClick={() => onOpen(photo)}
+      onClick={() => {
+        // 打开预览时立刻停掉悬停片段，不让声音之外的解码继续跑在 QuickLook 背后
+        handlePointerLeave();
+        onOpen(photo);
+      }}
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
       title={photo.name}
-      style={{ width, height }}
-      className="group relative shrink-0 snap-start overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-[var(--shadow-photo)] outline-hidden transition-[transform,box-shadow,border-color] duration-300 ease-entrance hover:-translate-y-1 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-lg)] focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] focus-visible:ring-offset-0 active:translate-y-0"
+      style={{ width: resolvedWidth, height }}
+      className="group relative shrink-0 snap-start overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-[var(--shadow-photo)] outline-hidden transition-[transform,box-shadow,border-color] duration-300 ease-entrance hover:z-10 hover:-translate-y-1 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-lg)] focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] focus-visible:ring-offset-0 active:translate-y-0"
     >
       {everActive ? (
         <ThumbImage
           photo={photo}
-          size={height}
+          size={thumbSize}
           className="h-full w-full object-cover transition-transform duration-500 ease-entrance group-hover:scale-[1.03]"
           alt={photo.name}
         />
@@ -96,15 +146,42 @@ const TimelineCard = memo(function TimelineCard({
         <span aria-hidden className="skeleton block h-full w-full" />
       )}
 
-      {isVideo && <PlayOverlay />}
+      {/* 静音预览盖在首帧上：同一张卡片、同一个位置，不做额外的浮层 */}
+      {previewActive && isVideo && (
+        <video
+          src={photo.url}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          disablePictureInPicture
+          onError={() => {
+            setPreviewActive(false);
+            setPreviewFailed(true);
+          }}
+          className="pointer-events-none absolute inset-0 z-10 h-full w-full object-cover"
+          aria-hidden
+        />
+      )}
+
+      {isVideo && !previewActive && <PlayOverlay />}
       {duration && <DurationBadge text={duration} />}
       {photo.isFavorite && <FavoriteBadge />}
 
-      {/* 悬停 / 聚焦信息层：文件名 + 拍摄日 */}
+      {dayLabel && (
+        <span className="pointer-events-none absolute left-1.5 top-1.5 z-20 rounded-md bg-black/55 px-1.5 py-0.5 font-numeric text-caption font-medium leading-none tabular-nums text-white/90 backdrop-blur-[1px]">
+          {dayLabel}
+        </span>
+      )}
+
+      {/* 悬停 / 聚焦信息层：文件名 + 拍摄时间 + 机型 */}
       <span className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-end bg-gradient-to-t from-black/72 via-black/10 to-transparent p-2.5 text-left opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
         <span className="truncate text-micro font-medium text-white/95">{photo.name}</span>
-        {dateLabel && (
-          <span className="font-numeric text-xs tabular-nums text-white/65">{dateLabel}</span>
+        {(dateLabel || deviceLabel) && (
+          <span className="truncate font-numeric text-xs tabular-nums text-white/65">
+            {[dateLabel, deviceLabel].filter(Boolean).join(' · ')}
+          </span>
         )}
       </span>
     </button>

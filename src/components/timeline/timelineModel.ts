@@ -1,7 +1,7 @@
 import { Photo } from '@/types';
 import { isVideoPhoto } from '@/utils';
 // 时间语义统一入口：原先在主组件内联了 `dateTaken || lastModified || 0`
-import { photoTakenTime } from '@/lib/media/photoTime';
+import { calendarDayKey, photoTakenTime } from '@/lib/media/photoTime';
 
 /** 月份中文名 */
 export const MONTH_LABELS = [
@@ -24,14 +24,76 @@ export const MONTH_LABELS = [
  *  滚动条改为浮在卡片底边上，省下的空间全部还给图片本身。 */
 export const DEFAULT_CARD_HEIGHT = 240;
 
-/** 卡片密度：紧凑 / 适中 / 沉浸（与图库的网格缩放同一心智） */
+/** 卡片密度：紧凑 / 适中 / 沉浸（与图库的网格缩放同一心智）。
+ *  `height` 给胶片视图，`rowHeight` 给长卷视图的目标行高 —— 两个视图共用同一档位，
+ *  但横条只有一行、长卷要按宽度重排，所以不能共用一个数。 */
 export const DENSITY_OPTIONS = [
-  { key: 'compact', label: '紧凑', hint: '小图，一屏看更多', height: 168 },
-  { key: 'comfortable', label: '适中', hint: '默认密度', height: DEFAULT_CARD_HEIGHT },
-  { key: 'immersive', label: '沉浸', hint: '大图，近看细节', height: 336 },
+  { key: 'compact', label: '紧凑', hint: '小图，一屏看更多', height: 168, rowHeight: 112 },
+  {
+    key: 'comfortable',
+    label: '适中',
+    hint: '默认密度',
+    height: DEFAULT_CARD_HEIGHT,
+    rowHeight: 168,
+  },
+  { key: 'immersive', label: '沉浸', hint: '大图，近看细节', height: 336, rowHeight: 248 },
 ] as const;
 export type DensityKey = (typeof DENSITY_OPTIONS)[number]['key'];
 export const DENSITY_STORAGE_KEY = 'pm:timeline-density';
+
+/** 长卷的行间距：比图库的 2/4px 略宽，让“按天翻页”的节奏看得出来 */
+export const MOSAIC_GAP = 4;
+
+/** 浏览方式：长卷（默认）/ 胶片。两者是同一份数据的两种阅读姿势，不新增数据概念 */
+export type TimelineLayout = 'mosaic' | 'film';
+export const TIMELINE_LAYOUT_OPTIONS = [
+  { key: 'mosaic', label: '长卷', hint: '按月铺满整幅，向下漫游' },
+  { key: 'film', label: '胶片', hint: '每月一条横向胶片，左右滑动' },
+] as const;
+export const TIMELINE_LAYOUT_STORAGE_KEY = 'pm:timeline-layout';
+
+export function readTimelineDensity(): DensityKey {
+  try {
+    const saved = localStorage.getItem(DENSITY_STORAGE_KEY);
+    if (saved && DENSITY_OPTIONS.some((o) => o.key === saved)) return saved as DensityKey;
+  } catch {
+    /* 隐私模式 / 存储被禁用时忽略 */
+  }
+  return 'comfortable';
+}
+
+export function persistTimelineDensity(key: DensityKey): void {
+  try {
+    localStorage.setItem(DENSITY_STORAGE_KEY, key);
+  } catch {
+    /* 忽略 */
+  }
+}
+
+export function readTimelineLayout(): TimelineLayout {
+  try {
+    const saved = localStorage.getItem(TIMELINE_LAYOUT_STORAGE_KEY);
+    if (saved && TIMELINE_LAYOUT_OPTIONS.some((o) => o.key === saved)) {
+      return saved as TimelineLayout;
+    }
+  } catch {
+    /* 忽略 */
+  }
+  return 'mosaic';
+}
+
+export function persistTimelineLayout(layout: TimelineLayout): void {
+  try {
+    localStorage.setItem(TIMELINE_LAYOUT_STORAGE_KEY, layout);
+  } catch {
+    /* 忽略 */
+  }
+}
+
+/** 密度档位 → 长卷目标行高（唯一换算入口，避免组件里各自查表） */
+export function mosaicRowHeight(key: DensityKey): number {
+  return DENSITY_OPTIONS.find((o) => o.key === key)?.rowHeight ?? DENSITY_OPTIONS[1].rowHeight;
+}
 
 /**
  * 时间脊的几何常量。
@@ -112,6 +174,181 @@ export function groupByTime(photos: Photo[]): { years: YearGroup[]; unknown: Pho
   years.sort((a, b) => b.year - a.year); // 倒序：最近的年份在顶部
 
   return { years, unknown };
+}
+
+/**
+ * 时间罗盘：把「年 → 月」两级结构摊平成一条连续的时间轴。
+ *
+ * 不只有内容的月份才占位：空档也要留在轴上（高度为 0 的刻度），
+ * 否则 2019 与 2024 之间会被挤成一条缝，「我中间到底有没有照片」就看不出来。
+ * 未知时间作为最后一段独立刻度，和正文末尾的「未知时间」区块一一对应。
+ */
+export interface AtlasMonth {
+  /** 月份 key（`YYYY-M`）或 `unknown` */
+  key: string;
+  year: number | null;
+  /** 0-11；未知时间为 null */
+  month: number | null;
+  count: number;
+}
+
+export interface AtlasBand {
+  /** null 表示未知时间 */
+  year: number | null;
+  months: AtlasMonth[];
+  total: number;
+}
+
+export interface AtlasData {
+  bands: AtlasBand[];
+  /** 展平后的连续月份（含空档，未知时间在最后） */
+  months: AtlasMonth[];
+  /** 月份 key → 在 months 里的下标 */
+  indexByKey: Map<string, number>;
+  /** 有内容月份的最大数量（未知时间不参与压缩柱高） */
+  maxCount: number;
+}
+
+/** 超过 100 年就不再补空档：EXIF 年份错误（如 1900）不该把时间轴拉成一条噪点 */
+const MAX_ATLAS_MONTHS = 1200;
+
+export function buildAtlasData(years: YearGroup[], unknownCount: number): AtlasData {
+  const countByKey = new Map<string, number>();
+  let minYear = Infinity;
+  let maxYear = -Infinity;
+  let minMonth = 0;
+  let maxMonth = 0;
+
+  for (const yearGroup of years) {
+    for (const month of yearGroup.months) {
+      countByKey.set(month.key, month.photos.length);
+      if (yearGroup.year < minYear) {
+        minYear = yearGroup.year;
+        minMonth = month.month;
+      } else if (yearGroup.year === minYear && month.month < minMonth) {
+        minMonth = month.month;
+      }
+      if (yearGroup.year > maxYear) {
+        maxYear = yearGroup.year;
+        maxMonth = month.month;
+      } else if (yearGroup.year === maxYear && month.month > maxMonth) {
+        maxMonth = month.month;
+      }
+    }
+  }
+
+  const datedMonths: AtlasMonth[] = [];
+  if (years.length > 0) {
+    const span = maxYear * 12 + maxMonth - (minYear * 12 + minMonth) + 1;
+    if (span <= MAX_ATLAS_MONTHS) {
+      for (let y = minYear; y <= maxYear; y += 1) {
+        const from = y === minYear ? minMonth : 0;
+        const to = y === maxYear ? maxMonth : 11;
+        for (let m = from; m <= to; m += 1) {
+          const key = `${y}-${m}`;
+          datedMonths.push({ key, year: y, month: m, count: countByKey.get(key) ?? 0 });
+        }
+      }
+    } else {
+      // 极端跨度只画有内容的月份：宁可失去“空档感”，也不能让时间轴不可点
+      const sorted = [...countByKey.entries()].sort(([a], [b]) => {
+        const [ay, am] = a.split('-').map(Number);
+        const [by, bm] = b.split('-').map(Number);
+        return ay * 12 + am - (by * 12 + bm);
+      });
+      for (const [key, count] of sorted) {
+        const [y, m] = key.split('-').map(Number);
+        datedMonths.push({ key, year: y, month: m, count });
+      }
+    }
+  }
+
+  const bands: AtlasBand[] = [];
+  for (const month of datedMonths) {
+    const year = month.year as number;
+    let band = bands[bands.length - 1];
+    if (!band || band.year !== year) {
+      band = { year, months: [], total: 0 };
+      bands.push(band);
+    }
+    band.months.push(month);
+    band.total += month.count;
+  }
+
+  if (unknownCount > 0) {
+    bands.push({
+      year: null,
+      months: [{ key: 'unknown', year: null, month: null, count: unknownCount }],
+      total: unknownCount,
+    });
+  }
+
+  const months = bands.flatMap((band) => band.months);
+  const indexByKey = new Map(months.map((month, index) => [month.key, index]));
+  let maxCount = 0;
+  for (const month of months) {
+    if (month.year !== null && month.count > maxCount) maxCount = month.count;
+  }
+
+  return { bands, months, indexByKey, maxCount };
+}
+
+/**
+ * 拖到空档时落到最近的有内容月份。
+ * 时间轴上空档必须可见，但把它当成「跳转目标」只会带用户去一个空白月份。
+ */
+export function nearestAtlasIndex(months: AtlasMonth[], index: number): number {
+  if (months.length === 0) return -1;
+  const clamped = Math.max(0, Math.min(months.length - 1, index));
+  const isTarget = (i: number) => {
+    const month = months[i];
+    return Boolean(month && (month.count > 0 || month.key === 'unknown'));
+  };
+  if (isTarget(clamped)) return clamped;
+  for (let distance = 1; distance < months.length; distance += 1) {
+    const before = clamped - distance;
+    if (before >= 0 && isTarget(before)) return before;
+    const after = clamped + distance;
+    if (after < months.length && isTarget(after)) return after;
+  }
+  return clamped;
+}
+
+/** 键盘在罗盘上移动时跳过空档：有内容才值得停一站 */
+export function stepAtlasIndex(months: AtlasMonth[], from: number, direction: 1 | -1): number {
+  if (months.length === 0) return -1;
+  let index = from + direction;
+  while (index >= 0 && index < months.length) {
+    const month = months[index];
+    if (month && (month.count > 0 || month.key === 'unknown')) return index;
+    index += direction;
+  }
+  return Math.min(months.length - 1, Math.max(0, from));
+}
+
+/** 某个月份内「当天第一张」的日期胶囊：按时间升序扫描，跨天时才记录 */
+export function buildDayStartLabels(photos: Photo[]): Map<string, string> {
+  const labels = new Map<string, string>();
+  let lastDay: number | null = null;
+  for (const photo of photos) {
+    const ts = photoTimestamp(photo);
+    if (!ts) continue;
+    const day = calendarDayKey(ts);
+    if (day !== lastDay) {
+      labels.set(photo.id, formatMonthDay(ts));
+      lastDay = day;
+    }
+  }
+  return labels;
+}
+
+/** 悬停信息里的日期：有具体时间就带上时间，00:00 只显示日期（EXIF 常常没有时刻） */
+export function formatDayTime(ts: number): string {
+  const d = new Date(ts);
+  const hours = d.getHours();
+  const minutes = d.getMinutes();
+  if (hours === 0 && minutes === 0) return formatMonthDay(ts);
+  return `${formatMonthDay(ts)} ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
 }
 
 /** 卡片宽度：由原始比例推得，并夹在可读区间内（避免极端长条 / 细条） */

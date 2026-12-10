@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Photo } from '@/types';
 import TimelineCard from './TimelineCard';
 import Glyph from '@/components/common/Glyph';
+import { buildDayStartLabels } from './timelineModel';
+import { useCardVisibility } from './useCardVisibility';
 
 const ChevronRightSmallIcon = () => (
   <Glyph size={14} strokeWidth={2.2}>
@@ -23,7 +25,7 @@ interface FilmStripProps {
 }
 
 /**
- * 单个月份的水平滚动胶片条。
+ * 单个月份的水平滚动胶片条（长卷之外的第二阅读姿势）。
  * 边缘渐隐提示「还有更多」，悬停出现滚动箭头；proximity 吸附不抢手感。
  *
  * 横向滚动条是 overlay 的：原生滚动条会占掉 9px 布局高度（等于每月少一截图片），
@@ -33,58 +35,10 @@ interface FilmStripProps {
 const FilmStrip: React.FC<FilmStripProps> = ({ photos, height, label, onQuickLook }) => {
   const stripRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<HTMLDivElement>(null);
-  const ioRef = useRef<IntersectionObserver | null>(null);
-  const cardElsRef = useRef(new Map<string, HTMLButtonElement>());
   const [edge, setEdge] = useState({ left: false, right: false });
-  const [activeIds, setActiveIds] = useState<Set<string>>(() => new Set());
-
-  // 视口邻域观察：进入即请求缩略图。
-  // root 用视口（而非横条本身），这样纵横两个方向都受「是否接近屏幕」约束——
-  // 既不会为一个已滚过屏的月份补拉全部缩略图，也不会一次性拉满一个月内数百张。
-  useEffect(() => {
-    const io = new IntersectionObserver(
-      (entries) => {
-        const added: string[] = [];
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          const id = (entry.target as HTMLElement).dataset.photoId;
-          if (id) added.push(id);
-          io.unobserve(entry.target); // 一次性，命中后不再观察
-        }
-        if (added.length === 0) return;
-        setActiveIds((prev) => {
-          const next = new Set(prev);
-          let changed = false;
-          for (const id of added) {
-            if (!next.has(id)) {
-              next.add(id);
-              changed = true;
-            }
-          }
-          return changed ? next : prev;
-        });
-      },
-      { rootMargin: '240px 60%', threshold: 0 }
-    );
-    ioRef.current = io;
-    cardElsRef.current.forEach((el) => io.observe(el));
-    return () => {
-      io.disconnect();
-      ioRef.current = null;
-    };
-  }, []);
-
-  const registerRef = useCallback((id: string, el: HTMLButtonElement | null) => {
-    const map = cardElsRef.current;
-    const prev = map.get(id);
-    if (el) {
-      map.set(id, el);
-      ioRef.current?.observe(el);
-    } else if (prev) {
-      ioRef.current?.unobserve(prev);
-      map.delete(id);
-    }
-  }, []);
+  // 纵向靠近屏幕 + 横向左右各预载 60%：横条可能很长，别等卡片真的进视口才开机
+  const { activeIds, registerRef } = useCardVisibility('240px 60%');
+  const dayLabels = useMemo(() => buildDayStartLabels(photos), [photos]);
 
   const updateEdge = useCallback(() => {
     const el = stripRef.current;
@@ -146,6 +100,7 @@ const FilmStrip: React.FC<FilmStripProps> = ({ photos, height, label, onQuickLoo
             active={activeIds.has(photo.id)}
             onOpen={onQuickLook}
             registerRef={registerRef}
+            dayLabel={dayLabels.get(photo.id)}
           />
         ))}
       </div>

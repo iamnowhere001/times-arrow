@@ -1,30 +1,44 @@
-import React, { memo, useCallback } from 'react';
+import React, { memo, useMemo } from 'react';
 import { Photo } from '@/types';
 import MonthBlock from './MonthBlock';
-import { MONTH_LABELS, YEAR_DOT, YEAR_DOT_LEFT, type YearGroup } from './timelineModel';
+import {
+  MONTH_LABELS,
+  YEAR_DOT,
+  YEAR_DOT_LEFT,
+  type TimelineLayout,
+  type YearGroup,
+} from './timelineModel';
 
 interface YearSectionProps {
   group: YearGroup;
   height: number;
+  rowHeight: number;
+  width: number;
+  layout: TimelineLayout;
   activeMonthKey: string | null;
   onQuickLook: (photo: Photo) => void;
-  registerYear: (year: number, el: HTMLElement | null) => void;
+  onJumpMonth: (key: string) => void;
   registerMonth: (key: string, el: HTMLElement | null) => void;
 }
 
+/**
+ * 年份区块：大年份标题 + 该年 12 个月的密度指纹。
+ *
+ * 指纹不是装饰：它回答「这一年哪几个月有东西」，点击直接落到那个月。
+ * 原先这个功能在左栏年份轨里，但只有当前年份展开；现在它跟着年份走，
+ * 滚到哪一年就看见哪一年的形状，不需要回头找导航。
+ */
 const YearSectionBase: React.FC<YearSectionProps> = ({
   group,
   height,
+  rowHeight,
+  width,
+  layout,
   activeMonthKey,
   onQuickLook,
-  registerYear,
+  onJumpMonth,
   registerMonth,
 }) => {
-  const setRef = useCallback(
-    (el: HTMLElement | null) => registerYear(group.year, el),
-    [registerYear, group.year]
-  );
-
   // 月份按倒序排列，这里取两端并统一成「早 → 晚」读法
   const latest = group.months[0];
   const earliest = group.months[group.months.length - 1];
@@ -34,8 +48,15 @@ const YearSectionBase: React.FC<YearSectionProps> = ({
       ? MONTH_LABELS[earliest.month]
       : `${MONTH_LABELS[earliest.month]} – ${MONTH_LABELS[latest.month]}`;
 
+  const monthCounts = useMemo(() => {
+    const counts = new Array(12).fill(0);
+    for (const month of group.months) counts[month.month] = month.photos.length;
+    return counts;
+  }, [group.months]);
+  const maxMonthCount = useMemo(() => Math.max(1, ...monthCounts), [monthCounts]);
+
   return (
-    <section ref={setRef} className="mb-6" aria-label={`${group.year} 年`}>
+    <section className="mb-6" aria-label={`${group.year} 年`}>
       {/* 年份大标题：New York 衬线。等宽数字是仪表刻度，衬线才像画册的年份——
           这一处是整个界面唯一「不工程化」的时刻，时间因此有了重量 */}
       <div className="mb-4 flex items-end gap-4 md:gap-6">
@@ -53,6 +74,38 @@ const YearSectionBase: React.FC<YearSectionProps> = ({
           />
           {group.year}
         </span>
+
+        {/* 12 个月密度指纹：柱高平方根压缩，空月份留一个底点 */}
+        <div
+          className="hidden h-[22px] shrink-0 items-end gap-[3px] pb-[2px] sm:flex"
+          role="group"
+          aria-label={`${group.year} 年月度密度`}
+        >
+          {monthCounts.map((count, month) => {
+            const key = `${group.year}-${month}`;
+            const isCurrent = activeMonthKey === key;
+            const ratio = count / maxMonthCount;
+            return (
+              <button
+                key={month}
+                type="button"
+                disabled={count === 0}
+                onClick={() => onJumpMonth(key)}
+                title={`${MONTH_LABELS[month]} · ${count > 0 ? `${count} 项` : '暂无内容'}`}
+                aria-label={`跳到 ${group.year} 年 ${MONTH_LABELS[month]}${count > 0 ? `，共 ${count} 项` : '，暂无内容'}`}
+                className={`w-[4px] rounded-t-[1px] transition-[height,background-color] duration-200 ${
+                  isCurrent
+                    ? 'bg-[var(--accent-blue)]'
+                    : count > 0
+                      ? 'bg-[var(--text-quaternary)] opacity-60 hover:bg-[var(--text-tertiary)] hover:opacity-100'
+                      : 'cursor-default bg-[var(--border-subtle)]'
+                }`}
+                style={{ height: count === 0 ? 2 : 3 + Math.round(17 * Math.sqrt(ratio)) }}
+              />
+            );
+          })}
+        </div>
+
         <div className="flex min-w-0 flex-col gap-1 pb-1.5">
           <span className="truncate text-caption font-medium text-[var(--text-secondary)]">
             {monthSpan}
@@ -73,6 +126,9 @@ const YearSectionBase: React.FC<YearSectionProps> = ({
             key={month.key}
             month={month}
             height={height}
+            rowHeight={rowHeight}
+            width={width}
+            layout={layout}
             isActive={activeMonthKey === month.key}
             onQuickLook={onQuickLook}
             registerMonth={registerMonth}
