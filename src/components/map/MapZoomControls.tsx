@@ -17,7 +17,7 @@ interface MapZoomControlsProps {
 export default function MapZoomControls({ onZoomIn, onReset, onZoomOut }: MapZoomControlsProps) {
   return (
     <div
-      className="app-no-drag absolute right-4 top-4 z-20 flex flex-col overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-elevated)] shadow-[var(--shadow-lg)] backdrop-blur-xl"
+      className="glass-surface app-no-drag absolute right-4 top-4 z-20 flex flex-col overflow-hidden rounded-xl"
       onClick={(e) => e.stopPropagation()}
     >
       <button

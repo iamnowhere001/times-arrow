@@ -213,9 +213,9 @@ const ToolButton: React.FC<ToolButtonProps> = ({
 
       {showTooltip && (
         <div className="absolute top-full mt-2 left-1/2 transform -translate-x-1/2 z-50 pointer-events-none">
-          <div className="origin-top animate-popIn bg-[var(--bg-tooltip)] backdrop-blur-xl text-[var(--text-primary)] text-xs font-medium px-3 py-1.5 rounded-lg shadow-xl border border-[var(--border-subtle)] whitespace-nowrap">
+          <div className="glass-surface glass-surface--strong origin-top animate-popIn text-[var(--text-primary)] text-xs font-medium px-3 py-1.5 rounded-lg whitespace-nowrap">
             {title}
-            <div className="absolute -top-1 left-1/2 transform -translate-x-1/2 w-2 h-2 bg-[var(--bg-tooltip)] rotate-45 border-l border-t border-[var(--border-subtle)]"></div>
+            <div className="absolute -top-1 left-1/2 transform -translate-x-1/2 w-2 h-2 bg-[var(--glass-tint-strong)] rotate-45 border-l border-t border-[var(--glass-stroke)]"></div>
           </div>
         </div>
       )}
@@ -279,7 +279,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
   return (
     <header
       className={`app-drag h-10 shrink-0 bg-transparent border-b border-[var(--border-subtle)] shadow-[var(--shadow-toolbar)] z-20 sticky top-0 ${
-        !isLeftPaneOpen && hasMacTrafficLights ? 'pl-[78px] pr-3' : 'px-3'
+        !isLeftPaneOpen && hasMacTrafficLights ? 'pl-[var(--sidebar-safe-left)] pr-3' : 'px-3'
       }`}
     >
       <div className="app-no-drag flex items-center gap-2 h-full">

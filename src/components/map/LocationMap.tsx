@@ -597,7 +597,7 @@ const LocationMap: React.FC<LocationMapProps> = ({
             {/* 视野读数：只在「视野内不是全部」时出现（与全部相同就没有信息量） */}
             {!activeSite && inViewCount > 0 && inViewCount < points.length && (
               <div className="pointer-events-none absolute bottom-4 left-4 z-20">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-micro text-[var(--text-tertiary)] backdrop-blur-xl">
+                <span className="glass-surface glass-surface--strong inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-micro text-[var(--text-tertiary)]">
                   视野内
                   <Stat value={inViewCount} unit="张" emphasis="micro" />
                 </span>
@@ -622,7 +622,7 @@ const LocationMap: React.FC<LocationMapProps> = ({
             {/* 手势提示：进入后第一次交互即退场，不做常驻噪音 */}
             {!hasInteracted && (
               <div className="pointer-events-none absolute bottom-4 right-4 z-20 hidden md:block">
-                <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1 text-micro text-[var(--text-quaternary)] backdrop-blur-xl">
+                <span className="glass-surface glass-surface--strong inline-flex items-center gap-2 rounded-full px-3 py-1 text-micro text-[var(--text-quaternary)]">
                   滚轮缩放 · 拖拽平移 · 双击放大 · 点击光点看照片 · PageUp / PageDown 切换地点
                 </span>
               </div>

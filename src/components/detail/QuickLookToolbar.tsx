@@ -79,7 +79,7 @@ const QuickLookToolbar: React.FC<QuickLookToolbarProps> = ({
       inert={!showControls}
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="bg-[var(--bg-elevated)] backdrop-blur-xl border border-[rgba(255,255,255,0.1)] rounded-2xl px-2 py-2 flex items-center gap-1 shadow-2xl pointer-events-auto">
+      <div className="glass-surface glass-surface--strong rounded-2xl px-2 py-2 flex items-center gap-1 pointer-events-auto">
         {onToggleFavorite && (
           <>
             <button
@@ -187,7 +187,7 @@ const QuickLookToolbar: React.FC<QuickLookToolbarProps> = ({
             <div
               role="menu"
               aria-label="幻灯片间隔"
-              className="absolute bottom-12 left-1/2 -translate-x-1/2 w-[132px] p-1 rounded-2xl bg-[var(--bg-modal)] backdrop-blur-xl border border-[rgba(255,255,255,0.12)] shadow-2xl animate-scaleIn"
+              className="glass-surface glass-surface--strong absolute bottom-12 left-1/2 -translate-x-1/2 w-[132px] p-1 rounded-2xl animate-scaleIn"
             >
               {SLIDESHOW_INTERVAL_OPTIONS.map((seconds) => {
                 const active = slideshow.interval === seconds;

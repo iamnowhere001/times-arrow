@@ -42,7 +42,7 @@ const QuickLookTopBar: React.FC<QuickLookTopBarProps> = ({
       className={`absolute top-6 left-0 right-0 flex justify-center z-30 transition-opacity duration-500 ${chromeClass}`}
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="max-w-[min(72vw,560px)] bg-[var(--bg-elevated)] backdrop-blur-xl border border-[rgba(255,255,255,0.1)] px-6 py-2 rounded-full shadow-2xl flex items-center gap-4 text-sm font-medium text-[rgba(255,255,255,0.95)]">
+      <div className="glass-surface glass-surface--strong max-w-[min(72vw,560px)] px-6 py-2 rounded-full flex items-center gap-4 text-sm font-medium text-[rgba(255,255,255,0.95)]">
         <span className="truncate max-w-[280px]">{name}</span>
         {typeof currentIndex === 'number' &&
           currentIndex >= 0 &&

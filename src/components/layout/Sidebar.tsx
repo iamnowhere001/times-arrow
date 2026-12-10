@@ -176,7 +176,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   /** 导航区滚动渐隐：macOS 滚动条不常驻，被切开的边缘需要柔化提示「下面还有内容」 */
   const { navRef, navEdge } = useSidebarScrollFade();
 
-  /** 桌面端隐藏标题栏时左上角需为红绿灯留出 78px；Web 端无红绿灯，左齐更舒展 */
+  /** 桌面端隐藏标题栏时左上角需为红绿灯留出安全区（--sidebar-safe-left）；Web 端无红绿灯，左齐更舒展 */
   const hasMacTrafficLights = isElectronRuntime();
   /** 位置生效时「所有照片」不再高亮（它此刻名不副实），见 viewContext.navItemActive */
   const isLocationActive = hasLocation(location);
@@ -208,7 +208,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         */}
         <div
           className={`app-drag flex h-10 shrink-0 items-center justify-end gap-2 pr-3 ${
-            hasMacTrafficLights ? 'pl-[78px]' : ''
+            hasMacTrafficLights ? 'pl-[var(--sidebar-safe-left)]' : ''
           }`}
         >
           {updatePill && <UpdatePill {...updatePill} />}

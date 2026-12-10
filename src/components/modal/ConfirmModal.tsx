@@ -71,7 +71,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
       a11yDisabled={isBusy}
       zIndex={zIndex}
       ariaLabel={title}
-      panelClassName="bg-[var(--bg-modal)] backdrop-blur-xl rounded-xl shadow-2xl w-[420px] max-w-[90vw] overflow-hidden border border-[var(--border-subtle)] animate-scaleIn p-6"
+      panelClassName="glass-surface glass-surface--strong rounded-xl w-[420px] max-w-[90vw] overflow-hidden animate-scaleIn p-6"
     >
       <div className="flex items-start gap-4 mb-5">
         <div

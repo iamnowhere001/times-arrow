@@ -268,12 +268,31 @@ declare global {
     ignored: number;
   }
 
+  /**
+   * 系统外观事实（`appearance-get` / `appearance-changed`）。
+   *
+   * 只放 CSS 查不到的东西。深浅色刻意不在里面：那是 `prefers-color-scheme` 的职责，
+   * 主进程通过 nativeTheme.themeSource 已经让它正确。
+   */
+  interface AppearanceSnapshot {
+    /** 系统「降低透明度」（辅助功能 → 显示）是否开启 */
+    reduceTransparency: boolean;
+  }
+
   interface Window {
     electronAPI: {
       /** 打开统一导入对话框；用户取消时 data 为 null */
       selectPaths: () => Promise<IpcResult<PickedPaths | null>>;
       /** 选择单个目标目录；allowCreate 时面板内可直接新建文件夹；取消时 data 为 null */
       chooseDirectory: (options?: { allowCreate?: boolean }) => Promise<IpcResult<string | null>>;
+      /**
+       * 系统外观事实。目前只有「系统是否要求降低透明度」：
+       * `prefers-reduced-transparency` 在 Chromium 里没有实现，只能由主进程转述。
+       * 深浅色不走这里 —— prefers-color-scheme 已经够了，多一条通道只会多一份真相。
+       */
+      getAppearance: () => Promise<IpcResult<AppearanceSnapshot>>;
+      /** 系统外观偏好变化；返回取消订阅函数 */
+      onAppearanceChanged: (callback: (snapshot: AppearanceSnapshot) => void) => () => void;
       /** 读取文件为 base64（HEIC 自动转为 JPEG）；data 即 base64 字符串 */
       readFile: (path: string) => Promise<IpcResult<string>>;
       /**

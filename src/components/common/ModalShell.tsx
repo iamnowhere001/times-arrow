@@ -17,10 +17,17 @@ interface ModalShellProps {
 }
 
 /* Tailwind 只静态扫描字面类名，动态拼接的 z-[${n}] 不会生成，必须整串写明 */
+/**
+ * 遮罩只做压暗，不做模糊。
+ *
+ * 全屏 backdrop-filter 是这套界面里最贵的一次采样（1360×820 每帧重算），
+ * 而面板自己已经带玻璃模糊 —— 两层模糊叠起来既看不出差别，又把网格糊成一片灰。
+ * macOS 的 sheet 也是这个做法：背后压暗，玻璃只属于面板本身。
+ */
 const OVERLAY_CLASS: Record<60 | 70 | 80, string> = {
-  60: 'fixed inset-0 z-[60] flex items-center justify-center bg-[var(--bg-overlay)] backdrop-blur-md animate-overlayIn',
-  70: 'fixed inset-0 z-[70] flex items-center justify-center bg-[var(--bg-overlay)] backdrop-blur-md animate-overlayIn',
-  80: 'fixed inset-0 z-[80] flex items-center justify-center bg-[var(--bg-overlay)] backdrop-blur-md animate-overlayIn',
+  60: 'fixed inset-0 z-[60] flex items-center justify-center bg-[var(--bg-overlay)] animate-overlayIn',
+  70: 'fixed inset-0 z-[70] flex items-center justify-center bg-[var(--bg-overlay)] animate-overlayIn',
+  80: 'fixed inset-0 z-[80] flex items-center justify-center bg-[var(--bg-overlay)] animate-overlayIn',
 };
 
 /**

@@ -3,6 +3,9 @@ import type { ComponentProps } from 'react';
 import ShortcutsContent from '@/components/common/ShortcutsContent';
 import AboutView from '@/components/about/AboutView';
 import type { GridDensity } from '@/lib/grid/gridDensity';
+import { savePersistedConfig } from '@/lib/persistence/persistence';
+import { setUserReduceTransparency } from '@/lib/ui/appearance';
+import { useAppearance } from '@/hooks/useAppearance';
 import {
   InfoIcon,
   KeyboardIcon,
@@ -426,6 +429,20 @@ const AppearancePanel: React.FC<AppearancePanelProps> = ({
   gridDensity,
   onGridDensityChange,
 }) => {
+  /**
+   * 玻璃降级。状态住在 lib/ui/appearance 的外部 store 里（useSyncExternalStore），
+   * 这里只读快照 + 调 setter —— 不引入 React state，也不往上抛 props。
+   *
+   * 显示的是**用户自己的选择**而不是合并值：系统强制降级时开关不该自己跳成开，
+   * 那会让人以为自己开过。系统那一路改用下面的说明文字交代。
+   */
+  const appearance = useAppearance();
+  const toggleReduceTransparency = () => {
+    const next = !appearance.userReduceTransparency;
+    setUserReduceTransparency(next);
+    void savePersistedConfig({ reduceTransparency: next });
+  };
+
   // 单选组的方向键：与原生 radio 一致，移动即选中；焦点跟着落到新选项上
   const handleThemeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -560,6 +577,56 @@ const AppearancePanel: React.FC<AppearancePanelProps> = ({
               </button>
             );
           })}
+        </div>
+      </section>
+
+      {/* 玻璃降级：系统辅助功能与本应用开关是「或」关系 ——
+          系统要求降级时，这里关不掉它，只能说明为什么还关着。 */}
+      <section className={`${CARD} p-5`}>
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h3 className="text-body font-semibold text-[var(--text-primary)]">减少透明度</h3>
+            <p className="mt-1 text-micro leading-relaxed text-[var(--text-tertiary)]">
+              关掉窗口与弹层的半透明材质，改用实色底。背景杂乱或需要更高对比度时更清楚。
+            </p>
+            {appearance.systemReduceTransparency && (
+              <p className="mt-2 text-micro leading-relaxed text-[var(--accent-cyan)]">
+                系统已开启「降低透明度」（辅助功能 → 显示），玻璃效果已自动关闭。
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={appearance.userReduceTransparency}
+            aria-label="减少透明度"
+            onClick={toggleReduceTransparency}
+            title={appearance.userReduceTransparency ? '恢复玻璃材质' : '改用实色材质'}
+            className="group mt-0.5 flex shrink-0 items-center gap-2 outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] rounded-full"
+          >
+            <span
+              className={`text-micro font-medium transition-colors ${
+                appearance.userReduceTransparency
+                  ? 'text-[var(--accent-cyan)]'
+                  : 'text-[var(--text-quaternary)] group-hover:text-[var(--text-tertiary)]'
+              }`}
+            >
+              {appearance.userReduceTransparency ? '已启用' : '启用'}
+            </span>
+            <span
+              className={`relative h-5 w-9 rounded-full transition-colors duration-200 ${
+                appearance.userReduceTransparency
+                  ? 'bg-[var(--accent-blue)]'
+                  : 'bg-[var(--bg-glass-active)]'
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-entrance ${
+                  appearance.userReduceTransparency ? 'translate-x-4' : 'translate-x-0'
+                }`}
+              />
+            </span>
+          </button>
         </div>
       </section>
     </div>
@@ -829,7 +896,7 @@ export default function SettingsView({
       {/* 右侧内容区 */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header
-          className={`flex h-[54px] shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-6 backdrop-blur-xl ${
+          className={`flex h-[54px] shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-6 ${
             isSheet ? 'pr-3' : 'app-drag pr-4'
           }`}
         >

@@ -510,7 +510,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
             onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
             aria-hidden={!showBackToTop}
             tabIndex={showBackToTop ? 0 : -1}
-            className={`app-no-drag absolute bottom-6 left-1/2 z-20 flex h-8 -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3.5 text-caption font-medium text-[var(--text-secondary)] shadow-lg backdrop-blur-xl transition-all duration-300 hover:border-[var(--border-hover)] hover:text-[var(--text-primary)] active:scale-[0.98] ${
+            className={`glass-surface glass-surface--strong app-no-drag absolute bottom-6 left-1/2 z-20 flex h-8 -translate-x-1/2 items-center gap-1.5 rounded-full px-3.5 text-caption font-medium text-[var(--text-secondary)] transition-all duration-300 hover:text-[var(--text-primary)] active:scale-[0.98] ${
               showBackToTop
                 ? 'translate-y-0 opacity-100'
                 : 'pointer-events-none translate-y-2 opacity-0'

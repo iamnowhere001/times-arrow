@@ -137,14 +137,12 @@
     rgba(255, 246, 232, 0.065) 50%,
     rgba(var(--safelight-rgb), 0.12)
   );
-  /* 左栏磨砂玻璃：半透明底 + 玻璃光泽 + 三点底光。
-     底光只活在本栏这块玻璃后面、只够看出「有光透过来」——
-     不是早期那套铺满全屏的彩色渐变（那套在 .app-container::before 里已被收掉）。 */
-  --sidebar-glass-tint: rgba(19, 18, 16, 0.52);
-  --sidebar-glass-sheen: rgba(255, 246, 232, 0.05);
-  --sidebar-glow-warm: rgba(232, 163, 61, 0.6);
-  --sidebar-glow-cool: rgba(122, 158, 205, 0.45);
-  --sidebar-glow-mint: rgba(96, 172, 160, 0.34);
+  /* 左栏底光：只有两层 —— 顶缘反光 + 底部安全灯暖光。
+     底色不再自绘：侧栏背后是系统的 vibrancy 材质，盖一层半透明底只会把
+     材质闷死（改版前 0.52 的暗底让真材质几乎看不见）。
+     这里的光只负责「有光透过玻璃」的那点暗示，不负责铺色。 */
+  --sidebar-glass-sheen: rgba(255, 246, 232, 0.045);
+  --sidebar-glow-warm: rgba(232, 163, 61, 0.16);
   /* 滚动渐隐的遮罩色：跟玻璃底同色系，比 --bg-secondary 更亮，
      否则磨砂栏顶端会压出一条与玻璃不匹配的实色横带 */
   --sidebar-fade: rgba(20, 18, 16, 0.9);
@@ -168,7 +166,6 @@
      滚动时每帧全宽重新采样模糊，几千行的长列表下是明显的掉帧源 */
   --bg-table-header: #131210;
   --bg-modal: rgba(22, 20, 18, 0.97);
-  --bg-tooltip: rgba(38, 35, 30, 0.98);
   --border-input: rgba(255, 246, 232, 0.16);
 
   /* 主色：安全灯琥珀。*-rgb 为通道值，供组件里 rgba(var(...), α) 使用 */
@@ -240,15 +237,12 @@
      原先的 shadow-lg 在暖色玻璃上是一团横向灰雾，顶带看起来是「脏」而不是「浮起」。 */
   --shadow-toolbar: 0 1px 0 rgba(255, 246, 232, 0.03), 0 8px 20px -16px rgba(0, 0, 0, 0.7);
 
-  /* 降低饱和度补偿，玻璃不再「奶」 */
-  --blur-glass: blur(18px) saturate(140%);
-  --blur-medium: blur(12px) saturate(130%);
-  /* 【Tailwind v4 命名冲突】不可命名为 --blur-sm：
-     --blur-* 是 v4 的主题令牌命名空间，blur-sm / backdrop-blur-sm 工具类会生成
-     blur(var(--blur-sm))。这里若覆盖成完整滤镜值，会得到
-     blur(blur(8px) saturate(130%)) —— 非法值，导致整条 backdrop-filter 失效。
-     故改名为 --blur-soft。 */
-  --blur-soft: blur(8px) saturate(130%);
+  /* 模糊只剩一个来源：--glass-blur（见本块末尾的玻璃层）。
+     原先的 --blur-glass / --blur-medium / --blur-soft 只服务于自绘玻璃，
+     真材质接上之后已无人使用，删掉免得「到底该用哪个模糊」继续漂移。
+     【Tailwind v4 命名冲突提醒】自定义模糊令牌不要叫 --blur-sm / --blur-md：
+     那是 v4 的主题命名空间，backdrop-blur-sm 会生成
+     blur(var(--blur-sm))，覆盖成完整滤镜值就成了非法值，整条 backdrop-filter 失效。 */
 
   --transition-fast: 150ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
   --transition-normal: 250ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
@@ -257,6 +251,35 @@
 
   --scroll-thumb: rgba(255, 246, 232, 0.14);
   --scroll-thumb-hover: rgba(255, 246, 232, 0.26);
+
+  /* ------------------------------------------------------------------
+     玻璃层（macOS 26/27 Liquid Glass 适配）
+     ------------------------------------------------------------------
+     只给「浮在内容之上的小面积表面」用：日期胶囊、右键菜单、下拉、HUD、
+     弹窗面板。它们的背后是**会变的**内容（照片），模糊才有意义。
+
+     窗口与侧栏**不在这里**：那两层由 BrowserWindow 的 vibrancy 提供，
+     系统已经模糊过一次，再叠 CSS backdrop-filter 就是二次模糊 ——
+     视觉上更糊、更灰，GPU 上多付一遍全栏采样。
+
+     照片网格及其滚动容器**禁止**用这一组：它们面积大、随滚动每帧重采样，
+     是掉帧的主要来源（AGENTS.md §6 性能红线）。
+     ------------------------------------------------------------------ */
+  --glass-tint: color-mix(in srgb, var(--color-ink-700) 62%, transparent);
+  --glass-tint-strong: color-mix(in srgb, var(--color-ink-600) 90%, transparent);
+  /* 降级成实色时的承载面：不透明，压住背后的桌面 */
+  --glass-solid: var(--color-ink-700);
+  --glass-blur: blur(24px) saturate(180%);
+  /* 内高光描边：玻璃的边缘反光。暖白而不是纯白，跟暗房的暖调一致 */
+  --glass-stroke: rgba(255, 246, 232, 0.18);
+  --glass-stroke-soft: rgba(255, 246, 232, 0.1);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.24);
+  --glass-shadow-strong: 0 16px 48px rgba(0, 0, 0, 0.34);
+
+  /* 红绿灯安全区：hiddenInset 下窗口左上角要留出的宽度。
+     只有这一处定义，侧栏顶带与工具栏左缘都取它 —— 改红绿灯位置只需改这里。 */
+  --sidebar-safe-left: 78px;
 }
 
 .light-theme {
@@ -274,20 +297,15 @@
      只提高不透明度，不加边框与阴影——密度靠留白与标题，不靠描边。 */
   --bg-sidebar-group: rgba(255, 253, 249, 0.62);
   --bg-sidebar-hover: color-mix(in srgb, rgba(26, 22, 17, 0.045) 45%, rgba(166, 99, 21, 0.1));
-  /* 浅色主题的玻璃要更「纸白」一些：底光压在 tint 之下，
-     靠高一点的 sheen 把颜色洗成相纸上的淡彩，而不是一块糖果色面板 */
-  --sidebar-glass-tint: rgba(253, 251, 247, 0.56);
-  --sidebar-glass-sheen: rgba(255, 255, 255, 0.72);
-  --sidebar-glow-warm: rgba(242, 176, 92, 0.9);
-  --sidebar-glow-cool: rgba(133, 171, 212, 0.72);
-  --sidebar-glow-mint: rgba(122, 190, 176, 0.55);
+  /* 浅色下相纸本身已经很亮，底光再压一档，免得在真材质上糊成一块奶油色 */
+  --sidebar-glass-sheen: rgba(255, 255, 255, 0.34);
+  --sidebar-glow-warm: rgba(242, 176, 92, 0.22);
   --sidebar-fade: rgba(252, 250, 246, 0.9);
   --bg-overlay: rgba(26, 22, 17, 0.44);
   --bg-input: rgba(26, 22, 17, 0.05);
   --bg-card: rgba(255, 255, 255, 0.72);
   --bg-table-header: #f0ede7;
   --bg-modal: rgba(253, 252, 250, 0.97);
-  --bg-tooltip: rgba(255, 255, 255, 0.98);
 
   /* 相纸底 #f5f3ef 上，0.60 → 4.56:1 是正文下限；0.52 → 3.55:1 只够辅助标签；
      0.40 → 2.51:1 仅用于禁用态与占位符。原先 0.42 / 0.28 分别是 2.66:1 与 1.84:1，
@@ -356,6 +374,17 @@
 
   --scroll-thumb: rgba(26, 22, 17, 0.18);
   --scroll-thumb-hover: rgba(26, 22, 17, 0.32);
+
+  /* 玻璃层：浅色下用相纸白，描边翻成深色（白描边在白玻璃上看不见）。
+     取值与暗色一一对应，理由见 :root 里的同一段注释。 */
+  --glass-tint: color-mix(in srgb, var(--color-paper) 62%, transparent);
+  --glass-tint-strong: color-mix(in srgb, var(--color-paper) 92%, transparent);
+  --glass-solid: var(--color-paper);
+  --glass-stroke: rgba(26, 22, 17, 0.1);
+  --glass-stroke-soft: rgba(26, 22, 17, 0.07);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --glass-shadow: 0 8px 32px rgba(26, 22, 17, 0.14);
+  --glass-shadow-strong: 0 16px 48px rgba(26, 22, 17, 0.18);
 }
 
 /* 【Tailwind v4 层叠层】基础规则必须位于 @layer base。
@@ -437,12 +466,8 @@
 }
 
 .app-container {
-  background: linear-gradient(
-    145deg,
-    var(--bg-primary) 0%,
-    var(--bg-secondary) 50%,
-    var(--bg-tertiary) 100%
-  );
+  /* 浏览器里没有原生材质，这里是唯一的兜底底：平底色，不再是三段渐变 */
+  background: var(--bg-primary);
   position: relative;
   height: 100vh;
   width: 100vw;
@@ -453,6 +478,13 @@
    主内容区自己铺底（见 .main-content），毛玻璃只属于侧栏与浮层。 */
 html[data-electron] .app-container {
   background: transparent;
+}
+
+/* 浏览器预览（npm run dev）里没有 vibrancy，侧栏会与主内容同色而糊成一片。
+   给一个明确的兜底：无材质时侧栏铺一档更亮的实色，靠分界线区分两栏。
+   桌面壳里这条不生效 —— 那里侧栏必须是透的。 */
+html:not([data-electron]) .sidebar-glass {
+  background-color: var(--bg-secondary);
 }
 
 /* 环境光：暗房里唯一的一盏安全灯，从画面上方洒下来。
@@ -490,14 +522,10 @@ html[data-electron] .app-container {
 
 .main-content {
   isolation: isolate;
-  background: linear-gradient(
-    145deg,
-    var(--bg-primary) 0%,
-    var(--bg-secondary) 50%,
-    var(--bg-tertiary) 100%
-  );
-  /* 固定到视口：侧栏与主内容的同一套渐变不会因为分区而错位 */
-  background-attachment: fixed;
+  /* 承载面是**平的**：一条中性底色，加顶部一线安全灯暖光（见 ::before）。
+     改版前这里是 145° 三段渐变 —— 大窗口上一眼看得出是网页 hero 的写法，
+     而 macOS 的照片应用给照片的是一块安静的、不参与叙事的底。 */
+  background: var(--bg-primary);
   position: relative;
   z-index: 1;
   flex: 1;
@@ -507,55 +535,94 @@ html[data-electron] .app-container {
   flex-direction: column;
 }
 
-.toolbar {
-  background: var(--bg-elevated);
-  backdrop-filter: var(--blur-glass);
-  border-bottom: 1px solid var(--border-subtle);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.03),
-    var(--shadow-sm);
-}
+/* ------------------------------------------------------------------
+   侧栏：不自绘模糊
+   ------------------------------------------------------------------
+   侧栏背后是 NSVisualEffectView（BrowserWindow 的 vibrancy: 'sidebar'），
+   系统已经把桌面磨过一遍。这里再挂 backdrop-filter 就是二次模糊 ——
+   更糊、更灰，还要多付一次全栏采样。
 
-.sidebar {
-  background: var(--bg-elevated);
-  backdrop-filter: var(--blur-glass);
-  border-right: 1px solid var(--border-subtle);
-}
-
-/* 磨砂玻璃左栏：整栏是一块压在页面上的玻璃片 ——
-   底色半透明、背后的环境光被 backdrop-filter 磨掉，
-   栏内的三点底光（暖 / 冷 / 青）从玻璃内部透出来，提供「光在玻璃后面」的层次。
-   底光随栏一起收展，收起后不会在右侧网格左侧留下一块无主的色斑。 */
+   .sidebar-glass 保留为**钩子**：`html[data-reduce-transparency]` 用它把
+   材质换成实色。除此之外它不画任何东西。
+   ------------------------------------------------------------------ */
 .sidebar-glass {
-  -webkit-backdrop-filter: var(--blur-glass);
-  backdrop-filter: var(--blur-glass);
+  background-color: transparent;
 }
 
+/* 底光：只留两层 —— 顶缘一次反光 + 底部一团安全灯暖光。
+   原先的暖 / 冷 / 青三点底光叠在真材质之上，等于在玻璃后面再打三盏灯，
+   系统材质自己的层次被盖掉，看起来「糊」而不是「透」。 */
 .sidebar-aura {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background-image:
-    /* 顶缘光泽：玻璃片上的一次反光，由左上向右下收干净 */
-    linear-gradient(162deg, var(--sidebar-glass-sheen) 0%, transparent 38%),
-    /* 玻璃本体：半透明底色压在底光之上，光才会「在玻璃后面」而不是「印在表面」 */
-    linear-gradient(var(--sidebar-glass-tint), var(--sidebar-glass-tint)),
-    /* 安全灯暖光：压在底栏与最后一张卡片一带，是整片玻璃最暖的位置 */
-    radial-gradient(108% 66% at 26% 70%, var(--sidebar-glow-warm) 0%, transparent 74%),
-    /* 冷光：顶部品牌标题背后的窗外天光，只做一点点偏色，不参与叙事 */
-    radial-gradient(86% 32% at 58% 4%, var(--sidebar-glow-cool) 0%, transparent 78%),
-    /* 青光：贴右侧中段，把暖光收住，避免整栏发黄 */
-    radial-gradient(84% 46% at 104% 46%, var(--sidebar-glow-mint) 0%, transparent 78%);
+    linear-gradient(162deg, var(--sidebar-glass-sheen) 0%, transparent 34%),
+    radial-gradient(76% 36% at 20% 96%, var(--sidebar-glow-warm) 0%, transparent 76%);
 }
 
-.modal {
-  background: var(--bg-modal);
-  backdrop-filter: blur(24px) saturate(180%);
-  border-radius: var(--radius-xl);
-  box-shadow:
-    var(--shadow-xl),
-    0 0 1px rgba(255, 255, 255, 0.1) inset;
-  border: 1px solid var(--border-default);
+/* ------------------------------------------------------------------
+   玻璃胶囊（Liquid Glass）
+   ------------------------------------------------------------------
+   放在 @layer components：utilities 仍然压得住它，组件想局部微调不必写 !important。
+
+   只用在「浮在照片之上、面积小、不随滚动移动」的表面。
+   照片网格 / 滚动容器 / 列表行禁止使用（AGENTS.md §6）。
+   ------------------------------------------------------------------ */
+@layer components {
+  .glass-surface {
+    background-color: var(--glass-tint);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-stroke);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+  }
+
+  /* 弹窗面板：更大、更重，底更实一点才能压住背后的整屏内容 */
+  .glass-surface--strong {
+    background-color: var(--glass-tint-strong);
+    box-shadow: var(--glass-highlight), var(--glass-shadow-strong);
+  }
+
+  /* 背后是纯色（全屏预览的黑底、实色面板）时，模糊没有输入可采，
+     只保留描边与高光 —— 避免白付一次 backdrop-filter。 */
+  .glass-surface--flat {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* 降低透明度（系统辅助功能 或 设置里的手动开关）
+   ------------------------------------------------------------------
+   一条规则把所有玻璃退回实色：面换成 --glass-solid，模糊全关。
+   不逐组件写降级样式 —— 那样每加一个玻璃面就要记得补一条，迟早漏。
+
+   注意遮罩（--bg-overlay）不换成实色：它的职责是压暗，本来就该半透明。 */
+html[data-reduce-transparency] {
+  --bg-elevated: var(--glass-solid);
+  --bg-modal: var(--glass-solid);
+  /* 直接用 tint 令牌的组件（Toast / 提示 / 菜单）也一起退成实色 */
+  --glass-tint: var(--glass-solid);
+  --glass-tint-strong: var(--glass-solid);
+}
+
+html[data-reduce-transparency] .glass-surface,
+html[data-reduce-transparency] .glass-surface--strong {
+  background-color: var(--glass-solid);
+  border-color: var(--border-default);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* 侧栏材质由系统绘制，CSS 管不到它 —— 用实色盖住即可，
+   窗口从此完全不透，也就没有「玻璃」可谈了。 */
+html[data-reduce-transparency] .sidebar-glass {
+  background-color: var(--glass-solid);
+}
+
+/* 底光是给「透光」做注脚的；没有透光就不该有它 */
+html[data-reduce-transparency] .sidebar-aura {
+  display: none;
 }
 
 @keyframes fadeIn {
@@ -847,12 +914,6 @@ html.window-inactive :focus-visible {
   border-radius: 6px;
   box-shadow: 0 1px 0 var(--border-subtle) inset;
   font-family: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace;
-}
-
-/* 静态位置出现（非进场动画）的浮动胶囊 */
-.date-capsule {
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
 }
 
 /* 滑块轨道：浅色主题下白色轨道不可见，需随主题切换 */

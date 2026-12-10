@@ -32,12 +32,12 @@ const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
   const label = title ?? (hasTotal ? '正在导入' : '正在扫描文件夹');
 
   return (
-    <div className="animate-overlayIn fixed inset-0 z-[100] flex items-center justify-center bg-[var(--bg-overlay)] backdrop-blur-xl">
+    <div className="animate-overlayIn fixed inset-0 z-[100] flex items-center justify-center bg-[var(--bg-overlay)]">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="animate-scaleIn w-[300px] rounded-2xl border border-[var(--border-default)] bg-[var(--bg-modal)] p-5 shadow-[var(--shadow-lg)]"
+        className="glass-surface glass-surface--strong animate-scaleIn w-[300px] rounded-2xl p-5"
       >
         <div className="flex items-baseline justify-between gap-3">
           <h3 className="truncate text-body font-semibold tracking-wide text-[var(--text-primary)]">

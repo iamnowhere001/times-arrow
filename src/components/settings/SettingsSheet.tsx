@@ -45,7 +45,7 @@ const SettingsSheet: React.FC<SettingsSheetProps> = ({
     zIndex={80}
     a11yDisabled={suspended}
     ariaLabel="设置"
-    panelClassName="bg-[var(--bg-modal)] backdrop-blur-xl rounded-2xl shadow-2xl w-[840px] max-w-[92vw] h-[600px] max-h-[86vh] overflow-hidden border border-[var(--border-default)] animate-scaleIn flex flex-col"
+    panelClassName="glass-surface glass-surface--strong rounded-2xl w-[840px] max-w-[92vw] h-[600px] max-h-[86vh] overflow-hidden animate-scaleIn flex flex-col"
   >
     <ErrorBoundary
       label="设置"

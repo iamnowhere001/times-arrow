@@ -98,7 +98,7 @@ const SortControl: React.FC<SortControlProps> = ({ sortConfig, onSort }) => {
         <div
           role="menu"
           aria-label="排序方式"
-          className="animate-popIn absolute right-0 top-full z-50 mt-1.5 w-44 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-tooltip)] p-1 shadow-2xl backdrop-blur-xl"
+          className="glass-surface glass-surface--strong animate-popIn absolute right-0 top-full z-50 mt-1.5 w-44 rounded-xl p-1"
         >
           <div className="px-2 pb-1.5 pt-1 text-micro font-semibold tracking-wide text-[var(--text-quaternary)]">
             排序方式

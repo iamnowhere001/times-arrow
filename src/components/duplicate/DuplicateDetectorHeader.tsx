@@ -27,7 +27,7 @@ export default function DuplicateDetectorHeader({
 }: DuplicateDetectorHeaderProps) {
   return (
     <div
-      className={`app-drag bg-[var(--bg-elevated)] backdrop-blur-xl border-b border-[var(--border-subtle)] z-20 shrink-0 shadow-[var(--shadow-toolbar)] ${isLeftPaneOpen ? 'px-4' : 'pl-[78px] pr-4'}`}
+      className={`app-drag bg-[var(--bg-elevated)] border-b border-[var(--border-subtle)] z-20 shrink-0 shadow-[var(--shadow-toolbar)] ${isLeftPaneOpen ? 'px-4' : 'pl-[var(--sidebar-safe-left)] pr-4'}`}
     >
       <div className="app-no-drag flex items-center justify-between h-[52px] gap-3">
         <div className="flex min-w-0 items-center gap-3">

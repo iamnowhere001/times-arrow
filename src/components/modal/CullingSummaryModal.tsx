@@ -65,7 +65,7 @@ const CullingSummaryModal: React.FC<CullingSummaryModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       ariaLabel="本轮挑片总结"
-      panelClassName="bg-[var(--bg-modal)] backdrop-blur-xl rounded-xl shadow-2xl w-[420px] max-w-[92vw] overflow-hidden border border-[var(--border-subtle)] animate-scaleIn p-6"
+      panelClassName="glass-surface glass-surface--strong rounded-xl w-[420px] max-w-[92vw] overflow-hidden animate-scaleIn p-6"
     >
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">

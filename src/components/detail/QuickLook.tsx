@@ -438,7 +438,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`预览 ${photo.name}`}
-      className="immersive-surface fixed inset-0 z-[100] bg-[rgba(12,11,10,0.96)] backdrop-blur-xl flex flex-col animate-overlayIn overflow-hidden select-none"
+      className="immersive-surface fixed inset-0 z-[100] bg-[rgba(12,11,10,0.96)] flex flex-col animate-overlayIn overflow-hidden select-none"
       onClick={handleBackdropClick}
       onFocusCapture={resetControlsTimeout}
     >
@@ -702,7 +702,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
       {/* 挑片进度带：键盘工作流的主反馈，不随鼠标闲置隐藏 */}
       {culling && (
         <div
-          className="absolute bottom-24 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-[rgba(255,255,255,0.12)] bg-[var(--bg-elevated)] px-3 py-2 shadow-2xl backdrop-blur-xl"
+          className="glass-surface glass-surface--strong absolute bottom-24 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl px-3 py-2"
           onClick={(e) => e.stopPropagation()}
         >
           <span className="whitespace-nowrap font-numeric text-caption tabular-nums text-[rgba(255,255,255,0.75)]">
@@ -735,7 +735,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
       {/* 视频兼容性提示：容器可能不被内置解码器支持时提前给出预期管理 */}
       {isVideo && showCodecHint && (
         <div className="absolute bottom-32 left-0 right-0 flex justify-center z-20 pointer-events-none px-4">
-          <span className="max-w-[min(80vw,520px)] px-3 py-1.5 rounded-full text-micro text-center font-medium text-[rgba(255,255,255,0.82)] bg-[var(--bg-elevated)] backdrop-blur-xl border border-[rgba(255,255,255,0.12)] animate-fadeInUp">
+          <span className="glass-surface glass-surface--strong max-w-[min(80vw,520px)] px-3 py-1.5 rounded-full text-micro text-center font-medium text-[rgba(255,255,255,0.82)] animate-fadeInUp">
             该容器格式可能无法在应用内播放，若没有画面可用「在访达中打开」
           </span>
         </div>

@@ -44,7 +44,7 @@ export const VideoHud: React.FC<{ hud: VideoHudState }> = ({ hud }) => (
   <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
     <div
       key={hud.id}
-      className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-[rgba(20,18,16,0.64)] backdrop-blur-md border border-[rgba(255,255,255,0.14)] shadow-2xl text-[rgba(255,255,255,0.95)] animate-scaleIn"
+      className="glass-surface flex items-center gap-2 px-4 py-2.5 rounded-full text-[rgba(255,255,255,0.95)] animate-scaleIn"
     >
       <HudGlyph kind={hud.kind} />
       <span className="text-sm font-semibold tabular-nums">{hud.text}</span>

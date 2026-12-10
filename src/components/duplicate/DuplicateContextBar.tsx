@@ -83,7 +83,7 @@ export default function DuplicateContextBar({
 }: DuplicateContextBarProps) {
   return (
     <div
-      className={`my-3 mx-4 shrink-0 rounded-xl border backdrop-blur-xl px-3.5 py-2 flex items-center gap-2.5 min-h-[46px] transition-all duration-300 ${
+      className={`my-3 mx-4 shrink-0 rounded-xl border px-3.5 py-2 flex items-center gap-2.5 min-h-[46px] transition-all duration-300 ${
         inSelectionMode
           ? 'bg-[rgba(var(--accent-pink-rgb),0.08)] border-[rgba(var(--accent-pink-rgb),0.25)] shadow-lg shadow-[rgba(var(--accent-pink-rgb),0.1)]'
           : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)]'

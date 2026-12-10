@@ -58,7 +58,7 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, onClose, actions }) => 
   return (
     <div
       ref={menuRef}
-      className="fixed z-[9999] w-[232px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-tooltip)] py-1.5 shadow-2xl backdrop-blur-xl animate-scaleIn select-none"
+      className="glass-surface glass-surface--strong fixed z-[9999] w-[232px] rounded-xl py-1.5 animate-scaleIn select-none"
       style={style}
       onClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}

@@ -528,6 +528,13 @@ export interface PersistedConfig {
    */
   onboardingDone?: boolean;
   /**
+   * 用户手动开启的「降低透明度」（设置 → 外观）。
+   *
+   * 同样放顶层：`preferences` 整体替换，为一个布尔值写它会把主题与面板宽度一起冲掉。
+   * 系统层面的同名偏好不落盘 —— 它每次启动由主进程读出来（见 lib/ui/appearance.ts）。
+   */
+  reduceTransparency?: boolean;
+  /**
    * 自定义重命名预设（v0.7.0 / F30）。内置预设由代码提供，不落盘；
    * 这里只存用户自己保存的规则，条数由 UI 侧限制。
    */

@@ -176,7 +176,7 @@ export default function DuplicateCompareView({
       onClose={onClose}
       zIndex={70}
       ariaLabel="并排对比重复照片"
-      panelClassName="bg-[var(--bg-modal)] backdrop-blur-xl rounded-2xl shadow-2xl w-[min(1180px,95vw)] h-[min(780px,92vh)] border border-[var(--border-subtle)] animate-scaleIn flex flex-col overflow-hidden"
+      panelClassName="glass-surface glass-surface--strong rounded-2xl w-[min(1180px,95vw)] h-[min(780px,92vh)] animate-scaleIn flex flex-col overflow-hidden"
     >
       <div ref={panelRef} tabIndex={-1} onKeyDown={handleKeyDown} className="flex flex-col h-full">
         <header className="flex items-center justify-between gap-3 px-4 h-[52px] border-b border-[var(--border-subtle)] shrink-0">

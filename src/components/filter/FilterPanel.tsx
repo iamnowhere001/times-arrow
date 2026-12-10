@@ -93,7 +93,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
     <div
       ref={dialogRef}
       id="advanced-filters"
-      className="absolute right-0 top-full mt-2 z-50 w-[336px] max-w-[calc(100vw-24px)] max-h-[72vh] overflow-y-auto custom-scrollbar rounded-2xl border border-[var(--border-default)] bg-[var(--bg-elevated)] backdrop-blur-xl shadow-2xl p-4 space-y-4 animate-fadeIn"
+      className="glass-surface glass-surface--strong absolute right-0 top-full mt-2 z-50 w-[336px] max-w-[calc(100vw-24px)] max-h-[72vh] overflow-y-auto custom-scrollbar rounded-2xl p-4 space-y-4 animate-fadeIn"
       role="dialog"
       aria-modal="true"
       aria-label="筛选条件"

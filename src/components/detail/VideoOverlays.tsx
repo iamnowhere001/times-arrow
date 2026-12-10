@@ -30,7 +30,7 @@ export const VideoCenterPlay: React.FC<{
       onTogglePlay();
     }}
     aria-label="播放"
-    className="absolute z-10 flex items-center justify-center w-20 h-20 rounded-full bg-[rgba(20,18,16,0.6)] backdrop-blur-md border border-[rgba(255,255,255,0.18)] text-[rgba(255,255,255,0.95)] shadow-2xl transition-transform duration-200 hover:scale-105 active:scale-95"
+    className="glass-surface absolute z-10 flex items-center justify-center w-20 h-20 rounded-full text-[rgba(255,255,255,0.95)] transition-transform duration-200 hover:scale-105 active:scale-95"
   >
     {currentTime >= duration - 0.5 && duration > 0 ? (
       <Glyph size={30}>

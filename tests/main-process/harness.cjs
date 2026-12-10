@@ -82,6 +82,32 @@ function loadMainProcess(options = {}) {
       getVersion: () => '0.0.0-test',
       setName() {},
     },
+    /**
+     * nativeTheme 桩。
+     *
+     * 真实 Electron 里它是 EventEmitter；main.cjs 的 appearance 桥只用到
+     * `prefersReducedTransparency` 与 `on('updated')`。这里给一个最小实现，
+     * 让「系统要求降低透明度 → 推给渲染层」这条链路可以被断言，
+     * 而不是只能靠肉眼看玻璃有没有变实。
+     */
+    nativeTheme: {
+      themeSource: 'system',
+      shouldUseDarkColors: false,
+      prefersReducedTransparency: options.prefersReducedTransparency === true,
+      _listeners: {},
+      on(event, fn) {
+        (this._listeners[event] ??= []).push(fn);
+      },
+      removeListener(event, fn) {
+        const list = this._listeners[event];
+        if (!list) return;
+        const index = list.indexOf(fn);
+        if (index >= 0) list.splice(index, 1);
+      },
+      emit(event) {
+        for (const fn of this._listeners[event] ?? []) fn();
+      },
+    },
     BrowserWindow: class {
       constructor() {
         windowInstances += 1;
@@ -269,6 +295,8 @@ function loadMainProcess(options = {}) {
     getPermissionCheckHandler: () => permissionCheckHandler,
     /** 已创建的 BrowserWindow 数量：断言「没有重复建窗」 */
     getWindowInstances: () => windowInstances,
+    /** nativeTheme 桩：测试可改 prefersReducedTransparency 后 emit('updated') 驱动推送 */
+    nativeTheme: fakeElectron.nativeTheme,
   };
 }
 

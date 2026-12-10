@@ -30,7 +30,7 @@ export default function HoverCard({ hover, viewport }: HoverCardProps) {
 
   return (
     <div className="pointer-events-none absolute z-30 animate-scaleIn" style={style}>
-      <div className="overflow-hidden rounded-2xl border border-[var(--border-default)] bg-[var(--bg-elevated)] shadow-[var(--shadow-lg)] backdrop-blur-xl">
+      <div className="glass-surface overflow-hidden rounded-2xl">
         <div className="flex gap-1 p-1.5">
           {preview.map((photo) => (
             <div

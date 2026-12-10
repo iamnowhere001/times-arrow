@@ -70,7 +70,7 @@ const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClose, onPi
       isOpen={isOpen}
       onClose={onClose}
       ariaLabel="首次使用向导"
-      panelClassName="bg-[var(--bg-modal)] backdrop-blur-xl rounded-2xl shadow-2xl w-[520px] max-w-[92vw] overflow-hidden border border-[var(--border-subtle)] animate-scaleIn flex flex-col"
+      panelClassName="glass-surface glass-surface--strong rounded-2xl w-[520px] max-w-[92vw] overflow-hidden animate-scaleIn flex flex-col"
     >
       <div className="flex items-center justify-between px-6 pt-5">
         <div className="flex items-center gap-1.5">

@@ -132,6 +132,7 @@ electron/
 ├── main.cjs / preload.cjs      组合根（只装配）+ contextBridge → window.electronAPI
 ├── main/                     领域服务（CommonJS）
 │   ├── window.cjs            主窗口 / 尺寸记忆 / 多屏保护
+│   ├── appearance.cjs        外观事实桥：系统「降低透明度」→ 渲染层（深浅色不走这里）
 │   ├── menu.cjs              应用菜单（只把点击翻译成窗口事件）
 │   ├── navigation.cjs        导航守卫（will-navigate / window.open / 权限请求一律拒绝）
 │   ├── protocol.cjs          pm:// 协议（流式 + Range + raw 原字节 + 每次请求授权校验）

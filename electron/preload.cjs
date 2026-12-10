@@ -15,6 +15,21 @@ contextBridge.exposeInMainWorld('electronAPI', {
   /** 导出等场景：选择单个目标目录；allowCreate 时面板内可新建文件夹 */
   chooseDirectory: (options) => ipcRenderer.invoke('choose-directory', options),
 
+  /**
+   * 系统外观事实：目前只有「系统是否要求降低透明度」。
+   *
+   * 深浅色不在这里 —— 主进程把用户选择写进 nativeTheme.themeSource，
+   * 渲染层的 prefers-color-scheme 自然就对了；再开一条通道等于第二份真相。
+   * `prefers-reduced-transparency` 则在 Chromium 里没有实现，只能由主进程转述。
+   */
+  getAppearance: () => ipcRenderer.invoke('appearance-get'),
+  /** 系统外观偏好变化（透明度等）；返回取消订阅函数 */
+  onAppearanceChanged: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('appearance-changed', listener);
+    return () => ipcRenderer.removeListener('appearance-changed', listener);
+  },
+
   // 文件系统操作
   /** batchId：同一次批量重命名共用，日志据此聚组，供「撤销本次改名」使用 */
   renameFile: (oldPath, newPath, batchId) =>

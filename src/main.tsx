@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from '@/App';
 import ErrorBoundary from '@/components/common/ErrorBoundary';
 import { isElectronRuntime } from '@/lib/platform/runtime';
+import { initAppearanceBridge } from '@/lib/ui/appearance';
 import { enableThumbPerf, thumbPerfReport, resetThumbPerf } from '@/lib/cache/thumbPerf';
 import { thumbnailQueueStats, thumbnailInflightCount } from '@/lib/cache/thumbCache';
 
@@ -11,6 +12,11 @@ import { thumbnailQueueStats, thumbnailInflightCount } from '@/lib/cache/thumbCa
 if (isElectronRuntime()) {
   document.documentElement.dataset.electron = 'true';
 }
+
+// 系统「降低透明度」：Chromium 没有 prefers-reduced-transparency，
+// 只能由主进程转述。接上之后 CSS 用 html[data-reduce-transparency] 一条选择器降级。
+// 不 await：首帧不等 IPC，拿到值后由 store 自己把属性补上。
+void initAppearanceBridge();
 
 /**
  * 性能读数（仅开发态、且显式带 `?perf=1`）：

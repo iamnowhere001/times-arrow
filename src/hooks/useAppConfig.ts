@@ -31,6 +31,7 @@ import {
 } from '@/lib/persistence/persistence';
 import { readSourcesFromConfig } from '@/lib/persistence/sources';
 import { loadAiCache } from '@/lib/persistence/aiCache';
+import { hydrateUserReduceTransparency } from '@/lib/ui/appearance';
 import { annotationPatch } from '@/lib/media/photoAnnotations';
 import {
   seedVideoMeta,
@@ -195,6 +196,10 @@ export function useAppConfig({
       });
       // 视频元数据预热：命中缓存的视频无需再次探测即可显示时长
       seedVideoMeta(config.videoMeta);
+
+      // 外观降级：用户手动开的「降低透明度」在顶层（不放 preferences，
+      // 那里是整体替换写入）。系统偏好由主进程单独推，两者在这里合并成一条 CSS 事实。
+      hydrateUserReduceTransparency(config.reduceTransparency === true);
 
       // 常驻来源：旧配置没有 sources 时由「最近打开」升级而来（见 sources.ts）。
       // 可用性探测放到后台：启动不被磁盘 stat 拖慢，结果到了侧栏自然更新。

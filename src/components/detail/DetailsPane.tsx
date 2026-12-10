@@ -307,7 +307,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
       >
         <div
           style={{ width }}
-          className={`h-full bg-[var(--bg-elevated)] backdrop-blur-xl border-l border-[var(--border-subtle)] p-6 flex flex-col items-center justify-center text-center transition-[opacity,transform] duration-200 ease-entrance ${
+          className={`h-full bg-[var(--bg-elevated)] border-l border-[var(--border-subtle)] p-6 flex flex-col items-center justify-center text-center transition-[opacity,transform] duration-200 ease-entrance ${
             isDetailsPaneOpen ? 'opacity-100 translate-x-0 delay-75' : 'opacity-0 translate-x-3'
           }`}
         >
@@ -342,7 +342,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
     >
       <div
         style={{ width }}
-        className={`h-full bg-[var(--bg-elevated)] backdrop-blur-xl border-l border-[var(--border-subtle)] overflow-y-auto custom-scrollbar select-text flex flex-col transition-[opacity,transform] duration-200 ease-entrance ${
+        className={`h-full bg-[var(--bg-elevated)] border-l border-[var(--border-subtle)] overflow-y-auto custom-scrollbar select-text flex flex-col transition-[opacity,transform] duration-200 ease-entrance ${
           isDetailsPaneOpen ? 'opacity-100 translate-x-0 delay-75' : 'opacity-0 translate-x-3'
         }`}
       >

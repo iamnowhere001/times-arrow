@@ -1,4 +1,4 @@
-const { app, ipcMain, dialog, shell, nativeImage, safeStorage } = require('electron');
+const { app, ipcMain, dialog, shell, nativeImage, nativeTheme, safeStorage } = require('electron');
 
 // 协议特权标记必须在 app ready 之前注册，因此协议模块要在顶层立即加载。
 const { registerPmScheme, createPmProtocol } = require('./main/protocol.cjs');
@@ -56,6 +56,7 @@ const { createDataAssets } = require('./main/data-assets.cjs');
 const { createFileIpc } = require('./main/ipc/files.cjs');
 const { createFaceService } = require('./main/face/service.cjs');
 const { createWindowManager } = require('./main/window.cjs');
+const { createAppearanceBridge } = require('./main/appearance.cjs');
 const { createMenu: installAppMenu } = require('./main/menu.cjs');
 const { createDirWatcher } = require('./main/watch.cjs');
 const { createDialogIpc } = require('./main/ipc/dialog.cjs');
@@ -224,6 +225,11 @@ app.on('second-instance', () => {
   if (existing.isMinimized()) existing.restore();
   existing.focus();
 });
+
+// 外观事实桥（F72）：只回答「系统是否要求降低透明度」。
+// 深浅色不走这条通道 —— nativeTheme.themeSource 已经让 prefers-color-scheme 生效，
+// 再推一份就是第二个真相源。理由见 ./main/appearance.cjs 文件头。
+createAppearanceBridge({ handle, ok, nativeTheme, win });
 
 // 目录监听（过滤 + 防抖聚合）见 ./main/watch.cjs。
 createDirWatcher({ handle, ok, fail, logger, authorizeRoot, isMediaFile, win });

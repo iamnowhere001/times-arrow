@@ -380,8 +380,8 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
 
   const header = selectedPerson ? (
     <header
-      className={`app-drag z-20 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] backdrop-blur-xl ${
-        isLeftPaneOpen ? 'px-4' : 'pl-[78px] pr-4'
+      className={`app-drag z-20 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] ${
+        isLeftPaneOpen ? 'px-4' : 'pl-[var(--sidebar-safe-left)] pr-4'
       }`}
     >
       <div className="app-no-drag flex h-[52px] items-center gap-3">
@@ -429,8 +429,8 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
     </header>
   ) : (
     <header
-      className={`app-drag z-20 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] backdrop-blur-xl ${
-        isLeftPaneOpen ? 'px-4' : 'pl-[78px] pr-4'
+      className={`app-drag z-20 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] ${
+        isLeftPaneOpen ? 'px-4' : 'pl-[var(--sidebar-safe-left)] pr-4'
       }`}
     >
       <div className="app-no-drag flex h-[52px] items-center gap-3">

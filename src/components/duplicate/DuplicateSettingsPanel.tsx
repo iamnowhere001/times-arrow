@@ -36,7 +36,7 @@ export default function DuplicateSettingsPanel({
     // 低于 lg 时收起：960 宽再扣掉 288px 面板，组头会挤到组名只剩省略号、
     // 徽章互相重叠（实测）。参数入口让位给内容可读性 —— 这是已知取舍；
     // 若要在窄窗调阈值，应另做一个参数 sheet，而不是把面板硬塞回来。
-    <aside className="hidden lg:flex w-72 xl:w-80 shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-elevated)] backdrop-blur-xl overflow-y-auto custom-scrollbar">
+    <aside className="hidden lg:flex w-72 xl:w-80 shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-elevated)] overflow-y-auto custom-scrollbar">
       <section className="px-4 py-4 border-b border-[var(--border-subtle)]">
         <h2 className="text-micro font-semibold uppercase tracking-wider text-[var(--text-quaternary)] mb-3">
           检测参数

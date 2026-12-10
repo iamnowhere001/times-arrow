@@ -478,7 +478,7 @@ const App: React.FC = () => {
    * 全部指向图库的那份数据，留在整页视图里既会「两个条目同时高亮」，点下去也只会
    * 悄悄改掉回到图库后看到的筛选，因此这两个视图不渲染左栏。
    * 左栏缺席后，左上角红绿灯直接压在内容上，两个整页视图的顶栏要自行留出空间
-   * ——这就是把 false 传下去的含义（见各自的 `isLeftPaneOpen ? 'px-4' : 'pl-[78px] pr-4'`）。
+   * ——这就是把 false 传下去的含义（见各自的 `isLeftPaneOpen ? 'px-4' : 'pl-[var(--sidebar-safe-left)] pr-4'`）。
    */
   const isLeftPaneVisible = mainView === 'library' && isLeftPaneOpen;
 

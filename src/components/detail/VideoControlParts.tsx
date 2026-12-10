@@ -30,7 +30,7 @@ export const ControlButton: React.FC<{
 );
 
 export const Popover: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="absolute bottom-full right-0 mb-2 py-1 min-w-[88px] rounded-xl bg-[rgba(22,20,18,0.96)] backdrop-blur-xl border border-[rgba(255,255,255,0.14)] shadow-2xl animate-scaleIn origin-bottom-right">
+  <div className="glass-surface glass-surface--strong absolute bottom-full right-0 mb-2 py-1 min-w-[88px] rounded-xl animate-scaleIn origin-bottom-right">
     {children}
   </div>
 );

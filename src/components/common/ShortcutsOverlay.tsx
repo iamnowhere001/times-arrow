@@ -13,14 +13,14 @@ const ShortcutsOverlay: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   return (
     <div
       ref={dialogRef}
-      className="fixed inset-0 z-[150] bg-[var(--bg-overlay)] backdrop-blur-xl flex items-center justify-center p-6 animate-overlayIn"
+      className="fixed inset-0 z-[150] bg-[var(--bg-overlay)] flex items-center justify-center p-6 animate-overlayIn"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="快捷键总览"
     >
       <div
-        className="w-full max-w-2xl max-h-[80vh] overflow-y-auto custom-scrollbar bg-[var(--bg-modal)] backdrop-blur-xl rounded-2xl shadow-2xl border border-[var(--border-default)] p-7 animate-scaleIn"
+        className="glass-surface glass-surface--strong w-full max-w-2xl max-h-[80vh] overflow-y-auto custom-scrollbar rounded-2xl p-7 animate-scaleIn"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-2">

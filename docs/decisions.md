@@ -1,6 +1,6 @@
 # 关键决策（ADR）
 
-> **最后更新**：2026-12-09 · **适用版本**：0.7.5
+> **最后更新**：2026-12-10 · **适用版本**：0.7.5
 > **事实源**：各条 ADR 的「守卫」列指向的测试文件
 >
 > 记录「为什么是现在这样」，避免后续 agent 在不知道约束的情况下推翻既有取舍。
@@ -38,6 +38,7 @@
 | ADR-024 | 库健康统计应用数据，不扫照片目录；缓存清理需用户确认 | ✅ 生效 | `data-health.test.cjs` |
 | ADR-025 | 网格留白靠比例数据解决：三级比例 + HEIC 头部解析 + 尺寸落盘；间距只负责分开 | ✅ 生效 | `gridLayout.test.ts` / `heif-size.test.cjs` / `size-cache.test.cjs` |
 | ADR-026 | 提示只在「结果看不见或没做成」时出现；可撤回提示 5 秒让位，错误留到用户关闭 | ✅ 生效 | `toastPolicy.test.ts` |
+| ADR-027 | 玻璃分两层：窗口/侧栏交给系统 vibrancy，CSS 玻璃只给浮层（2026-12-10） | ✅ 生效 | `appearance-bridge.test.cjs` / `ipc-contract.test.cjs` |
 
 > **2026-12-01 定位修订**：ADR-001 的「个人自用 / 不对外分发」与 ADR-011 的「不做签名公证」前提已被**公开测试分发**定位取代，由 `ADR-021 · 公开测试分发：数据可托付优先于签名` 固化；纯本地、无云同步、无遥测、不做静默安装的部分仍有效。
 
@@ -702,6 +703,29 @@ Google Photos / Flickr 那一套：行满宽、按比例分宽、不裁切。
 - 出错时不因「提示太多」而降级：错误始终常驻，删的是「好消息」，不是「坏消息」。
 
 **守卫**：`tests/unit/toastPolicy.test.ts`（错误常驻、可撤回早于重试让位、成功最短）。
+
+---
+
+## ADR-027 · 玻璃分两层：窗口交给系统，CSS 只给浮层（2026-12-10）
+
+**决策**：macOS 26/27 的玻璃材质分成互不重叠的两层，**同一块面积上只允许一层玻璃**。
+
+1. **窗口与侧栏 = 系统材质**。`BrowserWindow` 用 `titleBarStyle: 'hiddenInset'` + `vibrancy: 'sidebar'` + `visualEffectState: 'active'` + 全透明 `backgroundColor`，圆角与投影交给系统。侧栏 DOM 上**不写** `backdrop-filter`，也不铺实色底。
+2. **浮层 = CSS 玻璃**。日期胶囊、右键菜单、下拉、提示、QuickLook 工具条、地图浮层这类「浮在照片之上、面积小、不随列表滚动」的表面用 `.glass-surface`（62% tint + `blur(24px) saturate(180%)`）或 `.glass-surface--strong`（90% tint，给需要压住文字的弹窗面板）。
+3. **照片网格及其滚动容器禁止玻璃**。网格是不透明承载面。
+4. **整屏 `backdrop-filter` 一律不做**。弹窗遮罩只压暗（`ModalShell` 的 `OVERLAY_CLASS`），全屏预览与加载遮罩同理。
+
+**理由**：`vibrancy` 已经模糊过一次，DOM 再叠 `backdrop-filter` 就是二次模糊 —— 视觉上更糊更灰，GPU 上多付一遍整栏采样。而全屏遮罩的 `backdrop-filter` 是这套界面里最贵的一次采样（每帧重算整块视口），面板自己已经带模糊，两层叠起来看不出差别。实测（1360×820、rAF 帧时长采样、120 帧滚动）改造前后 p50 都是 16.7ms，**侧栏那层模糊在本机网格滚动场景下并不是瓶颈** —— 所以这条决策的依据是「材质正确」和「别为看不见的采样付钱」，不是「帧率提升」。
+
+**后果**：
+
+- 新增浮层先问「它背后会不会变」。背后是照片 / 桌面 → 用 `.glass-surface`；背后是纯色 → 加 `.glass-surface--flat` 省掉一次采样。
+- 不要为玻璃新增 React state。玻璃是 CSS 的事；React 只在**系统事实**变化时订阅。
+- 深浅色**不开 IPC 通道**：`nativeTheme.themeSource` 已经让 `prefers-color-scheme` 生效，`matchMedia` 就是唯一真相源，再推一份就是第二个真相。
+- **「减少透明度」必须开通道**：`prefers-reduced-transparency` 在 Chromium 里尚未实现（MDN 标 Experimental / not Baseline），只能由主进程读 `nativeTheme.prefersReducedTransparency` 推给渲染层（`appearance-get` / `appearance-changed`，见 `electron/main/appearance.cjs`）。合并规则是「系统要求 **或** 用户手动开启」，落 `html[data-reduce-transparency]` 一条规则把全部玻璃退成实色 —— 不逐组件写降级样式。
+- 手动开关存 `config.reduceTransparency`（**顶层**，不进 `preferences`）：`mergeStore` 是浅合并，`preferences` 整体替换会把没带上的字段抹掉。
+
+**守卫**：`tests/main-process/appearance-bridge.test.cjs`（取值只来自 `nativeTheme`、系统变化主动推送、无 `nativeTheme` 时降级、`main.cjs` 真的接上了）、`tests/main-process/ipc-contract.test.cjs`（`appearance-get` 进冻结清单）、`tests/unit/designTokens.test.ts` 与 `contrast.test.ts`（令牌与对比度）。
 
 ---
 

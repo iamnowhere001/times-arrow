@@ -93,6 +93,7 @@ const CHANNELS = [
   'ai-config-get',
   'ai-config-set',
   'ai-config-test',
+  'appearance-get',
   'authorize-paths',
   'cache-thumbnail',
   'cancel-backup',
