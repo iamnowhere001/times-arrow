@@ -1,8 +1,7 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Photo } from '@/types';
 import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
 import { usePhotoFullSrc } from '@/hooks/usePhotoFullSrc';
-import { findCachedThumbUrl } from '@/lib/cache/thumbCache';
 
 /**
  * 详情预览图：先用磁盘缩略图把画面立刻铺出来，原图在后台解码完成后再无缝替换。
@@ -15,16 +14,9 @@ const DETAIL_PREVIEW_SIZE = 760;
 export const PREVIEW_IMG_CLASS = 'w-full h-auto max-h-[44vh] object-contain';
 
 export const DetailsPreview: React.FC<{ photo: Photo; alt: string }> = ({ photo, alt }) => {
-  const thumbSrc = useThumbnailSrc(photo, DETAIL_PREVIEW_SIZE);
-  /**
-   * 目标尺寸还没生成时，先用网格里已缓存的任意尺寸缩略图垫底：
-   * 面板很窄，略糊的一张也好过先空一帧。
-   */
-  const fallbackThumb = useMemo(
-    () => (photo.thumbnail ? '' : photo.path ? (findCachedThumbUrl(photo.path) ?? '') : ''),
-    [photo.thumbnail, photo.path]
-  );
-  const coverSrc = thumbSrc || fallbackThumb;
+  // 目标尺寸还没生成时，hook 内部会先返回网格里已缓存的任意尺寸缩略图垫底：
+  // 面板很窄，略糊的一张也好过先空一帧。
+  const coverSrc = useThumbnailSrc(photo, DETAIL_PREVIEW_SIZE);
   // HEIC 走渲染层硬解（失败回退主进程转码），其余格式仍是 pm:// 原图地址
   const fullSrc = usePhotoFullSrc(photo);
   /**

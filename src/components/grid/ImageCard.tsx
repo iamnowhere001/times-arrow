@@ -5,6 +5,7 @@ import { cameraKeyOf } from '@/lib/filter/filters';
 import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
 import { useVideoPoster } from '@/hooks/useVideoPoster';
 import { createLruCache } from '@/lib/cache/cacheManager';
+import { invalidateThumbUrl } from '@/lib/cache/thumbCache';
 
 /**
  * 「这张图已经解码并显示过」的地址集合。
@@ -65,9 +66,13 @@ interface ImageCardProps {
  * - 28px 圆底 + 16px 图标：缩略图缩到很小时仍留有可点面积，图标也不会糊成一团；
  * - 半透明黑底 + 1px 白描边：亮底、暗底照片上都有稳定对比度；
  * - 选择 / 收藏平时隐藏，hover 或选中时才出现，不遮挡照片本身。
+ *
+ * 注意这里**不含** `backdrop-blur`：它会给每个卡片常驻一块合成层，
+ * 一屏几十张就是上百块要参与滚动合成的滤镜。只在实际可见的状态里加，
+ * 视觉不变，静态时不再为看不见的按钮付出代价。
  */
 const OVERLAY_BTN =
-  'flex items-center justify-center w-7 h-7 rounded-full border border-[rgba(255,255,255,0.3)] bg-[rgba(0,0,0,0.45)] text-white backdrop-blur-md transition-all duration-200 hover:scale-110 active:scale-90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.6)]';
+  'flex items-center justify-center w-7 h-7 rounded-full border border-[rgba(255,255,255,0.3)] bg-[rgba(0,0,0,0.45)] text-white transition-all duration-200 hover:scale-110 active:scale-90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.6)]';
 
 /** 图标盒子统一 16px：几何上对齐，视觉重量再靠 strokeWidth 微调 */
 const OVERLAY_ICON = 'w-4 h-4';
@@ -153,7 +158,18 @@ const ImageCard = React.memo(
     const handleImageError = useCallback(() => {
       // 失败地址不要留在「已加载」表里，否则修好后重新挂载仍会直接出图并再次报错
       if (mediaSrc) loadedThumbCache.delete(mediaSrc);
+      // 同时作废这条解析结果：缩略图磁盘缓存会被裁剪，留着它只会让下次重挂载再失败一次
+      if (!isVideo && photo.path) invalidateThumbUrl(photo.path, targetSize, mediaSrc ?? undefined);
       setLoadError(true);
+    }, [isVideo, mediaSrc, photo.path, targetSize]);
+
+    /**
+     * 地址换了就清掉上一张的失败态。
+     * 缩略图在后台升级 / 重新解析后会给出新地址，旧地址的错误不该继续压在新图上 ——
+     * 否则用户会看到「图已经出来了，错误提示还盖在上面」，只能手动点重试。
+     */
+    useEffect(() => {
+      setLoadError(false);
     }, [mediaSrc]);
 
     const retryLoading = useCallback(() => {
@@ -248,8 +264,8 @@ const ImageCard = React.memo(
               }}
               className={`${OVERLAY_BTN} cursor-pointer ${
                 isSelected
-                  ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-[var(--accent-contrast)] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.45)]'
-                  : 'text-transparent hover:border-white hover:bg-[rgba(0,0,0,0.65)]'
+                  ? 'backdrop-blur-md border-[var(--accent-blue)] bg-[var(--accent-blue)] text-[var(--accent-contrast)] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.45)]'
+                  : 'text-transparent group-hover:backdrop-blur-md hover:border-white hover:bg-[rgba(0,0,0,0.65)]'
               }`}
             >
               {/* 勾选出现在圆心：从小放大 + 回弹，让「选中」这个动作看得见。
@@ -277,7 +293,7 @@ const ImageCard = React.memo(
                   e.stopPropagation();
                   onShowDeleteConfirm();
                 }}
-                className={`${OVERLAY_BTN} hover:text-[var(--accent-pink)] hover:border-[rgba(var(--accent-pink-rgb),0.7)] hover:bg-[rgba(var(--accent-pink-rgb),0.28)]`}
+                className={`${OVERLAY_BTN} backdrop-blur-md hover:text-[var(--accent-pink)] hover:border-[rgba(var(--accent-pink-rgb),0.7)] hover:bg-[rgba(var(--accent-pink-rgb),0.28)]`}
                 title="删除"
                 aria-label="删除选中"
               >
@@ -299,10 +315,10 @@ const ImageCard = React.memo(
               }}
               className={`${OVERLAY_BTN} ${
                 photo.isFavorite
-                  ? 'border-[rgba(var(--accent-pink-rgb),0.55)] bg-[rgba(var(--accent-pink-rgb),0.25)] text-[var(--accent-pink)] shadow-lg shadow-[rgba(var(--accent-pink-rgb),0.25)] hover:bg-[rgba(var(--accent-pink-rgb),0.35)]'
+                  ? 'backdrop-blur-md border-[rgba(var(--accent-pink-rgb),0.55)] bg-[rgba(var(--accent-pink-rgb),0.25)] text-[var(--accent-pink)] shadow-lg shadow-[rgba(var(--accent-pink-rgb),0.25)] hover:bg-[rgba(var(--accent-pink-rgb),0.35)]'
                   : isSelected
-                    ? 'opacity-100 hover:border-white hover:bg-[rgba(0,0,0,0.65)]'
-                    : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:border-white hover:bg-[rgba(0,0,0,0.65)]'
+                    ? 'backdrop-blur-md opacity-100 hover:border-white hover:bg-[rgba(0,0,0,0.65)]'
+                    : 'opacity-0 group-hover:backdrop-blur-md group-hover:opacity-100 group-focus-within:opacity-100 hover:border-white hover:bg-[rgba(0,0,0,0.65)]'
               }`}
               title="收藏"
               aria-label="收藏"

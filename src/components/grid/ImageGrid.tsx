@@ -12,6 +12,7 @@ import type { ImageGridHandle } from '@/types/grid';
 // 时间语义统一入口：不要在这里内联 `dateTaken || lastModified`
 import { photoTakenTime } from '@/lib/media/photoTime';
 import { GRID_GAP_BY_DENSITY, type GridDensity } from '@/lib/grid/gridDensity';
+import { CARD_PADDING, photoAspect } from '@/lib/grid/justifiedLayout';
 import { prefetchThumbnails } from '@/lib/cache/thumbCache';
 import { isVideoPhoto } from '@/utils';
 // 空状态：首屏单独设计，其余五种共用模板但区分语气（K27）
@@ -234,14 +235,15 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
     );
 
     // 「全选」语义：只针对当前视图中出现的照片计算。
-    // 先比规模再逐项确认：选中数少于可见数时不可能「全选」，省掉一次全量扫描
-    //（选择集可能含视图外的条目，所以规模够了仍要逐项核对）。
+    // 列表视图才有表头勾选框；网格视图没有这个控件，没必要在每次选择变化时
+    // 对整库做一次 every()（几万张时是白白吃掉的一次全表扫描）。
     const allVisibleSelected = useMemo(
       () =>
+        viewMode === 'list' &&
         photos.length > 0 &&
         selectedIds.size >= photos.length &&
         photos.every((p) => selectedIds.has(p.id)),
-      [photos, selectedIds]
+      [photos, selectedIds, viewMode]
     );
     // 该读数只服务列表视图表头的「半选」状态；网格视图没有表头勾选框，
     // 没必要在每次选择变化时都扫一遍当前可见列表。
@@ -262,6 +264,27 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
     // 缩放滑块映射为「目标行高」（图片区高度）：0.5x ~ 2x
     const BASE_ROW_HEIGHT = 200;
     const targetRowHeight = Math.round(BASE_ROW_HEIGHT * scale);
+
+    const sortByDate =
+      sortConfig.key === 'dateTaken' ||
+      sortConfig.key === 'dateModified' ||
+      sortConfig.key === 'dateCreated';
+
+    /**
+     * 顶部日期胶囊的资料源。
+     * memo 成稳定引用：网格每帧滚动都会重渲染 VirtualGrid，内联闭包会被当成新 prop，
+     * 让「没变的东西」在每次渲染里都像变了一样。
+     */
+    const stickyDay = useMemo(() => {
+      if (!sortByDate) return undefined;
+      return (photo: Photo) => {
+        // 与 photoGrouping 的分组口径保持一致：按修改时间排序时用 lastModified 切天，
+        // 否则用统一的「拍摄时间」语义（见 @/lib/media/photoTime）
+        const ts = sortConfig.key === 'dateModified' ? photo.lastModified : photoTakenTime(photo);
+        const label = formatDayCapsule(ts);
+        return label ? { label, timestamp: ts } : null;
+      };
+    }, [sortByDate, sortConfig.key]);
 
     // 把最新的回调存进 ref，向下传递恒定引用，保证 React.memo 真正生效
     const handlersRef = useRef({
@@ -397,16 +420,18 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
     const runPrefetch = useCallback(() => {
       const range = prefetchRangeRef.current;
       if (!range || photos.length === 0) return;
-      const targetSize = Math.round(
-        targetRowHeight * (typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
-      );
+      const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
       const ahead = photos.slice(range.end + 1, range.end + 1 + PREFETCH_COUNT);
       const behind = photos.slice(Math.max(0, range.start - PREFETCH_COUNT), range.start);
-      const paths = [...ahead, ...behind]
-        .filter((photo) => !isVideoPhoto(photo))
-        .map((photo) => photo.path)
-        .filter((path): path is string => typeof path === 'string' && path.length > 0);
-      prefetchThumbnails(paths, targetSize);
+      // 每张按自己的宽高比估算卡片宽度（= 行高 × 宽高比 + 内边距）：
+      // 预取的尺寸必须和卡片真正请求的档位一致，否则生成出来的图永远不会被用到。
+      const requests = [...ahead, ...behind]
+        .filter((photo) => !isVideoPhoto(photo) && typeof photo.path === 'string')
+        .map((photo) => ({
+          path: photo.path as string,
+          size: (targetRowHeight * photoAspect(photo) + CARD_PADDING * 2) * dpr,
+        }));
+      prefetchThumbnails(requests);
     }, [photos, targetRowHeight]);
 
     const handleViewportItemsChange = useCallback(
@@ -602,10 +627,6 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
     }
 
     /* ============ 网格视图 ============ */
-    const sortByDate =
-      sortConfig.key === 'dateTaken' ||
-      sortConfig.key === 'dateModified' ||
-      sortConfig.key === 'dateCreated';
     return (
       <div className="flex-1 flex flex-col w-full min-h-0">
         {/* 排序 / 缩放 / 分类名与批量操作都已上移到顶栏与 ContextBar，
@@ -623,20 +644,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
             onViewportItemsChange={handleViewportItemsChange}
             onColumnsChange={onColumnsChange}
             onFilterByDate={onFilterByDate}
-            stickyDay={
-              sortByDate
-                ? (photo) => {
-                    // 与 photoGrouping 的分组口径保持一致：按修改时间排序时用 lastModified 切天，
-                    // 否则用统一的「拍摄时间」语义（见 @/lib/media/photoTime）
-                    const ts =
-                      sortConfig.key === 'dateModified'
-                        ? photo.lastModified
-                        : photoTakenTime(photo);
-                    const label = formatDayCapsule(ts);
-                    return label ? { label, timestamp: ts } : null;
-                  }
-                : undefined
-            }
+            stickyDay={stickyDay}
           >
             {renderCard}
           </VirtualGrid>
@@ -648,4 +656,13 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
 
 ImageGrid.displayName = 'ImageGrid';
 
-export default ImageGrid;
+/**
+ * 图库视图会被 App 的很多无关状态牵动（搜索输入、Toast、右键菜单、更新角标……）。
+ * 这些变化与网格内容无关，却会让整屏卡片重新走一次 render + diff；
+ * 外面包一层 memo，只有照片 / 选择 / 视图参数真的变了才重渲染。
+ * 调用点需要保证回调是稳定引用（App 用 useCallback，ImageGrid 内部用 ref 转发）。
+ */
+const MemoImageGrid = React.memo(ImageGrid);
+MemoImageGrid.displayName = 'ImageGrid';
+
+export default MemoImageGrid;

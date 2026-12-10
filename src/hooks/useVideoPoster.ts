@@ -198,7 +198,7 @@ async function resolveVideoPoster(photo: Photo, size: number): Promise<string | 
       if (photo.path) {
         const url = await fetchDiskThumbnail(photo.path, target);
         if (url) {
-          cacheThumbUrl(key, url);
+          cacheThumbUrl(key, url, photo.path);
           return url;
         }
       }
@@ -206,7 +206,7 @@ async function resolveVideoPoster(photo: Photo, size: number): Promise<string | 
       const poster = await captureVideoPoster(photo, target);
       if (poster) {
         // data: URL 由 thumbCache 单独限量，避免大量视频首帧的 base64 常驻内存
-        cacheThumbUrl(key, poster);
+        cacheThumbUrl(key, poster, photo.path);
         return poster;
       }
       return null;
@@ -245,7 +245,9 @@ export function useVideoPoster(
 
   useEffect(() => {
     if (!isVideo) {
-      setState({ src: null, failed: false });
+      // 图片卡片也调用本 hook（拿不到首帧即可）——用函数式更新在「已经是空态」时
+      // 返回同一个对象，避免每张图片卡片挂载都白跑一次重渲染。
+      setState((prev) => (prev.src === null && !prev.failed ? prev : { src: null, failed: false }));
       return;
     }
 

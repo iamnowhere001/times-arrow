@@ -40,6 +40,18 @@ const resolvedCache = createLruCache<string, string>('thumbUrl', MAX_RESOLVED_CA
 const dataUrlCache = createLruCache<string, string>('thumbDataUrl', MAX_DATA_URL_CACHE, 'volatile');
 
 /**
+ * 文件路径 → 最近一次解析过的缩略图地址（任意尺寸）。
+ *
+ * 精确缓存按「路径 + 尺寸」存，缩放、换窗口宽度或虚拟化重挂载后目标尺寸一变就落空；
+ * 而磁盘上的小图明明还在，卡片却要重新走一遍请求与解码，表现为「白一下再亮一下」。
+ * 这里按路径记一个最近可用的地址：先立刻出图，再在后台升级到目标尺寸。
+ *
+ * 只索引 `pm://` 地址：data: URL（视频首帧兜底）体积是完整 JPEG base64，
+ * 已在 dataUrlCache 里严格限量，不能再被这份索引长期持有。
+ */
+const pathUrlCache = createLruCache<string, string>('thumbPath', 4000, 'volatile');
+
+/**
  * 解析中的任务：同 key 去重，避免快速滚动时重复请求同一张图。
  * 同时存句柄，卡片卸载时可以把「还没开始」的那条直接摘掉。
  */
@@ -67,9 +79,13 @@ export function quantizeThumbSize(px: number): number {
 const isDataUrl = (url: string): boolean => url.startsWith('data:');
 
 /** 写入缓存：data: URL 走小容量分区，pm:// 地址走常规分区 */
-export function cacheThumbUrl(key: string, url: string): void {
-  if (isDataUrl(url)) dataUrlCache.set(key, url);
-  else resolvedCache.set(key, url);
+export function cacheThumbUrl(key: string, url: string, sourcePath?: string): void {
+  if (isDataUrl(url)) {
+    dataUrlCache.set(key, url);
+    return;
+  }
+  resolvedCache.set(key, url);
+  if (sourcePath) pathUrlCache.set(sourcePath, url);
 }
 
 /** 读取缓存（刷新 LRU 顺序） */
@@ -77,9 +93,37 @@ export function peekThumbUrl(key: string): string | undefined {
   return resolvedCache.get(key) ?? dataUrlCache.get(key);
 }
 
+/**
+ * 读取「这个文件已解析过的任意尺寸缩略图地址」。
+ *
+ * O(1)，可以在每张卡片渲染时同步调用；用来在精确尺寸就绪前先铺一张图，
+ * 而不是先画空白。返回的地址可能是比当前卡片尺寸更小的版本，仅作占位。
+ */
+export function peekAnyThumbUrl(filePath: string): string | undefined {
+  if (!filePath) return undefined;
+  return pathUrlCache.get(filePath);
+}
+
 /** 读取缓存但不改变 LRU 顺序：用于「顺手复用」的场景（如感知哈希取源图） */
 export function touchThumbUrl(key: string): string | undefined {
   return resolvedCache.peek(key) ?? dataUrlCache.peek(key);
+}
+
+/**
+ * 某条缩略图地址加载失败时作废它。
+ *
+ * 磁盘缓存会被主进程按访问时间裁剪，内存里的地址可能指向已被删掉的文件；
+ * 不作废的话，卡片每次重挂载都会先命中这条坏地址、再走一次错误态。
+ * 只清「确实坏掉的那条」，同一路径的其它尺寸（仍然有效）不受影响。
+ */
+export function invalidateThumbUrl(filePath: string, size: number, failedUrl?: string): void {
+  if (!filePath) return;
+  const key = `${filePath}|${quantizeThumbSize(size)}`;
+  // 调用方通常拿得到真正失败的那个地址（可能是更小的垫底尺寸）；拿不到时按目标档位推断
+  const bad = failedUrl ?? resolvedCache.peek(key);
+  if (!bad) return;
+  if (resolvedCache.peek(key) === bad) resolvedCache.delete(key);
+  if (pathUrlCache.peek(filePath) === bad) pathUrlCache.delete(filePath);
 }
 
 export interface ThumbRequestOptions {
@@ -137,7 +181,7 @@ export function requestThumbnail(
       }
       if (startedAt) recordThumbDuration(performance.now() - startedAt);
       // 缓存已被清空：丢弃这次结果，否则刚释放的内存立刻被写回
-      if (url && born === generation) cacheThumbUrl(key, url);
+      if (url && born === generation) cacheThumbUrl(key, url, filePath);
       settle(url);
     } catch {
       settle(null);
@@ -188,18 +232,29 @@ export async function resolveThumbnail(filePath: string, size: number): Promise<
  *
  * 不返回句柄 —— 预取的价值是「停下来时已经好了」，为了取消它去追踪每一项，
  * 收益不抵复杂度。真正的保护有三道：低优先级出队顺序、低优先保留位、队列深度上限。
+ *
+ * 每一项各自带尺寸：卡片宽度 = 行高 × 该图宽高比，横图与竖图差得很多。
+ * 早先按「行高 × 像素比」预取，横图会取到明显偏小的档位，结果预取生成的图
+ * 永远等不到卡片来用，卡片还要再生成一遍 —— 白烧一遍解码与磁盘写入。
  */
 const PREFETCH_QUEUE_LIMIT = 32;
 
-export function prefetchThumbnails(filePaths: string[], size: number): void {
-  if (filePaths.length === 0) return;
+export interface ThumbPrefetchRequest {
+  path: string;
+  /** 期望的渲染尺寸（CSS px × devicePixelRatio），内部会对齐到缓存档位 */
+  size: number;
+}
+
+export function prefetchThumbnails(requests: ThumbPrefetchRequest[]): void {
+  if (requests.length === 0) return;
   const stats = queue.stats();
   if (stats.low >= PREFETCH_QUEUE_LIMIT) return;
-  const target = quantizeThumbSize(size);
   let accepted = 0;
-  for (const filePath of filePaths) {
+  for (const request of requests) {
+    const { path: filePath, size } = request;
     if (!filePath) continue;
     if (accepted >= PREFETCH_QUEUE_LIMIT - stats.low) break;
+    const target = quantizeThumbSize(size);
     const key = `${filePath}|${target}`;
     if (touchThumbUrl(key) || inflight.has(key)) continue;
     requestThumbnail(filePath, target, { priority: 'low' });
@@ -242,25 +297,6 @@ export function cachedThumbUrl(filePath: string, size: number): string | undefin
 }
 
 /**
- * 查这张图**任意尺寸**下已解析过的缩略图地址。
- *
- * 只给「一张、且需要立刻铺底」的场景用（全屏预览占位、详情面板首帧）：
- * 网格里的卡片按当前行高请求的档位不一定等于目标尺寸，精确命中会落空，
- * 于是明明有一张解码好的小图，却要等新尺寸生成完才有画面。
- *
- * 复杂度与缓存条目数线性相关（上限 6000），**不要**在虚拟列表的每张卡片里调用。
- */
-export function findCachedThumbUrl(filePath: string): string | null {
-  if (!filePath) return null;
-  const prefix = `${filePath}|`;
-  let found: string | null = null;
-  for (const [key, url] of resolvedCache.entries()) {
-    if (key.startsWith(prefix)) found = url;
-  }
-  return found;
-}
-
-/**
  * 批量探测「磁盘上已经有哪张缩略图」，**不触发生成**。
  *
  * 重复检测的核心成本是「把每张原图读进来解码」，万级库动辄几十 GB 读盘。
@@ -290,6 +326,7 @@ export function clearThumbnailCache(): void {
   generation += 1;
   resolvedCache.clear();
   dataUrlCache.clear();
+  pathUrlCache.clear();
   inflight.forEach((entry) => entry.cancel());
   inflight.clear();
   queue.clear();

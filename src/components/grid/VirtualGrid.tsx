@@ -559,29 +559,39 @@ const VirtualGrid = forwardRef<
       []
     );
 
-    const visible: React.ReactNode[] = [];
-    for (let r = startRow; r < endRow; r += 1) {
-      const row = rows[r];
-      if (!row) break;
-      for (const cell of row.cells) {
-        visible.push(
-          <div
-            key={cell.photo.id}
-            // 悬停卡片会轻微上浮，抬高一层保证阴影不被相邻卡片压住
-            className="hover:z-10"
-            style={{
-              position: 'absolute',
-              left: cell.left,
-              top: row.top,
-              width: cell.width,
-              height: row.height + CARD_CHROME_HEIGHT,
-            }}
-          >
-            {children(cell.photo, { width: '100%', height: '100%' }, cell.width)}
-          </div>
-        );
+    /**
+     * 可见行的卡片元素只在「行区间 / 布局 / 渲染函数」变化时重建。
+     *
+     * 滚动时 scrollTop 每帧都会变，但大多数帧里可见行并没有换过（一帧只挪几像素），
+     * 旧实现每帧都重新创建整屏卡片元素，再交给 React 逐项 diff —— 这部分工作完全是白做的。
+     * 日期胶囊（依赖 scrollTop）仍按帧计算，不受影响。
+     */
+    const visible = useMemo(() => {
+      const nodes: React.ReactNode[] = [];
+      for (let r = startRow; r < endRow; r += 1) {
+        const row = rows[r];
+        if (!row) break;
+        for (const cell of row.cells) {
+          nodes.push(
+            <div
+              key={cell.photo.id}
+              // 悬停卡片会轻微上浮，抬高一层保证阴影不被相邻卡片压住
+              className="hover:z-10"
+              style={{
+                position: 'absolute',
+                left: cell.left,
+                top: row.top,
+                width: cell.width,
+                height: row.height + CARD_CHROME_HEIGHT,
+              }}
+            >
+              {children(cell.photo, { width: '100%', height: '100%' }, cell.width)}
+            </div>
+          );
+        }
       }
-    }
+      return nodes;
+    }, [rows, startRow, endRow, children]);
 
     // 顶部日期胶囊：仅当用户向下滚动超过首行、且提供了格式化函数时出现。
     // 取“最上方已滚动到的首行”对应的照片，随滚动实时换文案。

@@ -3,6 +3,7 @@ import { Photo } from '@/types';
 import { isVideoPhoto } from '@/utils';
 import {
   BASE_THUMB_SIZE,
+  peekAnyThumbUrl,
   peekThumbUrl,
   quantizeThumbSize,
   requestThumbnail,
@@ -54,10 +55,15 @@ export function useThumbnailSrc(
    * 只靠 effect 的话，虚拟化把卡片滚出再滚回来时会先渲染一帧 null（占位），
    * 下一帧才补上地址 —— 快速上下滚动时就是整屏卡片在「白一下、再亮一下」。
    * `peekThumbUrl` 是同步的，且这里每次渲染只查一次 Map，代价可以忽略。
+   *
+   * 精确尺寸没命中时再退一步取「这个文件任意尺寸的已解析地址」：
+   * 缩放 / 换窗口宽度 / 重挂载都会让目标尺寸变化，但磁盘上的小图还在，
+   * 先铺它、再在后台升级，比先给用户一块空白相纸更接近「已经加载好了」。
    */
   const cachedSrc = !isVideo && photo.path ? (peekThumbUrl(`${photo.path}|${want}`) ?? null) : null;
+  const anyCachedSrc = !isVideo && photo.path ? (peekAnyThumbUrl(photo.path) ?? null) : null;
   const [src, setSrc] = useState<string | null>(() =>
-    isVideo ? null : photo.thumbnail || cachedSrc || null
+    isVideo ? null : photo.thumbnail || cachedSrc || anyCachedSrc || null
   );
   /** 当前目标尺寸的最新值：只在「换了一张照片」时读取，不作为重置触发条件 */
   const wantRef = useRef(want);
@@ -69,7 +75,9 @@ export function useThumbnailSrc(
       return;
     }
     const cached = photo.path ? (peekThumbUrl(`${photo.path}|${wantRef.current}`) ?? null) : null;
-    setSrc(photo.thumbnail || cached || null);
+    // 换照片时同样接受「任意尺寸的旧图」铺底：避免缩放档位变化后重新挂载先白一帧
+    const anyCached = photo.path ? (peekAnyThumbUrl(photo.path) ?? null) : null;
+    setSrc(photo.thumbnail || cached || anyCached || null);
     // 尺寸变化时不重置：保留当前这张图（略糊）继续请求更清晰的版本，
     // 否则拖动缩放滑块时每张卡片都会先闪一帧空白。
   }, [photo.id, photo.path, photo.thumbnail, isVideo]);

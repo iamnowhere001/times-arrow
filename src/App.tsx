@@ -414,6 +414,23 @@ const App: React.FC = () => {
     null
   );
 
+  /**
+   * 网格右键：稳定引用，ImageGrid 的 memo 才不会被一个每次新建的闭包击穿。
+   * 右键未选中的照片时先把它变成唯一选中项，让菜单里的「重命名 / 删除」
+   * 作用目标与视觉直觉一致。
+   */
+  const handleGridContextMenu = useCallback(
+    (e: React.MouseEvent, photo?: Photo) => {
+      e.preventDefault();
+      if (photo && !selectedIds.has(photo.id)) {
+        setSelectedIds(new Set([photo.id]));
+        selectionAnchorRef.current = photo.id;
+      }
+      setContextMenu({ x: e.clientX, y: e.clientY, photo });
+    },
+    [selectedIds, selectionAnchorRef, setSelectedIds]
+  );
+
   // Loading 遮罩与导入管线：入库 / 元数据补齐 / 延迟显示 / 取消链路（见 hooks/useIngestPipeline）
   const {
     loading,
@@ -1537,6 +1554,35 @@ const App: React.FC = () => {
   // 空状态 / 情境条文案的派生（isEmptyLibrary / gridViewTitle 等）已并入 hooks/useLibraryDerived
 
   /**
+   * 空状态主按钮：稳定引用。
+   * 这些回调每次渲染都内联新建的话，ImageGrid 的 memo 会被击穿 ——
+   * 而空状态本身恰恰是「图库为空、界面最不该重算」的时候。
+   */
+  const handleEmptyShowAll = useCallback(() => {
+    switch (emptyCopy.action) {
+      case 'clearFilters':
+        // 相簿里清筛选后仍应留在相簿内，所以这里不退出相簿
+        resetFilters();
+        break;
+      case 'showAll':
+        // 走 navSelect：空相簿里的「去所有照片」必须同时退出相簿，
+        // 否则点了还停在空相簿上，看起来像按钮没反应
+        navSelect('all', 'all');
+        break;
+      case 'showAllMedia':
+        updateFilters({ mediaFilter: 'all' });
+        break;
+      case 'goUp':
+        handleGoUpLocation();
+        break;
+      default:
+        break;
+    }
+  }, [emptyCopy.action, handleGoUpLocation, navSelect, resetFilters, updateFilters]);
+
+  const handleEmptyClearSearch = useCallback(() => setSearchQuery(''), [setSearchQuery]);
+
+  /**
    * 启动 / 恢复窗口期：主内容区不渲染工具栏与空状态。
    *
    * 两个来源：配置还没读回（几十毫秒），或来源已读回、自动恢复尚未结束。
@@ -1776,20 +1822,11 @@ const App: React.FC = () => {
                 scale={scale}
                 gridDensity={gridDensity}
                 sortConfig={sortConfig}
-                onSort={(key) => handleSortChange(key)}
+                onSort={handleSortChange}
                 onToggleFavorite={toggleFavorite}
                 onQuickLook={setQuickLookPhoto}
                 onDragOut={startDragOut}
-                onContextMenu={(e, photo) => {
-                  e.preventDefault();
-                  // 右键点击未选中的照片时，先把它变成唯一选中项，
-                  // 让菜单里的「重命名 / 删除」作用目标与视觉直觉一致
-                  if (photo && !selectedIds.has(photo.id)) {
-                    setSelectedIds(new Set([photo.id]));
-                    selectionAnchorRef.current = photo.id;
-                  }
-                  setContextMenu({ x: e.clientX, y: e.clientY, photo });
-                }}
+                onContextMenu={handleGridContextMenu}
                 onShowDeleteConfirm={modals.deleteConfirm.open}
                 onFilterByDate={filterByDateWithExit}
                 viewKey={gridViewTitle}
@@ -1799,22 +1836,16 @@ const App: React.FC = () => {
                 emptyDescription={emptyCopy.description}
                 onImport={emptyCopy.action === 'import' ? handleImport : undefined}
                 onShowAll={
-                  emptyCopy.action === 'clearFilters'
-                    ? // 相簿里清筛选后仍应留在相簿内，所以这里不退出相簿
-                      resetFilters
-                    : emptyCopy.action === 'showAll'
-                      ? // 走 navSelect：空相簿里的「去所有照片」必须同时退出相簿，
-                        // 否则点了还停在空相簿上，看起来像按钮没反应
-                        () => navSelect('all', 'all')
-                      : emptyCopy.action === 'showAllMedia'
-                        ? () => updateFilters({ mediaFilter: 'all' })
-                        : emptyCopy.action === 'goUp'
-                          ? handleGoUpLocation
-                          : undefined
+                  emptyCopy.action === 'clearFilters' ||
+                  emptyCopy.action === 'showAll' ||
+                  emptyCopy.action === 'showAllMedia' ||
+                  emptyCopy.action === 'goUp'
+                    ? handleEmptyShowAll
+                    : undefined
                 }
                 showAllLabel={emptyCopy.actionLabel}
                 onClearSearch={
-                  emptyCopy.action === 'clearSearch' ? () => setSearchQuery('') : undefined
+                  emptyCopy.action === 'clearSearch' ? handleEmptyClearSearch : undefined
                 }
                 exitingIds={exitingIds}
               />

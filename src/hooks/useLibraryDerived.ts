@@ -255,28 +255,46 @@ export function useLibraryDerived({
   const filterOptions = useMemo(() => buildFilterFacets(displayPhotos), [displayPhotos]);
 
   // 空状态 / 情境条文案派生（实现见 libraryViewState.ts）。
-  // 与重构前一致：每次渲染直接计算，不做 memo。
-  const viewState = deriveLibraryViewState({
-    photoCount: displayPhotos.length,
-    visibleCount: visiblePhotos.length,
-    // 用降级后的关键词：否则会短暂出现「可见列表还是旧结果、空状态却按新关键词判定」
-    searchQuery: deferredSearchQuery,
-    activeCategory,
-    mediaFilter: filters.mediaFilter,
-    hasAdvancedFilters: hasAdvancedFilters(filters),
-    favoritesOnly: filters.favoritesOnly,
-    hasLocation: hasLocation(location),
-    locationLabel: locationBreadcrumb?.label ?? '',
-    albumName: manualAlbum?.name,
-  });
+  // memo 成稳定引用：这两个对象会一路传到 ImageGrid / ContextBar 的 props 上，
+  // 每次 App 渲染都新建一份会让下游的 memo 形同虚设。
+  const viewState = useMemo(
+    () =>
+      deriveLibraryViewState({
+        photoCount: displayPhotos.length,
+        visibleCount: visiblePhotos.length,
+        // 用降级后的关键词：否则会短暂出现「可见列表还是旧结果、空状态却按新关键词判定」
+        searchQuery: deferredSearchQuery,
+        activeCategory,
+        mediaFilter: filters.mediaFilter,
+        hasAdvancedFilters: hasAdvancedFilters(filters),
+        favoritesOnly: filters.favoritesOnly,
+        hasLocation: hasLocation(location),
+        locationLabel: locationBreadcrumb?.label ?? '',
+        albumName: manualAlbum?.name,
+      }),
+    [
+      activeCategory,
+      deferredSearchQuery,
+      displayPhotos.length,
+      filters,
+      location,
+      locationBreadcrumb,
+      manualAlbum,
+      visiblePhotos.length,
+    ]
+  );
 
-  const emptyCopy = deriveEmptyStateCopy({
-    kind: viewState.emptyKind,
-    searchQuery: deferredSearchQuery,
-    mediaFilter: filters.mediaFilter,
-    totalCount: counts.all,
-    locationLabel: locationBreadcrumb?.label ?? '',
-  });
+  const emptyCopy = useMemo(
+    () =>
+      deriveEmptyStateCopy({
+        kind: viewState.emptyKind,
+        searchQuery: deferredSearchQuery,
+        mediaFilter: filters.mediaFilter,
+        totalCount: counts.all,
+        locationLabel: locationBreadcrumb?.label ?? '',
+      }),
+    [counts.all, deferredSearchQuery, filters.mediaFilter, locationBreadcrumb, viewState.emptyKind]
+  );
 
   // 顶栏补位的「现在在看什么」：相簿视图直接用相簿名（用户自己起的名字）
   const libraryViewLabel = libraryViewName({

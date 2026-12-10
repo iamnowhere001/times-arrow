@@ -14,7 +14,7 @@ import { usePhotoFullSrc } from '@/hooks/usePhotoFullSrc';
 import { usePhotoZoom } from '@/hooks/usePhotoZoom';
 import { useSlideshow } from '@/hooks/useSlideshow';
 import { cullingProgress } from '@/lib/culling/culling';
-import { findCachedThumbUrl } from '@/lib/cache/thumbCache';
+import { peekAnyThumbUrl } from '@/lib/cache/thumbCache';
 import { revealInFolder } from '@/services/fileService';
 
 interface QuickLookProps {
@@ -129,7 +129,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
    */
   const placeholderSrc = useMemo(
     () =>
-      !isVideo ? photo.thumbnail || (photo.path ? findCachedThumbUrl(photo.path) : null) || '' : '',
+      !isVideo ? photo.thumbnail || (photo.path ? (peekAnyThumbUrl(photo.path) ?? '') : '') : '',
     [isVideo, photo.thumbnail, photo.path]
   );
 

@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useImperativeHandle,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -305,6 +306,45 @@ const VirtualList = forwardRef<VirtualListHandle, VirtualListProps>(
       </tr>
     );
 
+    // 与网格同一条纪律：滚动帧里 scrollTop 每帧都变，但可见行区间通常没换过，
+    // 没必要每帧重新创建整屏行元素再交给 React diff。
+    const visibleRows = useMemo(
+      () =>
+        items
+          .slice(startIndex, endIndex)
+          .map((photo, i) => (
+            <ListRow
+              key={photo.id}
+              photo={photo}
+              rowHeight={rowHeight}
+              isSelected={selectedIds.has(photo.id)}
+              isExiting={exitingIds.has(photo.id)}
+              innerRef={i === 0 ? measureRow : undefined}
+              onSelect={onSelect}
+              onRange={onRange}
+              onOpen={onOpen}
+              onMenu={onMenu}
+              onToggleFavorite={onToggleFavorite}
+              onDragOut={onDragOut}
+            />
+          )),
+      [
+        items,
+        startIndex,
+        endIndex,
+        rowHeight,
+        selectedIds,
+        exitingIds,
+        measureRow,
+        onSelect,
+        onRange,
+        onOpen,
+        onMenu,
+        onToggleFavorite,
+        onDragOut,
+      ]
+    );
+
     return (
       <div
         ref={scrollRef}
@@ -320,22 +360,7 @@ const VirtualList = forwardRef<VirtualListHandle, VirtualListProps>(
           {header}
           <tbody>
             {topSpacer > 0 && spacerRow(topSpacer, 'top-spacer')}
-            {items.slice(startIndex, endIndex).map((photo, i) => (
-              <ListRow
-                key={photo.id}
-                photo={photo}
-                rowHeight={rowHeight}
-                isSelected={selectedIds.has(photo.id)}
-                isExiting={exitingIds.has(photo.id)}
-                innerRef={i === 0 ? measureRow : undefined}
-                onSelect={onSelect}
-                onRange={onRange}
-                onOpen={onOpen}
-                onMenu={onMenu}
-                onToggleFavorite={onToggleFavorite}
-                onDragOut={onDragOut}
-              />
-            ))}
+            {visibleRows}
             {bottomSpacer > 0 && spacerRow(bottomSpacer, 'bottom-spacer')}
           </tbody>
         </table>
