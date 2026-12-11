@@ -140,7 +140,22 @@ describe('关于页更新流程护栏', () => {
     expect(read('src/components/layout/AppViews.tsx')).not.toContain('AboutView');
     expect(read('src/hooks/useMainViewNavigation.ts')).not.toContain("'about'");
     expect(read('src/App.tsx')).not.toContain("mainView === 'about'");
-    expect(read('src/components/settings/SettingsView.tsx')).toContain('<AboutView {...about} />');
+    expect(read('src/components/settings/SettingsView.tsx')).toContain('<AboutView {...about}');
+  });
+
+  it('更新日志是设置里的独立页签，不在关于页重复时间线', () => {
+    const settings = read('src/components/settings/SettingsView.tsx');
+    expect(settings).toContain(
+      "type SettingsTab = 'general' | 'appearance' | 'shortcuts' | 'changelog' | 'about'"
+    );
+    expect(settings).toContain('<ChangelogView currentVersion={version}');
+    expect(settings).toContain("onOpenChangelog={() => goToTab('changelog')}");
+    expect(read('src/types/global.d.ts')).toContain(
+      "type SettingsTabPayload = 'general' | 'appearance' | 'shortcuts' | 'changelog' | 'about'"
+    );
+    const about = read('src/components/about/AboutView.tsx');
+    expect(about).toContain('onOpenChangelog');
+    expect(about).not.toContain('<Section title="更新记录"');
   });
 });
 

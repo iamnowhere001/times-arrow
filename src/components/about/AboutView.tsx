@@ -1,5 +1,6 @@
 import React from 'react';
-import { ABOUT_CONTENT, LATEST_RELEASE } from '@/lib/about/aboutContent';
+import { ABOUT_CONTENT } from '@/lib/about/aboutContent';
+import { LATEST_RELEASE } from '@/lib/about/changelogContent';
 import {
   formatBytes,
   formatCheckedAt,
@@ -17,8 +18,9 @@ import type { UpdateCheckResult, UpdateDownloadState } from '@/types';
  * 菜单「检查更新…」与常驻胶囊也都落到设置的这个页签。
  *
  * 2026-11-30 重排：版本与更新从页尾提到第二屏 —— 它才是这个页面唯一的「可操作」内容，
- * 其余（功能、特色、技巧、记录）都是说明性材料。品牌区收成一张带承诺的卡，
- * 后面按「能做什么 → 怎么用 → 发生过什么」的顺序展开。
+ * 其余（功能、特色、技巧）都是说明性材料。品牌区收成一张带承诺的卡，
+ * 后面按「能做什么 → 怎么用」的顺序展开；逐版记录已拆到「设置 · 更新日志」，
+ * 这里只留一个出口，不复制时间线。
  */
 
 interface AboutViewProps {
@@ -34,6 +36,8 @@ interface AboutViewProps {
   /** 就地检查更新（不再打开面板） */
   onCheckUpdate: () => void;
   onToggleAutoCheck: (enabled: boolean) => void;
+  /** 跳到「设置 · 更新日志」页签 */
+  onOpenChangelog: () => void;
   onOpenRelease: () => void;
   onStartDownload: () => void;
   onCancelDownload: () => void;
@@ -51,10 +55,6 @@ const APP_ICON = new URL('../../../build/icon-source.svg', import.meta.url).href
 const ROW_CARD = 'rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5';
 const ROW_ACTION =
   'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[9px] border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-micro font-medium text-[var(--text-primary)] transition-all duration-150 outline-hidden hover:border-[rgba(var(--accent-blue-rgb),0.35)] hover:bg-[rgba(var(--accent-blue-rgb),0.1)] hover:text-[var(--accent-blue)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] disabled:cursor-not-allowed disabled:opacity-50';
-
-/** 更新记录里标出当前版本 */
-const BADGE_SUCCESS =
-  'rounded-full border border-[rgba(var(--accent-green-rgb),0.3)] bg-[rgba(var(--accent-green-rgb),0.12)] px-2 py-0.5 text-xs text-[var(--accent-green)]';
 
 const Section: React.FC<{ title: string; hint?: string; children: React.ReactNode }> = ({
   title,
@@ -105,6 +105,7 @@ const AboutView: React.FC<AboutViewProps> = ({
   download,
   onCheckUpdate,
   onToggleAutoCheck,
+  onOpenChangelog,
   onOpenRelease,
   onStartDownload,
   onCancelDownload,
@@ -164,8 +165,6 @@ const AboutView: React.FC<AboutViewProps> = ({
         ? [formatPublishedAt(checkResult?.publishedAt), assetSize].filter(Boolean).join(' · ') ||
           '点击查看发布说明'
         : statusText;
-
-  const releases = ABOUT_CONTENT.releases;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -283,6 +282,17 @@ const AboutView: React.FC<AboutViewProps> = ({
                 打开发布页
               </button>
             </div>
+            <div className={`${ROW_CARD} flex items-center justify-between gap-4`}>
+              <div className="min-w-0">
+                <p className="text-body font-medium text-[var(--text-primary)]">更新日志</p>
+                <p className="mt-1 text-micro leading-relaxed text-[var(--text-tertiary)]">
+                  按版本倒序查看全部变化，当前版本带标记；内容随应用打包，不联网读取。
+                </p>
+              </div>
+              <button type="button" onClick={onOpenChangelog} className={ROW_ACTION}>
+                查看更新日志
+              </button>
+            </div>
 
             <p className="px-1 text-micro leading-relaxed text-[var(--text-quaternary)]">
               {checkedHint ? `${checkedHint} · ` : ''}
@@ -379,46 +389,6 @@ const AboutView: React.FC<AboutViewProps> = ({
                 </li>
               ))}
             </ul>
-          </Section>
-
-          {/* 发生过什么：时间线比卡片列表更容易看出先后的密度 */}
-          <Section title="更新记录" hint={`全部 ${releases.length} 个版本`}>
-            <ol className="space-y-4 border-l border-[var(--border-subtle)] pl-5">
-              {releases.map((release) => {
-                const current = release.version === version;
-                return (
-                  <li key={release.version} className="relative">
-                    <span
-                      aria-hidden="true"
-                      className={`absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 ${
-                        current
-                          ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)]'
-                          : 'border-[var(--border-default)] bg-[var(--bg-secondary)]'
-                      }`}
-                    />
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="text-body font-semibold font-numeric tabular-nums text-[var(--text-primary)]">
-                        v{release.version}
-                      </span>
-                      <span className="text-caption font-numeric tabular-nums text-[var(--text-quaternary)]">
-                        {release.date}
-                      </span>
-                      {current && <span className={BADGE_SUCCESS}>当前版本</span>}
-                    </div>
-                    <ul className="mt-1.5 space-y-1">
-                      {release.highlights.map((line) => (
-                        <li
-                          key={line}
-                          className="text-xs leading-relaxed text-[var(--text-tertiary)]"
-                        >
-                          {line}
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                );
-              })}
-            </ol>
           </Section>
         </div>
       </div>

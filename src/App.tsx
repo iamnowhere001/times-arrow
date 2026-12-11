@@ -187,6 +187,11 @@ const App: React.FC = () => {
     setSettingsEntry((current) => ({ tab: 'about', seq: current.seq + 1, open: true }));
   }, []);
 
+  // 关于页的「查看更新日志」：在设置面板里就地换页签；单独装配 AboutView 时也有明确落点。
+  const openChangelogPage = useCallback(() => {
+    setSettingsEntry((current) => ({ tab: 'changelog', seq: current.seq + 1, open: true }));
+  }, []);
+
   const updateChecker = useUpdateChecker({
     showToast,
     isAboutActive: settingsEntry.open,
@@ -1947,6 +1952,7 @@ const App: React.FC = () => {
               download: updateChecker.download,
               onCheckUpdate: updateChecker.checkNow,
               onToggleAutoCheck: updateChecker.setAutoCheck,
+              onOpenChangelog: openChangelogPage,
               onOpenRelease: updateChecker.openReleasePage,
               onStartDownload: updateChecker.startDownload,
               onCancelDownload: updateChecker.cancelDownload,

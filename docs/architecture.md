@@ -424,7 +424,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 文档一致 | `tests/unit/docsConsistency.test.ts` | 版本号一致、文档链接存在、模块清单不遗漏 |
 | 设计令牌 | `tests/unit/designTokens.test.ts` | 令牌单一来源、无硬编码色值 |
 | 侧栏 IA | `tests/unit/sidebarIA.test.ts` | 分组名与顺序 |
-| 关于页 | `tests/unit/aboutContent.test.ts` / `aboutUpdateFlow.test.ts` | 更新记录版本、交互决策 |
+| 关于与更新日志 | `tests/unit/aboutContent.test.ts` / `aboutUpdateFlow.test.ts` | 版本记录、更新交互与页签路由 |
 
 ---
 

@@ -17,7 +17,7 @@ declare global {
    * 菜单「设置…」可指定的落点页签。
    * 与 `SettingsView` 的 `SettingsTab` 同集合 —— 两处若漂移，App 里的赋值会先报类型错。
    */
-  type SettingsTabPayload = 'general' | 'appearance' | 'shortcuts' | 'about';
+  type SettingsTabPayload = 'general' | 'appearance' | 'shortcuts' | 'changelog' | 'about';
 
   /**
    * 视图类菜单命令。

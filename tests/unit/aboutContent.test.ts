@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ABOUT_CONTENT, LATEST_RELEASE } from '@/lib/about/aboutContent';
+import { ABOUT_CONTENT } from '@/lib/about/aboutContent';
+import { LATEST_RELEASE, RELEASES } from '@/lib/about/changelogContent';
 
 /**
  * 「关于与更新」页的内容护栏（v0.6.7）。
@@ -23,13 +24,13 @@ const compare = (a: string, b: string): number => {
   return 0;
 };
 
-describe('关于页内容', () => {
-  it('更新记录第一条与 package.json 版本一致', () => {
+describe('关于与更新日志内容', () => {
+  it('更新日志第一条与 package.json 版本一致', () => {
     expect(LATEST_RELEASE.version).toBe(pkg.version);
   });
 
-  it('更新记录按版本降序且不重复', () => {
-    const versions = ABOUT_CONTENT.releases.map((item) => item.version);
+  it('更新日志按版本降序且不重复', () => {
+    const versions = RELEASES.map((item) => item.version);
     expect(new Set(versions).size).toBe(versions.length);
     for (let i = 1; i < versions.length; i += 1) {
       expect(compare(versions[i - 1], versions[i])).toBeGreaterThan(0);
@@ -37,11 +38,21 @@ describe('关于页内容', () => {
   });
 
   it('每条更新记录都有日期与至少一条要点', () => {
-    for (const release of ABOUT_CONTENT.releases) {
+    for (const release of RELEASES) {
       expect(release.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(release.highlights.length).toBeGreaterThan(0);
       for (const line of release.highlights) expect(line.trim().length).toBeGreaterThan(0);
     }
+  });
+
+  it('关于页只留出口，逐版列表归更新日志', () => {
+    expect(ABOUT_CONTENT).not.toHaveProperty('releases');
+    const about = read('src/components/about/AboutView.tsx');
+    expect(about).not.toContain('<Section title="更新记录"');
+    expect(about).toContain('查看更新日志');
+    const changelog = read('src/components/about/ChangelogView.tsx');
+    expect(changelog).toContain('RELEASES.map(');
+    expect(changelog).not.toContain('window.electronAPI');
   });
 
   it('关于页不再展示迭代计划', () => {

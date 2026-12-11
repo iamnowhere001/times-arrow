@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ComponentProps } from 'react';
 import ShortcutsContent from '@/components/common/ShortcutsContent';
 import AboutView from '@/components/about/AboutView';
+import ChangelogView from '@/components/about/ChangelogView';
 import type { GridDensity } from '@/lib/grid/gridDensity';
 import { savePersistedConfig } from '@/lib/persistence/persistence';
 import { clearAiCache, clearThumbCache, loadDataHealth } from '@/lib/dataAssets/health';
@@ -27,13 +28,13 @@ import {
  *
  * 侧栏导航走中性灰：选中项是浅灰胶囊、图标裸放不套底框，琥珀只留给内容区的
  * 更新与强调动作 —— 左侧是安静的目录，不该跟右侧争夺注意力。
- * 「关于」直接复用 AboutView，更新全流程仍在原组件里，
- * 这里只负责路由与外框，不复制任何更新逻辑。
+ * 「关于」直接复用 AboutView，更新全流程仍在原组件里；逐版记录归「更新日志」页签，
+ * 关于页只留一个出口。这里只负责路由与外框，不复制任何更新逻辑或版本数据。
  */
 
 type Theme = 'dark' | 'light' | 'system';
 type AboutProps = ComponentProps<typeof AboutView>;
-type SettingsTab = 'general' | 'appearance' | 'shortcuts' | 'about';
+type SettingsTab = 'general' | 'appearance' | 'shortcuts' | 'changelog' | 'about';
 type Notify = (message: string, type: 'success' | 'info' | 'error' | 'warning') => void;
 
 export type { SettingsTab };
@@ -85,8 +86,6 @@ const PAGE = 'mx-auto w-full max-w-[760px] px-8 py-8';
 const ROW_ACTION =
   'inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-all duration-150 outline-hidden hover:border-[rgba(var(--accent-blue-rgb),0.35)] hover:bg-[rgba(var(--accent-blue-rgb),0.1)] hover:text-[var(--accent-blue)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
 
-const BADGE_ACCENT =
-  'inline-flex items-center rounded-full border border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.12)] px-1.5 py-0.5 text-micro font-medium text-[var(--accent-blue)]';
 const BADGE_MUTED =
   'inline-flex items-center rounded-full border border-[var(--border-subtle)] px-1.5 py-0.5 text-micro font-numeric tabular-nums font-medium text-[var(--text-tertiary)]';
 
@@ -161,14 +160,24 @@ const ShieldIcon = () => (
   </Glyph>
 );
 
+/** 更新日志：回看的时钟，与「关于」的信息图标区分开 */
+const HistoryIcon = () => (
+  <Glyph size={17}>
+    <path d="M4 12a8 8 0 1 0 2.3-5.6"></path>
+    <polyline points="4 4.5 4 8.5 8 8.5"></polyline>
+    <polyline points="12 7.5 12 12 15 14"></polyline>
+  </Glyph>
+);
+
 /* ------------------------------------------------------------------ */
 /* 导航与搜索索引                                                      */
 /* ------------------------------------------------------------------ */
 
 const TABS: { id: SettingsTab; label: string; hint: string; icon: React.ReactNode }[] = [
-  { id: 'general', label: '通用', hint: '数据备份、缓存、AI 与更新入口', icon: <SettingsIcon /> },
+  { id: 'general', label: '通用', hint: '数据备份、缓存与 AI 分析', icon: <SettingsIcon /> },
   { id: 'appearance', label: '外观', hint: '浅色 / 深色 / 跟随系统', icon: <MonitorIcon /> },
   { id: 'shortcuts', label: '快捷键', hint: '全部键盘操作说明', icon: <KeyboardIcon /> },
+  { id: 'changelog', label: '更新日志', hint: '按版本查看全部变化', icon: <HistoryIcon /> },
   { id: 'about', label: '关于', hint: '版本信息与更新', icon: <InfoIcon /> },
 ];
 
@@ -176,6 +185,7 @@ const TAB_LABEL: Record<SettingsTab, string> = {
   general: '通用',
   appearance: '外观',
   shortcuts: '快捷键',
+  changelog: '更新日志',
   about: '关于',
 };
 
@@ -207,12 +217,6 @@ const SEARCH_ENTRIES: SearchEntry[] = [
     keywords: '缓存 清理 清空 缩略图 ai 分析 结果 存储 空间 释放',
   },
   {
-    tab: 'general',
-    label: '关于与更新',
-    meta: '版本 · 检查更新',
-    keywords: '关于 版本 更新 升级 检查 下载 安装 release',
-  },
-  {
     tab: 'appearance',
     label: '主题模式',
     meta: '浅色 · 深色 · 跟随系统',
@@ -234,13 +238,19 @@ const SEARCH_ENTRIES: SearchEntry[] = [
     tab: 'about',
     label: '版本与更新',
     meta: '检查 · 下载 · 安装',
-    keywords: '版本 更新 下载 安装 重启 发布 github',
+    keywords: '关于 版本 更新 升级 检查 下载 安装 重启 发布 github',
+  },
+  {
+    tab: 'changelog',
+    label: '更新日志',
+    meta: '全部版本 · 逐版要点',
+    keywords: '更新日志 更新记录 版本 变化 变更 历史 release changelog',
   },
   {
     tab: 'about',
-    label: '功能与迭代记录',
-    meta: '主要功能 · 更新记录',
-    keywords: '功能 特色 迭代 计划 更新记录 关于',
+    label: '功能与特色',
+    meta: '主要功能 · 操作技巧',
+    keywords: '功能 特色 技巧 关于 隐私 联网',
   },
 ];
 
@@ -360,13 +370,10 @@ const SettingRow: React.FC<SettingRowProps> = ({ icon, title, desc, badge, actio
 );
 
 interface GeneralPanelProps {
-  version: string;
-  hasUpdate: boolean;
   onOpenDataAssets: () => void;
   onOpenAiSettings: () => void;
   onAiCacheCleared: () => void;
   onNotify: Notify;
-  onGoAbout: () => void;
 }
 
 const CACHE_ACTION = `${ROW_ACTION} disabled:pointer-events-none disabled:opacity-40`;
@@ -532,20 +539,17 @@ const CacheManager: React.FC<CacheManagerProps> = ({ onAiCacheCleared, onNotify 
 };
 
 const GeneralPanel: React.FC<GeneralPanelProps> = ({
-  version,
-  hasUpdate,
   onOpenDataAssets,
   onOpenAiSettings,
   onAiCacheCleared,
   onNotify,
-  onGoAbout,
 }) => {
   const [cacheOpen, setCacheOpen] = useState(false);
 
   return (
     <div className={PAGE}>
       {/* 本机留存的承诺由下方那条说明统一承担，这里只报入口，不重复说第二遍 */}
-      <PageHeading title="通用" desc="数据备份、缓存、AI 分析与更新入口。" />
+      <PageHeading title="通用" desc="数据备份、缓存与 AI 分析。" />
 
       <div className={`${CARD} divide-y divide-[var(--border-subtle)]`}>
         <SettingRow
@@ -585,23 +589,6 @@ const GeneralPanel: React.FC<GeneralPanelProps> = ({
           }
         />
         {cacheOpen && <CacheManager onAiCacheCleared={onAiCacheCleared} onNotify={onNotify} />}
-        <SettingRow
-          icon={<InfoIcon />}
-          title="关于与更新"
-          badge={
-            hasUpdate ? (
-              <span className={BADGE_ACCENT}>有新版本</span>
-            ) : version ? (
-              <span className={BADGE_MUTED}>v{version}</span>
-            ) : undefined
-          }
-          desc="版本信息、主要功能与更新检查；下载与安装都在「关于」里完成。"
-          action={
-            <button type="button" onClick={onGoAbout} className={ROW_ACTION}>
-              前往关于
-            </button>
-          }
-        />
       </div>
 
       <div className="mt-5 flex items-start gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-glass)] px-4 py-3">
@@ -948,7 +935,6 @@ export default function SettingsView({
   const isSheet = variant === 'sheet';
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [query, setQuery] = useState('');
-  const handleOpenAbout = useCallback(() => setTab('about'), []);
 
   // 从菜单 / 胶囊进入时由 App 指定落点；同一实例里再次点击也要跳回关于页
   useEffect(() => {
@@ -1139,13 +1125,10 @@ export default function SettingsView({
           >
             {tab === 'general' && (
               <GeneralPanel
-                version={version}
-                hasUpdate={hasUpdate}
                 onOpenDataAssets={onOpenDataAssets}
                 onOpenAiSettings={onOpenAiSettings}
                 onAiCacheCleared={onAiCacheCleared}
                 onNotify={onNotify}
-                onGoAbout={handleOpenAbout}
               />
             )}
             {tab === 'appearance' && (
@@ -1157,7 +1140,12 @@ export default function SettingsView({
               />
             )}
             {tab === 'shortcuts' && <ShortcutsPanel />}
-            {tab === 'about' && <AboutView {...about} />}
+            {tab === 'changelog' && (
+              <ChangelogView currentVersion={version} onOpenRelease={about.onOpenRelease} />
+            )}
+            {tab === 'about' && (
+              <AboutView {...about} onOpenChangelog={() => goToTab('changelog')} />
+            )}
           </div>
         </div>
       </div>
