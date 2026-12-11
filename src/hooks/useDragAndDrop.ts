@@ -286,13 +286,18 @@ export function useDragAndDrop({
                 // N8：拖入的文件夹记为常驻来源；监听目录一并切到它（外部增删照常感知）
                 rememberSources([{ path: dirPath, kind: 'directory' }]);
                 void watchCurrentDir(dirPath);
-                // 部分子目录 / 文件读取失败时一并说明，避免「悄悄少了几个」
+                // 部分子目录 / 文件读取失败时一并说明，避免「悄悄少了几个」；
+                // 符号链接目录不跟随（防环），同样说明，但不计入「无法读取」
+                const skippedSymlinks = scanRes.data.skippedSymlinkDirs ?? 0;
                 const failedCount =
                   (scanRes.data.failedDirs ?? 0) +
                   (scanRes.data.failedFiles ?? 0) +
                   (scanRes.data.skippedDeepDirs ?? 0);
-                const failNote =
-                  failedCount > 0 ? `（${failedCount} 项无法读取或未扫描已跳过）` : '';
+                const notes = [
+                  failedCount > 0 ? `${failedCount} 项无法读取或未扫描已跳过` : '',
+                  skippedSymlinks > 0 ? `${skippedSymlinks} 个符号链接目录未跟随` : '',
+                ].filter(Boolean);
+                const failNote = notes.length > 0 ? `（${notes.join('，')}）` : '';
                 showToast(
                   added === 0
                     ? `文件夹「${dir.name}」中的内容已在列表中${failNote}`

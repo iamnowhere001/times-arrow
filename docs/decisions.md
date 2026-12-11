@@ -1,6 +1,6 @@
 # 关键决策（ADR）
 
-> **最后更新**：2026-12-10 · **适用版本**：0.7.5
+> **最后更新**：2026-12-11 · **适用版本**：0.7.5
 > **事实源**：各条 ADR 的「守卫」列指向的测试文件
 >
 > 记录「为什么是现在这样」，避免后续 agent 在不知道约束的情况下推翻既有取舍。
@@ -34,11 +34,13 @@
 | ADR-020 | HEIC 显示走渲染层 WebCodecs 硬解，libheif 只做 worker 兜底 | ✅ 生效 | `heicContainer.test.ts` / `heic-thumbnail.test.cjs` |
 | ADR-021 | 公开测试分发：密钥加密、升级前快照、诊断包脱敏；签名仍等账号 | ✅ 生效 | `ai-key-migration.test.cjs` / `config-backup.test.cjs` / `diagnostics.test.cjs` |
 | ADR-022 | 相簿是虚拟集合：手动相簿存成员（内容指纹），与智能相簿并列且共用一个名字空间 | ✅ 生效 | `manualAlbums.test.ts` / `sidebarIA.test.ts` |
-| ADR-023 | 撤销是单级 + 按批，不做完整多步撤销栈 | ✅ 生效 | `rename-batch-undo.test.cjs` / `culling.test.ts` |
+| ADR-023 | 撤销是单级 + 按批，不做完整多步撤销栈（2026-12-11 补上移动） | ✅ 生效 | `rename-batch-undo.test.cjs` / `move-batch-undo.test.cjs` / `culling.test.ts` |
 | ADR-024 | 库健康统计应用数据，不扫照片目录；缓存清理需用户确认 | ✅ 生效 | `data-health.test.cjs` |
 | ADR-025 | 网格留白靠比例数据解决：三级比例 + HEIC 头部解析 + 尺寸落盘；间距只负责分开 | ✅ 生效 | `gridLayout.test.ts` / `heif-size.test.cjs` / `size-cache.test.cjs` |
 | ADR-026 | 提示只在「结果看不见或没做成」时出现；可撤回提示 5 秒让位，错误留到用户关闭 | ✅ 生效 | `toastPolicy.test.ts` |
 | ADR-027 | 玻璃分两层：窗口/侧栏交给系统 vibrancy，CSS 玻璃只给浮层（2026-12-10） | ✅ 生效 | `appearance-bridge.test.cjs` / `ipc-contract.test.cjs` |
+| ADR-028 | 构建链上的 CVE 不跨进产物：用离线守卫代替 `npm audit`（2026-12-10） | ✅ 生效 | `dependencyHealth.test.ts` |
+| ADR-029 | `services/` 是复用层，不是强制通道：组件不得直连 IPC，hooks 可以直接调（2026-12-11） | ✅ 生效 | `layering.test.cjs` |
 
 > **2026-12-01 定位修订**：ADR-001 的「个人自用 / 不对外分发」与 ADR-011 的「不做签名公证」前提已被**公开测试分发**定位取代，由 `ADR-021 · 公开测试分发：数据可托付优先于签名` 固化；纯本地、无云同步、无遥测、不做静默安装的部分仍有效。
 
@@ -586,16 +588,20 @@ WebCodecs `VideoDecoder`（macOS 上由 VideoToolbox 硬解），画布按显示
 
 ## ADR-023 · 撤销是单级 + 按批，不做完整撤销栈
 
-**决策**：撤销只作用于**最近一条操作**；批量操作以同一个 `batchId` 作为一组，一次撤销整批（重命名走 `undo-rename-batch`，删除走按文件名 + 体积 + mtime 三重校验的回收站取回）。不做完整多步撤销栈，也不做「选择性撤销部分文件」。
+**决策**：撤销只作用于**最近一条操作**；批量操作以同一个 `batchId` 作为一组，一次撤销整批（重命名走 `undo-rename-batch`，移动走 `undo-move-batch`，删除走按文件名 + 体积 + mtime 三重校验的回收站取回）。不做完整多步撤销栈，也不做「选择性撤销部分文件」。
 
-**理由**：完整撤销栈要持久化操作间的依赖关系（重命名 → 移动 → 删除 → 标签变更），还得处理跨会话、文件已被外部改名 / 删除、同名冲突等状态；成本远高于收益。挑片标记只存会话内，重命名预览与落盘共用一份 `RenamePlan`，这两处让「一次做对」比「事后多层回退」更可靠。
+> **2026-12-11 补全**：移动此前是唯一的例外 —— 成功后只有一个 Toast，没有任何撤销入口，而它恰恰最容易点错目标文件夹（移到库外还会顺带把条目从列表里摘掉）。现在三条破坏性操作在同一模型下对齐：`move-files` 由主进程生成 `batch` 写进操作日志，成功 Toast 给「撤销移动」，库外移动撤销后条目随文件一起回到列表（等塌陷计时器跑完再加回，避免 200ms 内被计时器二次移除）。
+
+**理由**：完整撤销栈要持久化操作间的依赖关系（重命名 → 移动 → 删除 → 标签变更），还得处理跨会话、文件已被外部改名 / 删除、同名冲突等状态；成本远高于收益。挑片标记只存会话内，重命名预览与落盘共用一份 `RenamePlan`，这两处让「一次做对」比「事后多层回退」更可靠。撤销能力的分布不对称比「只做单级」更糟 —— 用户会以为「既然删除能撤，移动应该也能」，而实际不能。
 
 **后果**：
 - 用户只有一次现场撤销机会（Toast / 批量条），错过后靠操作日志与配置备份恢复；UI 必须让入口显眼、失败可见。
 - 批量撤销顺序由实现保证逆序回滚；任何新增破坏性操作都要接入同一模型，不许自建第二套撤销。
+- 有失败项的批次，Toast 上只留「重试」—— 一次只给一个动作，此时撤销仍可从数据与备份的操作日志按批找回。
 - 拒绝「多级 Ctrl+Z」类需求，除非先有可复现的数据丢失案例；对应 Q6 / Q13。
 
 **守卫**：`tests/main-process/rename-batch-undo.test.cjs`（按批逆序、冲突回滚）、
+`tests/main-process/move-batch-undo.test.cjs`（移动按批移回、原位置占用不覆盖、原目录缺失明确失败）、
 `tests/unit/culling.test.ts`（挑片标记 / 撤销 / 删除后定位）、`tests/unit/renamePlan.test.ts`（预览 = 落盘）。
 
 ---
@@ -755,6 +761,33 @@ Google Photos / Flickr 那一套：行满宽、按比例分宽、不裁切。
 - 修补落地后从守卫清单里删条目，清单**只降不升**（棘轮）。
 
 **守卫**：`tests/unit/dependencyHealth.test.ts`（运行时闭包里无已知脆弱包、脆弱包在 lock 里都带 `dev: true`、清单长度只降不升）。
+
+---
+
+## ADR-029 · `services/` 是复用层，不是强制通道（2026-12-11）
+
+**决策**：
+
+1. **硬性规则只对组件**：`components/` 不得直连 `window.electronAPI`，必须经 `services/`。守卫是 `layering.test.cjs` 的 `BASELINE` 归零断言。
+2. **hooks 可以直接调 IPC**。它们是编排层，`window.electronAPI` 就是它该用的接口；`services/` 只承接「多处调用」或「需要统一错误处理」的用例（AI 配置与测试、文件读写、数据资产）。
+3. **不再宣称「所有跨进程调用必经 services」**。架构文档、ADR 与任务卡按这条口径写。
+
+**理由**：2026-12 审查实测：`src/services/` 三个文件共 144 行，`src/hooks/` 里直连 `window.electronAPI` 有 93 处（`useFaceRecognition` 18、`useAppMenuEvents` 13、`useFileOperations` 11……），services 只剩 6 个组件在用。P4 完成的是**字面目标**（组件不直连），却被文档表述成架构目标（统一用例层）——于是形成「文档说必须经 services、实现却大多直连」的中间态，这是最难维护的状态：写新代码的人不知道守哪条，写文档的人不敢删旧话。
+
+把 93 处全部收进 services 不是不可能，但收益接近于零：这些调用大多是「一个 hook 对一个通道」的一对一绑定，包一层薄壳只会多一层转述，错误处理反而更容易分叉。真正需要收口的是**被多处复用的用例**，那部分已经在 services 里。
+
+**放弃的方案**：
+
+- **把 hooks 的 IPC 调用全部搬进 services**（审查给出的另一条路）：工作量大、行为零变化，且会让「这个 func 属于哪一层」变成新的判断题；若将来出现第二个消费者再逐条迁移更划算。
+- **维持现状但删掉文档里的表述**：只删话不写规则，下一个人仍会照着旧印象把 hook 也包一层，分歧只是从文档转移到 code review。
+
+**后果**：
+
+- 新增 hook 需要 IPC 时直接用 `window.electronAPI`；**同一个调用出现在第二个地方**时才抽到 services。
+- 新增组件调 IPC 仍然违规 —— 这条是硬的，别拿本 ADR 当绕行依据。
+- `layering.test.cjs` §6 只守「services 不反向依赖 hooks / components」，不守「hooks 必须经 services」；不要给它加一条会立刻全红的规则。
+
+**守卫**：`tests/main-process/layering.test.cjs`（组件直连基线归零、services ↛ UI、lib ↛ 上层）。
 
 ---
 

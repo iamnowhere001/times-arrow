@@ -152,6 +152,7 @@ const CHANNELS = [
   'storage-notices',
   'undo-operation',
   'undo-rename-batch',
+  'undo-move-batch',
   'unwatch-directory',
   'update-cancel-download',
   'update-check',

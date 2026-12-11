@@ -146,6 +146,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   undoOperation: (id) => ipcRenderer.invoke('undo-operation', id),
   /** 撤销一批重命名（按 batchId 逆序改回）；返回逐条成功 / 失败明细 */
   undoRenameBatch: (batchId) => ipcRenderer.invoke('undo-rename-batch', batchId),
+  /** 撤销一批移动（按 batchId 逆序移回）；返回逐条成功 / 失败明细 */
+  undoMoveBatch: (batchId) => ipcRenderer.invoke('undo-move-batch', batchId),
   startBackup: (targetDir) => ipcRenderer.invoke('start-backup', targetDir),
   cancelBackup: () => ipcRenderer.invoke('cancel-backup'),
   /**

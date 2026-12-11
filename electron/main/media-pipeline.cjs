@@ -859,6 +859,10 @@ function createMediaPipeline({
     // R7-17：超过深度上限的目录过去直接 continue，照片「少了」但扫描报成功。
     // 现在计数并随结果返回，由界面明确说明「这些目录未扫描」。
     let skippedDeepDirs = 0;
+    // 2026-12 审查 4.5：符号链接目录过去 `continue` 之后什么也不说。
+    // `~/Pictures/Photos -> /Volumes/外置盘/Photos` 是常见用法，照片「消失」却零提示。
+    // 仍然不跟随（防环），但必须计数，让界面能说清「N 个符号链接目录未跟随」。
+    let skippedSymlinkDirs = 0;
 
     /** 把当前积压的 stat 任务落地；返回 false 表示期间被取消 */
     const flushPending = async () => {
@@ -903,9 +907,19 @@ function createMediaPipeline({
         for (const entry of entries) {
           if (isCancelled()) break;
           if (entry.name.startsWith('.')) continue;
-          if (entry.isSymbolicLink()) continue;
-
           const full = path.join(dir, entry.name);
+          if (entry.isSymbolicLink()) {
+            // 不跟随（防环 / 防把手滑的链接变成整盘扫描），但要分类计数：
+            // 只有「目录链接」会让用户觉得照片少了，文件链接本来就不会被导入。
+            // 这里多一次 stat 换一条可解释的提示 —— 符号链接在照片库里本就罕见。
+            const linkedDir = await fs.promises
+              .stat(full)
+              .then((s) => s.isDirectory())
+              .catch(() => false);
+            if (linkedDir) skippedSymlinkDirs += 1;
+            continue;
+          }
+
           if (entry.isDirectory()) {
             stack.push({ dir: full, depth: depth + 1 });
             continue;
@@ -952,6 +966,7 @@ function createMediaPipeline({
         ...(failedDirs > 0 ? { failedDirs } : null),
         ...(failedFiles > 0 ? { failedFiles } : null),
         ...(skippedDeepDirs > 0 ? { skippedDeepDirs } : null),
+        ...(skippedSymlinkDirs > 0 ? { skippedSymlinkDirs } : null),
       };
     } finally {
       if (tracked) activeScans.delete(scanId);

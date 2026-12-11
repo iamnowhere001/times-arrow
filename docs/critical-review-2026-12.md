@@ -278,7 +278,17 @@ P0 与 P1 已落地，实现位置与守卫如下 —— 引用本文时请连�
 | 2.4 扫描取消 | stat 按 256 一批落地，批次边界与任务体内都检查取消 | `tests/main-process/scan-cancel.test.cjs`（行为 + 源码结构双断言） |
 | 2.5 videoMeta / 遗留 .tmp | `video-meta.json` 独立落盘（渲染层契约不变）；启动清理一天前的 `*.tmp` | `tests/main-process/store-video-meta.test.cjs` |
 
-**仍未处理**：2.6 移动撤销、3.1 状态层、3.2 services 定位、4.1 授权热路径 realpath、4.5 符号链接计数、§5 定位冲突裁决 —— 均为 P2 / P3 / 决策项。
+**第二批（P2 / P3，2026-12-11 同日落地）**：
+
+| 事项 | 落点 | 守卫 / 测试 |
+| --- | --- | --- |
+| 2.6 移动撤销 | `move-files` 由主进程生成 `batch` 并写进操作日志；新增 `undo-move-batch`（逆序移回、绝不覆盖、原目录缺失明确失败）；成功 Toast 给「撤销移动」，库外移动撤销后条目随文件回到列表（等塌陷计时器跑完再加回，避开 200ms 竞态） | `tests/main-process/move-batch-undo.test.cjs`、`tests/main-process/ipc-contract.test.cjs`（通道进冻结清单） |
+| 3.1 回调稳定化 | `useFileOperations` 对外 6 个函数全部 `useCallback`；`runRenameEntries` / `runDelete` / `runMove` 的递归重试改用 ref 转发，依赖表保持干净 | `tests/unit/callbackStability.test.ts`（返回对象里的函数必须都包了 `useCallback`）；依赖完整性由 `react/exhaustive-deps` 守 |
+| 3.2 services 定位 | 选「承认 hooks 可直连」：新增 **ADR-029**，`docs/architecture.md` §2.1 / §2.3 的依赖表改成 hooks → services ✅，并写明 services 只承接复用与统一错误处理的用例；**不搬**那 93 处调用 | `tests/main-process/layering.test.cjs`（仍是「组件不得直连」的硬断言） |
+| 4.1 授权热路径 | 已授权路径缓存：同一路径首次仍 realpath，之后只做字符串比对；负结果不缓存，授权集合变化时整表失效 | `tests/main-process/authorization-fastpath.test.cjs`（计数 realpath 调用次数 + 逃逸 / 符号链接语义不放松） |
+| 4.5 符号链接目录 | `scanDirectory` 分类计数 `skippedSymlinkDirs`（只数目录链接，文件链接与断链不制造噪音）；导入与拖放提示补一句「如需扫描请直接添加目标目录」 | `tests/main-process/scan-symlink.test.cjs` |
+
+**仍未处理**：§5 定位冲突裁决（决策项，需在 ROADMAP §3.1 补一条裁决规则）；§3.3 持久化分裂（27 处 localStorage 与 config.json 并存）、§4.2 存量编号清理、§4.3 文档预算、§4.4 对外说清三条联网通道 —— 这些都没有进优先级表，属「整理类」事项。
 
 ---
 

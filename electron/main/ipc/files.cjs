@@ -9,6 +9,7 @@
  * 渲染层能构造任意路径字符串，授权才是边界，参数校验不是。
  */
 const { shell, clipboard, nativeImage, app } = require('electron');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { promisify } = require('util');
@@ -417,12 +418,17 @@ function createFileIpc({
     }
     /* eslint-enable no-await-in-loop */
 
+    // 批次标识：同一次移动的多条记录共享它，撤销按批回滚（与重命名同一套语义）。
+    // 这里由主进程生成而不是让渲染层传 —— 移动结果的批次对渲染层没有意义，
+    // 少一个参数就少一处「两端口径漂移」的可能。
+    const batch = crypto.randomUUID();
+
     await Promise.all(
       results
         .filter((r) => r.success && r.to)
-        .map((r) => recordOperation({ type: 'move', from: r.from, to: r.to }))
+        .map((r) => recordOperation({ type: 'move', batch, from: r.from, to: r.to }))
     );
-    return ok({ results });
+    return ok({ results, batch });
   });
 
   // 在访达 / 资源管理器中定位文件

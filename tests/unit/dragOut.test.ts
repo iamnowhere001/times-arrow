@@ -125,7 +125,9 @@ describe('拖出链路接线（静态断言）', () => {
 
   it('移动复用同一条落盘链路，不另写一份', () => {
     const ops = read('src/hooks/useFileOperations.ts');
-    expect(ops).toContain('const handleMoveToFolder = async (targets: Photo[], targetDir: string)');
+    // 回调必须是 useCallback 包装的稳定引用（守卫 callbackStability.test.ts），
+    // 这里只钉「落点入口仍存在且仍走 runMove」，不钉具体写法
+    expect(ops).toContain('const handleMoveToFolder = useCallback(');
     expect(ops).toContain('await runMove(targets, targetDir);');
   });
 });

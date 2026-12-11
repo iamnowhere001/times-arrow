@@ -256,6 +256,77 @@ function createDataAssets({
     return ok({ restored, failed });
   }
 
+  /**
+   * 撤销**一批**移动（2026-12 审查 2.6）。
+   *
+   * 为什么需要单独一条：重命名有「撤销本次改名」，删除有回收站，只有移动
+   * 成功后什么入口都没有 —— 而它恰恰最容易点错目标文件夹，还会顺手把移到
+   * 库外的条目从列表里摘掉。撤销能力的分布不对称，说明它不是一个统一设计。
+   *
+   * 与 `undoRenameBatch` 同一套口径：按逆序逐条移回，逐条回报失败原因，
+   * 绝不覆盖原位置已有的同名文件，原文件夹已被删掉时明确失败而不是凭空复活目录。
+   */
+  async function undoMoveBatch(batchId) {
+    if (!batchId || typeof batchId !== 'string') return fail('无效的批次标识');
+
+    const { entries } = await listOperations({ offset: 0, limit: LOG_LIMIT, type: 'move' });
+    // listOperations 已按最新在前排序，正是需要的逆序
+    const batch = entries.filter((entry) => entry.batch === batchId && !entry.undone);
+    if (batch.length === 0) return fail('这批移动已撤销，或日志中已不存在');
+
+    const restored = [];
+    const failed = [];
+
+    for (const op of batch) {
+      if (!op.from || !op.to) {
+        failed.push({ from: op.from, to: op.to, reason: '日志缺少路径' });
+        continue;
+      }
+      if (!isPathAuthorized(op.from) || !isPathAuthorized(op.to)) {
+        failed.push({ from: op.from, to: op.to, reason: '路径不在当前会话的授权范围' });
+        continue;
+      }
+      if (!fs.existsSync(op.to)) {
+        failed.push({ from: op.from, to: op.to, reason: '移动后的文件已不在原处' });
+        continue;
+      }
+      if (!fs.existsSync(path.dirname(op.from))) {
+        failed.push({ from: op.from, to: op.to, reason: '原文件夹已不存在' });
+        continue;
+      }
+      if (fs.existsSync(op.from)) {
+        failed.push({ from: op.from, to: op.to, reason: '原位置已有同名文件' });
+        continue;
+      }
+      try {
+        try {
+          await fs.promises.rename(op.to, op.from);
+        } catch (error) {
+          if (error.code !== 'EXDEV') throw error;
+          // 移回同样可能跨卷：复制后删副本，与 move-files 的 partial 语义一致
+          const moved = await moveAcrossDevices(op.to, op.from);
+          if (moved.partial) {
+            failed.push({
+              from: op.from,
+              to: op.to,
+              reason: `已复制回原位置，但未能删除目标副本：${moved.error}`,
+            });
+            continue;
+          }
+        }
+        await appendOperation({ type: 'undo', target: op.id, result: 'moved-back' });
+        restored.push({ from: op.from, to: op.to });
+      } catch (error) {
+        failed.push({ from: op.from, to: op.to, reason: error.message });
+      }
+    }
+
+    logger?.debug?.(
+      `[operations] 撤销移动批次 ${batchId}: ${restored.length} 成功 / ${failed.length} 失败`
+    );
+    return ok({ restored, failed });
+  }
+
   async function undoOperation(id) {
     const { entries } = await listOperations({ offset: 0, limit: LOG_LIMIT, type: 'all' });
     const op = entries.find((e) => e.id === id);
@@ -540,6 +611,7 @@ function createDataAssets({
   handle('get-operation-log', async (event, query) => ok(await listOperations(query ?? {})));
   handle('undo-operation', async (event, id) => undoOperation(id));
   handle('undo-rename-batch', async (event, batchId) => undoRenameBatch(batchId));
+  handle('undo-move-batch', async (event, batchId) => undoMoveBatch(batchId));
 
   // -------------------------------------------------------------------------
   // F10 按原目录结构增量备份

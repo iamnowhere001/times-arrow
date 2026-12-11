@@ -1036,6 +1036,7 @@ const App: React.FC = () => {
     reportFileOp,
     endFileOp,
     removeWithCollapse,
+    scheduleAfterExit,
     pruneDuplicateGroups,
     rekeyImportedPaths,
     forgetImportedPaths,

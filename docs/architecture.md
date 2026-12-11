@@ -30,7 +30,7 @@
 │    └─ App.tsx                 组合与视图路由                                     │
 │        ├─ components/*        UI：布局 / 网格 / 整页视图 / 弹窗 / 详情           │
 │        ├─ hooks/*             状态编排：导入、选择、文件操作、筛选、更新…         │
-│        ├─ services/*          跨进程用例：AI / 文件 / 数据资产（经 IPC 走主进程）  │
+│        ├─ services/*          可复用的跨进程用例封装（AI / 文件 / 数据资产）       │
 │        ├─ lib/*               领域与基础设施纯逻辑                               │
 │        ├─ types/*             领域类型 + window.electronAPI 契约                 │
 │        └─ utils/index.ts      纯再导出 barrel（不得加实现）                       │
@@ -58,7 +58,7 @@
 | 组合 | `src/App.tsx` | 组合 hooks、视图路由、跨域连线 | 新业务规则（应下沉到 hook / lib） |
 | UI | `src/components/` | 渲染、交互、可访问性 | 持久化、文件系统、算法 |
 | 编排 | `src/hooks/` | 状态机、副作用、取消、进度 | 直接写 DOM / 直接算领域规则 |
-| 用例 | `src/services/` | 跨进程用例封装：AI 分析 / 文件读写 / 数据资产 | UI 状态、组件 |
+| 用例 | `src/services/` | 跨进程用例**复用**封装：AI 分析 / 文件读写 / 数据资产。只收「多处调用或需要统一错误处理」的用例，不是强制通道（ADR-029） | UI 状态、组件、业务规则 |
 | 领域 | `src/lib/` | 纯函数、算法、缓存、持久化、格式 | React、组件、hooks |
 | 契约 | `src/types/` | 领域类型、`IpcResult`、`electronAPI` | 运行时依赖 |
 | 兼容层 | `src/utils/index.ts` | 纯再导出 | 任何实现 |
@@ -85,15 +85,15 @@ components ──→ hooks ──→ lib ──→ types
 electron/main.cjs ──→ electron/main/*.cjs ──→ electron/lib/*.cjs
 ```
 
-| 从 \ 到 | components | hooks | services | lib | types |
+| from \ 到 | components | hooks | services | lib | types |
 | --- | --- | --- | --- | --- | --- |
 | components | ✅（同域） | ✅ | ✅（按域 service） | ✅ | ✅ |
-| hooks | ❌ | ✅ | ❌ | ✅ | ✅ |
+| hooks | ❌ | ✅ | ✅（复用用例；`window.electronAPI` 是既有惯例） | ✅ | ✅ |
 | services | ❌ | ❌ | ✅ | ✅ | ✅ |
 | lib | ❌ | ❌ | ❌ | ✅（同层跨域） | ✅ |
 | types | ❌ | ❌ | ❌ | ❌ | ✅ |
 
-**守卫**：`tests/main-process/layering.test.cjs`。组件直连 `window.electronAPI` 原是棘轮项，P4 还清后 `BASELINE` 归零，现为硬性断言：**组件不得直连 IPC**，一律经 `services/`；hooks 侧的现有惯例见 §6.2。
+**守卫**：`tests/main-process/layering.test.cjs`。组件直连 `window.electronAPI` 是硬性断言（P4 收拢后 `BASELINE` 归零）：**组件不得直连 IPC**，一律经 `services/`。hooks 不套同一条规则 —— 它们是编排层，直接调 `window.electronAPI` 是既有惯例（48 个 hook 里 93 处），`services/` 只承担需要复用或需要统一错误处理的用例（口径见 ADR-029）。
 
 ### 2.4 跨进程契约
 
@@ -329,8 +329,9 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 
 1. 只做编排：状态、副作用、取消、进度；算法与规则放 `lib/`。
 2. 不得 import `@/components`（守卫）。
-3. 需要 IPC 时经 `window.electronAPI`（现有惯例）或 `services/`；文件路径参数必须来自授权入口。
+3. 需要 IPC 时经 `window.electronAPI`（现有惯例）或 `services/` 的复用用例；文件路径参数必须来自授权入口（ADR-029）。
 4. 依赖数组写全，不关 `react-hooks/exhaustive-deps`。
+5. 返回给 memo 组件当 props 的函数一律 `useCallback` 包装 —— 这条由 `tests/unit/callbackStability.test.ts` 静态守（2026-12 审查 3.1）。
 
 ### 6.3 新增一个 IPC 通道
 

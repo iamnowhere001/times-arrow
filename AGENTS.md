@@ -117,7 +117,7 @@
 - 文件名校验与规范化**唯一入口**：`src/lib/fs/pathUtils.ts`（`validateFilename` / `sanitizeFilename` / `validateRenameTarget`）。不变式：校验通过 ⟹ 规范化后原样不变。单张重命名必须**先校验再落盘**，不要静默规范化用户输入。
 - 重命名**只有一个命名来源**：`src/lib/fs/renamePlan.ts` 的 `buildRenamePlan()`；弹窗预览与执行链消费同一份 `RenamePlan`，磁盘同名由 `applyRenameProbeToPlan()` 写回。不要在组件或 hook 里另写一套。
 - 冲突符号不要合并：批内重名用 `_1`、磁盘同名用 `-1`（`reserveUniquePath` 的序列），文案上必须分得清。
-- 一次批量重命名共用一个 `batchId`（`rename-file` 第三参数）；撤销走 `undo-rename-batch`，按逆序回滚。
+- 一次批量重命名共用一个 `batchId`（`rename-file` 第三参数）；撤销走 `undo-rename-batch`，按逆序回滚。批量移动同理：`batch` 由主进程在 `move-files` 里生成并回传，撤销走 `undo-move-batch` —— 移动也必须可撤销（ADR-023），不要只给一条成功 Toast。
 - 写入占位用 `reserveUniquePath()`（`open(path, 'wx')`），不要「先 exists 再写」；**绝不覆盖**同名文件，最终文件名要回传 UI。
 - 删除走系统回收站（`shell.trashItem`）；撤销取回按「文件名 + 体积 + mtime」三重校验，失败必须明确报错。
 - 重命名 / 删除 / 移动走 `src/hooks/useFileOperations.ts` 的既有链路，导出走 `src/hooks/useExportFlow.ts` + `ExportModal`；不要在组件里直接拼 IPC，也不要另写一套冲突处理。

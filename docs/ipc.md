@@ -86,6 +86,11 @@
 - `rename-file(oldPath, newPath, batchId?)`：`batchId` 由渲染层在一次批量里生成，写入操作日志的 `batch` 字段；单张改名可省略。仅大小写变化（同一 inode 且路径只差大小写）会真的执行 `rename`，不走 `reserveUniquePath`。
 - `undo-rename-batch(batchId)`：按批次逆序改回，返回 `{ restored, failed }`。部分失败必须如实回传，界面不得显示为全部成功。
 
+移动相关通道的特殊约定：
+
+- `move-files(filePaths, targetDir, priorTargets?)`：批次标识由**主进程**生成并在 `data.batch` 回传（渲染层不需要传，少一个参数就少一处两端口径漂移），每条成功记录写进操作日志的 `batch` 字段。
+- `undo-move-batch(batchId)`：按批次逆序移回，返回 `{ restored, failed }`。与重命名同一套口径 —— 原位置已有同名文件、原文件夹已不存在都明确失败，绝不覆盖、绝不凭空重建目录。
+
 ---
 
 ## 6. 守卫

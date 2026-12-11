@@ -20,6 +20,9 @@ import { join, resolve } from 'node:path';
  *     属于数据模型变更，不是重构。
  *   - `media-pipeline.cjs` 在主进程。分层守卫禁止 `electron → src`，
  *     所以它**用不了**渲染层的 `createLruCache`，只能自己实现同语义的真 LRU。
+ *   - `authorization.cjs` 同理在主进程；它的缓存是「已判定通过」的路径（不存负结果），
+ *     淘汰按插入顺序近似使用顺序 —— 命中一次就重算 realpath，代价可接受，
+ *     语义上不需要真 LRU，但同样用不了渲染层实现。
  */
 const ROOT = resolve(import.meta.dirname, '../..');
 
@@ -27,6 +30,8 @@ const EXEMPT: Record<string, string> = {
   'src/lib/cache/cacheManager.ts': '唯一实现本体',
   'src/lib/persistence/aiCache.ts': 'Map 整体落盘，迭代顺序是持久化契约（淘汰「最早写入」）',
   'electron/main/media-pipeline.cjs': '主进程 CommonJS，分层禁止 electron → src，用不了渲染层实现',
+  'electron/main/authorization.cjs':
+    '主进程 CommonJS（同上）；缓存只存已授权的路径，近似 FIFO 足够',
 };
 
 /** 取最老键 / 超限逐项淘汰：手写 LRU 必然留下的两个形状 */

@@ -173,10 +173,17 @@ export function useLibraryImport({
         const failedDirs = scan.failedDirs ?? 0;
         const failedFiles = scan.failedFiles ?? 0;
         const skippedDeepDirs = scan.skippedDeepDirs ?? 0;
+        // 符号链接目录不是「读取失败」，重试也没用 —— 单独说明，且不给重试按钮
+        const skippedSymlinkDirs = scan.skippedSymlinkDirs ?? 0;
+        const symlinkDetail =
+          skippedSymlinkDirs > 0
+            ? `${skippedSymlinkDirs} 个符号链接目录未跟随（如需扫描请直接添加目标目录）`
+            : '';
         if (failedDirs > 0 || failedFiles > 0 || skippedDeepDirs > 0) {
           const deepNote = skippedDeepDirs > 0 ? `，${skippedDeepDirs} 个过深目录未扫描` : '';
+          const symlinkNote = symlinkDetail ? `，${symlinkDetail}` : '';
           showToast(
-            `「${dirName}」有 ${failedDirs} 个子目录 / ${failedFiles} 个文件无法读取${deepNote}，已跳过`,
+            `「${dirName}」有 ${failedDirs} 个子目录 / ${failedFiles} 个文件无法读取${deepNote}，已跳过${symlinkNote}`,
             'warning',
             {
               label: '重试',
@@ -185,6 +192,9 @@ export function useLibraryImport({
               },
             }
           );
+        } else if (symlinkDetail) {
+          // 只有符号链接目录：照片「少了」但功能正常，说明清楚即可
+          showToast(`「${dirName}」有 ${symlinkDetail}`, 'info');
         }
 
         // N5：目录就绪后开始监听外部增删（切换目录时主进程自动替换旧 watcher）

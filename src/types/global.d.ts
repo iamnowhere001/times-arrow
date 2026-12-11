@@ -58,6 +58,14 @@ declare global {
     failedFiles?: number;
     /** 超过扫描深度上限、未进入的目录数（R7-17） */
     skippedDeepDirs?: number;
+    /**
+     * 未跟随的符号链接**目录**数。
+     *
+     * 符号链接一律不跟随（防环、防止一个链接把整盘拖进扫描），
+     * `~/Pictures/Photos -> /Volumes/外置盘/Photos` 这类常见用法因此会「少一批照片」。
+     * 计数随结果返回，界面据此说明「如需扫描请直接添加目标目录」。
+     */
+    skippedSymlinkDirs?: number;
     /** 扫描被用户取消 */
     cancelled?: boolean;
   }
@@ -180,6 +188,13 @@ declare global {
   /** 批量移动成功时的载荷；目标目录无效等整体性失败走 IpcResult 的 ok:false */
   interface MoveFilesPayload {
     results: MoveFileResult[];
+    /**
+     * 本次移动的批次标识（主进程生成）。
+     *
+     * 成功 Toast 的「撤销移动」拿它调 `undoMoveBatch` —— 一批只撤一批，
+     * 不会连带撤掉用户之前做的移动。没有成功项时可能为空串。
+     */
+    batch?: string;
   }
 
   /**
@@ -476,6 +491,16 @@ declare global {
        * 逐条返回结果 —— 部分失败时 restored / failed 同时非空，界面必须如实说明。
        */
       undoRenameBatch: (batchId: string) => Promise<
+        IpcResult<{
+          restored: Array<{ from: string; to: string }>;
+          failed: Array<{ from?: string; to?: string; reason: string }>;
+        }>
+      >;
+      /**
+       * 撤销一批移动（2026-12 审查 2.6）：按 batchId 找到这次移动的全部记录并**逆序**移回。
+       * 同一套口径：绝不覆盖原位置已有同名文件，原文件夹已不存在时明确失败。
+       */
+      undoMoveBatch: (batchId: string) => Promise<
         IpcResult<{
           restored: Array<{ from: string; to: string }>;
           failed: Array<{ from?: string; to?: string; reason: string }>;
