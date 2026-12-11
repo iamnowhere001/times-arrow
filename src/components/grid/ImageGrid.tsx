@@ -160,7 +160,7 @@ const SortHeader: React.FC<{
         type="button"
         onClick={() => onSort(sortKey)}
         title={`按${label}排序`}
-        className="group flex h-full w-full items-center px-4 py-3 text-left transition-colors select-none hover:bg-[var(--bg-glass)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent-blue)]"
+        className="group flex h-full w-full items-center px-3 py-3 text-left whitespace-nowrap transition-colors select-none hover:bg-[var(--bg-glass)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent-blue)]"
       >
         {label}
         <SortIndicator active={active} direction={sortConfig.direction} />
@@ -550,7 +550,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
       const tableHeader = (
         <thead className="bg-[var(--bg-table-header)] text-[var(--text-secondary)] font-semibold border-b border-[var(--border-subtle)] sticky top-0 z-10">
           <tr>
-            <th className="px-4 py-3 w-10 rounded-tl-lg">
+            <th className="px-3 py-3 w-10 rounded-tl-lg">
               <label
                 className="flex items-center justify-center w-10 h-10 cursor-pointer rounded-lg hover:bg-[var(--bg-glass)] transition-colors"
                 title="全选 / 取消全选"
@@ -565,7 +565,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
                 />
               </label>
             </th>
-            <th className="px-4 py-3 w-10"></th>
+            <th className="px-3 py-3 w-10"></th>
 
             <SortHeader sortKey="name" label="名称" sortConfig={sortConfig} onSort={onSort} />
 
@@ -574,6 +574,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
               label="内容创建时间"
               sortConfig={sortConfig}
               onSort={onSort}
+              className="hidden @min-[820px]:table-cell"
             />
 
             <SortHeader
@@ -588,6 +589,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
               label="创建时间"
               sortConfig={sortConfig}
               onSort={onSort}
+              className="hidden @min-[980px]:table-cell"
             />
 
             <SortHeader

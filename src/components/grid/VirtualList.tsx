@@ -108,7 +108,7 @@ const ListRow = React.memo(
               : 'hover:bg-[var(--bg-glass)] text-[var(--text-secondary)]'
         }`}
       >
-        <td className="px-4 py-3">
+        <td className="px-3 py-3">
           {/* 用 40×40 的 label 包住原生复选框：视觉尺寸不变（保留原生外观），
             但整个格子都是可点热区；阻止冒泡避免连同行点击一起触发双重切换 */}
           <label
@@ -124,7 +124,7 @@ const ListRow = React.memo(
             />
           </label>
         </td>
-        <td className="px-4 py-3">
+        <td className="px-3 py-3">
           <button
             onClick={(e) => {
               e.stopPropagation();
@@ -154,7 +154,7 @@ const ListRow = React.memo(
           </button>
         </td>
 
-        <td className="px-4 py-3">
+        <td className="px-3 py-3">
           <div className="flex items-center gap-3">
             <ThumbImage
               photo={photo}
@@ -169,19 +169,25 @@ const ListRow = React.memo(
                 视频
               </span>
             )}
-            <span className="font-medium truncate max-w-[200px]" title={photo.name}>
+            <span className="font-medium truncate max-w-[280px]" title={photo.name}>
               {photo.name}
             </span>
           </div>
         </td>
-        <td className="px-4 py-3 text-[var(--text-tertiary)]">
+        {/* 时间与体积一律不折行：中文日期换行会变成三行，
+            行高随之抖动，整列也读不出纵向对齐。
+            列多时按「修改时间 → 内容创建时间 → 创建时间」的顺序收：
+            修改时间几乎总有值，另外两列在宽屏再出现。 */}
+        <td className="hidden whitespace-nowrap px-3 py-3 text-[var(--text-tertiary)] @min-[820px]:table-cell">
           {formatDate(photo.dateTaken || 0)}
         </td>
-        <td className="px-4 py-3 text-[var(--text-tertiary)]">{formatDate(photo.lastModified)}</td>
-        <td className="px-4 py-3 text-[var(--text-tertiary)] tabular-nums">
+        <td className="whitespace-nowrap px-3 py-3 text-[var(--text-tertiary)]">
+          {formatDate(photo.lastModified)}
+        </td>
+        <td className="hidden whitespace-nowrap px-3 py-3 text-[var(--text-tertiary)] tabular-nums @min-[980px]:table-cell">
           {photo.dateCreated ? formatDate(photo.dateCreated) : '—'}
         </td>
-        <td className="px-4 py-3 text-[var(--text-tertiary)] font-mono text-xs">
+        <td className="whitespace-nowrap px-3 py-3 text-[var(--text-tertiary)] font-mono text-xs">
           {formatBytes(photo.size)}
         </td>
       </tr>
@@ -345,6 +351,8 @@ const VirtualList = forwardRef<VirtualListHandle, VirtualListProps>(
       ]
     );
 
+    // 列表列比较多，容器变窄时按优先级收列，而不是把日期折成三行：
+    // @container 提供当前列表宽度，表头与行按同一档位同步隐藏。
     return (
       <div
         ref={scrollRef}
@@ -353,10 +361,10 @@ const VirtualList = forwardRef<VirtualListHandle, VirtualListProps>(
           if (e.target === e.currentTarget) onBlankClick?.();
         }}
         onContextMenu={(e) => onContainerContextMenu?.(e)}
-        className="flex-1 overflow-y-auto custom-scrollbar bg-transparent min-h-0"
+        className="flex-1 overflow-y-auto custom-scrollbar bg-transparent min-h-0 @container"
         style={{ overflowAnchor: 'none' }}
       >
-        <table className="w-full text-left text-sm text-[var(--text-secondary)] border-collapse">
+        <table className="w-full text-left text-body text-[var(--text-secondary)] border-collapse">
           {header}
           <tbody>
             {topSpacer > 0 && spacerRow(topSpacer, 'top-spacer')}

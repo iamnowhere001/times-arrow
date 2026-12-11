@@ -326,7 +326,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={onOpenSettings}
             title="通用、外观、快捷键与关于"
-            className="flex w-full items-center gap-2.5 rounded-sm px-3 py-2 text-body font-medium text-[var(--text-secondary)] transition-all duration-150 hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] active:scale-[0.99] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
+            className="group flex w-full items-center gap-2.5 rounded-sm px-3 py-2 text-body font-medium text-[var(--text-secondary)] transition-all duration-150 hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] active:scale-[0.99] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
           >
             <span className="shrink-0 text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]">
               <SettingsIcon />

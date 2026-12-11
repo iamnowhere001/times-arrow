@@ -744,16 +744,21 @@ html[data-reduce-transparency] .sidebar-aura {
   border: 1px solid rgba(var(--accent-cyan-rgb), 0.25);
 }
 
+/* 早期的手写排版类，只保留字号与字重。
+   它们与 @theme 里的 text-title / text-caption 工具类同名，而**未分层**样式
+   的优先级高于任何 @layer —— 一旦这里也声明 color，就会把调用点的
+   text-[var(...)] 语义色全部压成同一个灰：
+   - 品牌标题 `text-transparent` 被压成墨色，琥珀渐变整段失效；
+   - 「清空列表」的悬停红、标签的高亮琥珀、提示的橙，全变成同一档灰。
+   颜色只由调用点或工具类决定，这里不再代劳。 */
 .text-title {
   font-size: 17px;
   font-weight: 600;
-  color: var(--text-primary);
   letter-spacing: -0.01em;
 }
 
 .text-caption {
   font-size: 13px;
-  color: var(--text-tertiary);
 }
 
 /* shadow-* / rounded-* 直接由 Tailwind v4 工具类产出（box-shadow: var(--shadow-*)），
