@@ -220,7 +220,7 @@ function createDialogIpc({
   });
 
   // 批量获取文件信息（用于拖放/单文件选择时补齐 size/mtime）
-  // K1：单项失败不再过滤丢弃，路径进 failedPaths 返回，渲染层可提示跳过数量并重试
+  // 单项失败不再过滤丢弃，路径进 failedPaths 返回，渲染层可提示跳过数量并重试
   // 未授权的路径同样进 failedPaths —— 对调用方而言「拿不到信息」，不区分原因。
   handle('stat-files', async (event, filePaths) => {
     const list = Array.isArray(filePaths) ? filePaths : [];

@@ -22,7 +22,7 @@ export type EmptyKind =
   | 'media' // 当前媒体类型没有内容
   | 'folder' // 当前文件夹里没有匹配
   | 'favorites' // 收藏夹为空
-  | 'album'; // 手动相簿里还没有照片（F1）
+  | 'album'; // 手动相簿里还没有照片
 
 export interface LibraryViewState {
   /**
@@ -40,9 +40,9 @@ export interface LibraryViewState {
   isFavoritesEmpty: boolean;
   /** 媒体类型筛选下为空 */
   isMediaFilterEmpty: boolean;
-  /** 当前文件夹 / 来源下为空（F11） */
+  /** 当前文件夹 / 来源下为空 */
   isLocationEmpty: boolean;
-  /** 手动相簿为空（F1） */
+  /** 手动相簿为空 */
   isAlbumEmpty: boolean;
   /** 当前位置的面包屑文案（空状态指名道姓用） */
   locationLabel: string;
@@ -69,11 +69,11 @@ export interface LibraryViewStateInput {
   hasAdvancedFilters: boolean;
   /** 是否仅显示收藏 */
   favoritesOnly: boolean;
-  /** 是否已按来源 / 文件夹收窄（F11）：收窄后空列表要解释成「这个文件夹是空的」 */
+  /** 是否已按来源 / 文件夹收窄：收窄后空列表要解释成「这个文件夹是空的」 */
   hasLocation?: boolean;
   /** 当前位置的面包屑文案，用于空状态里指名道姓 */
   locationLabel?: string;
-  /** 当前打开的手动相簿名（F1）；非相簿视图为 undefined */
+  /** 当前打开的手动相簿名；非相簿视图为 undefined */
   albumName?: string;
 }
 

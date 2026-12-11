@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { buildDotPath, buildLandGrid, buildUniformGrid } from '@/lib/geo/dotField';
 
 /**
- * 点阵语言的渲染层（K30）。
+ * 点阵语言的渲染层。
  *
  * `landMask` 原本只服务地图底图的 canvas，是本项目唯一「别人没有」的视觉资产。
  * 这里把它做成可复用的 React 组件，让首屏空状态、加载占位、地图相关图标都能

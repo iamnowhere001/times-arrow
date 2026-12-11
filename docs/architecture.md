@@ -1,6 +1,6 @@
 # 架构说明
 
-> **最后更新**：2026-12-09 · **适用版本**：0.7.5
+> **最后更新**：2026-12-11 · **适用版本**：0.7.5
 > **事实源**：`electron/main.cjs`、`electron/main/`、`electron/lib/`、`src/`（分层与依赖方向由 `tests/main-process/layering.test.cjs` 断言）
 >
 > 这是「系统怎么分层、依赖往哪走、改一处要动哪些地方」的唯一技术地图。
@@ -156,6 +156,7 @@ electron/
 │   ├── update-helper.cjs     自动安装：生成 shell helper / 脱离父进程启动 / 回滚与错误落盘
 │   ├── media/exif.cjs        EXIF 与图片尺寸解析（纯 Buffer）
 │   ├── media/size-cache.cjs  图片尺寸磁盘缓存（重启免重解码；派生数据，不进配置）
+│   ├── media/hash-index.cjs  dHash 跨会话索引（`fileId → 哈希`）的校验与裁剪（派生数据，不进配置）
 │   ├── face/                 model-store.cjs（下载+校验）· scrfd.cjs（检测）·
 │   │                         arcface.cjs（对齐+特征）· cluster.cjs（聚类）·
 │   │                         service.cjs（索引 / 扫描 / 封面 / IPC）

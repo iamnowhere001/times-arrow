@@ -10,7 +10,7 @@ import { FolderIcon, RemoveSourceIcon, WarningIcon } from './sidebarIcons';
 import { Stat } from '@/components/common/Stat';
 
 /**
- * 侧栏文件夹树（v0.7.2 · F11）。
+ * 侧栏文件夹树（v0.7.2）。
  *
  * 三条约束写在最前面，因为它们决定这个组件为什么长这样：
  *

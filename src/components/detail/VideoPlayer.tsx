@@ -123,7 +123,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
   const effectiveDuration = duration || photo.duration || 0;
 
   /**
-   * 换片时复位「属于这一段视频」的状态（R7-06）。
+   * 换片时复位「属于这一段视频」的状态。
    *
    * 不复位会出现三种可感知的错位：
    *   1. 上一个视频的「无法播放」遮罩继续盖在新视频上，还带着上一段的错误原因；

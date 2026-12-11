@@ -103,11 +103,11 @@ export interface AppOverlaysProps {
 
   onSaveAlbum: SaveAlbumSave;
   filters: PhotoFilters;
-  /** 当前筛选命中数：保存为智能相簿前先看到会有多少张（K26） */
+  /** 当前筛选命中数：保存为智能相簿前先看到会有多少张 */
   matchCount: number;
   albums: SmartAlbum[];
 
-  // 手动相簿（F1）与标签管理（F34）
+  // 手动相簿与标签管理
   manualAlbums: ManualAlbum[];
   manualAlbumCounts: Record<string, number>;
   /** 手动 + 智能相簿的全部名字：两处共用一个命名空间查重 */
@@ -139,7 +139,7 @@ export interface AppOverlaysProps {
   quickLookList: Photo[];
   quickLookIndex: number;
   quickLookPreloadSources: string[];
-  /** 图片 id → 配对视频 id（F6）：全屏预览里就地播放实况视频 */
+  /** 图片 id → 配对视频 id：全屏预览里就地播放实况视频 */
   liveVideoOfImage: Map<string, string>;
   onQuickLookNext: () => void;
   onQuickLookPrev: () => void;
@@ -203,7 +203,7 @@ export default function AppOverlays({
   culling,
 }: AppOverlaysProps) {
   /**
-   * R7-19：这两个数组原先在 JSX 里每次渲染现算，引用每次都变。
+   * 这两个数组原先在 JSX 里每次渲染现算，引用每次都变。
    * RenameModal 的 basePlan 依赖它们做 useMemo，于是 App 任意一个 Toast 消失、
    * 一次文件监听同步都会让预览失效、重发 probe-rename-targets ——
    * 用户看到的是「已按磁盘校准 / 未核对磁盘」反复闪。
@@ -365,7 +365,7 @@ export default function AppOverlays({
         </Deferred>
       )}
 
-      {/* 标签管理：重命名 / 合并 / 删除（F34） */}
+      {/* 标签管理：重命名 / 合并 / 删除 */}
       {modals.tagManager.isOpen && (
         <Deferred>
           <TagManagerModal

@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * 主进程崩溃记录（v1.0.0 · K4 剩余半边）。
+ * 主进程崩溃记录（只写本机，不上报）。
  *
  * 此前 `uncaughtException` / `unhandledRejection` 只 `console.error` 到终端：
  * 用户双击打开的 DMG 没有终端，一次异常就等同于「应用某天悄悄坏了」——

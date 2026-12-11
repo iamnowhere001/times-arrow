@@ -10,7 +10,7 @@ interface OnboardingModalProps {
 }
 
 /**
- * 首次启动向导（F38）。
+ * 首次启动向导。
  *
  * ## 为什么现在需要它
  *
@@ -122,7 +122,7 @@ const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClose, onPi
             />
             <Item
               title="人像模型首次下载"
-              desc="首次启用本地人像时下载模型，写入前校验 SHA256；之后推理全在本机。"
+              desc="首次启用本地人像时需联网下载模型（约 15MB），写入前校验 SHA256；之后推理全在本机。"
             />
             <p className="text-micro leading-relaxed text-[var(--text-quaternary)]">
               照片本身永远不会被上传 —— 这是「纯本地」的定义。

@@ -261,4 +261,55 @@ describe('文档一致性', () => {
       []
     );
   });
+
+  /**
+   * 定位冲突裁决条款（ADR-030）。
+   *
+   * 条款只写在 ROADMAP 里会「被下一轮改文档时悄悄删掉」——它影响的不是一处文案，
+   * 而是后续所有功能取舍。这里只断言两句话仍在：判据存在，优先序存在。
+   */
+  it('ROADMAP 保留「用户价值优先于 agent 训练价值」的裁决口径', () => {
+    const roadmap = read('ROADMAP.md');
+    const section = roadmap.slice(roadmap.indexOf('### 3.1 解冻标准'), roadmap.indexOf('### 3.2'));
+    expect(section, 'ROADMAP §3.1 已不存在').not.toBe('');
+    expect(section, '缺少「可教」这条判据').toContain('可教');
+    expect(section, '缺少冲突裁决：以用户价值优先').toContain('以用户价值优先');
+    // ADR 必须能在决策库里被找到，否则守卫指向的是一个没有理由的句子
+    expect(read('docs/decisions.md')).toContain('ADR-030');
+  });
+
+  /**
+   * 文档 / 约定守卫的预算（棘轮）。
+   *
+   * 这类测试拦的是真实漂移（版本号、链接、品牌口径），但成本是「改一处代码要同步五处」。
+   * 预算按条数卡而不是按比例：比例会被「多写几个算法测试」稀释。
+   * 清单只降不升——删掉一条不需要理由，加一条要说明它拦住了什么。
+   */
+  it('文档 / 约定守卫不超过预算（棘轮）', () => {
+    const GUARD_FILES = [
+      'docsConsistency.test.ts',
+      'branding.test.ts',
+      'designTokens.test.ts',
+      'sidebarIA.test.ts',
+      'dependencyHealth.test.ts',
+      'nodeEngines.test.ts',
+      'lintDisables.test.ts',
+      'releaseChecklist.test.ts',
+      'devServerConfig.test.ts',
+    ];
+    const BUDGET = 12;
+
+    const unitFiles = readdirSync(resolve(ROOT, 'tests/unit'));
+    const mainFiles = readdirSync(resolve(ROOT, 'tests/main-process'));
+    const missing = GUARD_FILES.filter(
+      (name) => !unitFiles.includes(name) && !mainFiles.includes(name)
+    );
+    expect(missing, `清单里的守卫文件不存在（删守卫不能算达标）：${missing.join(', ')}`).toEqual(
+      []
+    );
+    expect(
+      GUARD_FILES.length,
+      '文档 / 约定守卫超过预算：先问「这条漂移会造成损失吗」'
+    ).toBeLessThanOrEqual(BUDGET);
+  });
 });

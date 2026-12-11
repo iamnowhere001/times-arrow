@@ -117,7 +117,7 @@ export const DuplicateReportPanel = ({
           </p>
         )}
 
-        {/* K10：跳过必须能说出原因。以前只写「已跳过不可能相似的图片」，等于什么都没解释 */}
+        {/* 跳过必须能说出原因。以前只写「已跳过不可能相似的图片」，等于什么都没解释 */}
         {(report.identical > 0 || report.skipped > 0 || report.undecodable > 0) && (
           <div className="mt-2.5 space-y-1 text-micro leading-relaxed text-[var(--text-quaternary)]">
             {report.identical > 0 && (

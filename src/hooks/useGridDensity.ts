@@ -6,7 +6,7 @@ import {
   type GridDensity,
 } from '@/lib/grid/gridDensity';
 
-/** 网格间距偏好：默认舒适，切换后立即生效并写入 localStorage（P2-4） */
+/** 网格间距偏好：默认舒适，切换后立即生效并写入 localStorage */
 export function useGridDensity(): {
   gridDensity: GridDensity;
   setGridDensity: (next: GridDensity) => void;

@@ -113,7 +113,7 @@ export interface PhotoFilters {
 }
 
 /**
- * 图库「位置」（v0.7.2 · F11 / F19）：我现在在哪个来源、哪个文件夹。
+ * 图库「位置」（v0.7.2）：我现在在哪个来源、哪个文件夹。
  *
  * 刻意**不**并进 `PhotoFilters`：位置回答「我在哪」，筛选回答「我要什么」。
  * 混在一起会让智能相簿把「哪个文件夹」当成条件存下来 —— 那是一条路径键，
@@ -141,7 +141,7 @@ export interface SmartAlbum {
 }
 
 /**
- * 手动相簿（F1）：用户显式挑出来的一组照片。
+ * 手动相簿：用户显式挑出来的一组照片。
  *
  * 与智能相簿的语义分工，是这个类型存在的理由：
  * - 智能相簿存**条件**，新照片符合条件会自动进来；
@@ -256,7 +256,7 @@ export interface DuplicateScanSnapshot {
 }
 
 /**
- * 用户标记为「不是重复」的组（v0.6.2 批次 3 / F8）。
+ * 用户标记为「不是重复」的组（v0.6.2 批次 3）。
  * 存在 config 顶层而不是 duplicate 偏好里 —— 后者每次调阈值都被整体替换，会把忽略集抹掉。
  */
 export interface IgnoredDuplicateGroup {
@@ -295,7 +295,7 @@ export interface PersistedAiCache {
 export type AiKeySource = 'settings' | 'env' | 'none';
 
 /**
- * API Key 的磁盘存储形态（F37）。
+ * API Key 的磁盘存储形态。
  * `plaintext` 只应出现在「旧版本遗留、尚未迁移」或「系统密钥串不可用」两种情况下，
  * 界面要如实说明；`unreadable` 表示有密文但当前解不开，需要用户重填。
  */
@@ -510,7 +510,7 @@ export interface PersistedConfig {
   dateOverrides?: Record<string, number>;
   /** 智能相簿 */
   albums?: SmartAlbum[];
-  /** 手动相簿（F1）：成员按内容指纹记录，与智能相簿并列存在 */
+  /** 手动相簿：成员按内容指纹记录，与智能相簿并列存在 */
   manualAlbums?: ManualAlbum[];
   /** 视频元数据：内容指纹 → 时长 / 分辨率 */
   videoMeta?: Record<string, VideoMetaRecord>;
@@ -550,7 +550,7 @@ export interface PersistedConfig {
   /** 更新检查偏好；缺省视为开启自动检查 */
   updatePrefs?: UpdatePreferences;
   /**
-   * 首启向导是否已完成（F38）。
+   * 首启向导是否已完成。
    *
    * 刻意放在顶层而不是 `preferences`：`preferences` 是整体替换写入的，
    * 为了记一个一次性标记去写它，会顺手覆盖主题 / 视图偏好。
@@ -564,7 +564,7 @@ export interface PersistedConfig {
    */
   reduceTransparency?: boolean;
   /**
-   * 自定义重命名预设（v0.7.0 / F30）。内置预设由代码提供，不落盘；
+   * 自定义重命名预设（v0.7.0）。内置预设由代码提供，不落盘；
    * 这里只存用户自己保存的规则，条数由 UI 侧限制。
    */
   renamePresets?: RenamePreset[];
@@ -586,14 +586,14 @@ export type RenameDateSource = 'taken' | 'created' | 'modified';
 export type RenameSeqOrder = 'selection' | 'name' | 'taken' | 'size';
 
 /**
- * 冲突处理策略（F31）。
+ * 冲突处理策略。
  * - `suffix`：自动加序号（默认，绝不覆盖）
  * - `skip`：跳过冲突项，其余照常改名
  * - `cancel`：只要存在冲突就整批不动（确认按钮置灰并说明原因）
  */
 export type RenameConflictStrategy = 'suffix' | 'skip' | 'cancel';
 
-/** 模板模式的可选项（F29） */
+/** 模板模式的可选项 */
 export interface RenameTemplateOptions {
   /** 形如 `{date}_{camera}_{seq}`；未知占位符会在预览阶段报错 */
   template: string;
@@ -644,7 +644,7 @@ export interface RenameOptions {
 }
 
 /**
- * 重命名预设（F30）。
+ * 重命名预设。
  *
  * 只保存**规则**，不保存某一次的选择集 —— 应用预设后仍然必须预览。
  * `builtin` 的内置预设在代码里定义，不写进 config.json；自定义预设才落盘。

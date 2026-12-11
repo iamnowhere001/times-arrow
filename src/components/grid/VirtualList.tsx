@@ -247,7 +247,7 @@ const VirtualList = forwardRef<VirtualListHandle, VirtualListProps>(
     }, [items.length]);
 
     /**
-     * 窗口起点必须夹取到有效范围（K24）。
+     * 窗口起点必须夹取到有效范围。
      * 深度滚动后筛选 / 搜索把列表缩短时，scrollTop 还停在旧的大值上，
      * 若不夹取：`items.slice(大起点, 小终点)` 为空 → 整屏空白，
      * 而占位行仍按旧起点撑高，浏览器也就不会把 scrollTop 夹回去。

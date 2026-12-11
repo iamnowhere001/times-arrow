@@ -145,10 +145,11 @@
 ### 4.7 设计与文案
 
 - 界面文案、注释、文档统一用**中文**；代码标识符用英文。
+- **注释里不写内部工单编号**（`K19`、`F38`、`R7-17`、`P2-4` 这类）。它们在 `ROADMAP.md` / `CHANGELOG.md` 之外没有定义，对任何新读者（包括 agent）都是不可解析的噪音。注释要写的是「为什么现在这样」，不是「这对应哪个历史任务」。历史背景确实重要时，写一句可独立成立的因果（「LRU 曾退化成 FIFO，因为…」），不要写编号。
 - **基础色只在 `src/styles/styles.css` 的 `@theme` 声明**；`:root` / `.light-theme` / `.immersive-surface` 只做语义映射并引用 `var(--color-*)`，不要在组件里写十六进制色值。`tests/unit/designTokens.test.ts` 会守住 hex 与 rgb 通道值的一致性。
 - Tailwind v4：基础规则放 `@layer base`；不要把 `--blur-*` 令牌命名成 `--blur-sm`（会与 v4 的 blur 工具类冲突），模糊值用 `--blur-soft` 这类名字。
 - 通用图标只收「图形相同且被两处以上使用」的，尺寸 / 线宽由调用点传参。
-- `src/components/grid/EmptyStates.tsx`、`src/components/common/Stat.tsx`、`DotField.tsx`、`ImmersiveView.tsx` **不是死代码**（K27–K30 预留设计资产），不要删除。
+- `src/components/grid/EmptyStates.tsx`、`src/components/common/Stat.tsx`、`DotField.tsx`、`ImmersiveView.tsx` **不是死代码**（为后续视图预留的设计资产，当前没有调用点），不要删除。
 
 ### 4.8 代码组织
 

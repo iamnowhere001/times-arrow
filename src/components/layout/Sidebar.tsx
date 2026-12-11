@@ -38,7 +38,7 @@ interface SidebarProps extends LocationSectionProps {
   onRenameAlbum: (id: string, name: string) => boolean;
   /** 打开「存为智能相簿」弹窗 */
   onRequestSaveAlbum: () => void;
-  /** 手动相簿（F1）：成员集合，与智能相簿并列 */
+  /** 手动相簿：成员集合，与智能相簿并列 */
   manualAlbums: ManualAlbum[];
   /** 每本手动相簿在当前图库里的可见张数 */
   manualAlbumCounts: Record<string, number>;

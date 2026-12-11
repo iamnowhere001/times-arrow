@@ -82,7 +82,7 @@ function createDataAssets({
   // 操作日志：追加式 jsonl，撤销另写一行而不是改写历史
   // -------------------------------------------------------------------------
   /**
-   * 操作日志的写队列与行数缓存（R7-10）。
+   * 操作日志的写队列与行数缓存。
    *
    * 旧实现每追加一行就把**整个日志读回来**数行数 —— 批量重命名 500 张，
    * 就是 500 次越来越大的读盘（平方级 IO），而且直接卡在每条 rename 的落盘链上。
@@ -201,7 +201,7 @@ function createDataAssets({
   }
 
   /**
-   * 撤销**一批**重命名（v0.7.0 / F33）。
+   * 撤销**一批**重命名（v0.7.0）。
    *
    * 与 `undoOperation` 的区别只在粒度：这里把同一次批量重命名（共享 `batch` 标识）
    * 的全部 rename 记录按**逆序**改回。逆序不是洁癖 —— 批内可能存在
@@ -498,7 +498,7 @@ function createDataAssets({
       // 新布局下 videoMeta 不进 config.json（见 store.cjs）；写 undefined 顺便清掉旧值
       videoMeta: undefined,
       albums: src.albums ?? [],
-      // F1 手动相簿：成员是内容指纹，与收藏 / 标签同一套身份，导入后直接可用。
+      // 手动相簿：成员是内容指纹，与收藏 / 标签同一套身份，导入后直接可用。
       // 缺失时写空数组，避免「导入旧配置后旧相簿还留在界面上」。
       manualAlbums: Array.isArray(src.manualAlbums) ? src.manualAlbums : [],
       sources: src.sources ?? [],
@@ -614,7 +614,7 @@ function createDataAssets({
   handle('undo-move-batch', async (event, batchId) => undoMoveBatch(batchId));
 
   // -------------------------------------------------------------------------
-  // F10 按原目录结构增量备份
+  // 按原目录结构增量备份
   // -------------------------------------------------------------------------
   let backupRunning = false;
   let backupCancelled = false;

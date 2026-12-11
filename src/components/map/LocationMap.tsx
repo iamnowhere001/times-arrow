@@ -66,7 +66,7 @@ const LocationMap: React.FC<LocationMapProps> = ({
   isLeftPaneOpen,
 }) => {
   /**
-   * 沉浸态强制暗房色板（K28）：地图外壳走 `.immersive-surface` 后，
+   * 沉浸态强制暗房色板：地图外壳走 `.immersive-surface` 后，
    * 浅色主题下画布仍是暖黑底，若继续用浅色主题的深色点阵会看不见。
    * 这里不在两套色板间切换，三处整页视图共享同一种「暗房」。
    */

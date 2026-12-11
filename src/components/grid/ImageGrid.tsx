@@ -15,7 +15,7 @@ import { GRID_GAP_BY_DENSITY, type GridDensity } from '@/lib/grid/gridDensity';
 import { CARD_PADDING, photoAspect } from '@/lib/grid/justifiedLayout';
 import { prefetchThumbnails } from '@/lib/cache/thumbCache';
 import { isVideoPhoto } from '@/utils';
-// 空状态：首屏单独设计，其余五种共用模板但区分语气（K27）
+// 空状态：首屏单独设计，其余五种共用模板但区分语气
 import { EmptyKind, QuietEmptyState, WelcomeEmptyState } from '@/components/grid/EmptyStates';
 // 虚拟化与卡片各自独立成文件，本文件只做工具栏与两者的组合。
 // 网格与列表各记一份滚动位置，清空图库时通过 reset* 统一丢弃。
@@ -39,7 +39,7 @@ interface ImageGridProps {
   selectedIds: Set<string>;
   onToggleSelect: (id: string, multiSelect: boolean) => void;
   onRangeSelect: (id: string) => void;
-  /** 空白处框选（F18）：`add` 为 Shift / ⌘ 拖拽 */
+  /** 空白处框选：`add` 为 Shift / ⌘ 拖拽 */
   onMarqueeSelect?: (ids: string[], mode: 'replace' | 'add') => void;
   onSelectAll: () => void;
   onClearSelection: () => void;
@@ -207,7 +207,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
   ) => {
     const selectAllRef = useRef<HTMLInputElement>(null);
     /**
-     * 快速滚动中：卡片延后请求缩略图（F20）。
+     * 快速滚动中：卡片延后请求缩略图。
      * 状态放在这里而不是每张卡片自算 —— 它是一次滚动手势的全局属性。
      */
     const [isFastScrolling, setIsFastScrolling] = useState(false);

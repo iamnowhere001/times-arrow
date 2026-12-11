@@ -8,9 +8,9 @@ interface SaveAlbumModalProps {
   isOpen: boolean;
   /** 要保存的筛选条件（通常是当前视图） */
   filters: PhotoFilters;
-  /** 当前条件下命中的照片数：保存前先让人看到「这本相簿会有多少张」（K26） */
+  /** 当前条件下命中的照片数：保存前先让人看到「这本相簿会有多少张」 */
   matchCount?: number;
-  /** 已有相簿名，用于保存前查重（v0.6.2 · K26） */
+  /** 已有相簿名，用于保存前查重（v0.6.2） */
   existingNames: string[];
   onClose: () => void;
   onSave: (name: string) => void;

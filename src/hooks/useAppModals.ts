@@ -48,11 +48,11 @@ export interface AppModals {
   deleteConfirm: ModalHandle;
   adjustDate: ModalHandle;
   saveAlbum: ModalHandle;
-  /** 新建 / 重命名手动相簿（F1） */
+  /** 新建 / 重命名手动相簿 */
   albumName: ModalHandle;
-  /** 把选中项加入某本手动相簿（F1） */
+  /** 把选中项加入某本手动相簿 */
   addToAlbum: ModalHandle;
-  /** 标签管理：重命名 / 合并 / 删除（F34） */
+  /** 标签管理：重命名 / 合并 / 删除 */
   tagManager: ModalHandle;
   /** 清空照片列表二次确认 */
   clearList: ModalHandle;

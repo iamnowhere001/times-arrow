@@ -288,7 +288,17 @@ P0 与 P1 已落地，实现位置与守卫如下 —— 引用本文时请连�
 | 4.1 授权热路径 | 已授权路径缓存：同一路径首次仍 realpath，之后只做字符串比对；负结果不缓存，授权集合变化时整表失效 | `tests/main-process/authorization-fastpath.test.cjs`（计数 realpath 调用次数 + 逃逸 / 符号链接语义不放松） |
 | 4.5 符号链接目录 | `scanDirectory` 分类计数 `skippedSymlinkDirs`（只数目录链接，文件链接与断链不制造噪音）；导入与拖放提示补一句「如需扫描请直接添加目标目录」 | `tests/main-process/scan-symlink.test.cjs` |
 
-**仍未处理**：§5 定位冲突裁决（决策项，需在 ROADMAP §3.1 补一条裁决规则）；§3.3 持久化分裂（27 处 localStorage 与 config.json 并存）、§4.2 存量编号清理、§4.3 文档预算、§4.4 对外说清三条联网通道 —— 这些都没有进优先级表，属「整理类」事项。
+**第三批（整理类 / 决策项，2026-12-11 同日落地）**：
+
+| 事项 | 落点 | 守卫 / 测试 |
+| --- | --- | --- |
+| §5 定位冲突裁决 | `ROADMAP.md` §3.1 增「冲突裁决」段：**「可教」是附加收益，冲突时以用户价值优先**；固化为 **ADR-030**（含放弃的方案与后果） | `tests/unit/docsConsistency.test.ts`（§3.1 必须同时保留「可教」与「以用户价值优先」，且 `decisions.md` 里能查到 ADR-030） |
+| §3.3 持久化分裂 | dHash 跨会话索引从渲染层 `localStorage`（约 2 MB、接近配额、同步序列化）迁到 `userData/hash-index.json`：新增 `load-hash-index` / `save-hash-index`，主进程写盘前过滤 `path:` 键与非法哈希、超上限保留最新；渲染层改为 `await loadHashIndex()` 后再接回 | `tests/main-process/hash-index-store.test.cjs`、`tests/unit/hashIndex.test.ts`、`ipc-contract.test.cjs`（两个通道进冻结清单）。其余 `localStorage` 项在 `data-model.md` 写明「不参与备份 / 迁移 / 诊断」的三条理由 |
+| §4.4 三条联网通道对外说清 | 人像页首次下载与下载中状态写明「**需联网下载**（约 15MB），之后完全离线」；首启向导与关于页同步；README 两处补「需联网」 | 无新增测试：文案由 `PeopleView` / `aboutContent` 直接面向用户，口径与 `privacy.md` 一致 |
+| §4.3 文档预算 | `quality.md` 增「文档 / 约定守卫有预算（棘轮）」：**不超过 12 个测试文件**，按条数而非比例；`docs/README.md` 增「必读与参考」分层与第 5 条铁律 | `docsConsistency.test.ts`（清单文件必须真实存在 + 条数不超预算，防「删守卫也算达标」） |
+| §4.2 存量编号 | `src/` 与 `electron/` 的注释里 229 处 `K/F/P/R7/D/Q` 编号全部改写为「为什么」，不保留工单号；`AGENTS.md` §4.7 新增一条：注释里不写内部工单编号 | 无新增测试：约定写进 `AGENTS.md`，不为此再加一条守卫（正好是 §4.3 要防的那类「为约定写测试」） |
+
+**仍未处理**：无。审查提出的 P0–P3 与 §3.3 / §4.2 / §4.3 / §4.4 / §5 均已落地；下一轮复审另起新文件，不修改本快照的实测数字。
 
 ---
 

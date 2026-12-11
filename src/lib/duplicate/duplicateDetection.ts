@@ -6,9 +6,9 @@
  * 改造前的管线是「体积聚类（±10%）→ 簇内两两比较 → 并查集归组」。它有两个硬伤：
  *
  * 1. **并查集取的是传递闭包**：A–B、B–C 达标但 A–C 不达标时，三张仍会进同一组，
- *    于是组内出现「相似 69%」而顶栏写着「≥ 80%」——数字自相矛盾（K9）。
+ * 于是组内出现「相似 69%」而顶栏写着「≥ 80%」——数字自相矛盾。
  * 2. **体积是唯一的预筛闸门**：同一张图存成 PNG 与 JPEG，体积可以差 5 倍以上，
- *    根本进不了同一个簇，检测不到；而界面还写着「已跳过不可能相似的图片」（K10）。
+ * 根本进不了同一个簇，检测不到；而界面还写着「已跳过不可能相似的图片」。
  *
  * 现在的结构：
  *
@@ -22,7 +22,7 @@
  *    算出的指纹按 `fileId` 记入跨会话索引，重启后再扫只做 Map 命中，不再解码。
  * 3. **哈希完全一致**：一次 Map 分组，O(n)。
  * 4. **近重复**：多索引哈希枚举候选对（8 段 × 8 bit，鸽巢原理保证不漏真对），
- *    再用**完整链接**贪心成组 —— 组内任意两张都达标，从构造上消灭 K9。
+ * 再用**完整链接**贪心成组 —— 组内任意两张都达标，「顶栏说 80% 却混进一对 60%」从构造上不可能发生。
  *
  * 全程可取消，并在比对分片之间让出主线程 —— 否则大库检测期间列表滚动会明显卡顿。
  */
@@ -42,6 +42,7 @@ import {
   getHashWithCache,
   getHeicImageHash,
   canDecodeHeicInRenderer,
+  loadHashIndex,
   seedHashesFromIndex,
   rememberHashForFileId,
   flushHashIndex,
@@ -56,7 +57,7 @@ export type DuplicateScanPhase = 'exact' | 'hashing' | 'comparing' | 'done';
 /**
  * 跳过原因统计。
  *
- * 为什么要逐项计数：K10 的教训不是「跳过了」，而是**跳过之后还说「都已比对」**。
+ * 为什么要逐项计数：真正伤人的不是「跳过了」，而是**跳过之后还说「都已比对」**。
  * 每一种跳过都要能说出理由，界面才能如实回答「为什么这组没出现」。
  */
 export interface DuplicateSkipStats {
@@ -174,7 +175,7 @@ export const aspectRatioKey = (photo: Photo): number | null => {
 };
 
 /**
- * 相似候选预筛（K10）。
+ * 相似候选预筛。
  *
  * 一个「体积 ±10% 邻座」就够用的时代结束了：PNG 与 JPEG 的体积差可以远超 10%，
  * 但它们像素尺寸与宽高比完全一致。因此改成两条线索任一成立即入选：
@@ -226,7 +227,7 @@ export const selectSimilarCandidates = (
  * 让最早的原图固定出现在第一位，方便用户直接对比拷贝。
  *
  * 排序键见 `compareByOriginalTime`：时间相同也有面积 / 体积 / 文件名三级次级键，
- * 因此同组共享 EXIF 时间时仍能决出**唯一**推荐项（K31）。
+ * 因此同组共享 EXIF 时间时仍能决出**唯一**推荐项。
  */
 export const markRecommended = (group: Photo[]): Photo[] => {
   const sorted = [...group].sort(compareByOriginalTime);
@@ -296,7 +297,7 @@ export const refineGroup = (
  * 用「完整链接（complete linkage）」把一组哈希成组：
  * 一张图只有在**与组内每一张都达标**时才会加入。
  *
- * 这是 K9 的正面解法 —— 不再用并查集取传递闭包，A–B、B–C 达标而 A–C 不达标时，
+ * 这是「组内任意两张都达标」的正面解法 —— 不再用并查集取传递闭包：A–B、B–C 达标而 A–C 不达标时，
  * C 不会硬塞进 {A, B}，而是另起一组。组内任意两张相似度 ≥ 阈值因此是构造保证，
  * 不需要事后校验。
  *
@@ -663,7 +664,7 @@ export interface DuplicateDetectOptions {
   threshold?: number;
   /** 仅把「同一目录内」的照片视为重复（默认 false：全库跨目录比对） */
   sameFolderOnly?: boolean;
-  /** 只找完全重复：按内容指纹分组，不解码、不做近重复比对（F28） */
+  /** 只找完全重复：按内容指纹分组，不解码、不做近重复比对 */
   exactOnly?: boolean;
   /**
    * 取消信号。abort 后检测会在下一个分片边界停下并抛出 DuplicateScanAbortError。
@@ -793,7 +794,9 @@ export const findDuplicatePhotos = async (
     skipStats.prefiltered = prefiltered;
     needCompute = candidates.length;
     // 跨会话索引：同内容（fileId）的指纹算过一次就不再解码。
-    // 必须赶在统计「命中缓存」之前灌入，进度与 ETA 才反映真实工作量。
+    // 必须先 await 读回（索引在主进程的文件里），再灌进内存缓存：
+    // 否则「命中缓存」的统计与 ETA 会把「还没读盘」当成「真的没有」。
+    await loadHashIndex();
     seedHashesFromIndex(candidates);
     for (const photo of candidates) {
       if (imageHashCache.has(hashKeyOf(photo))) cached += 1;

@@ -1,6 +1,6 @@
 # 数据模型与持久化
 
-> **最后更新**：2026-12-09 · **适用版本**：0.7.5
+> **最后更新**：2026-12-11 · **适用版本**：0.7.5
 > **事实源**：`src/types/index.ts`（领域类型）、`electron/lib/fingerprint.cjs`（指纹算法）、`electron/main/store.cjs`（写盘）、`electron/main/migrations.cjs`（迁移）
 
 ## 本文负责什么
@@ -69,15 +69,22 @@
 | `faces.json` | 人像索引：人脸框、特征向量、人物分组与命名 | `face/service.cjs`（走 `store.cjs`） | 解析失败按空索引处理并提示重新扫描；重扫可重建 |
 | `faces/covers/` | 人像封面（160×160 JPEG） | `face/service.cjs` | 可整体删除；缺图时显示占位，重扫补齐 |
 | `models/buffalo_sc/` | 人脸模型（SCRFD + ArcFace onnx） | `face/model-store.cjs` | 缺失时人像页引导重新下载；下载先校验 SHA256 再解压 |
+| `hash-index.json` | `fileId → 64 bit 感知哈希`（重复检测的跨会话索引） | `store.cjs`（渲染层经 `load-hash-index` / `save-hash-index` 提交） | 可再生：损坏 / 缺失都当空表，重算一遍即可；写盘前丢弃 `path:` 开头的键与非法哈希，超上限保留最新；**不进备份、不进诊断包** |
+| `metadata-size-cache.json` | 图片宽高（按路径 + 体积 + 修改时间缓存） | `media/size-cache.cjs` | 可再生：损坏即当空缓存，最多回到「慢」 |
 
-另有一份**渲染层可再生缓存**不在 `userData`：`localStorage` 的 `photominder.hashIndex.v1` 保存
-`fileId → dHash`，让重复检测在重启后复用已算出的感知哈希。它不承载用户数据，因此不进备份、不进诊断包：
-有上限（按写入顺序淘汰最旧）、版本或 JSON 损坏即当空表、配额不足时放弃写入 —— 任何丢失都只意味着重新解码一次。
+**渲染层的 `localStorage` 只装「开关与视图偏好」**：主题镜像、网格密度、时光画廊布局、幻灯片间隔、视频预取开关、回收站提示已读。
+它们**不参与备份 / 迁移 / 诊断**，原因是三条都成立：
+
+1. **不是用户数据**：丢了就是回到默认值，不会让任何整理成果消失；
+2. **有两个真相源会更糟**：这些偏好写进 `config.json` 就要跟着配置迁移、备份轮转和诊断包走，而它们的价值配不上那份成本；
+3. **首帧需要同步读**：`useThemeMode` 刻意在 `localStorage` 留一份镜像，避免浅色用户启动先闪一帧暗色。这是唯一一处「宁可两个真相源也要首帧正确」的取舍，代价是两者不一致时会闪一帧。
+
+因此换机后收藏 / 标签 / 相簿会跟着档案走，而「上次用的网格密度」不会——这是刻意的。
 
 **写盘规则（不可绕过）**：
 
 - 一律走 `store.cjs`：临时文件 + `rename` 原子替换，写前轮转备份。不要自己 `writeFile`。人脸索引 `faces.json` 已按这条规则接入。
-- **可再生的派生数据不进 `config.json`**：图片尺寸在 `metadata-size-cache.json`、视频时长在 `video-meta.json`。config 只装「用户配置 + 标注资产」，否则每次改个缩放比例都要重写整份标注。
+- **可再生的派生数据不进 `config.json`**：图片尺寸在 `metadata-size-cache.json`、视频时长在 `video-meta.json`、感知哈希在 `hash-index.json`。config 只装「用户配置 + 标注资产」，否则每次改个缩放比例都要重写整份标注。
 - 启动时清理一天前遗留的 `<store>.json.<pid>.<seq>.tmp`（`store.cjs` 的 `cleanupStaleTemps`）：进程在 write 与 rename 之间被杀会留下这类垃圾，它们不会被任何读取路径用到。
 - 「读 - 改 - 写」必须在同一把锁内（`withStoreLock`），否则并发写会互相覆盖。人脸扫描是逐张串行的，写索引集中在批次结束时发生。
 - 任何写盘失败都要有用户可见反馈，不得静默吞错。

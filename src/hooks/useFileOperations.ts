@@ -6,7 +6,7 @@
  *   - 操作前后登记 touchedPaths 过滤 watcher 回环，锁释放后合并应用暂存事件；
  *   - 磁盘成功后同步条目状态（路径 / 名称 / pm:// 地址）与会话级去重集合；
  *   - 失败项按「文件已消失」与「可重试失败」分流：前者剔除条目，后者给 Toast 重试入口；
- *   - K19：beginFileOp / reportFileOp / endFileOp 统一进度反馈。
+ * - beginFileOp / reportFileOp / endFileOp 统一进度反馈。
  *
  * **对外返回的 6 个函数全部经 `useCallback` 包装**（2026-12 审查 3.1）。
  * 组件层大量 `React.memo`，而 memo 唯一的前提就是「回调是稳定引用」；
@@ -59,7 +59,7 @@ export interface UseFileOperationsParams {
   /** 操作锁释放后应用暂存的 watcher 事件 */
   flushPendingWatcherEvents: () => void;
   fsGuard: FsErrorReporter;
-  // K19 批量操作反馈
+  // 批量操作反馈
   beginFileOp: (title: string, total: number) => void;
   reportFileOp: (done: number, file: string) => void;
   endFileOp: () => void;
@@ -250,7 +250,7 @@ export function useFileOperations({
   );
 
   /**
-   * 撤销一批重命名（F33）。
+   * 撤销一批重命名。
    *
    * 与「撤销最近一次」的差别是粒度：这里的单位是**这一批**。日志里每条 rename 都带
    * batch 标识，主进程按逆序改回；原位置被占用时明确报错，不覆盖。
@@ -543,7 +543,7 @@ export function useFileOperations({
 
         // 先校验再落盘：非法字符 / 保留名 / 超长 / 只有扩展名一律拒绝并说明原因。
         // 改造前这里是「静默 sanitize」—— 用户输入 `报告:终稿` 会变成 `报告-终稿`，
-        // 界面上完全看不出发生过什么（F32）。
+        // 界面上完全看不出发生过什么。
         const verdict = validateRenameTarget(newName, photo.name);
         if (!verdict.ok) {
           showToast(`无法重命名：${verdict.reason}`, 'error');
@@ -663,7 +663,7 @@ export function useFileOperations({
       // 回环防护：删除会让 watcher 看到一波 removed，登记后由双保险过滤掉
       markPathsTouched(targets.map((p) => p.path));
 
-      // K19：逐项回收站操作有真实进度可报，大库批量删除不再像卡死
+      // 逐项回收站操作有真实进度可报，大库批量删除不再像卡死
       beginFileOp('正在移至回收站', targets.length);
       let trash: TrashResult;
       try {
@@ -813,7 +813,7 @@ export function useFileOperations({
     async (
       targets: Photo[],
       targetDir: string,
-      /** K2 幂等重试：源路径 → 上次跨卷移动已落盘的副本路径（只补删源，不重复复制） */
+      /** 幂等重试：源路径 → 上次跨卷移动已落盘的副本路径（只补删源，不重复复制） */
       priorTargets?: Record<string, string>
     ) => {
       if (!window.electronAPI) {
@@ -845,7 +845,7 @@ export function useFileOperations({
       const result = response.data;
       const moved = result.results.filter((r) => r.success && r.to);
       const skipped = result.results.filter((r) => r.skipped);
-      // K2 中间态：副本已落盘但源文件删除失败 —— 源仍在原位，列表条目保持不动，
+      // 中间态：副本已落盘但源文件删除失败 —— 源仍在原位，列表条目保持不动，
       // 单独汇总并允许「重试」只补删源（回传 priorTargets，绝不重复复制）
       const partialPhotos: Photo[] = [];
       const partialRetryTargets: Record<string, string> = {};
@@ -1037,7 +1037,7 @@ export function useFileOperations({
     async (targets: Photo[], targetDir: string, priorTargets?: Record<string, string>) => {
       if (fileOpLockRef.current) return;
       fileOpLockRef.current = true;
-      // K19：移动由主进程一次性完成，无法回报逐项进度，用不确定态说明「在处理 N 项」
+      // 移动由主进程一次性完成，无法回报逐项进度，用不确定态说明「在处理 N 项」
       beginFileOp('正在移动文件', 0);
       try {
         await doRunMove(targets, targetDir, priorTargets);

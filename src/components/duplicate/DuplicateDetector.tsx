@@ -71,7 +71,7 @@ interface DuplicateDetectorProps {
   photos: Photo[];
   /** 提示出口（校验未通过、无法读取等）：由 App 注入，组件不直接依赖 Toast 队列 */
   onNotify: (message: string, type?: ToastType) => void;
-  /** 上次检测摘要与还原入口（F27）：跨重启显示「上次扫到哪」 */
+  /** 上次检测摘要与还原入口：跨重启显示「上次扫到哪」 */
   lastScanDescription: string | null;
   onRestoreLastScan: () => void;
 }
@@ -454,7 +454,7 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
     [collapseGroup]
   );
 
-  /** 单张：保留这一张，组内其余成员标记为待删除（F26 的「保留这张」单选） */
+  /** 单张：保留这一张，组内其余成员标记为待删除（的「保留这张」单选） */
   const handleKeepPhotoInGroup = useCallback(
     (group: DuplicateGroup, photo: Photo) => {
       const key = groupKeyOf(group);

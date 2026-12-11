@@ -13,7 +13,7 @@ interface ContextBarProps {
   visibleCount: number;
   totalCount: number;
 
-  /* ---- 位置（F11）：来源 › 文件夹，独立于条件 ---- */
+  /* ---- 位置：来源 › 文件夹，独立于条件 ---- */
   /** 当前面包屑；未按位置收窄时为 null */
   locationLabel?: string | null;
   /** 还能不能返回上一级（来源根之上没有上级） */
@@ -23,7 +23,7 @@ interface ContextBarProps {
 
   /* ---- 筛选态 ---- */
   filters: PhotoFilters;
-  /** K20：搜索词也要进条件条，否则「收藏夹里还叠着搜索」看不见 */
+  /** 搜索词也要进条件条，否则「收藏夹里还叠着搜索」看不见 */
   searchQuery: string;
   /** 当前筛选恰好等于某智能相簿的条件时，显示相簿名 */
   activeAlbumName?: string;
@@ -47,7 +47,7 @@ interface ContextBarProps {
   onBatchRename?: () => void;
   onMoveSelected?: () => void;
   onExportSelected?: () => void;
-  /** 把选中项加入某个手动相簿（F1） */
+  /** 把选中项加入某个手动相簿 */
   onAddToAlbum?: () => void;
   /**
    * 从当前手动相簿移出选中项。

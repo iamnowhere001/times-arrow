@@ -37,7 +37,7 @@ interface QuickLookProps {
    */
   preloadSources?: string[];
   /**
-   * 实况照片的配对视频（F6）。
+   * 实况照片的配对视频。
    *
    * 配对视频已经不再作为独立条目出现在图库与「视频」里，但用户拍的是实况照片，
    * 那段视频仍然是这张照片的一部分 —— 这里给一个就地播放出口，
@@ -523,7 +523,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
         </div>
       )}
 
-      {/* 实况照片：配对视频已被合并进这张图，这里给一个就地播放出口（F6） */}
+      {/* 实况照片：配对视频已被合并进这张图，这里给一个就地播放出口 */}
       {!isVideo && liveVideo && (
         <button
           type="button"

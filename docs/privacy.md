@@ -1,6 +1,6 @@
 # 隐私说明
 
-> **最后更新**：2026-12-03 · **适用版本**：0.7.3 之后的公开测试版
+> **最后更新**：2026-12-11 · **适用版本**：0.7.5
 > **事实源**：`electron/main/ai.cjs`、`electron/main/updater.cjs`、`electron/main/face/model-store.cjs`、`electron/main/security.cjs`
 > 本文回答：显影会碰你哪些数据、什么时候联网、哪些事它不做。**不回答**功能怎么用（→ [`README.md`](../README.md)）、文件落在哪个字段（→ [`data-model.md`](./data-model.md)）。
 
@@ -19,6 +19,7 @@
 | 照片 / 视频原文件 | 你自己选择导入的文件夹 | **原地不动**；应用只读，不改写 EXIF，不复制进「库」 |
 | 收藏 / 标签 / 时间修正 / 智能相簿 / 来源 | 你的整理动作 | `~/Library/Application Support/PhotoMinder/config.json` |
 | 缩略图 | 由原图生成 | 同目录 `thumbnails/`（可再生，删掉会自动重建） |
+| 感知哈希（重复检测用） | 由原图计算 | 同目录 `hash-index.json`（按内容指纹记录，可再生，删掉只是下次重算；不参与备份与诊断） |
 | 人像特征向量与人物分组 | 你主动启用本地人像后在本机推理 | 同目录 `faces.json`、`faces/covers/` |
 | AI 分析结果 | 你点击「AI 分析」后返回 | 同目录 `ai-cache.json` |
 | AI 密钥 | 你在设置里填写 | 同目录 `ai-config.json`，**由系统密钥串（safeStorage）加密**，磁盘上没有明文 |

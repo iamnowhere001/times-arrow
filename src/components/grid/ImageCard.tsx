@@ -51,7 +51,7 @@ interface ImageCardProps {
   isExiting: boolean;
   /** 首屏入场的交错延迟（ms）；undefined 表示不参与入场动画 */
   enterDelay?: number;
-  /** 快速滚动中：延后请求缩略图，停稳后再补（v0.7.2 · F20） */
+  /** 快速滚动中：延后请求缩略图，停稳后再补（v0.7.2） */
   deferLoad?: boolean;
   /**
    * 缩略图载入后回报实测宽高比（宽 / 高）。

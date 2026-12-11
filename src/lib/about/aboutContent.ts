@@ -34,7 +34,7 @@ export interface AboutContent {
   /**
    * 三条联网通道 + 「没有第四条」。
    *
-   * 应用内必须有可核对的口径（F42）：用户不该为了确认「会不会上传照片」
+   * 应用内必须有可核对的口径：用户不该为了确认「会不会上传照片」
    * 去翻仓库里的文档。这里只列行为，不复制实现细节。
    */
   privacy: AboutEntry[];
@@ -74,7 +74,8 @@ export const ABOUT_CONTENT: AboutContent = {
     },
     {
       title: '人像模型首次下载',
-      description: '首次启用本地人像时下载模型，写入前校验 SHA256；之后推理全在本机完成。',
+      description:
+        '首次启用本地人像时需联网下载模型（约 15MB），写入前校验 SHA256；之后推理全在本机完成。',
     },
     {
       title: '没有第四条',

@@ -20,7 +20,7 @@ export const DetailsPreview: React.FC<{ photo: Photo; alt: string }> = ({ photo,
   // HEIC 走渲染层硬解（失败回退主进程转码），其余格式仍是 pm:// 原图地址
   const fullSrc = usePhotoFullSrc(photo);
   /**
-   * 记住「哪一张的原图已经解码完成」，而不是一个裸布尔（R7-12）。
+   * 记住「哪一张的原图已经解码完成」，而不是一个裸布尔。
    *
    * 裸布尔的问题是复位发生在 effect 里，而 effect 在绘制之后才跑：
    * 切到下一张的首帧会沿用上一张的 `true`，于是先请求一张全尺寸原图，

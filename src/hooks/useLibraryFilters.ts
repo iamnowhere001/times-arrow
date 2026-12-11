@@ -4,11 +4,11 @@
  * 侧栏分类、媒体类型、可组合筛选、搜索词与位置共同决定「现在看到哪些照片」，
  * 但它们分属两个维度，集中在一个 Hook 里是为了共享同一份状态：
  * - **条件**（分类 / 媒体类型 / 筛选 / 搜索）：我要什么；
- * - **位置**（来源 / 文件夹）：我在哪（v0.7.2 · F11）。
+ * - **位置**（来源 / 文件夹）：我在哪（v0.7.2）。
  *
  * 集中之后：
  * - 侧栏 / 文件夹树 / 筛选面板 / 条件条共享同一份状态，不会出现几套各自漂移；
- * - 「清除全部」在一个地方同时清位置、筛选与搜索词，否则清完仍看不到全部照片（K20）；
+ * - 「清除全部」在一个地方同时清位置、筛选与搜索词，否则清完仍看不到全部照片；
  * - 分类（全部 / 收藏）由筛选派生，不再单独维护一份可能与面板不一致的布尔。
  *
  * 本 Hook 只做状态与语义，不碰照片集合：可见列表由 useLibraryDerived 求值。
@@ -72,7 +72,7 @@ export function useLibraryFilters(): UseLibraryFiltersResult {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   /**
-   * 位置（v0.7.2 · F11）：独立于筛选的另一个维度。
+   * 位置（v0.7.2）：独立于筛选的另一个维度。
    * 与 filters 分开存，理由见 `LibraryLocation` 的类型注释。
    */
   const [location, setLocation] = useState<LibraryLocation>(EMPTY_LOCATION);
@@ -89,7 +89,7 @@ export function useLibraryFilters(): UseLibraryFiltersResult {
     setFilters(createEmptyFilters());
   }, []);
 
-  /** K20：条件条的「清除全部」要连搜索词与位置一起清，否则清完仍看不到全部照片 */
+  /** 条件条的「清除全部」要连搜索词与位置一起清，否则清完仍看不到全部照片 */
   const resetViewContext = useCallback(() => {
     resetFilters();
     setSearchQuery('');

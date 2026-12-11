@@ -142,7 +142,7 @@ export function useDuplicateDetection(
   const [duplicateGroups, setDuplicateGroups] = useState<DuplicateGroup[]>([]);
   const [isProcessingDuplicates, setIsProcessingDuplicates] = useState(false);
   /**
-   * K22：仅「按新参数重新分组」的轻量重算（指纹已缓存）。
+   * 仅「按新参数重新分组」的轻量重算（指纹已缓存）。
    * 与首次全量扫描分开：此时不摘掉已有结果，只叠一条细进度，
    * 用户才能连续拖动阈值微调，而不是每动一下就整页闪回进度视图。
    */
@@ -407,7 +407,7 @@ export function useDuplicateDetection(
         if (duplicateAbortRef.current === controller) duplicateAbortRef.current = null;
         const wasSuperseded = supersededByNewRun;
         /**
-         * 被新一轮接管时**不能**复位这两个标志（R7-05）。
+         * 被新一轮接管时**不能**复位这两个标志。
          *
          * 旧轮在 abort 之后才走到 finally，而新一轮已经把标志置 true 了；
          * 这里无条件复位会把新一轮的「处理中」状态抹掉 —— 取消入口消失、

@@ -11,6 +11,7 @@ const unlink = promisify(fs.unlink);
 const copyFile = promisify(fs.copyFile);
 // 原子写必须配 fsync：临时文件写完就 rename，断电后可能得到「名字在、内容空」
 const { writeFileDurable, fsyncDirectory } = require('./fs-ops.cjs');
+const { sanitizeHashIndex } = require('./media/hash-index.cjs');
 const { nativeTheme } = require('electron');
 
 /**
@@ -51,6 +52,17 @@ function createStore({ userDataDir, logger }) {
    * 渲染层仍然按 `config.videoMeta` 读写。
    */
   const STORE_VIDEO_META = 'video-meta.json';
+
+  /**
+   * dHash 跨会话索引：`fileId → 感知哈希`。
+   *
+   * 它原先在渲染层 `localStorage`（约 2 MB、接近配额、同步序列化、不参与任何
+   * 备份与诊断）。哈希是图片内容的纯函数，属于和 `metadata-size-cache.json`
+   * 同一类的可再生派生数据，因此和后者的尺寸缓存一样单独落盘。
+   *
+   * 与 `config.json` 的关系是「不参与」：不进备份、不进诊断包、坏了就当空表。
+   */
+  const STORE_HASH_INDEX = 'hash-index.json';
 
   /** fileName → 解析后的对象（内存缓存，避免每次读盘） */
   const storeCache = new Map();
@@ -286,7 +298,7 @@ function createStore({ userDataDir, logger }) {
    * 一天之内可能是另一个实例正在写，宁可留着。
    */
   async function cleanupStaleTemps(maxAgeMs = 24 * 60 * 60 * 1000) {
-    const ownStore = /^(?:config|ai-cache|ai-config|video-meta)\.json\.\d+\.\d+\.tmp$/;
+    const ownStore = /^(?:config|ai-cache|ai-config|video-meta|hash-index)\.json\.\d+\.\d+\.tmp$/;
     let removed = 0;
     try {
       const names = await fs.promises.readdir(userDataDir);
@@ -342,7 +354,7 @@ function createStore({ userDataDir, logger }) {
      * 读取配置。
      * 注意这里的 fail-soft：配置文件损坏时返回空配置而不是 fail —— 配置读不出来
      * 不应该让应用起不来（用户会看到「图库打不开」而不是「配置坏了」，更难自救）。
-     * 损坏本身记在日志里；「备份损坏文件并提示用户」是 P2 的独立事项。
+     * 损坏本身记在日志里；「备份损坏文件并提示用户」是另一个独立事项。
      */
     handle('load-config', async () => {
       try {
@@ -413,6 +425,33 @@ function createStore({ userDataDir, logger }) {
       }
       return ok(true);
     });
+
+    /**
+     * 读取 dHash 跨会话索引。
+     * 读不出来就是没有缓存：重复检测重算一遍即可，不阻断任何操作。
+     */
+    handle('load-hash-index', async () => {
+      try {
+        const store = await readStore(STORE_HASH_INDEX);
+        return ok(sanitizeHashIndex(store?.entries) ?? {});
+      } catch (error) {
+        logger.warn('Failed to load hash index, falling back to empty:', error.message);
+        return ok({});
+      }
+    });
+
+    /**
+     * 整体替换索引（渲染层持有 LRU，负责淘汰顺序）。
+     * 校验放在写盘前：`path:` 开头的键与非 16 位十六进制一律丢弃 ——
+     * 索引的身份只能是内容指纹，不能悄悄退回按路径记录。
+     */
+    handle('save-hash-index', async (event, entries) => {
+      const clean = sanitizeHashIndex(entries);
+      if (!clean) return fail('哈希索引内容无效');
+      const saved = await mergeStore(STORE_HASH_INDEX, { version: 1, entries: clean });
+      if (!saved) return fail('哈希索引保存失败');
+      return ok(true);
+    });
   }
 
   return {
@@ -420,6 +459,7 @@ function createStore({ userDataDir, logger }) {
     STORE_AI_CACHE,
     STORE_AI_CONFIG,
     STORE_VIDEO_META,
+    STORE_HASH_INDEX,
     storeCache,
     readStore,
     mergeStore,

@@ -61,7 +61,7 @@ export interface UseAppConfigParams {
   /** 来源 ref 也要同步：readSourcesFromConfig 的结果是后续增删的基准 */
   sourcesRef: RefObject<LibrarySource[]>;
   setAlbums: Dispatch<SetStateAction<SmartAlbum[]>>;
-  /** 手动相簿回填（F1）；成员是内容指纹，直接取自配置，不需要迁移 */
+  /** 手动相簿回填；成员是内容指纹，直接取自配置，不需要迁移 */
   setManualAlbums: Dispatch<SetStateAction<ManualAlbum[]>>;
   setTheme: Dispatch<SetStateAction<Theme>>;
   setViewMode: Dispatch<SetStateAction<ViewMode>>;
@@ -77,7 +77,7 @@ export interface UseAppConfigParams {
   isConfigLoaded: boolean;
   setIsConfigLoaded: Dispatch<SetStateAction<boolean>>;
   /**
-   * 首启向导是否已完成（F38）。
+   * 首启向导是否已完成。
    *
    * 由配置读取完成后回调一次：向导要等 `photos` 与配置都落定才能判断
    * 「这是不是一个空库首启」，提前弹会在数据回来时闪一下。
@@ -222,7 +222,7 @@ export function useAppConfig({
           : []
       );
 
-      // 手动相簿（F1）：只保留结构完整的条目；成员按内容指纹，无需迁移
+      // 手动相簿：只保留结构完整的条目；成员按内容指纹，无需迁移
       setManualAlbums(
         Array.isArray(config.manualAlbums)
           ? config.manualAlbums
@@ -428,7 +428,7 @@ export function useAppConfig({
         },
       });
     };
-    /** 600ms 防抖窗口内退出时，把最后一次修改补上（R7-20） */
+    /** 600ms 防抖窗口内退出时，把最后一次修改补上 */
     const flushPreferences = () => {
       if (prefsSaveTimerRef.current === null) return;
       window.clearTimeout(prefsSaveTimerRef.current);

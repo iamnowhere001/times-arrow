@@ -43,11 +43,11 @@ export interface UseLibraryDerivedParams {
   searchQuery: string;
   /** 智能相簿（只存筛选条件，命中数随图库实时变化） */
   albums: SmartAlbum[];
-  /** 当前打开的手动相簿（F1）；null 表示不按相簿收窄 */
+  /** 当前打开的手动相簿；null 表示不按相簿收窄 */
   manualAlbum: ManualAlbum | null;
   /** 侧栏分类（全部 / 收藏）：由筛选状态派生 */
   activeCategory: string;
-  /** 位置（来源 / 文件夹，F11）；未收窄时传 EMPTY_LOCATION */
+  /** 位置（来源 文件夹）；未收窄时传 EMPTY_LOCATION */
   location: LibraryLocation;
 }
 
@@ -58,11 +58,11 @@ export interface LibraryDerivedResult {
   sortedPhotos: Photo[];
   /** 时光画廊：按拍摄时间升序排列的全部照片（忽略筛选 / 搜索）；缺失时间取 0 排最前 */
   timelinePhotos: Photo[];
-  /** 参与展示的条目：已剔除被实况图片吸收的配对视频（F6） */
+  /** 参与展示的条目：已剔除被实况图片吸收的配对视频 */
   displayPhotos: Photo[];
   /** 实况照片 id 集合（「同目录同名视频配对」上下文，随照片集合预计算） */
   livePhotoIds: Set<string>;
-  /** 图片 id → 配对视频 id（F6：全屏预览里展开播放实况视频用） */
+  /** 图片 id → 配对视频 id（：全屏预览里展开播放实况视频用） */
   liveVideoOfImage: Map<string, string>;
   /**
    * 当前视图真正展示的照片：可组合筛选 + 关键词搜索 + 位置收窄。
@@ -126,7 +126,7 @@ export function useLibraryDerived({
   location,
 }: UseLibraryDerivedParams): LibraryDerivedResult {
   /**
-   * 实况照片配对（F6）。
+   * 实况照片配对。
    *
    * 配对上的视频从所有列表与计数里排除：以前它既作为「实况照片」的一半存在，
    * 又作为独立视频出现一次，用户会以为拍重了。
@@ -224,7 +224,7 @@ export function useLibraryDerived({
   }, [displayPhotos, livePhotoIds]);
 
   /**
-   * 相簿命中数：未变化的照片对象直接复用上一轮的单张判定（R7-11）。
+   * 相簿命中数：未变化的照片对象直接复用上一轮的单张判定。
    * 导入 / 元数据回填期间 photos 高频换数组，但绝大多数条目引用未变 ——
    * 全量重算会是 O(相簿 × 照片)，且和网格渲染挤在同一帧。
    * 纯函数在 src/lib/album/albumCounts.ts，有单测守着缓存失效条件。

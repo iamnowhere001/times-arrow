@@ -89,7 +89,7 @@ export function useLibraryImport({
   hasPhotos,
 }: UseLibraryImportParams): LibraryImportResult {
   /**
-   * 首次导入后的「下一步」提示（v0.7.2 · F21 / D19）。
+   * 首次导入后的「下一步」提示（v0.7.2）。
    *
    * 只在「这次会话里图库从空变成有」时出现一次，且刻意不加强制引导层：
    * 用户此刻已经在浏览了，再弹一个向导只会挡住照片。提示里给的三条路
@@ -121,7 +121,7 @@ export function useLibraryImport({
       showLoadingSoon();
 
       try {
-        // K1：返回结果区分「为空 / 根目录不可访问 / 部分内容失败」，不再一律冒充空数组
+        // 返回结果区分「为空 / 根目录不可访问 / 部分内容失败」，不再一律冒充空数组
         const scanRes = await window.electronAPI.scanDirectory(dirPath, scanId);
 
         // 被取消：丢弃扫描结果，不写入列表
@@ -168,7 +168,7 @@ export function useLibraryImport({
           maybeShowNextStepHint(wasEmpty, added);
         }
 
-        // K1：部分子目录 / 文件读取失败（无权限 / 瞬时占用）——给一条可重试的提示。
+        // 部分子目录 / 文件读取失败（无权限 / 瞬时占用）——给一条可重试的提示。
         // 重试重跑整次扫描：importedPathsRef 按路径去重，只会补进此前漏掉的项。
         const failedDirs = scan.failedDirs ?? 0;
         const failedFiles = scan.failedFiles ?? 0;
@@ -373,7 +373,7 @@ export function useLibraryImport({
 
   /**
    * 按文件路径导入：stat 补齐元数据后走统一入库管线。
-   * K1：stat 失败的路径显式回传（failedPaths），不再静默过滤成空结果；
+   * stat 失败的路径显式回传（failedPaths），不再静默过滤成空结果；
    * 部分失败时单独给一条可重试提示 —— 重试只对 failedPaths 再 stat + 入库，天然只补漏。
    */
   const importFilePaths = useCallback(
@@ -400,7 +400,7 @@ export function useLibraryImport({
           if (total > 0) setLoadingProgress(Math.min(done, total));
         });
 
-        // 一个都没读到：整体性错误（K1 不再冒充「空」），带原因与重试
+        // 一个都没读到：整体性错误（不再冒充「空」），带原因与重试
         if (infos.length === 0) {
           showToast('无法读取所选文件，可能已被移动或删除', 'error', {
             label: '重试',

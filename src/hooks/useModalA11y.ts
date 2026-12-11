@@ -1,5 +1,5 @@
 /**
- * 弹层无障碍基座（v0.6.2 批次 5 / D17）。
+ * 弹层无障碍基座（v0.6.2 批次 5）。
  *
  * 9 个 Modal 此前各自写了 Esc，但**没有一个**做焦点管理：Tab 会跑到弹层后面的
  * 图库按钮上、打开时焦点还留在触发按钮、关闭后焦点掉回 body —— 键盘用户等于
@@ -74,7 +74,7 @@ export const useModalA11y = ({
       if (event.key === 'Escape') {
         if (disabledRef.current || document.fullscreenElement) return;
         /**
-         * 弹层内某个控件要自己处理 Esc 时，必须给它让路（R7-13）。
+         * 弹层内某个控件要自己处理 Esc 时，必须给它让路。
          *
          * 这个监听装在**捕获阶段**（为了让焦点陷阱先于输入框生效），
          * 因此控件自己的 onKeyDown 永远轮不到 —— 用户在「保存为预设」的输入框里

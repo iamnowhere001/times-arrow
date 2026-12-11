@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 
 export interface QuickLookImageLayerProps {
   photoName: string;
-  /** 原图地址（HEIC 可能是 blob:，未就绪时为 null） */
+  /** 原图地址（HEIC 可能是 blob，未就绪时为 null） */
   fullSrc: string | null;
   /** 缩略图占位：先铺一层模糊小图，原图解码完成后再无缝替换 */
   placeholderSrc: string;

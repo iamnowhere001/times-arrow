@@ -7,7 +7,7 @@ function createAiService({ store, logger, appPath, userDataDir, secretStore }) {
   const { STORE_AI_CONFIG, storeCache, mergeStore } = store;
 
   /**
-   * 加密后的密钥字段（F37）。
+   * 加密后的密钥字段。
    *
    * 为什么另起字段而不是给 `apiKey` 换个写法：旧版本已经在磁盘上写了明文
    * `apiKey`，两个字段并存才能表达「迁移中 / 未迁移」这两种状态 ——
@@ -144,7 +144,7 @@ function createAiService({ store, logger, appPath, userDataDir, secretStore }) {
   }
 
   /**
-   * 首次启动迁移：把明文 apiKey 换成 safeStorage 密文并清除明文（F37 验收信号 1、2）。
+   * 首次启动迁移：把明文 apiKey 换成 safeStorage 密文并清除明文（验收信号 1、2）。
    *
    * ## 为什么不写 .bak 再改
    *
@@ -188,7 +188,7 @@ function createAiService({ store, logger, appPath, userDataDir, secretStore }) {
    * 为什么改：过去「AI 设置」弹窗会直接读回整串填进输入框 —— 渲染进程因此
    * 能拿到完整密钥，与文档原先「渲染进程不接触密钥」的声明不符。
    * 改成只回掩码后，渲染层可以**写入**新密钥，但**读不回**已保存的旧值。
-   * 磁盘侧的明文问题由 F37（safeStorage 迁移）解决，见 migrateStoredApiKey。
+   * 磁盘侧的明文问题由 safeStorage 迁移解决，见 migrateStoredApiKey。
    */
   function maskApiKey(key) {
     if (!key) return '';

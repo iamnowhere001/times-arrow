@@ -8,7 +8,7 @@
  * 所有副作用通过 `ContextMenuActionsDeps` 注入，函数本身不读取任何组件状态，
  * 便于独立阅读与测试。
  *
- * v0.6.2 批次 1（K13）：多选时每个动作都要说清自己作用于谁 ——
+ * v0.6.2 批次 1：多选时每个动作都要说清自己作用于谁 ——
  * 会落空的动作不渲染（整组都是视频时不给「导出」），单张语义的动作显式标
  * 「仅此张」，批量动作标真实数量。文案里的数字必须等于实际作用域。
  */
@@ -47,7 +47,7 @@ export interface ContextMenuActionsDeps {
   onExportSelected: () => void;
   onMovePhotos: (photos: Photo[]) => void;
   /**
-   * 把目标照片加入手动相簿（F1）。
+   * 把目标照片加入手动相簿。
    * 多选时作用于整组；不注入时不渲染这一项（没有相簿的库不该看到空入口）。
    */
   onAddToAlbum?: (photos: Photo[]) => void;

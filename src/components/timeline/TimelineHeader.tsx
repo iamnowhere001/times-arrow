@@ -108,7 +108,7 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
       </div>
 
       {/* 右侧：回顾入口 + 阅读姿势 + 密度。
-          「这一天」只在库里确实有对应内容时出现，不新增侧栏一级入口（Q9）。 */}
+          「这一天」只在库里确实有对应内容时出现，不新增侧栏一级入口。 */}
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {onJumpToday && (
           <div className="hidden items-center gap-1 sm:flex">

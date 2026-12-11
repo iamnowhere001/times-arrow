@@ -67,7 +67,7 @@ export function usePhotoRename({
   };
 
   /**
-   * 提交前先校验（F32）。
+   * 提交前先校验。
    *
    * 与落盘侧共用 `validateRenameTarget`：补全扩展名、拦截非法字符 / 保留名 / 只有扩展名。
    * 失败时就地给出原因、保持编辑态 —— 改造前是「静默 sanitize 后改名」，

@@ -97,7 +97,7 @@ const crashReporter = createCrashReporter({
 
 process.on('uncaughtException', (error) => {
   logger.error('Uncaught Exception:', error);
-  // 同步落盘 + 下次启动提示：DMG 用户没有终端，只打日志等于「悄悄坏了」（K4）
+  // 同步落盘 + 下次启动提示：DMG 用户没有终端，只打日志等于「悄悄坏了」
   crashReporter.record('uncaught-exception', error);
 });
 
@@ -125,14 +125,14 @@ const {
 } = store;
 
 /**
- * 系统密钥串（F37）：AI 密钥的加密存储。
+ * 系统密钥串：AI 密钥的加密存储。
  *
  * 装配在最前面是因为两处都要用它 —— AI 服务的读写，以及启动时的明文迁移。
  * 它本身不持有任何状态，`isAvailable()` 每次都实时问系统。
  */
 const secretStore = createSecretStore({ safeStorage, logger });
 
-/** 配置备份（F41）：迁移 / 版本变更前打快照，供设置页一键恢复 */
+/** 配置备份：迁移 / 版本变更前打快照，供设置页一键恢复 */
 const configBackup = createConfigBackup({
   userDataDir: app.getPath('userData'),
   logger,
@@ -228,7 +228,7 @@ app.on('second-instance', () => {
   existing.focus();
 });
 
-// 外观事实桥（F72）：只回答「系统是否要求降低透明度」。
+// 外观事实桥：只回答「系统是否要求降低透明度」。
 // 深浅色不走这条通道 —— nativeTheme.themeSource 已经让 prefers-color-scheme 生效，
 // 再推一份就是第二个真相源。理由见 ./main/appearance.cjs 文件头。
 createAppearanceBridge({ handle, ok, nativeTheme, win });
@@ -315,7 +315,7 @@ const health = createHealthCheck({
 health.registerIpc({ handle, ok, fail });
 
 /**
- * 配置备份与恢复（F41）。
+ * 配置备份与恢复。
  *
  * 恢复写的是磁盘，内存里的 storeCache 不会自动更新 —— 清掉它，
  * 渲染层随后 reload 会重新从磁盘读，否则下一次写入会把恢复结果盖回去。
@@ -327,7 +327,7 @@ configBackup.registerIpc({
   onRestored: () => storeCache.clear(),
 });
 
-/** 诊断包（F39）：一键导出脱敏报告，不含照片与密钥 */
+/** 诊断包：一键导出脱敏报告，不含照片与密钥 */
 const diagnostics = createDiagnostics({
   app,
   userDataDir: app.getPath('userData'),
@@ -449,7 +449,7 @@ app.on('ready', () => {
       const versionChanged = Boolean(lastRunVersion) && lastRunVersion !== appVersion;
 
       /**
-       * 升级前自动备份（F41）。
+       * 升级前自动备份。
        *
        * 必须在迁移之前：迁移一旦写盘，`config.json.bak` 里留下的就已经是
        * 「升级过程中的中间态」，不是用户能用的那一份。
@@ -460,7 +460,7 @@ app.on('ready', () => {
       }
 
       /**
-       * 明文密钥迁移（F37）：放在任何一次 ai-config-get 之前。
+       * 明文密钥迁移：放在任何一次 ai-config-get 之前。
        * 迁移自身失败不阻断启动：旧配置原样还在，密钥仍可用，只是暂时仍是明文。
        */
       try {

@@ -317,14 +317,14 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
         </div>
         <h2 className="mt-5 text-title font-semibold text-[var(--text-primary)]">本地人像识别</h2>
         <p className="mt-2 text-body leading-6 text-[var(--text-secondary)]">
-          自动把照片里的人物聚到一起。识别模型只在首次使用时下载（约
+          自动把照片里的人物聚到一起。识别模型只在首次使用时<strong>联网下载</strong>（约
           15MB），之后所有推理都在本机完成， 照片不会离开这台 Mac。
         </p>
 
         {downloading ? (
           <div className="mt-6">
             <div className="flex items-center justify-between text-caption text-[var(--text-secondary)]">
-              <span>正在下载模型…</span>
+              <span>正在联网下载模型…</span>
               <span className="font-numeric tabular-nums">{model?.percent ?? 0}%</span>
             </div>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--bg-input)]">
@@ -351,7 +351,9 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
               下载并启用模型
             </button>
             <span className="text-micro text-[var(--text-tertiary)]">
-              {modelState === 'error' ? '上次下载失败，可重试' : '仅支持 macOS Apple Silicon'}
+              {modelState === 'error'
+                ? '上次下载失败，可重试'
+                : '需联网下载一次 · 仅支持 macOS Apple Silicon'}
             </span>
           </div>
         )}

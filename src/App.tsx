@@ -138,7 +138,7 @@ const App: React.FC = () => {
    */
   const [restoreSettled, setRestoreSettled] = useState(false);
   /**
-   * 首启向导（F38）。
+   * 首启向导。
    *
    * 默认 `true`（不显示）：配置读出来之前先假设「已完成」，否则每次启动
    * 都会先闪一下向导再消失。读取后若发现未完成且库是空的，才真正弹出。
@@ -146,7 +146,7 @@ const App: React.FC = () => {
   const [onboardingDone, setOnboardingDone] = useState(true);
   /** 本次会话内的关闭闸门：落盘是异步的，靠它避免关闭后又闪回来 */
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
-  /** 手动相簿（F1）：成员集合，与智能相簿的「条件」是两种东西 */
+  /** 手动相簿：成员集合，与智能相簿的「条件」是两种东西 */
   const [manualAlbums, setManualAlbums] = useState<ManualAlbum[]>([]);
   /** 当前打开的手动相簿；null 表示没在相簿视图里 */
   const [activeManualAlbumId, setActiveManualAlbumId] = useState<string | null>(null);
@@ -169,7 +169,7 @@ const App: React.FC = () => {
   const { mainView, goTo, backToLibrary } = useMainViewNavigation();
 
   /**
-   * 设置面板的落点与开合（P1-7 · 2026-12-02）。
+   * 设置面板的落点与开合（2026-12-02）。
    *
    * 设置不再是 `mainView` 的一种 —— 它是盖在图库上的居中面板，打开时主内容区
    * 保持不变，关掉就回到原来的照片与滚动位置。
@@ -479,7 +479,7 @@ const App: React.FC = () => {
     onIdentityMissing: handleIdentityMissing,
   });
 
-  // K19：批量文件操作（重命名 / 删除 / 移动）的反馈状态（见 hooks/useFileOpFeedback）：
+  // 批量文件操作（重命名 / 删除 / 移动）的反馈状态（见 hooks/useFileOpFeedback）：
   // isFileOpBusy 同步置位 → 弹层主按钮置灰；fileOpOverlay 延迟升起 → 小批量不闪遮罩。
   const { isFileOpBusy, fileOpOverlay, beginFileOp, reportFileOp, endFileOp } = useFileOpFeedback();
 
@@ -645,7 +645,7 @@ const App: React.FC = () => {
   });
 
   /**
-   * 文件夹树（F11）：必须在 useLibrarySources 之后派生 —— 它要以来源为根。
+   * 文件夹树：必须在 useLibrarySources 之后派生 —— 它要以来源为根。
    * 计数口径用 filteredPhotos（位置收窄之前），见 lib/filter/folderTree.ts。
    */
   const folderTree = useMemo(
@@ -740,14 +740,14 @@ const App: React.FC = () => {
   /** 保存相簿：关闭弹层后交给 hooks/useSmartAlbums 的 handleSaveAlbum */
   const handleSaveAlbumAndClose = useCallback(
     (name: string) => {
-      // 重名 / 无效时 hook 返回 false，弹窗保持打开让用户改名字（K26）
+      // 重名 / 无效时 hook 返回 false，弹窗保持打开让用户改名字
       if (!handleSaveAlbum(name)) return;
       modals.saveAlbum.close();
     },
     [handleSaveAlbum, modals.saveAlbum]
   );
 
-  // ---------------- 手动相簿（F1） ----------------
+  // ---------------- 手动相簿 ----------------
 
   /**
    * 「从加入相簿弹窗里新建」的一次性意图。
@@ -827,7 +827,7 @@ const App: React.FC = () => {
   );
 
   /**
-   * 智能相簿删除也走确认（K26）。
+   * 智能相簿删除也走确认。
    * 删除会改写筛选上下文，且没有撤销 —— 与手动相簿的「先确认再删」保持一致。
    */
   const handleRequestDeleteSmartAlbum = useCallback(
@@ -848,7 +848,7 @@ const App: React.FC = () => {
 
   // clearLoading / showLoadingSoon / handleCancelLoading 等导入反馈已收口在 hooks/useIngestPipeline
 
-  // K19 的批量文件操作反馈（beginFileOp / reportFileOp / endFileOp）已迁至 hooks/useFileOpFeedback
+  // 批量文件操作反馈（beginFileOp / reportFileOp / endFileOp）已迁至 hooks/useFileOpFeedback
 
   // 延迟显示遮罩 / 拖放计数 / 取消中断（showLoadingSoon、beginDropWork、handleCancelLoading 等）
   // 已全部收口在 hooks/useIngestPipeline，这里只保留调用点与返回值解构
@@ -892,7 +892,7 @@ const App: React.FC = () => {
     refreshSourceAvailability,
     watchCurrentDir,
     showToast,
-    // 首次导入提示（F21）要用「导入前列表是否为空」判断，每次调用读最新值
+    // 首次导入提示要用「导入前列表是否为空」判断，每次调用读最新值
     hasPhotos: hasPhotosRefCallback,
   });
 
@@ -1001,7 +1001,7 @@ const App: React.FC = () => {
 
   // ---------------------------------------------------------------------------
   // 批量文件操作（重命名 / 删除 / 移动）见 hooks/useFileOperations —— 提交锁、
-  // 回环登记、会话去重集合同步、失败分流与 K19 进度反馈都在 Hook 内实现。
+  // 回环登记、会话去重集合同步、失败分流与批量操作进度反馈都在 Hook 内实现。
   // ---------------------------------------------------------------------------
   // 移动后条目去留的依据：目标目录是否仍落在图库来源范围内。
   // 不能用「等 watcher 报 removed」兜底 —— 移动前源路径已被 markPathsTouched 登记
@@ -1259,7 +1259,7 @@ const App: React.FC = () => {
         onClearList: handleRequestClearList,
         onOpenQuickLook: setQuickLookPhoto,
         onToggleFavorite: toggleFavorite,
-        // 多选时让「收藏」真正作用于整组，而不是只改右键那一张（K13）
+        // 多选时让「收藏」真正作用于整组，而不是只改右键那一张
         onToggleFavoriteMany: setFavorite,
         onCopyImage: copyImage,
         onShowInFolder: showInFolder,
@@ -1330,7 +1330,7 @@ const App: React.FC = () => {
   }, []);
 
   /**
-   * 结束首启向导（F38）。
+   * 结束首启向导。
    *
    * 标记写顶层 `onboardingDone` 而不是 `preferences`：后者是整体替换的，
    * 只写一个字段会把主题 / 视图偏好一起清掉。落盘失败最多让向导下次再出现一次，
@@ -1685,7 +1685,7 @@ const App: React.FC = () => {
           title={loadingKind === 'restore' ? '正在恢复图库' : undefined}
         />
       )}
-      {/* K19：批量文件操作（重命名 / 删除 / 移动）的大操作遮罩 —— 延迟升起，覆盖弹层防连点 */}
+      {/* 批量文件操作（重命名 / 删除 / 移动）的大操作遮罩 —— 延迟升起，覆盖弹层防连点 */}
       {fileOpOverlay && (
         <LoadingOverlay
           total={fileOpOverlay.total}
@@ -1913,7 +1913,7 @@ const App: React.FC = () => {
           </Suspense>
         </ErrorBoundary>
       )}
-      {/* 设置：居中面板，不替换主内容区（P1-7） */}
+      {/* 设置：居中面板，不替换主内容区 */}
       {settingsEntry.open && (
         <Suspense fallback={null}>
           <SettingsSheet

@@ -293,65 +293,55 @@ export const getHashWithCache = async (photo: Photo): Promise<string | null> => 
 };
 
 // ---------------------------------------------------------------------------
-// 跨会话哈希索引（按内容指纹复用）
+// 跨会话哈希索引（按内容指纹复用，落 userData）
 // ---------------------------------------------------------------------------
 //
 // 哈希是图片内容的纯函数：同一份文件只要没变，算一次就够了。
 // 内存 LRU 只活到应用退出，重启后万级图库又要重新解码一遍 —— 冷启动后的
-// 第一次重复检测因此总是「很慢」。这里把 `fileId → dHash` 落到 localStorage：
+// 第一次重复检测因此总是「很慢」。这里把 `fileId → dHash` 交给主进程保管，
+// 落在 `userData/hash-index.json`（与 `metadata-size-cache.json` 同一类派生数据）：
 //
 // - key 用 `fileId`（内容指纹）而不是路径：改名 / 移动后依然命中；
 // - 内容变了 `fileId` 就变，旧条目自然失效，不需要额外的失效逻辑；
-// - 这是**可再生缓存**：损坏、超配额、被用户清掉都只意味着重算，不承载任何用户数据；
-// - 有上限且按写入顺序淘汰，不会无限增长。
+// - 这是**可再生缓存**：损坏、丢失、被用户删掉都只意味着重算，不承载任何用户数据；
+// - 有上限且按写入顺序淘汰，不会无限增长；主进程写盘前会再过滤一遍。
+//
+// 为什么不再用 localStorage：约 2 MB 的索引接近渲染层配额，序列化会同步阻塞渲染线程，
+// 而它不参与备份 / 迁移 / 诊断 —— 一个「重要却不受任何保护」的中间态。
 
-const HASH_INDEX_STORAGE_KEY = 'photominder.hashIndex.v1';
-/** 索引条数上限：4 万条约 2MB，远低于 localStorage 常见 5–10MB 配额 */
+/** 索引条数上限：4 万条约 2 MB；主进程按同一上限再裁一次 */
 const HASH_INDEX_LIMIT = 40000;
-/** 连续计算时不必每张都写一次 localStorage：攒几秒再落盘，避免反复序列化两兆 JSON */
+/** 连续计算时不必每张都落盘：攒几秒再提交，避免反复序列化两兆 JSON */
 const HASH_INDEX_FLUSH_DELAY = 3000;
 
-/** localStorage 的最小接口：无 window（测试 / SSR）时退化为空实现 */
-interface HashIndexStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}
-
-const defaultHashIndexStorage = (): HashIndexStorage | null => {
-  try {
-    return typeof window !== 'undefined' ? window.localStorage : null;
-  } catch {
-    return null;
-  }
-};
-
-/** 解析索引；损坏 / 版本不符一律当空表 —— 缓存坏了最多重算，不该阻断检测 */
-export const parseHashIndex = (raw: string | null): Map<string, string> => {
+/**
+ * 解析索引载荷；损坏 / 版本不符一律当空表 —— 缓存坏了最多重算，不该阻断检测。
+ *
+ * 接受两种形态：主进程返回的 `{ v: 1, entries }` 对象，
+ * 以及旧版 localStorage 里那份 JSON 字符串（升级后仍能读，便于手工迁移排查）。
+ */
+export const parseHashIndex = (payload: unknown): Map<string, string> => {
   const index = new Map<string, string>();
-  if (!raw) return index;
-  try {
-    const parsed = JSON.parse(raw) as { v?: number; entries?: Record<string, string> };
-    if (!parsed || parsed.v !== 1 || !parsed.entries) return index;
-    for (const [fileId, hash] of Object.entries(parsed.entries)) {
-      // 只接受形如 16 位十六进制的哈希，避免把损坏条目带进距离计算
-      if (fileId && typeof hash === 'string' && /^[0-9a-f]{16}$/i.test(hash)) {
-        index.set(fileId, hash);
-      }
+  let parsed: unknown = payload;
+  if (typeof payload === 'string') {
+    try {
+      parsed = JSON.parse(payload);
+    } catch {
+      return index;
     }
-  } catch {
-    /* 解析失败当作没有缓存 */
+  }
+  if (!parsed || typeof parsed !== 'object') return index;
+
+  const { v, entries } = parsed as { v?: unknown; entries?: unknown };
+  if (v !== 1 || !entries || typeof entries !== 'object') return index;
+
+  for (const [fileId, hash] of Object.entries(entries as Record<string, unknown>)) {
+    // 只接受形如 16 位十六进制的哈希，避免把损坏条目带进距离计算
+    if (fileId && typeof hash === 'string' && /^[0-9a-f]{16}$/i.test(hash)) {
+      index.set(fileId, hash);
+    }
   }
   return index;
-};
-
-/** 序列化索引；超出上限时按写入顺序丢最旧的条目（迭代顺序 = 写入 / 最近使用顺序） */
-export const serializeHashIndex = (
-  entries: Iterable<[string, string]>,
-  limit: number = HASH_INDEX_LIMIT
-): string => {
-  const all = [...entries];
-  const kept = all.length > limit ? all.slice(all.length - limit) : all;
-  return JSON.stringify({ v: 1, entries: Object.fromEntries(kept) });
 };
 
 /**
@@ -362,21 +352,55 @@ export const serializeHashIndex = (
  * 内存紧张时它可能被统一裁剪 —— 没关系，索引只是可再生缓存，缺的条目下次重算。
  */
 let persistedHashIndex: LruCache<string, string> | null = null;
+let hashIndexLoadPromise: Promise<void> | null = null;
 let hashIndexFlushTimer: ReturnType<typeof setTimeout> | null = null;
 
+const hashIndexBridge = (): Window['electronAPI'] | undefined =>
+  typeof window !== 'undefined' ? window.electronAPI : undefined;
+
 const getPersistedHashIndex = (): LruCache<string, string> => {
-  if (persistedHashIndex) return persistedHashIndex;
-  const cache = createLruCache<string, string>('dHashIndex', HASH_INDEX_LIMIT, 'sticky');
-  const storage = defaultHashIndexStorage();
-  let raw: string | null = null;
-  try {
-    raw = storage ? storage.getItem(HASH_INDEX_STORAGE_KEY) : null;
-  } catch {
-    raw = null;
+  if (!persistedHashIndex) {
+    persistedHashIndex = createLruCache<string, string>('dHashIndex', HASH_INDEX_LIMIT, 'sticky');
   }
-  for (const [fileId, hash] of parseHashIndex(raw)) cache.set(fileId, hash);
-  persistedHashIndex = cache;
-  return cache;
+  return persistedHashIndex;
+};
+
+/** 把一批「fileId → 哈希」灌进索引；返回新增条数（已存在的位置不覆盖） */
+const absorbHashEntries = (entries: Map<string, string>): number => {
+  const index = getPersistedHashIndex();
+  let added = 0;
+  for (const [fileId, hash] of entries) {
+    if (index.get(fileId) === hash) continue;
+    index.set(fileId, hash);
+    added += 1;
+  }
+  return added;
+};
+
+/**
+ * 从主进程读回跨会话索引（每次会话一次）。
+ *
+ * 必须赶在 `seedHashesFromIndex` 之前 await：否则第一次检测会在空索引上跑，
+ * 「命中缓存」的统计与 ETA 都是假的。读失败不抛，下次调用再试一次。
+ */
+export const loadHashIndex = (): Promise<void> => {
+  if (hashIndexLoadPromise) return hashIndexLoadPromise;
+  hashIndexLoadPromise = (async () => {
+    const bridge = hashIndexBridge();
+    if (!bridge) return;
+    try {
+      const result = await bridge.loadHashIndex();
+      if (!result.ok) {
+        hashIndexLoadPromise = null;
+        return;
+      }
+      absorbHashEntries(parseHashIndex(result.data));
+    } catch {
+      // 读不出来就当没有缓存：接下来重算一遍即可
+      hashIndexLoadPromise = null;
+    }
+  })();
+  return hashIndexLoadPromise;
 };
 
 /** 可被 lookup 的最小接口：内存索引（LRU）与测试里的 Map 都满足 */
@@ -386,7 +410,7 @@ export interface HashLookup {
 
 /**
  * 把索引里已有的指纹灌进内存缓存；返回接回的张数。
- * @param index 仅测试注入；默认读取跨会话索引
+ * @param index 仅测试注入；默认读取跨会话索引（需先 `await loadHashIndex()`）
  */
 export const seedHashesFromIndex = (
   photos: Photo[],
@@ -424,13 +448,11 @@ export const rememberHashForFileId = (fileId: string | undefined, hash: string):
 
 /** 立即落盘（检测结束 / 页面卸载时调用）；失败静默 —— 缓存丢了最多重算 */
 export const flushHashIndex = (): void => {
-  const storage = defaultHashIndexStorage();
-  if (!storage) return;
   const index = getPersistedHashIndex();
-  if (index.size === 0) return;
-  try {
-    storage.setItem(HASH_INDEX_STORAGE_KEY, serializeHashIndex(index.entries()));
-  } catch {
-    /* 配额满 / 存储被禁用：放弃本次落盘 */
-  }
+  const bridge = hashIndexBridge();
+  if (!bridge || index.size === 0) return;
+  const entries = Object.fromEntries(index.entries());
+  void bridge.saveHashIndex(entries).catch(() => {
+    /* 写失败只意味着下次重新解码，不提示用户 */
+  });
 };

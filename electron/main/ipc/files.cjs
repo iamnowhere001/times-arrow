@@ -181,7 +181,7 @@ function createFileIpc({
   });
 
   /**
-   * K11：只读预演一组重命名的最终文件名。
+   * 只读预演一组重命名的最终文件名。
    *
    * 预览阶段不能调 reserveUniquePath —— 那会真的创建占位文件（用户每改一次前缀就留一堆空文件）。
    * 这里按**完全相同**的候选名序列（原名 → base-1.ext → base-2.ext…）做只读 stat 探测，
@@ -317,7 +317,7 @@ function createFileIpc({
    * 批量移动文件到指定文件夹（整理图库用）。
    * - 源文件已在目标目录 → 跳过（skipped + reason='same-directory'）
    * - 目标已存在同名文件 → 自动追加序号（conflicted=true），绝不覆盖
-   * - 跨磁盘 / 跨卷 → 复制后删除源文件；删源失败返回 partial 中间态（K2），
+   * - 跨磁盘 / 跨卷 → 复制后删除源文件；删源失败返回 partial 中间态，
    *   渲染层重试时回传 priorTargets（源路径 → 已落盘副本路径），只补删源、绝不重复复制
    * 逐个串行执行：前一个落盘后后一个才能探测同名，避免批内互相覆盖。
    * 返回整体错误 + 每个文件独立结果，失败项由渲染进程组织重试。
@@ -356,7 +356,7 @@ function createFileIpc({
         continue;
       }
 
-      // K2 重试幂等：上次「复制成功但删源失败」的残留副本优先补删源
+      // 重试幂等：上次「复制成功但删源失败」的残留副本优先补删源
       const priorTo =
         priorTargets && typeof priorTargets === 'object' ? priorTargets[srcPath] : null;
       if (typeof priorTo === 'string' && priorTo) {

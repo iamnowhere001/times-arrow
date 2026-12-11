@@ -34,7 +34,7 @@ export interface UseThumbnailSrcOptions {
    */
   priority?: ThumbPriority;
   /**
-   * 快速滚动期间延后请求（v0.7.2 · F20）。
+   * 快速滚动期间延后请求（v0.7.2）。
    * 停稳后本参数翻回 false，effect 重新执行才真正发请求 ——
    * 这样「滚过去的几十张」不会挤占停下后真正要看的那几张。
    */

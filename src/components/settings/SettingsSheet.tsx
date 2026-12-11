@@ -5,7 +5,7 @@ import ViewErrorFallback from '@/components/common/ViewErrorFallback';
 import SettingsView from '@/components/settings/SettingsView';
 
 /**
- * 设置面板（P1-7 · 2026-12-02）。
+ * 设置面板（2026-12-02）。
  *
  * **为什么不再是整页**：整页替换会把用户从照片上带走 —— 正在整理第 300 张时
  * 按 ⌘, 改个主题，回来时滚动位置虽然还在，选择态与视野的连续性已经断了。

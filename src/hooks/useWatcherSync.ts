@@ -107,7 +107,7 @@ export function useWatcherSync({
       const now = Date.now();
       const touched = touchedPathsRef.current;
       // 双保险的第二层：subscription 已滤过一轮，这里再滤一次（合并事件可能带来新路径）。
-      // 与 subscription 共用同一个纯函数，避免两处对「已过期」写出相反口径（R7-14）。
+      // 与 subscription 共用同一个纯函数，避免两处对「已过期」写出相反口径。
       const isLoop = (p: string) => !shouldKeepExternalChange(p, touched, now);
 
       // 1) 消失：文件与目录统一按前缀匹配剔除
@@ -149,7 +149,7 @@ export function useWatcherSync({
         for (const dir of addedDirs) {
           try {
             const result = await window.electronAPI.scanDirectory(dir, `watch-${Date.now()}`);
-            // 部分子目录读不了（K1 字段）：监听场景静默跳过，不追加重试提示
+            // 部分子目录读不了（字段）：监听场景静默跳过，不追加重试提示
             if (result.ok && result.data.files.length > 0) {
               addedFromDirs += await ingestFiles(result.data.files);
             }

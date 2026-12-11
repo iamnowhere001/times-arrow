@@ -28,7 +28,7 @@ interface RenameModalProps {
   count: number;
   /** 选择顺序（Set 插入序），用于「按当前选择顺序」编号 */
   selectionOrder?: string[];
-  /** K19：批量重命名进行中 —— 按钮置灰、Esc 不关闭，避免重复提交 */
+  /** 批量重命名进行中 —— 按钮置灰、Esc 不关闭，避免重复提交 */
   isBusy?: boolean;
 }
 
@@ -193,7 +193,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
   );
 
   /**
-   * K11：磁盘上未被选中的同名文件只有主进程看得到，渲染层不该拿到目录读权限。
+   * 磁盘上未被选中的同名文件只有主进程看得到，渲染层不该拿到目录读权限。
    * 走只读 IPC 预演（不写盘、不创建占位文件），250ms 防抖避免逐字输入时刷 IPC。
    */
   const [probeResults, setProbeResults] = useState<RenameProbeResult[] | null>(null);

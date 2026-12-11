@@ -4,7 +4,6 @@ import {
   imageHashCache,
   parseHashIndex,
   seedHashesFromIndex,
-  serializeHashIndex,
 } from '@/lib/media/photoHash';
 import { makePhoto } from './fixtures';
 
@@ -13,8 +12,11 @@ import { makePhoto } from './fixtures';
  *
  * 这里守的是三件事：
  *   1. 坏数据不能进距离计算（只接受 64 bit 的 16 位十六进制）；
- *   2. 索引必须有上限，且淘汰最旧而不是最新的；
- *   3. 接回时按内容指纹命中，不碰路径；无指纹的照片不猜。
+ *   2. 接回时按内容指纹命中，不碰路径；无指纹的照片不猜；
+ *   3. 主进程返回的对象与旧版 localStorage 字符串都能解析（升级后不丢缓存）。
+ *
+ * 索引条数上限与 `path:` 键的拒绝由主进程 `media/hash-index.cjs` 负责，
+ * 守卫见 `tests/main-process/hash-index-store.test.cjs`。
  */
 
 const hash = (seed: number): string => seed.toString(16).padStart(16, '0').slice(-16);
@@ -22,18 +24,19 @@ const hash = (seed: number): string => seed.toString(16).padStart(16, '0').slice
 describe('parseHashIndex', () => {
   it('空值与损坏 JSON 一律当空表', () => {
     expect(parseHashIndex(null).size).toBe(0);
+    expect(parseHashIndex(undefined).size).toBe(0);
     expect(parseHashIndex('').size).toBe(0);
     expect(parseHashIndex('{oops').size).toBe(0);
     expect(parseHashIndex('null').size).toBe(0);
   });
 
   it('版本不符时整份忽略', () => {
-    const raw = JSON.stringify({ v: 2, entries: { a: hash(1) } });
-    expect(parseHashIndex(raw).size).toBe(0);
+    expect(parseHashIndex({ v: 2, entries: { a: hash(1) } }).size).toBe(0);
+    expect(parseHashIndex(JSON.stringify({ v: 2, entries: { a: hash(1) } })).size).toBe(0);
   });
 
   it('只收合法哈希，坏条目不会带进距离计算', () => {
-    const raw = JSON.stringify({
+    const payload = {
       v: 1,
       entries: {
         good: hash(0xabc),
@@ -41,27 +44,15 @@ describe('parseHashIndex', () => {
         notHex: 'zzzzzzzzzzzzzzzz',
         number: 42,
       },
-    });
-    const index = parseHashIndex(raw);
+    };
+    const index = parseHashIndex(payload);
     expect([...index.keys()]).toEqual(['good']);
     expect(index.get('good')).toBe(hash(0xabc));
   });
-});
 
-describe('serializeHashIndex', () => {
-  it('往返后内容一致', () => {
-    const index = new Map([
-      ['a', hash(1)],
-      ['b', hash(2)],
-    ]);
-    expect(parseHashIndex(serializeHashIndex(index))).toEqual(index);
-  });
-
-  it('超出上限时保留最新的条目', () => {
-    const index = new Map<string, string>();
-    for (let i = 0; i < 10; i += 1) index.set(`id${i}`, hash(i));
-    const parsed = parseHashIndex(serializeHashIndex(index, 3));
-    expect([...parsed.keys()]).toEqual(['id7', 'id8', 'id9']);
+  it('同一份内容的旧 localStorage 字符串仍然可读', () => {
+    const legacy = JSON.stringify({ v: 1, entries: { 'file-a': hash(0x11) } });
+    expect(parseHashIndex(legacy).get('file-a')).toBe(hash(0x11));
   });
 });
 

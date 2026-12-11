@@ -96,7 +96,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
   const [healthLoading, setHealthLoading] = useState(false);
   const [clearingCache, setClearingCache] = useState<'all' | 'corrupt' | null>(null);
 
-  // ---- 配置备份与恢复（F41）与诊断包（F39）----
+  // ---- 配置备份与恢复与诊断包----
   const [backups, setBackups] = useState<ConfigBackupItem[]>([]);
   const [backupsLoading, setBackupsLoading] = useState(false);
   const [diagExporting, setDiagExporting] = useState(false);

@@ -9,7 +9,7 @@ import {
 } from '@/lib/tags/tagOperations';
 
 /**
- * 多选时的批量标签面板（v0.7.0 第一批 / D9）。
+ * 多选时的批量标签面板（v0.7.0 第一批）。
  *
  * 独立成组件，避免继续把 1000 行的 DetailsPane 往上堆。
  * 所有数字都来自 tagOperations 的纯函数，与侧栏标签列表同源。

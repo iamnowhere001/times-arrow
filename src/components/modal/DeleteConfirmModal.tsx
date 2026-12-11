@@ -7,7 +7,7 @@ interface DeleteConfirmModalProps {
   isDiskOperation: boolean;
   onClose: () => void;
   onConfirm: () => void;
-  /** K19：删除进行中 —— 按钮置灰、Enter / Esc 不响应，避免重复提交 */
+  /** 删除进行中 —— 按钮置灰、Enter / Esc 不响应，避免重复提交 */
   isBusy?: boolean;
   /**
    * 待删清单（可选）。重复检测页一次可能清掉上百张，

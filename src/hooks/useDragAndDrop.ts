@@ -185,7 +185,7 @@ export function useDragAndDrop({
       if (resolved.length > 0) {
         (async () => {
           beginDropWork();
-          // K1：stat 失败的文件不阻塞导入 —— 拖放自带的 size/mtime 兜底，仅缺 birthtime
+          // stat 失败的文件不阻塞导入 —— 拖放自带的 size/mtime 兜底，仅缺 birthtime
           let statFailedCount = 0;
           try {
             // 拖放不经过系统对话框，主进程无从判断这些路径来自用户主动操作，
@@ -263,7 +263,7 @@ export function useDragAndDrop({
               const scanId = `drop-${Date.now()}-${i}`;
               activeScanIdRef.current = scanId;
               try {
-                // K1：新返回形状区分「为空 / 根目录不可访问 / 部分内容失败」
+                // 新返回形状区分「为空 / 根目录不可访问 / 部分内容失败」
                 const scanRes = await window.electronAPI.scanDirectory(dirPath, scanId);
                 if (activeScanIdRef.current !== scanId) return; // 已被取消
                 if (!scanRes.ok) {

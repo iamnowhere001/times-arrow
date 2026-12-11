@@ -266,7 +266,7 @@ function createMediaPipeline({
   const thumbUrlForKey = (key) => `pm://local/thumb/${key}.jpg`;
 
   /**
-   * 缩略图的显式访问索引（R7-16）。
+   * 缩略图的显式访问索引。
    *
    * 旧实现按 atime 淘汰，但 macOS 默认以 noatime 挂载，atime 基本不随读取更新 ——
    * 所谓 LRU 实际退化成「按生成时间 FIFO」，会删掉最常看的那批。
@@ -852,11 +852,11 @@ function createMediaPipeline({
     const files = [];
     const visited = new Set();
     const stack = [{ dir: rootPath, depth: 0 }];
-    // K1：无法读取的目录 / 文件不再静默吞掉，计数后随结果返回，
+    // 无法读取的目录 / 文件不再静默吞掉，计数后随结果返回，
     // 渲染层据此区分「目录为空」与「部分内容无法读取」
     let failedDirs = 0;
     let failedFiles = 0;
-    // R7-17：超过深度上限的目录过去直接 continue，照片「少了」但扫描报成功。
+    // 超过深度上限的目录过去直接 continue，照片「少了」但扫描报成功。
     // 现在计数并随结果返回，由界面明确说明「这些目录未扫描」。
     let skippedDeepDirs = 0;
     // 2026-12 审查 4.5：符号链接目录过去 `continue` 之后什么也不说。
@@ -1193,7 +1193,7 @@ function createMediaPipeline({
 
   function registerMediaPipelineIpc({ handle, ok, fail }) {
     // 扫描目录（递归，返回图片文件清单）
-    // K1：根目录不可访问时明确报错，部分子项失败以 failedDirs / failedFiles 计数返回，
+    // 根目录不可访问时明确报错，部分子项失败以 failedDirs / failedFiles 计数返回，
     // 不再吞错伪装成「空目录」，渲染层可区分「为空 / 无权限 / 部分失败」
     handle('scan-directory', async (event, dirPath, scanId) => {
       const rootStat = await stat(dirPath);

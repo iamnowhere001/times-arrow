@@ -50,7 +50,7 @@ export function useExportFlow({
       return;
     }
     const targets = selectedPhotos.filter((p) => !isVideoPhoto(p));
-    // D18：视频不参与导出的原因要说成「不转码」，而不是含糊的「不支持」——
+    // 视频不参与导出的原因要说成「不转码」，而不是含糊的「不支持」——
     // 用户的真实目的是备份，那就告诉他备份该怎么做。
     if (targets.length === 0) {
       showToast('视频不做转码导出；备份视频请在访达中直接复制原文件', 'info');

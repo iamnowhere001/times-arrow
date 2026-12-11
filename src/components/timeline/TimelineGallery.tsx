@@ -63,7 +63,7 @@ const ClockIcon = ({ size = 22 }: { size?: number }) => (
 
 const EmptyState: React.FC<{ onBack: () => void }> = ({ onBack }) => (
   <div className="relative flex flex-1 items-center justify-center overflow-hidden px-8">
-    {/* 空态也留在点阵世界里：底噪退到几乎不可见，只提供「同一套语言」的连续性（K30） */}
+    {/* 空态也留在点阵世界里：底噪退到几乎不可见，只提供「同一套语言」的连续性 */}
     <DotGrid
       cols={32}
       rows={10}
@@ -181,7 +181,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
    * 「这一天」的锚点。
    *
    * 只做跳转，不新增一级入口：入口必须说得清它去哪，且库里确实有对应内容才出现，
-   * 否则按钮会把用户带到一个空月份。Q9 已明确不从侧栏进入。
+   * 否则按钮会把用户带到一个空月份。入口只在这一处，刻意的：侧栏再放一个等于给「今天」造第二条路径。
    */
   const todayTarget = useMemo(() => {
     const now = new Date();

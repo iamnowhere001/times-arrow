@@ -37,7 +37,7 @@ const describeIpcError = (error: unknown): string => {
  * AI 分析设置：在应用内配置 DeepSeek 的 API Key / 接口地址 / 模型。
  *
  * 配置由主进程读取并代理请求；密钥用系统密钥串（safeStorage）加密后
- * 写入 userData/ai-config.json，磁盘上没有明文（F37）。
+ * 写入 userData/ai-config.json，磁盘上没有明文。
  * 读取接口只返回 hasApiKey + 尾号掩码，界面回显不到完整密钥：
  * 输入框留空 = 保持现有密钥不变，要清除请勾选下方选项。
  * 留空的接口地址 / 模型会回退到环境变量（.env.local / 系统环境变量 / userData/ai.env）

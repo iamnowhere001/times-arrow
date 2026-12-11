@@ -56,7 +56,7 @@ declare global {
     failedDirs?: number;
     /** 无法 stat 的文件数 */
     failedFiles?: number;
-    /** 超过扫描深度上限、未进入的目录数（R7-17） */
+    /** 超过扫描深度上限、未进入的目录数 */
     skippedDeepDirs?: number;
     /**
      * 未跟随的符号链接**目录**数。
@@ -101,7 +101,7 @@ declare global {
   }
 
   /**
-   * 配置备份条目（F41）。
+   * 配置备份条目。
    * `parseOk` 为 false 表示这份文件已经读不出来了 —— 界面必须显式标注，
    * 不能让用户对着一个坏备份点「恢复」。
    */
@@ -142,7 +142,7 @@ declare global {
     warnings: number;
   }
 
-  /** 批量 stat 结果：失败路径显式返回，不再静默过滤（K1） */
+  /** 批量 stat 结果：失败路径显式返回，不再静默过滤 */
   interface StatFilesResult {
     infos: FileInfo[];
     failedPaths: string[];
@@ -178,7 +178,7 @@ declare global {
     /** 未执行移动（如源文件已在目标目录） */
     skipped?: boolean;
     reason?: 'same-directory';
-    /** 跨卷移动：副本已落盘但源文件删除失败（K2 中间态） */
+    /** 跨卷移动：副本已落盘但源文件删除失败（中间态） */
     partial?: boolean;
     /** 本次结果来自「补删源」的幂等重试 */
     resumed?: boolean;
@@ -321,7 +321,7 @@ declare global {
         batchId?: string
       ) => Promise<IpcResult<{ path: string; conflicted: boolean }>>;
       /**
-       * K11：只读预演重命名结果，按主进程 reserveUniquePath 的同一套规则算出最终文件名。
+       * 只读预演重命名结果，按主进程 reserveUniquePath 的同一套规则算出最终文件名。
        * 不写盘、不返回目录内容；结果条数与入参一一对应。路径未授权时整体失败。
        */
       probeRenameTargets: (
@@ -429,6 +429,13 @@ declare global {
         entries: Record<string, import('@/types').AiCacheEntry>
       ) => Promise<IpcResult<boolean>>;
       /**
+       * dHash 跨会话索引（`fileId → 16 位十六进制哈希`）。
+       * 可再生缓存：读不到就当空表，写失败只意味着下次重新解码一遍。
+       */
+      loadHashIndex: () => Promise<IpcResult<Record<string, string>>>;
+      /** 整体替换索引；主进程会丢弃 `path:` 开头的键与非法哈希，并按条数上限裁剪 */
+      saveHashIndex: (entries: Record<string, string>) => Promise<IpcResult<boolean>>;
+      /**
        * 取走「存储损坏并已备份」的通知（取走即清空）。
        * 启动加载完配置后调用一次；非空时应当提示用户。
        */
@@ -487,7 +494,7 @@ declare global {
       }) => Promise<IpcResult<{ entries: OperationEntry[]; total: number }>>;
       undoOperation: (id: string) => Promise<IpcResult<{ path: string }>>;
       /**
-       * 撤销一批重命名（F33）：按 batchId 找到这次批量的全部 rename 记录并**逆序**改回。
+       * 撤销一批重命名：按 batchId 找到这次批量的全部 rename 记录并**逆序**改回。
        * 逐条返回结果 —— 部分失败时 restored / failed 同时非空，界面必须如实说明。
        */
       undoRenameBatch: (batchId: string) => Promise<
@@ -506,16 +513,16 @@ declare global {
           failed: Array<{ from?: string; to?: string; reason: string }>;
         }>
       >;
-      /** F10 按原目录增量备份 */
+      /** 按原目录增量备份 */
       startBackup: (targetDir: string) => Promise<IpcResult<BackupSummary>>;
       cancelBackup: () => Promise<IpcResult<boolean>>;
-      /** F41 配置备份：列表（按时间倒序，最多保留 5 份） */
+      /** 配置备份：列表（按时间倒序，最多保留 5 份） */
       listConfigBackups: () => Promise<IpcResult<ConfigBackupItem[]>>;
-      /** F41 手动打一份配置快照 */
+      /** 手动打一份配置快照 */
       createConfigBackup: () => Promise<IpcResult<ConfigBackupCreateResult>>;
-      /** F41 用某一备份覆盖当前配置；恢复前会自动再备份当前状态。用户取消时 data 为 null */
+      /** 用某一备份覆盖当前配置；恢复前会自动再备份当前状态。用户取消时 data 为 null */
       restoreConfigBackup: (id: string) => Promise<IpcResult<ConfigBackupRestoreResult | null>>;
-      /** F39 导出脱敏诊断包；不含照片与密钥。用户取消时 data 为 null */
+      /** 导出脱敏诊断包；不含照片与密钥。用户取消时 data 为 null */
       exportDiagnostics: () => Promise<IpcResult<DiagnosticExportResult | null>>;
       onOpenDataAssets: (callback: () => void) => () => void;
       /** 应用菜单「编辑 → 撤销上次文件操作」（⌥⌘Z）；返回取消订阅函数 */

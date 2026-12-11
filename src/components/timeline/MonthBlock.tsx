@@ -161,7 +161,7 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
           className="relative overflow-hidden"
           style={{ height: Math.max(placeholderHeight, 1) }}
         >
-          {/* 点阵底噪：加载态也属于产品语言，不用一块纯色板子等待（K30） */}
+          {/* 点阵底噪：加载态也属于产品语言，不用一块纯色板子等待 */}
           <DotGrid
             cols={48}
             rows={6}
