@@ -20,8 +20,16 @@ import { resolveHeicThumbnail } from '@/lib/heic/heicThumbnail';
 
 /** 与主进程默认缩略图尺寸保持一致 */
 export const BASE_THUMB_SIZE = 320;
-const THUMB_SIZE_STEP = 160;
-const MAX_THUMB_SIZE = 1280;
+/**
+ * 落盘档位：只有这三档。
+ *
+ * 旧实现按 160px 步进（320…1280 共 7 档），缩放滑块每进一档就多一份落盘副本 ——
+ * 卡片宽度随宽高比变化，实际会用到其中大多数档位，缓存体积因此被放大。
+ * 三档覆盖「小图 / 常规 / 大图」，代价是某些宽度会取到略大或略小的一档（±1.6x 以内），
+ * 换来的是同一张照片最多 3 份副本。改这里必须同步 `media-pipeline.cjs` 的 THUMB_SIZE_STEPS。
+ */
+const THUMB_SIZE_STEPS = [320, 640, 1024] as const;
+const MAX_THUMB_SIZE = THUMB_SIZE_STEPS[THUMB_SIZE_STEPS.length - 1];
 
 /** 渲染进程侧并发上限：略高于主进程 thumbLimiter，保证主进程始终处于饱和 */
 const MAX_CONCURRENT_REQUESTS = 12;
@@ -70,10 +78,20 @@ const queue = createThumbQueue(MAX_CONCURRENT_REQUESTS, LOW_PRIORITY_RESERVE);
  */
 let generation = 0;
 
-/** 把目标像素对齐到固定档位，让不同缩放级别 / 窗口宽度复用同一份磁盘缓存 */
+/**
+ * 把目标像素对齐到固定档位，让不同缩放级别 / 窗口宽度复用同一份磁盘缓存。
+ *
+ * 取**最近**的一档（不是向上取整）：宁可略糊一点也不为一个 350px 的卡片
+ * 生成 640px 的副本。正好卡在中间（如 480）时取较大的一档 —— 放大一张小图
+ * 比缩小一张大图更容易看出模糊。超出最大档位时统一落到最大档。
+ */
 export function quantizeThumbSize(px: number): number {
   const clamped = Math.max(BASE_THUMB_SIZE, Math.min(MAX_THUMB_SIZE, Math.round(px || 0)));
-  return Math.round(clamped / THUMB_SIZE_STEP) * THUMB_SIZE_STEP;
+  let best: number = THUMB_SIZE_STEPS[0];
+  for (const step of THUMB_SIZE_STEPS) {
+    if (Math.abs(step - clamped) <= Math.abs(best - clamped)) best = step;
+  }
+  return best;
 }
 
 const isDataUrl = (url: string): boolean => url.startsWith('data:');

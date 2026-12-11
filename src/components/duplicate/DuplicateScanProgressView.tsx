@@ -89,7 +89,7 @@ export default function DuplicateScanProgressView({
 
         {(progress?.identicalGroups ?? 0) > 0 && (
           <p className="mt-4 text-xs text-[var(--text-quaternary)]">
-            已按内容指纹找到 {progress?.identicalGroups} 组完全重复
+            已按内容指纹找到 {progress?.identicalGroups} 组指纹一致的照片
           </p>
         )}
         {(progress?.skipped ?? 0) > 0 && (

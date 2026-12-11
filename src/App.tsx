@@ -432,6 +432,20 @@ const App: React.FC = () => {
   );
 
   // Loading 遮罩与导入管线：入库 / 元数据补齐 / 延迟显示 / 取消链路（见 hooks/useIngestPipeline）
+  /**
+   * 「算不出内容指纹」的出口：稳定引用。
+   * 内联箭头会让 ingestFiles 每次渲染重建，进而击穿依赖它的 memo（见 AGENTS.md §4.7）。
+   */
+  const handleIdentityMissing = useCallback(
+    (count: number) => {
+      showToast(
+        `${count} 个文件无法读取内容指纹，本次未加入图库（可检查文件权限后重试）`,
+        'warning'
+      );
+    },
+    [showToast]
+  );
+
   const {
     loading,
     loadingProgress,
@@ -460,6 +474,9 @@ const App: React.FC = () => {
     tagsRef,
     aiCacheRef,
     importedPathsRef,
+    // 算不出内容指纹的文件不会入库（见 useIngestPipeline）：必须说出来，
+    // 否则用户只会看到「拖进来几张、列表里少几张」
+    onIdentityMissing: handleIdentityMissing,
   });
 
   // K19：批量文件操作（重命名 / 删除 / 移动）的反馈状态（见 hooks/useFileOpFeedback）：
@@ -1709,6 +1726,7 @@ const App: React.FC = () => {
               onRestoreIgnored: handleRestoreIgnoredGroup,
               scanReport,
               photos,
+              onNotify: showToast,
               lastScanDescription,
               onRestoreLastScan: handleRestoreLastScan,
             }}

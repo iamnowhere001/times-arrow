@@ -389,16 +389,22 @@ export const computeGroupMeta = (groups: DuplicateGroup[]): GroupMeta[] =>
     };
   });
 
-/** 组类型的中文标签：决定组头怎么写、以及「这组有多可信」 */
+/**
+ * 组类型的中文标签：决定组头怎么写、以及「这组有多可信」。
+ *
+ * `identical` 不再叫「完全相同」：内容指纹只覆盖 `size + 头尾各 64KB`，
+ * 它证明的是「指纹一致」，逐字节相同要等删除前的全文校验（见 lib/duplicate/contentVerify.ts）。
+ * 界面不能替一个尚未取得的结论打包票。
+ */
 export const groupKindLabel = (kind: DuplicateGroupKind): string => {
-  if (kind === 'identical') return '完全相同';
+  if (kind === 'identical') return '指纹一致';
   if (kind === 'exact') return '几乎相同';
   return '相似';
 };
 
 /** 组头的相似度说明：三种类型都必须能一眼看出「凭什么在一起」 */
 export const groupConfidenceOf = (group: DuplicateGroup): string => {
-  if (group.kind === 'identical') return '内容指纹一致 · 同一份文件';
+  if (group.kind === 'identical') return '内容指纹一致（大小 + 头尾各 64KB）· 删除前会逐字节核对';
   if (group.kind === 'exact') return '感知哈希一致 · 像素几乎相同';
   return `组内最低相似 ${group.minSimilarity}%`;
 };

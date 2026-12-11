@@ -99,6 +99,23 @@ describe('持久化身份（AGENTS.md §4.3）', () => {
     expect(offenders, `按路径重键的实现重新出现：${offenders.join(', ')}`).toEqual([]);
   });
 
+  /**
+   * `fileId` 只能是内容指纹。
+   *
+   * 曾经的降级写法是 `fileIds[path] || `path:${path}``：指纹算不出来时用路径冒充身份。
+   * 后果不是报错，而是「同一张照片日后指纹算成功 → 之前按路径记的收藏 / 标签全部失联」，
+   * 迁移器还会把它们当孤儿塞进 `orphans`。守卫旧行为（禁止 rekeyPathData）拦不住它，
+   * 所以这里直接钉住「标注命名空间里不得出现 path: 前缀的键」。
+   */
+  it('标注命名空间不出现 path: 前缀的键（fileId 只认内容指纹）', () => {
+    const pathKey = /`path:\$\{/;
+    expect(srcFiles.length, 'src 扫描为空，守卫已空转').toBeGreaterThan(30);
+    const offenders = srcFiles
+      .filter((f) => pathKey.test(stripComments(f.source)))
+      .map((f) => f.path);
+    expect(offenders, `fileId 又退化成路径键：${offenders.join(', ')}`).toEqual([]);
+  });
+
   it('PhotoFilters 不含位置字段（ADR-018：位置回答「我在哪」，筛选回答「我要什么」）', () => {
     const types = readFileSync(join(ROOT, 'src/types/index.ts'), 'utf8');
     const start = types.indexOf('export interface PhotoFilters {');

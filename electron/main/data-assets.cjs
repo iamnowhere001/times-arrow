@@ -28,6 +28,8 @@ const { CONFIG_VERSION } = require('./migrations.cjs');
 
 const STORE_CONFIG = 'config.json';
 const STORE_AI_CACHE = 'ai-cache.json';
+// 视频元数据有自己的文件（见 store.cjs）：导入配置时也要落到那里，否则会把它重新写回 config.json
+const STORE_VIDEO_META = 'video-meta.json';
 const LOG_FILE = 'operation-log.jsonl';
 const LOG_LIMIT = 2000;
 const MAX_BACKUP_DEPTH = 12;
@@ -405,6 +407,16 @@ function createDataAssets({
 
     const src = payload.config;
     const clean = stripHiddenData(src);
+    /**
+     * 视频元数据写到它自己的文件：它是可再生派生数据，不属于「用户配置 + 标注」。
+     * 老版本导出的配置里带着 videoMeta，这里一并接住并搬到新位置。
+     */
+    if (src.videoMeta && typeof src.videoMeta === 'object') {
+      await mergeStore(STORE_VIDEO_META, {
+        version: CONFIG_VERSION,
+        entries: src.videoMeta,
+      });
+    }
     await mergeStore(STORE_CONFIG, {
       version: CONFIG_VERSION,
       favorites: src.favorites ?? [],
@@ -412,7 +424,8 @@ function createDataAssets({
       hidden: undefined,
       tags: src.tags ?? {},
       dateOverrides: src.dateOverrides ?? {},
-      videoMeta: src.videoMeta ?? {},
+      // 新布局下 videoMeta 不进 config.json（见 store.cjs）；写 undefined 顺便清掉旧值
+      videoMeta: undefined,
       albums: src.albums ?? [],
       // F1 手动相簿：成员是内容指纹，与收藏 / 标签同一套身份，导入后直接可用。
       // 缺失时写空数组，避免「导入旧配置后旧相簿还留在界面上」。
@@ -509,6 +522,17 @@ function createDataAssets({
       adopted.count += 1;
     }
     patch.orphans = orphans;
+    /**
+     * 重连可能续接到 `videoMeta` 的孤儿记录（v1 迁移留下的）。
+     * 它有自己的文件，别写回 config.json —— 那会让写放大问题原地复活。
+     */
+    if (patch.videoMeta) {
+      await mergeStore(STORE_VIDEO_META, {
+        version: CONFIG_VERSION,
+        entries: { ...(config.videoMeta ?? {}), ...patch.videoMeta },
+      });
+      patch.videoMeta = undefined;
+    }
     await mergeStore(STORE_CONFIG, patch);
     return ok(adopted);
   });

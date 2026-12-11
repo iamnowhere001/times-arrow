@@ -119,6 +119,8 @@ const {
   registerStoreIpc,
   mergeStore,
   storeCache,
+  splitVideoMetaOut,
+  cleanupStaleTemps,
   flush: flushStores,
 } = store;
 
@@ -149,7 +151,7 @@ const media = createMediaPipeline({
 const {
   IMAGE_EXTENSIONS,
   VIDEO_EXTENSIONS,
-  THUMB_CACHE_LIMIT,
+  THUMB_CACHE_BUDGET,
   isHeicFile,
   isMediaFile,
   mimeTypeFor,
@@ -307,7 +309,7 @@ const health = createHealthCheck({
   userDataDir: app.getPath('userData'),
   crashReporter,
   logger,
-  thumbCacheLimit: THUMB_CACHE_LIMIT,
+  thumbCacheBudget: THUMB_CACHE_BUDGET,
   dialog,
 });
 health.registerIpc({ handle, ok, fail });
@@ -420,10 +422,13 @@ createFileIpc({
 });
 
 app.on('ready', () => {
+  // 写盘中遗留的临时文件（进程在 write 与 rename 之间被杀会留下）：只清自己的一天前旧文件
+  void cleanupStaleTemps();
   pmProtocol.register();
   // CSP 必须在创建窗口之前装好：晚于首次导航就会漏掉第一个文档
   cspInstaller.install();
-  pruneThumbCache().then(loadThumbKeys);
+  // 启动时强制扫一次：旧版本可能已经把缓存撑到几个 GB（数量口径从未触发过清理）
+  pruneThumbCache({ force: true }).then(loadThumbKeys);
   appMenu = installAppMenu({ win, openImportDialog });
   void refreshMenuState();
   startMemoryWatchdog({ logger, win, trimHashCache, scheduleThumbPrune });
@@ -492,6 +497,17 @@ app.on('ready', () => {
           stats: null,
           error: error?.message || String(error),
         });
+      }
+
+      /**
+       * 视频元数据从 config.json 搬到 video-meta.json。
+       * 放在结构迁移之后：v1 → v2 会把 videoMeta 的键从路径换成指纹，
+       * 先迁移再搬文件，才不会把两套键混在一起。失败不阻断启动。
+       */
+      try {
+        await splitVideoMetaOut();
+      } catch (error) {
+        logger.warn('[store] videoMeta 拆分失败，继续按旧布局启动:', error?.message || error);
       }
     })
     .then(() => win.create());

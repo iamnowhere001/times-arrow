@@ -1,9 +1,15 @@
 /**
- * 缩略图淘汰的 LRU 口径（R7-16）。
+ * 缩略图淘汰口径：**按字节**，不是按文件数（2026-12 审查 2.2）。
  *
- * 旧实现按 atime 排序，但 macOS 默认 noatime —— atime 基本不随读取更新，
- * 于是「LRU」实际退化成按生成时间 FIFO，会删掉最常看的那批缩略图。
- * 现在由 pm:// 命中时显式记账，排序规则抽成纯函数，在这里钉住。
+ * 旧实现只在「文件数 > 20000」时清理，而实测 15,905 个文件已经占了 7.8 GB
+ * （其中 7.2 GB 是 HEIC / .livp 转出来的整图预览）—— 数量永远不超限，字节早已爆炸。
+ *
+ * 现在两条口径都变了：
+ *   1. 淘汰按字节预算，砍到预算的 80%（留滞回，避免每次写入都清一遍）；
+ *   2. 整图预览（`full-*` / `livp-*`）单独预算，不与几十 KB 的小图共用权重。
+ *
+ * 另加一条：整图预览走 `pm://file`，不经过 pm://thumb 的访问记账 ——
+ * 不显式补记，淘汰时会退化成按 mtime 的 FIFO，常看的大图反而先被删。
  */
 const {
   createMediaPipeline,
@@ -13,37 +19,57 @@ const { createChecker, tempDir } = require('./harness.cjs');
 
 const check = createChecker();
 
-check.section('1. 淘汰最久未访问的');
+check.section('1. 按字节淘汰最久未访问的');
 
 const items = [
-  { name: 'new.jpg', accessedAt: 500 },
-  { name: 'old.jpg', accessedAt: 100 },
-  { name: 'mid.jpg', accessedAt: 300 },
-  { name: 'oldest.jpg', accessedAt: 50 },
-  { name: 'newest.jpg', accessedAt: 600 },
+  { name: 'new.jpg', size: 300, accessedAt: 500 },
+  { name: 'old.jpg', size: 400, accessedAt: 100 },
+  { name: 'mid.jpg', size: 100, accessedAt: 300 },
+  { name: 'oldest.jpg', size: 200, accessedAt: 50 },
+  { name: 'newest.jpg', size: 500, accessedAt: 600 },
 ];
-const removed = chooseThumbPruneTargets(items, 3);
-check.check('删掉两个最旧的', removed.length === 2, JSON.stringify(removed));
+// 合计 1500，预算 900 → 从最旧的开始删，直到剩余 ≤ 900
+const removed = chooseThumbPruneTargets(items, 900);
+check.check('删掉足够多的最旧项', removed.length === 2, JSON.stringify(removed));
 check.check(
-  '顺序正确',
+  '顺序正确（最久未访问在前）',
   removed[0] === 'oldest.jpg' && removed[1] === 'old.jpg',
   JSON.stringify(removed)
 );
 check.check('最近访问的都保留', !removed.includes('newest.jpg') && !removed.includes('new.jpg'));
 
-check.section('2. 边界');
+check.section('2. 一个巨大的文件会被优先淘汰（数量口径看不见这件事）');
+// 三张图合计 5.08 MB，但只有 3 个「文件数」—— 旧的数量口径永远不会清理它
+const skewed = [
+  { name: 'full-huge.jpg', size: 5 * 1024 * 1024, accessedAt: 50 },
+  { name: 'small-a.jpg', size: 40 * 1024, accessedAt: 100 },
+  { name: 'small-b.jpg', size: 40 * 1024, accessedAt: 200 },
+];
+const skewedRemoved = chooseThumbPruneTargets(skewed, 1024 * 1024);
+check.check(
+  '按字节删：删掉那个 5 MB 的整图预览就够了',
+  skewedRemoved.length === 1 && skewedRemoved[0] === 'full-huge.jpg',
+  JSON.stringify(skewedRemoved)
+);
+check.check(
+  '剩下两张小图仍在预算内',
+  skewed.length - skewedRemoved.length === 2,
+  JSON.stringify(skewedRemoved)
+);
 
-check.check('未超上限时不删', chooseThumbPruneTargets(items.slice(0, 3), 3).length === 0);
-check.check('keepCount 为 0 时全删', chooseThumbPruneTargets(items, 0).length === items.length);
-check.check('空列表返回空', chooseThumbPruneTargets([], 3).length === 0);
+check.section('3. 边界');
 
-check.section('3. 输入不被改动');
+check.check('未超预算时不删', chooseThumbPruneTargets(items.slice(0, 3), 5000).length === 0);
+check.check('预算为 0 时全删', chooseThumbPruneTargets(items, 0).length === items.length);
+check.check('空列表返回空', chooseThumbPruneTargets([], 1024).length === 0);
+
+check.section('4. 输入不被改动');
 
 const before = items.map((item) => item.name).join(',');
-chooseThumbPruneTargets(items, 2);
+chooseThumbPruneTargets(items, 300);
 check.check('原数组顺序保持', items.map((item) => item.name).join(',') === before);
 
-check.section('4. 管线暴露访问记账入口');
+check.section('5. 管线暴露访问记账入口（整图预览也要记账）');
 
 const media = createMediaPipeline({
   userDataDir: tempDir('pm-thumb-access-'),
@@ -54,6 +80,15 @@ const media = createMediaPipeline({
   UNAUTHORIZED_ERROR: 'unauthorized',
 });
 check.check('noteThumbAccess 已导出', typeof media.noteThumbAccess === 'function');
+check.check(
+  '字节预算已导出（健康检查按它告警）',
+  typeof media.THUMB_CACHE_BUDGET?.total === 'number' && media.THUMB_CACHE_BUDGET.total > 0,
+  JSON.stringify(media.THUMB_CACHE_BUDGET)
+);
+check.check(
+  '整图预览有独立预算',
+  media.THUMB_CACHE_BUDGET.full > 0 && media.THUMB_CACHE_BUDGET.thumb > 0
+);
 let threw = null;
 try {
   media.noteThumbAccess('abc');

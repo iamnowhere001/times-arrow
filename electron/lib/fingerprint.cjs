@@ -86,4 +86,87 @@ async function computeFileFingerprints(paths, concurrency = 8) {
   return result;
 }
 
-module.exports = { computeFileFingerprint, computeFileFingerprints };
+/** 全文哈希的读块大小：1 MiB 在 SSD 上是顺序读的甜点，也足够小到不撑爆内存 */
+const CONTENT_CHUNK_BYTES = 1024 * 1024;
+
+/**
+ * **全文** sha256：回答「这两份文件是不是逐字节相同」。
+ *
+ * 与 `computeFileFingerprint` 的分工必须说清楚：
+ * - 指纹（size + 头尾各 64KB）是**身份**，要便宜、要能在导入时对几万张都跑一遍；
+ *   它**不是**「内容相同」的证明 —— 照片几乎都大于 128KB，中间像素完全不参与哈希。
+ * - 全文哈希是**证据**，贵得多（要把整份文件读一遍），只在真正要删东西之前用来确认。
+ *
+ * 两者都不能替换对方：用指纹当证据会误删连拍图（头尾一致、中间不同），
+ * 用全文哈希当身份会把导入拖垮。调用方按这个分工使用。
+ *
+ * @returns {Promise<string|null>} 64 位十六进制；读不到返回 null（调用方必须按「未通过校验」处理）
+ */
+async function computeFileContentHash(filePath) {
+  if (typeof filePath !== 'string' || !filePath) return null;
+
+  let handle;
+  try {
+    handle = await fs.promises.open(filePath, 'r');
+  } catch {
+    return null;
+  }
+
+  const hash = createHash('sha256');
+  const chunk = Buffer.allocUnsafe(CONTENT_CHUNK_BYTES);
+  let position = 0;
+  try {
+    for (;;) {
+      // 显式 position：不依赖文件游标，避免与同一 handle 上的其它读取互相干扰
+      // eslint-disable-next-line no-await-in-loop
+      const { bytesRead } = await handle.read(chunk, 0, CONTENT_CHUNK_BYTES, position);
+      if (!bytesRead) break;
+      hash.update(chunk.subarray(0, bytesRead));
+      position += bytesRead;
+    }
+  } catch {
+    return null;
+  } finally {
+    try {
+      await handle.close();
+    } catch {
+      /* 已关闭，无需处理 */
+    }
+  }
+
+  // 空文件也给出一个确定的哈希（sha256 的空输入），不要返回 null 混进「读失败」
+  return hash.digest('hex');
+}
+
+/**
+ * 批量全文哈希，并发刻意压到 2：这是「把整份文件读一遍」的重活，
+ * 与导入时的指纹批量（8 路、只读 128KB）不是同一个量级。
+ *
+ * @returns {Promise<Record<string, string>>} path → 全文哈希；读不到的路径不出现在结果里
+ */
+async function computeFileContentHashes(paths, concurrency = 2) {
+  const queue = [...new Set((paths ?? []).filter((p) => typeof p === 'string' && p))];
+  const result = {};
+  if (queue.length === 0) return result;
+
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < queue.length) {
+      const index = cursor;
+      cursor += 1;
+      const filePath = queue[index];
+      // eslint-disable-next-line no-await-in-loop
+      const hash = await computeFileContentHash(filePath);
+      if (hash) result[filePath] = hash;
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, worker));
+  return result;
+}
+
+module.exports = {
+  computeFileFingerprint,
+  computeFileFingerprints,
+  computeFileContentHash,
+  computeFileContentHashes,
+};

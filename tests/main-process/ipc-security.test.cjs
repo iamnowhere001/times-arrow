@@ -86,6 +86,7 @@ function isResult(r) {
     ['ai-config-set', []],
     ['ai-config-test', []],
     ['compute-file-ids', []],
+    ['verify-file-content', []],
     ['export-config', []],
     ['import-config', []],
     ['get-relink-candidates', []],
@@ -158,6 +159,14 @@ function isResult(r) {
 
   r = await call('get-image-hashes', [secret]);
   check('get-image-hashes 对未授权路径返回 null', r.ok && r.data[0] === null, JSON.stringify(r));
+
+  // 全文校验是删除前的证据：未授权路径必须查不到哈希，调用方据此拒绝删除
+  r = await call('verify-file-content', [secret]);
+  check(
+    'verify-file-content 对未授权路径不返回哈希',
+    r.ok && Object.keys(r.data).length === 0,
+    JSON.stringify(r)
+  );
 
   r = await call('peek-thumbnails', [secret]);
   check('peek-thumbnails 对未授权路径返回 null', r.ok && r.data[0] === null, JSON.stringify(r));

@@ -212,7 +212,8 @@ export default function DuplicateGroupRow({
                 {group.photos.length} 张 · {markedCount > 0 ? `删 ${markedCount}` : '留 1'}
               </span>
             )}
-            {/* 组类型 + 最低相似度：三种类型各有说法，绝不把「几乎相同」说成「完全相同」 */}
+            {/* 组类型 + 最低相似度：三种类型各有说法，绝不把「几乎相同」说成「完全相同」，
+                「指纹一致」也不假装已经逐字节核对过（那一步在删除前做） */}
             <span
               className={`text-xs px-2 py-0.5 rounded-full shrink-0 tabular-nums ${
                 isSimilar

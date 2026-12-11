@@ -121,7 +121,7 @@ export const DuplicateReportPanel = ({
         {(report.identical > 0 || report.skipped > 0 || report.undecodable > 0) && (
           <div className="mt-2.5 space-y-1 text-micro leading-relaxed text-[var(--text-quaternary)]">
             {report.identical > 0 && (
-              <p>{report.identical} 张内容指纹一致，直接归为完全重复（无需解码）。</p>
+              <p>{report.identical} 张内容指纹一致，直接归为「指纹一致」组（无需解码）。</p>
             )}
             {report.skipped > 0 && (
               <p>

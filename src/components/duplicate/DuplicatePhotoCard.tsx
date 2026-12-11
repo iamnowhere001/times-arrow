@@ -154,21 +154,22 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
         )}
 
         {/* 100% 只说明「与保留项的感知哈希一致」，不等于同一份文件：
-            只有 identical（内容指纹一致）才配叫「完全相同」，exact 说「几乎相同」 */}
+            只有 identical（内容指纹一致）说「指纹一致」，exact 说「几乎相同」；
+            逐字节相同要等删除前的全文校验，卡片上不做这个承诺 */}
         {!keep && !marked && similarity !== null && (
           <div
             className="absolute top-1.5 right-1.5 bg-[rgba(0,0,0,0.55)] text-white text-xs font-medium px-1.5 py-0.5 rounded-full shadow-xs backdrop-blur-xs"
             title={
               similarity === 100
                 ? kind === 'identical'
-                  ? '与保留项内容指纹一致'
+                  ? '与保留项内容指纹一致（大小 + 头尾各 64KB）'
                   : '与保留项感知哈希一致'
                 : '与保留项的感知哈希相似度'
             }
           >
             {similarity === 100
               ? kind === 'identical'
-                ? '完全相同'
+                ? '指纹一致'
                 : '几乎相同'
               : `相似 ${similarity}%`}
           </div>

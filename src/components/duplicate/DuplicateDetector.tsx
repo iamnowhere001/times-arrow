@@ -1,8 +1,14 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { Photo, type DuplicateGroup, type DuplicateScope } from '@/types';
 import { type DuplicateScanProgress } from '@/utils';
+import type { ToastType } from '@/types/toast';
 import DeleteConfirmModal from '@/components/modal/DeleteConfirmModal';
 import { scanOverallPercentOf } from '@/lib/duplicate/scanProgress';
+import {
+  hashFileContentsViaIpc,
+  planIdenticalDeletions,
+  verifyIdenticalDeletions,
+} from '@/lib/duplicate/contentVerify';
 import { releasableSizeOf } from '@/lib/duplicate/ignoredGroups';
 import type { DuplicateScanReport, IgnoredDuplicateGroup } from '@/lib/duplicate/ignoredGroups';
 import DuplicateDetectorHeader from './DuplicateDetectorHeader';
@@ -63,6 +69,8 @@ interface DuplicateDetectorProps {
   scanReport: DuplicateScanReport;
   /** 图库照片：仅供右栏「已忽略」列表按 fileId 找回封面，不参与检测 */
   photos: Photo[];
+  /** 提示出口（校验未通过、无法读取等）：由 App 注入，组件不直接依赖 Toast 队列 */
+  onNotify: (message: string, type?: ToastType) => void;
   /** 上次检测摘要与还原入口（F27）：跨重启显示「上次扫到哪」 */
   lastScanDescription: string | null;
   onRestoreLastScan: () => void;
@@ -98,6 +106,7 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   onRestoreIgnored,
   scanReport,
   photos,
+  onNotify,
   lastScanDescription,
   onRestoreLastScan,
 }) => {
@@ -127,6 +136,8 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   const [listFilter, setListFilter] = useState<'all' | 'pending'>('all');
   /** 一键标记后跳过的风险组：在列表上方留一条可操作的说明，不静默吞掉 */
   const [bulkSkip, setBulkSkip] = useState<{ groups: number; marked: number } | null>(null);
+  /** 正在对「完全重复」组做全文校验：期间不接受新的删除点击 */
+  const [isVerifying, setIsVerifying] = useState(false);
 
   const wasProcessingRef = useRef(isProcessing);
 
@@ -265,6 +276,19 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   /** 待删清单的汇总：张数 / 体积 / 整组清空 / 相似组，供情境条与确认框同源使用 */
   const markedSummary = useMemo(
     () => summarizeMarked(duplicateGroups, markedIds),
+    [duplicateGroups, markedIds]
+  );
+
+  /**
+   * 待删清单里有多少组属于「指纹一致」。
+   * 这组删除前要读全文校验，确认框必须先说清楚 —— 否则用户会以为
+   * 「内容指纹一致」等于「逐字节相同」。
+   */
+  const identicalMarkedGroups = useMemo(
+    () =>
+      duplicateGroups.filter(
+        (group) => group.kind === 'identical' && group.photos.some((p) => markedIds.has(p.id))
+      ).length,
     [duplicateGroups, markedIds]
   );
 
@@ -496,16 +520,69 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
    * 主图库删除有二次确认、这里没有，风险不对等。
    */
   const handleConfirmDelete = useCallback(() => {
-    if (markedPhotos.length === 0) return;
+    if (markedPhotos.length === 0 || isVerifying) return;
     setIsDeleteConfirmOpen(true);
-  }, [markedPhotos.length]);
+  }, [isVerifying, markedPhotos.length]);
 
-  const handleDeleteConfirmed = useCallback(() => {
+  /**
+   * 确认删除：先为「完全重复」组做全文校验，再真正落盘。
+   *
+   * 为什么不能直接删：`fileId` 只覆盖 `size + 头尾各 64KB`，中间像素不参与哈希，
+   * 同相机同参数、恰好体积相同的连拍图会落到同一个指纹上，而界面写的是
+   * 「内容指纹一致 · 同一份文件」。删除不可逆，所以这里多付一次顺序读盘的代价，
+   * 只放行逐字节相同的那几张；其余照片**撤销待删标记**并明确告知，
+   * 而不是静默少删几张（用户会以为自己清干净了）。
+   */
+  const handleDeleteConfirmed = useCallback(async () => {
     setIsDeleteConfirmOpen(false);
     setBulkSkip(null);
     if (markedPhotos.length === 0) return;
-    onDeleteDuplicates(markedPhotos);
-  }, [markedPhotos, onDeleteDuplicates]);
+
+    const deleting = new Set(markedPhotos.map((photo) => photo.id));
+    const plan = planIdenticalDeletions(duplicateGroups, deleting, (group) =>
+      keepIdOf(group, markedIds, keepIds.get(groupKeyOf(group)))
+    );
+
+    // 没有「完全重复」组：与以前完全一致，不额外读盘
+    if (plan.groups.length === 0) {
+      onDeleteDuplicates(markedPhotos);
+      return;
+    }
+
+    const verifyCount = plan.groups.reduce((sum, item) => sum + item.members.length, 0);
+    setIsVerifying(true);
+    onNotify(`正在核对 ${verifyCount} 张照片的完整内容，确认无误后再删除…`, 'info');
+    try {
+      const result = await verifyIdenticalDeletions(plan.groups, hashFileContentsViaIpc);
+
+      const blocked = [...result.mismatched, ...result.unverified];
+      if (blocked.length > 0) {
+        const blockedIds = new Set(blocked.map((photo) => photo.id));
+        setMarkedIds((prev) => {
+          const next = new Set(prev);
+          blockedIds.forEach((id) => next.delete(id));
+          return next;
+        });
+        if (result.mismatched.length > 0) {
+          onNotify(
+            `${result.mismatched.length} 张虽然内容指纹相同，但完整内容并不一致，已取消删除并保留`,
+            'warning'
+          );
+        }
+        if (result.unverified.length > 0) {
+          onNotify(
+            `${result.unverified.length} 张无法读取完整内容（可能已被移动或没有权限），已取消删除`,
+            'warning'
+          );
+        }
+      }
+
+      const toDelete = [...plan.others, ...result.verified];
+      if (toDelete.length > 0) onDeleteDuplicates(toDelete);
+    } finally {
+      setIsVerifying(false);
+    }
+  }, [duplicateGroups, keepIds, markedIds, markedPhotos, onDeleteDuplicates, onNotify]);
 
   /** 重新分组那一条细进度用的总百分比；检测面板内部自行计算，不重复传 */
   const percent = scanOverallPercentOf(progress);
@@ -560,7 +637,13 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
 
   /** 删除确认框里的风险说明：整组清空 + 相似组，比单纯的张数更该被看见 */
   const deleteWarning = useMemo(() => {
-    if (markedSummary.fullyMarkedGroups === 0 && markedSummary.similarGroups === 0) return null;
+    if (
+      markedSummary.fullyMarkedGroups === 0 &&
+      markedSummary.similarGroups === 0 &&
+      identicalMarkedGroups === 0
+    ) {
+      return null;
+    }
     return (
       <>
         {markedSummary.fullyMarkedGroups > 0 && (
@@ -578,9 +661,15 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
             ，建议先并排对比。
           </p>
         )}
+        {identicalMarkedGroups > 0 && (
+          <p>
+            其中 {identicalMarkedGroups} 组是「指纹一致」：删除前会逐字节核对完整内容，
+            内容并不一致的照片会被自动保留。
+          </p>
+        )}
       </>
     );
-  }, [markedSummary]);
+  }, [identicalMarkedGroups, markedSummary]);
 
   return (
     <div className="flex-1 flex flex-col w-full min-h-0">

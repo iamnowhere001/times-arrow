@@ -23,6 +23,8 @@ const {
   resumePartialMove,
   writeFileDurable,
 } = require('../fs-ops.cjs');
+// 全文哈希：只用于「删除前证明这两份文件逐字节相同」，与导入用的内容指纹是两件事
+const { computeFileContentHashes } = require('../../lib/fingerprint.cjs');
 
 const rename = promisify(fs.rename);
 const stat = promisify(fs.stat);
@@ -267,6 +269,26 @@ function createFileIpc({
     }
 
     return ok(results);
+  });
+
+  /**
+   * 全文内容校验：给「完全重复」的删除动作提供**证据**，而不是靠内容指纹推断。
+   *
+   * 背景：`fileId` 只哈希 `size + 头尾各 64KB`，照片几乎都大于 128KB，
+   * 中间像素不参与 —— 同相机同参数、恰好体积相同的连拍图会落到同一个 fileId 上。
+   * 拿它当「同一份文件」的唯一证据，就可能让用户放心删掉一张真正的原图。
+   *
+   * 所以删除前单独问一次：这批路径的全文 sha256 各是什么，由渲染层比对。
+   * 只对「已经确认要删的那几张 + 同组的保留项」调用，代价是一次顺序读盘。
+   *
+   * 逐条授权：未授权 / 读不到的路径不出现在结果里 —— 调用方必须把「查不到」
+   * 当成「未通过校验」处理（宁可少删，不可误删）。
+   */
+  handle('verify-file-content', async (event, filePaths) => {
+    if (!Array.isArray(filePaths)) return fail('无效的路径列表');
+    const allowed = filePaths.filter((p) => typeof p === 'string' && p && isPathAuthorized(p));
+    if (allowed.length === 0) return ok({});
+    return ok(await computeFileContentHashes(allowed, 2));
   });
 
   handle('delete-file', async (event, filePath) => {

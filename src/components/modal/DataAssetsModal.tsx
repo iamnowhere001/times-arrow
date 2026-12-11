@@ -605,7 +605,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
                       {health.thumbCache.files} 个 · {formatBytes(health.thumbCache.bytes)}
                     </p>
                     <p className="mt-0.5 text-micro text-[var(--text-quaternary)]">
-                      上限 {health.thumbCache.limit} 个，超过时启动自动修剪
+                      预算 {formatBytes(health.thumbCache.budgetBytes)}，超出时按最久未访问自动修剪
                     </p>
                     {health.thumbCache.corrupt > 0 && (
                       <p className="mt-0.5 text-micro text-[var(--accent-orange)]">

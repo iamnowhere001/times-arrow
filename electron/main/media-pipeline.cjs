@@ -22,14 +22,39 @@ const readdir = promisify(fs.readdir);
 const stat = promisify(fs.stat);
 
 /**
- * 纯函数：按最后访问时间挑出要淘汰的文件名。
- * 保留数量沿用旧行为（超过上限时砍掉一半），不改变缓存容量语义。
- * 放在 createMediaPipeline 外面，才能被主进程测试直接喂数据。
+ * 缩略图缓存的两类内容，淘汰预算分开算。
+ *
+ * - `thumb`：卡片用的小图（几十 KB），可随时重建，是缓存的主力；
+ * - `full`：HEIC / .livp 转出来的**整图预览**（平均 2.6 MB，实测最大一类），
+ *   生成最贵（libheif 软解以秒计），但同样可重建。
+ *
+ * 分开预算的理由：一个 6 MB 的整图预览和一个 45 KB 的缩略图在「文件数」口径下
+ * 权重完全相同 —— 实测 15,905 个文件没超任何数量上限，却占了 7.8 GB，
+ * 其中 7.2 GB 是整图预览。数量不是资源，字节才是。
  */
-function chooseThumbPruneTargets(items, keepCount) {
+const FULL_PREVIEW_PREFIXES = ['full-', 'livp-'];
+
+/** 该缓存文件名属于哪一类（整图预览 / 普通缩略图） */
+function thumbEntryKind(name) {
+  return FULL_PREVIEW_PREFIXES.some((prefix) => name.startsWith(prefix)) ? 'full' : 'thumb';
+}
+
+/**
+ * 纯函数：按最后访问时间挑出要淘汰的文件名，直到剩余体积不超过预算。
+ *
+ * 放在 createMediaPipeline 外面，才能被主进程测试直接喂数据。
+ * `keepBytes` 为 0 时全删；空列表返回空。输入数组不被修改。
+ */
+function chooseThumbPruneTargets(items, keepBytes) {
   const sorted = [...items].sort((a, b) => a.accessedAt - b.accessedAt);
-  const removeCount = Math.max(0, sorted.length - Math.max(0, keepCount));
-  return sorted.slice(0, removeCount).map((item) => item.name);
+  let total = sorted.reduce((sum, item) => sum + (item.size || 0), 0);
+  const removed = [];
+  for (const item of sorted) {
+    if (total <= keepBytes) break;
+    removed.push(item.name);
+    total -= item.size || 0;
+  }
+  return removed;
 }
 
 function createMediaPipeline({
@@ -126,7 +151,18 @@ function createMediaPipeline({
   ]);
 
   const MAX_SCAN_DEPTH = 12;
-  const THUMB_CACHE_LIMIT = 20000;
+  /**
+   * 磁盘缓存的**字节**预算（不再是文件数）。
+   *
+   * 口径：普通缩略图 1 GiB、整图预览 1.5 GiB，合计上限 2.5 GiB。
+   * 旧口径是 20000 个文件 —— 15,905 个文件就能占 7.8 GB，而清理从未触发。
+   * 超出预算时砍到 80%（留出滞回，避免每次写入都清一遍）。
+   */
+  const THUMB_BUDGET_BYTES = 1024 * 1024 * 1024;
+  const FULL_PREVIEW_BUDGET_BYTES = 1536 * 1024 * 1024;
+  const PRUNE_TARGET_RATIO = 0.8;
+  /** 缓存条目太少时不做全目录 stat：几十个文件的清理没有意义，只会白读盘 */
+  const PRUNE_MIN_ENTRIES = 200;
 
   /**
    * 图片尺寸缓存落在 userData 根下，由一个独立的 JSON 文件承载 ——
@@ -243,18 +279,47 @@ function createMediaPipeline({
     if (typeof key === 'string' && key) thumbAccess.set(key, Date.now());
   }
 
-  async function pruneThumbCache() {
+  /**
+   * 缓存体积的估算值。
+   *
+   * 每次写入按 buffer 长度累加，淘汰后按实际剩余重算；启动时是 0，由启动那次
+   * 清理（`app.on('ready')` 里调用）扫出真实值。它只用来决定「要不要做全目录 stat」，
+   * 不是权威数字 —— 权威数字永远来自 stat。
+   */
+  let thumbBytesTotal = 0;
+
+  /** 是否值得做一次全目录 stat 清理（避免每 500 次写入就 stat 上万个文件） */
+  function thumbCacheOverBudget() {
+    return thumbBytesTotal > THUMB_BUDGET_BYTES + FULL_PREVIEW_BUDGET_BYTES;
+  }
+
+  /**
+   * 按字节预算清理磁盘缓存。
+   *
+   * 两个结构性修正（2026-12 审查 2.2）：
+   * 1. 淘汰口径从「文件数」改成「字节」—— 数量永远不超限、字节早已爆炸是旧实现的死穴；
+   * 2. 整图预览（`full-*` / `livp-*`）单独预算 —— 它平均 2.6 MB，混在缩略图里
+   *    会把几十 KB 的小图按同一权重挤出去，而它自己才是占用大头。
+   */
+  async function pruneThumbCache({ force = false } = {}) {
     try {
+      if (!force && !thumbCacheOverBudget()) return;
       const dir = getThumbDir();
       const entries = await readdir(dir);
-      if (entries.length <= THUMB_CACHE_LIMIT) return;
+      if (entries.length < PRUNE_MIN_ENTRIES) return;
       const withStat = await Promise.all(
         entries.map((name) =>
           statLimiter(async () => {
             try {
               const key = name.endsWith('.jpg') ? name.slice(0, -4) : name;
               const s = await stat(path.join(dir, name));
-              return { name, accessedAt: thumbAccess.get(key) ?? s.mtimeMs };
+              return {
+                name,
+                key,
+                size: s.size,
+                accessedAt: thumbAccess.get(key) ?? s.mtimeMs,
+                kind: thumbEntryKind(name),
+              };
             } catch {
               return null;
             }
@@ -262,13 +327,35 @@ function createMediaPipeline({
         )
       );
       const existing = withStat.filter(Boolean);
-      // 与旧行为等价：超过上限时删掉访问最久远的一半
-      const toDelete = chooseThumbPruneTargets(existing, Math.ceil(existing.length / 2));
-      await Promise.all(
-        toDelete.map((name) => {
-          thumbAccess.delete(name.endsWith('.jpg') ? name.slice(0, -4) : name);
-          return unlink(path.join(dir, name)).catch(() => {});
-        })
+
+      const buckets = [
+        { kind: 'full', budget: FULL_PREVIEW_BUDGET_BYTES },
+        { kind: 'thumb', budget: THUMB_BUDGET_BYTES },
+      ];
+      const toDelete = [];
+      for (const { kind, budget } of buckets) {
+        const items = existing.filter((item) => item.kind === kind);
+        const total = items.reduce((sum, item) => sum + item.size, 0);
+        if (total <= budget) continue;
+        // 砍到预算的 80%：留出滞回，避免刚清完又被下一次写入顶到预算线上
+        toDelete.push(...chooseThumbPruneTargets(items, Math.floor(budget * PRUNE_TARGET_RATIO)));
+      }
+
+      // 体积估算以「扫出来的真实值」为准：这也是启动时把旧实现留下的 7.8 GB 拉回来的地方
+      thumbBytesTotal = existing.reduce((sum, item) => sum + item.size, 0);
+      if (toDelete.length === 0) return;
+
+      const deleting = new Set(toDelete);
+      let freedBytes = 0;
+      for (const item of existing) {
+        if (!deleting.has(item.name)) continue;
+        freedBytes += item.size;
+        thumbAccess.delete(item.key);
+      }
+      await Promise.all(toDelete.map((name) => unlink(path.join(dir, name)).catch(() => {})));
+      thumbBytesTotal = Math.max(0, thumbBytesTotal - freedBytes);
+      logger.info?.(
+        `[thumb] 按字节预算清理 ${toDelete.length} 个缓存文件，释放 ${Math.round(freedBytes / (1024 * 1024))} MB`
       );
     } catch (error) {
       logger.warn('Failed to prune thumbnail cache:', error.message);
@@ -296,17 +383,27 @@ function createMediaPipeline({
     };
 
     const cached = await readCache();
-    if (cached) return cached;
+    if (cached) {
+      // 整图预览走 pm://file，不经过 pm://thumb 的访问记账；不在这里补一笔，
+      // 淘汰时只能拿 mtime 兜底 —— 常看的大图会被当成「最久未访问」删掉。
+      noteThumbAccess(key);
+      return cached;
+    }
 
     return heicLimiter(async () => {
       // 排队期间可能已被其它任务转换完成
       const hit = await readCache();
-      if (hit) return hit;
+      if (hit) {
+        noteThumbAccess(key);
+        return hit;
+      }
 
       const raw = await readFile(filePath);
       // 走 worker 线程：同步 WASM 留在主线程会把 IPC 与窗口消息一起卡住
       const buffer = await heicConverter.convert(raw);
       await writeFile(cachePath, buffer);
+      thumbBytesTotal += buffer.length;
+      noteThumbAccess(key);
       return buffer;
     });
   }
@@ -335,11 +432,17 @@ function createMediaPipeline({
     };
 
     const cached = await readCache();
-    if (cached) return cached;
+    if (cached) {
+      noteThumbAccess(key);
+      return cached;
+    }
 
     return heicLimiter(async () => {
       const hit = await readCache();
-      if (hit) return hit;
+      if (hit) {
+        noteThumbAccess(key);
+        return hit;
+      }
 
       const extracted = await livp.readImageBuffer(filePath);
       if (!extracted) throw new Error(`未能读取 .livp 主图: ${filePath}`);
@@ -356,6 +459,8 @@ function createMediaPipeline({
         buffer = image.toJPEG(92);
       }
       await writeFile(cachePath, buffer);
+      thumbBytesTotal += buffer.length;
+      noteThumbAccess(key);
       return buffer;
     });
   }
@@ -532,7 +637,7 @@ function createMediaPipeline({
   const thumbKeySet = new Set();
   /** key 集合是否已完整加载：就绪后「不在集合里」等同于「磁盘上没有」，不必再逐档 access */
   let thumbKeysReady = false;
-  const THUMB_SIZE_STEPS = [320, 480, 640, 800, 960, 1120, 1280];
+  const THUMB_SIZE_STEPS = [320, 640, 1024];
   /**
    * key 集合的上限。它只是「某个 key 是否已落盘」的索引，
    * 每个 key 约 40 字节，但长会话里反复切换缩略图尺寸会让它单调增长，必须封顶。
@@ -594,6 +699,7 @@ function createMediaPipeline({
       }
       const buffer = await buildThumbBuffer(filePath, maxSize);
       await writeFile(outPath, buffer);
+      thumbBytesTotal += buffer.length;
       rememberThumbKey(key);
       noteThumbWrite();
       return thumbUrlForKey(key);
@@ -700,7 +806,9 @@ function createMediaPipeline({
     const stats = await stat(filePath);
     const key = thumbCacheKey(filePath, stats, maxSize);
     const outPath = path.join(getThumbDir(), `${key}.jpg`);
-    await writeFile(outPath, Buffer.from(base64, 'base64'));
+    const data = Buffer.from(base64, 'base64');
+    await writeFile(outPath, data);
+    thumbBytesTotal += data.length;
     rememberThumbKey(key);
     noteThumbWrite();
     return thumbUrlForKey(key);
@@ -712,12 +820,36 @@ function createMediaPipeline({
   // ---------------------------------------------------------------------------
   const activeScans = new Set();
 
+  /**
+   * 取消一次扫描。
+   *
+   * 语义是「把 scanId 从活跃集合里摘掉」：遍历循环、批次边界与每个 stat 任务
+   * 都以它为准，因此取消在**任何阶段**都生效（不只是目录遍历阶段）。
+   */
+  function cancelScan(scanId) {
+    if (typeof scanId === 'string' && scanId.length > 0) activeScans.delete(scanId);
+  }
+
+  /**
+   * 每积累多少个 stat 任务就落地一批。
+   *
+   * 为什么必须分批：旧实现把整棵树的 stat 任务全部推进 `pending`，最后一次性
+   * `Promise.all`。取消只在遍历循环里检查，**进入 Promise.all 之后发出的取消被完全忽略** ——
+   * 3 万张的库上用户点取消要等全部 stat 跑完（16 并发，数秒到数十秒），
+   * 期间界面只有「正在取消」。分批之后每个批次边界都是取消点。
+   *
+   * 取 256 而不是更小：批次太小会让 statLimiter 频繁空转（每批都要等队尾），
+   * 太大会拉长「点了取消还要等多久」。256 个 stat 在 SSD 上是几十毫秒量级。
+   */
+  const SCAN_STAT_BATCH = 256;
+
   async function scanDirectory(rootPath, scanId) {
     const tracked = typeof scanId === 'string' && scanId.length > 0;
     if (tracked) activeScans.add(scanId);
     const isCancelled = () => tracked && !activeScans.has(scanId);
 
     const pending = [];
+    const files = [];
     const visited = new Set();
     const stack = [{ dir: rootPath, depth: 0 }];
     // K1：无法读取的目录 / 文件不再静默吞掉，计数后随结果返回，
@@ -728,9 +860,20 @@ function createMediaPipeline({
     // 现在计数并随结果返回，由界面明确说明「这些目录未扫描」。
     let skippedDeepDirs = 0;
 
+    /** 把当前积压的 stat 任务落地；返回 false 表示期间被取消 */
+    const flushPending = async () => {
+      if (pending.length === 0) return !isCancelled();
+      const batch = pending.splice(0, pending.length);
+      const settled = await Promise.all(batch);
+      for (const info of settled) {
+        if (info) files.push(info);
+      }
+      return !isCancelled();
+    };
+
     try {
       // 目录遍历本身是串行的：每层都要先 realpath 去重、再 readdir 才知道下一层。
-      // 目录内的条目 stat 已经用 Promise.all 并发（见下方 pending），这里不必再并行。
+      // 目录内的条目 stat 按批并发（见下方 pending），这里不必再并行。
       /* eslint-disable no-await-in-loop */
       while (stack.length > 0 && !isCancelled()) {
         const { dir, depth } = stack.pop();
@@ -774,6 +917,8 @@ function createMediaPipeline({
           // stat 并发受控，避免一次性打开上万个文件句柄
           pending.push(
             statLimiter(async () => {
+              // 排队期间可能已经取消：不再白跑一次 stat
+              if (isCancelled()) return null;
               try {
                 const s = await stat(full);
                 return {
@@ -789,15 +934,21 @@ function createMediaPipeline({
               }
             })
           );
+
+          // 批次边界：落地并检查取消，而不是等整棵树遍历完
+          if (pending.length >= SCAN_STAT_BATCH) {
+            if (!(await flushPending())) break;
+          }
         }
       }
       /* eslint-enable no-await-in-loop */
 
+      // 最后不足一批的尾巴
+      if (!(await flushPending())) return { files: [], cancelled: true };
       if (isCancelled()) return { files: [], cancelled: true };
 
-      const settled = await Promise.all(pending);
       return {
-        files: settled.filter(Boolean),
+        files,
         ...(failedDirs > 0 ? { failedDirs } : null),
         ...(failedFiles > 0 ? { failedFiles } : null),
         ...(skippedDeepDirs > 0 ? { skippedDeepDirs } : null),
@@ -1041,9 +1192,7 @@ function createMediaPipeline({
 
     // 取消进行中的目录扫描（用户中途放弃添加时调用）
     handle('cancel-scan', async (event, scanId) => {
-      if (typeof scanId === 'string' && scanId.length > 0) {
-        activeScans.delete(scanId);
-      }
+      cancelScan(scanId);
       return ok(true);
     });
 
@@ -1117,7 +1266,12 @@ function createMediaPipeline({
   return {
     IMAGE_EXTENSIONS,
     VIDEO_EXTENSIONS,
-    THUMB_CACHE_LIMIT,
+    /** 磁盘缓存的字节预算（普通缩略图 / 整图预览 / 合计），供健康检查展示与告警 */
+    THUMB_CACHE_BUDGET: {
+      thumb: THUMB_BUDGET_BYTES,
+      full: FULL_PREVIEW_BUDGET_BYTES,
+      total: THUMB_BUDGET_BYTES + FULL_PREVIEW_BUDGET_BYTES,
+    },
     isHeicFile,
     isVideoFile,
     isMediaFile,
@@ -1136,6 +1290,7 @@ function createMediaPipeline({
     trimHashCache,
     scheduleThumbPrune,
     scanDirectory,
+    cancelScan,
     ensureThumbnail,
     peekThumbnail,
     cacheThumbnail,

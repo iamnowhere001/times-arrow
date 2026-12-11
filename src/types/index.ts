@@ -218,7 +218,9 @@ export interface DuplicatePreferences {
 /**
  * 重复组的类型，决定组头怎么说、以及「这组有多可信」。
  *
- * - `identical`：内容指纹一致 —— 同一份文件的不同副本（跨目录 / 跨文件名）。
+ * - `identical`：内容指纹一致（`sha256(size + 头尾各 64KB)`）—— 跨目录 / 跨文件名的同一份
+ *   文件，但**只覆盖头尾**：中间像素不参与哈希，所以它不等于「逐字节相同」。
+ *   删除前必须再做一次全文校验（`src/lib/duplicate/contentVerify.ts`）。
  * - `exact`：感知哈希一致 —— 像素级几乎相同，跨格式（PNG ↔ JPEG）也可能落在这里。
  * - `similar`：达到当前阈值但并非完全一致，组头必须给出最低相似度。
  *

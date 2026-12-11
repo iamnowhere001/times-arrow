@@ -34,6 +34,13 @@ export interface UseIngestPipelineParams {
   aiCacheRef: RefObject<Map<string, AiCacheEntry>>;
   /** 已导入路径集合：入库去重的依据 */
   importedPathsRef: RefObject<Set<string>>;
+  /**
+   * 有文件算不出内容指纹时的出口。
+   *
+   * 这类文件不会被入库（见 ingestFiles 里的说明），但用户必须知道「我拖进来的图
+   * 为什么没出现」—— 静默丢弃比报错更糟。数量由调用方转成一条 Toast。
+   */
+  onIdentityMissing?: (count: number) => void;
 }
 
 export interface IngestPipelineResult {
@@ -87,6 +94,7 @@ export function useIngestPipeline({
   tagsRef,
   aiCacheRef,
   importedPathsRef,
+  onIdentityMissing,
 }: UseIngestPipelineParams): IngestPipelineResult {
   // Loading state for large file operations
   const [loading, setLoading] = useState(false);
@@ -293,17 +301,33 @@ export function useIngestPipeline({
       const fresh = infos.filter((info) => !importedPathsRef.current.has(info.path));
       if (fresh.length === 0) return 0;
 
-      const total = fresh.length;
-
       // 内容指纹是标注资产跨重启的身份：一次性批量向主进程索取，避免逐文件 IPC。
-      // 算不出的路径（读取失败 / 未授权）降级成 path: 前缀的稳定键，不让整批入库失败。
       let fileIds: Record<string, string> = {};
       try {
         const res = await window.electronAPI?.computeFileIds?.(fresh.map((info) => info.path));
         if (res?.ok) fileIds = res.data ?? {};
       } catch (error) {
-        logger.warn('内容指纹计算失败，本次入库退化为按路径关联:', error);
+        logger.warn('内容指纹计算失败:', error);
       }
+
+      /**
+       * 没有内容指纹就不入库（AGENTS.md §4.3 / ADR-003）。
+       *
+       * 旧实现在这里退化成 `path:<绝对路径>` 冒充身份，后果是一条静默的降级链：
+       * 同一张照片日后指纹算成功，fileId 从 `path:…` 变成 16 进制，之前按路径记下的
+       * 收藏 / 标签全部失联，迁移器还会把它们当孤儿塞进 `orphans`。
+       * 路径不是内容，绝不能进标注命名空间 —— 算不出身份就明确告诉用户，
+       * 而不是先塞一个假身份进去。
+       */
+      const identified = fresh.filter((info) => fileIds[info.path]);
+      const missingIdentity = fresh.length - identified.length;
+      if (missingIdentity > 0) {
+        logger.warn(`有 ${missingIdentity} 个文件未能建立内容指纹，本次未入库`);
+        onIdentityMissing?.(missingIdentity);
+      }
+      if (identified.length === 0) return 0;
+
+      const total = identified.length;
 
       const session = Date.now();
       const controller = new AbortController();
@@ -321,8 +345,10 @@ export function useIngestPipeline({
           const end = Math.min(start + COMMIT_SIZE, total);
           const batch: Photo[] = [];
           for (let i = start; i < end; i += 1) {
-            const info = fresh[i];
-            const fileId = fileIds[info.path] || `path:${info.path}`;
+            const info = identified[i];
+            // 已由上面的过滤保证存在；这里再兜一次是为了让「fileId 一定不是路径」成为类型之外的事实
+            const fileId = fileIds[info.path];
+            if (!fileId) continue;
             const photo: Omit<Photo, 'isFavorite'> = {
               id: `photo-${session}-${i}`,
               fileId,
@@ -365,7 +391,16 @@ export function useIngestPipeline({
 
       return created.length;
     },
-    [aiCacheRef, dateOverridesRef, favoritesRef, importedPathsRef, loadMetadata, setPhotos, tagsRef]
+    [
+      aiCacheRef,
+      dateOverridesRef,
+      favoritesRef,
+      importedPathsRef,
+      loadMetadata,
+      onIdentityMissing,
+      setPhotos,
+      tagsRef,
+    ]
   );
 
   return {

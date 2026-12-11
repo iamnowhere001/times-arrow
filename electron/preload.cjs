@@ -132,6 +132,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   updateMenuState: (state) => ipcRenderer.invoke('update-menu-state', state),
   /** 批量计算内容指纹（标注资产的跨重启身份） */
   computeFileIds: (paths) => ipcRenderer.invoke('compute-file-ids', paths),
+  /**
+   * 全文 sha256（删除「完全重复」前的证据）。
+   * 内容指纹只哈希头尾各 64KB，不能证明逐字节相同；这里才回答「真的同一份文件吗」。
+   */
+  verifyFileContent: (paths) => ipcRenderer.invoke('verify-file-content', paths),
   /** 数据与备份：配置导出 / 导入、路径重连、操作日志、增量备份 */
   exportConfig: () => ipcRenderer.invoke('export-config'),
   importConfig: () => ipcRenderer.invoke('import-config'),

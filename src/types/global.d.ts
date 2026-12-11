@@ -239,7 +239,8 @@ declare global {
       /** 0 字节或非 .jpg 的不可用缩略图 */
       corrupt: number;
       corruptBytes: number;
-      limit: number;
+      /** 磁盘缓存的字节预算（普通缩略图 + 整图预览）；超出时启动会修剪 */
+      budgetBytes: number;
     };
     /** 应用数据目录的占用分布；不含照片 */
     storage: {
@@ -437,6 +438,12 @@ declare global {
       }) => Promise<IpcResult<boolean>>;
       /** 批量计算内容指纹；未授权路径不出现在结果里 */
       computeFileIds: (paths: string[]) => Promise<IpcResult<Record<string, string>>>;
+      /**
+       * 批量全文 sha256（path → 哈希）。
+       * 用于删除「完全重复」前的逐字节确认：内容指纹只覆盖头尾各 64KB。
+       * 未授权 / 读不到的路径不出现在结果里，调用方必须按「未通过校验」处理。
+       */
+      verifyFileContent: (paths: string[]) => Promise<IpcResult<Record<string, string>>>;
       /** 配置导出 / 导入（导出不含 AI 密钥） */
       exportConfig: () => Promise<IpcResult<{ path: string } | null>>;
       importConfig: () => Promise<IpcResult<{ path: string; needReload: boolean } | null>>;

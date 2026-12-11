@@ -162,6 +162,7 @@ const CHANNELS = [
   'update-open-release',
   'update-reveal-download',
   'update-status',
+  'verify-file-content',
   'watch-directory',
   'write-file-unique',
 ];

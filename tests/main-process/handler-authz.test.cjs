@@ -123,6 +123,7 @@ const MUST_CHECK = [
   'start-backup',
   'start-drag',
   'stat-files',
+  'verify-file-content',
   'write-file-unique',
 ];
 

@@ -32,12 +32,25 @@ function createStore({ userDataDir, logger }) {
   // 本地 JSON 存储
   // - config.json：收藏 / 标签 / 时间修正 / 智能相簿 / 视图偏好 / 窗口尺寸
   // - ai-cache.json：AI 分析结果（体量较大，单独成文件便于限量与清理）
+  // - video-meta.json：视频时长 / 分辨率（可再生，单独成文件避免写放大）
   // - ai-config.json：AI 服务配置（API Key / Base URL / 模型），由应用内「AI 设置」写入
   // 都先写临时文件再 rename（原子替换），避免写入中途被打断而损坏整个文件。
   // ---------------------------------------------------------------------------
   const STORE_CONFIG = 'config.json';
   const STORE_AI_CACHE = 'ai-cache.json';
   const STORE_AI_CONFIG = 'ai-config.json';
+  /**
+   * 视频元数据（时长 / 分辨率）单独落盘。
+   *
+   * 它曾放在 config.json 里：本机实测 140 KB / 1586 条，而每一次收藏、标签、
+   * 视图偏好写入都要把整份 270 KB 序列化一遍，并且复制一份 `.bak` —— 写放大三倍。
+   * 它与 `metadata-size-cache.json`（图片尺寸）是同一类可再生的派生数据，
+   * 没有理由占着「用户配置 + 标注资产」那份文件的体积。
+   *
+   * **对渲染层的契约不变**：`load-config` 把它拼回去、`save-config` 把它摘出来，
+   * 渲染层仍然按 `config.videoMeta` 读写。
+   */
+  const STORE_VIDEO_META = 'video-meta.json';
 
   /** fileName → 解析后的对象（内存缓存，避免每次读盘） */
   const storeCache = new Map();
@@ -230,6 +243,76 @@ function createStore({ userDataDir, logger }) {
   }
 
   /**
+   * 把视频元数据从 config.json 挪到 video-meta.json（一次性迁移）。
+   *
+   * 升级到新布局后的第一次启动会走这里：旧配置里的 `videoMeta` 整块搬到新文件，
+   * 然后从 config.json 里抹掉（`Object.assign` 写 undefined，JSON 序列化会删掉键）。
+   *
+   * 顺序刻意是「先写新文件、再清旧字段」：中途失败时旧数据仍在 config.json 里，
+   * 下次启动会重试，最坏情况只是多写一次，不会丢数据。
+   *
+   * @returns {Promise<boolean>} 是否真的搬了
+   */
+  async function splitVideoMetaOut() {
+    let config;
+    try {
+      config = await readStore(STORE_CONFIG);
+    } catch (error) {
+      // 读不出来就不动：这时候写任何东西都可能覆盖用户真实数据
+      logger.warn('[store] 读取配置失败，跳过 videoMeta 拆分:', error.message);
+      return false;
+    }
+
+    const legacy = config?.videoMeta;
+    if (!legacy || typeof legacy !== 'object' || Object.keys(legacy).length === 0) return false;
+
+    const existing = await readStore(STORE_VIDEO_META).catch(() => ({}));
+    // 新文件里已有的条目优先（它才是最新的），旧配置补齐缺失的
+    const entries = { ...legacy, ...(existing?.entries ?? {}) };
+    await mergeStore(STORE_VIDEO_META, { version: CONFIG_VERSION, entries });
+    await mergeStore(STORE_CONFIG, { videoMeta: undefined });
+    logger.info?.(
+      `[store] 已把 ${Object.keys(legacy).length} 条视频元数据迁到 ${STORE_VIDEO_META}`
+    );
+    return true;
+  }
+
+  /**
+   * 清理写盘中遗留的临时文件。
+   *
+   * `writeStore` 的 catch 会 unlink 自己的临时文件，但**进程在 write 与 rename 之间
+   * 被杀**就留下垃圾，且启动时从不清理 —— 本机实测积了 13 个（11-20 至 12-10）。
+   * 只清本项目自己的命名形态（`<store>.json.<pid>.<seq>.tmp`），且只清超过一天的：
+   * 一天之内可能是另一个实例正在写，宁可留着。
+   */
+  async function cleanupStaleTemps(maxAgeMs = 24 * 60 * 60 * 1000) {
+    const ownStore = /^(?:config|ai-cache|ai-config|video-meta)\.json\.\d+\.\d+\.tmp$/;
+    let removed = 0;
+    try {
+      const names = await fs.promises.readdir(userDataDir);
+      const now = Date.now();
+      for (const name of names) {
+        if (!ownStore.test(name)) continue;
+        const full = path.join(userDataDir, name);
+        try {
+          // eslint-disable-next-line no-await-in-loop
+          const stats = await fs.promises.stat(full);
+          if (now - stats.mtimeMs < maxAgeMs) continue;
+          // eslint-disable-next-line no-await-in-loop
+          await unlink(full);
+          removed += 1;
+        } catch {
+          /* 已被其它实例清掉 / 没权限：忽略，不影响启动 */
+        }
+      }
+    } catch (error) {
+      logger.warn('[store] 清理遗留临时文件失败:', error.message);
+    }
+    if (removed > 0) logger.info?.(`[store] 清理了 ${removed} 个遗留临时文件`);
+    return removed;
+  }
+
+  /**
    * 等待所有写队列排空。退出前调用。
    *
    * 为什么需要：`save-config` 是「合并 → 写盘」的异步链，`before-quit` 不等它，
@@ -263,7 +346,15 @@ function createStore({ userDataDir, logger }) {
      */
     handle('load-config', async () => {
       try {
-        return ok(await readStore(STORE_CONFIG));
+        const config = await readStore(STORE_CONFIG);
+        /**
+         * 视频元数据从独立文件拼回去，渲染层看到的仍是 `config.videoMeta`。
+         * 读不到（首次运行 / 损坏）就当没有：它是可再生数据，重看一遍视频即可重建。
+         */
+        const videoMeta = await readStore(STORE_VIDEO_META)
+          .then((store) => store?.entries)
+          .catch(() => undefined);
+        return ok(videoMeta ? { ...config, videoMeta } : config);
       } catch (error) {
         // 读不出来 ≠ 配置为空。返回 fail 而不是 ok({})：
         // 后者会让渲染层以为「用户没有任何收藏」，随后的一次写入就把真配置覆盖掉。
@@ -277,13 +368,30 @@ function createStore({ userDataDir, logger }) {
       if (!patch || typeof patch !== 'object') {
         return fail('无效的配置内容');
       }
-      const saved = await mergeStore(STORE_CONFIG, patch);
+      /**
+       * `videoMeta` 单独写：它由渲染层整体快照提交（1500ms 防抖），
+       * 混在 config.json 里会让每一次收藏 / 标签写入都带上 140 KB 的无关数据。
+       * 摘出来之后 config.json 只装真正属于「用户配置 + 标注」的东西。
+       */
+      const { videoMeta, ...rest } = patch;
+      if (videoMeta && typeof videoMeta === 'object') {
+        const savedMeta = await mergeStore(STORE_VIDEO_META, {
+          version: CONFIG_VERSION,
+          entries: videoMeta,
+        });
+        if (!savedMeta) return fail('视频元数据保存失败');
+      }
+      if (Object.keys(rest).length === 0) return ok(true);
+      // 只带 version（渲染层每次保存都会附上它）时不必重写整份配置
+      if (Object.keys(rest).every((key) => key === 'version')) return ok(true);
+
+      const saved = await mergeStore(STORE_CONFIG, rest);
       if (!saved) {
         return fail('配置保存失败');
       }
       // 主题与原生材质必须同步切换（见 applyNativeTheme 的注释）。
       // 主题存在 preferences.theme 里；同时兼容将来可能出现的顶层写法。
-      applyNativeTheme(patch.theme ?? patch.preferences?.theme);
+      applyNativeTheme(rest.theme ?? rest.preferences?.theme);
       return ok(true);
     });
 
@@ -311,6 +419,7 @@ function createStore({ userDataDir, logger }) {
     STORE_CONFIG,
     STORE_AI_CACHE,
     STORE_AI_CONFIG,
+    STORE_VIDEO_META,
     storeCache,
     readStore,
     mergeStore,
@@ -319,6 +428,8 @@ function createStore({ userDataDir, logger }) {
     drainStorageNotices,
     withStoreLock,
     writeStore,
+    splitVideoMetaOut,
+    cleanupStaleTemps,
     registerStoreIpc,
   };
 }

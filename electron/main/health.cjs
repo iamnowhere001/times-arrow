@@ -334,7 +334,8 @@ function createHealthCheck({
   userDataDir,
   crashReporter,
   logger,
-  thumbCacheLimit,
+  /** 磁盘缓存的字节预算（见 media-pipeline.cjs 的 THUMB_CACHE_BUDGET） */
+  thumbCacheBudget,
   dialog,
 }) {
   async function buildReport() {
@@ -393,9 +394,11 @@ function createHealthCheck({
     if (crashes.entries > 0) {
       warnings.push(`崩溃日志里有 ${crashes.entries} 条记录，可在「打开日志」里查看`);
     }
-    if (thumbUsage.files > thumbCacheLimit) {
+    // 口径是**字节**而不是文件数：15,905 个文件就能占 7.8 GB，数量永远不超限
+    const thumbBudget = thumbCacheBudget?.total ?? 0;
+    if (thumbBudget > 0 && thumbUsage.bytes > thumbBudget) {
       warnings.push(
-        `缩略图缓存 ${thumbUsage.files} 个，超过上限 ${thumbCacheLimit} 个，启动时会自动修剪`
+        `缩略图缓存占用 ${formatBytes(thumbUsage.bytes)}，超过预算 ${formatBytes(thumbBudget)}，启动时会自动修剪`
       );
     }
     if (migration?.error) {
@@ -421,7 +424,7 @@ function createHealthCheck({
         bytes: thumbUsage.bytes,
         corrupt: thumbUsage.corrupt,
         corruptBytes: thumbUsage.corruptBytes,
-        limit: thumbCacheLimit,
+        budgetBytes: thumbBudget,
       },
       storage,
       operationLog: logStats,

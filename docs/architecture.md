@@ -198,6 +198,8 @@ docs/ build/                  分层文档 / 打包资源与钩子
 
 **边界**：扫描失败必须返回失败明细，不能吞成空结果；取消后不得回写半状态。
 
+**取消必须贯穿 stat 阶段**：遍历时 stat 任务按 256 一批落地（`SCAN_STAT_BATCH`），批次边界与每个任务体内都检查取消。把整棵树的 stat 压进一次 `Promise.all` 会让「进入该阶段之后」的取消完全失效 —— 3 万张的库上表现为点了取消还要等数十秒。`tests/main-process/scan-cancel.test.cjs` 同时守行为与源码结构。
+
 ### 4.2 媒体访问（`pm://`）
 
 ```text
@@ -274,7 +276,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 
 | 约定 | 做法 | 落点 |
 | --- | --- | --- |
-| 缩略图 | 按需生成（卡片进视口才请求），不在导入时批量预生成；并发上限 + 同 key 去重 + 先解码后替换避免闪烁 | `src/lib/cache/thumbCache.ts`、`src/components/grid/ThumbnailImage.tsx` |
+| 缩略图 | 按需生成（卡片进视口才请求），不在导入时批量预生成；并发上限 + 同 key 去重 + 先解码后替换避免闪烁；磁盘缓存按**字节预算**淘汰（普通 1 GiB / 整图预览 1.5 GiB），落盘只有 3 档（320 / 640 / 1024） | `src/lib/cache/thumbCache.ts`、`src/components/grid/ThumbnailImage.tsx`、`electron/main/media-pipeline.cjs` |
 | HEIC 解码 | 渲染层解析 HEIC 容器后交给 WebCodecs 硬解；缩略图优先解内嵌 `thmb` 小图（约 5–60ms）；失败回退主进程 worker 里的 libheif | `src/lib/heic/`、`electron/lib/heic-converter.cjs` |
 | 虚拟化 | 网格与列表只渲染视口内元素（含 overscan），滚动事件 rAF 节流 | `src/components/grid/ImageGrid.tsx`、`src/hooks/useVirtualViewport.ts` |
 | 内存治理 | 真 LRU（命中刷新 + 逐项淘汰）+ `volatile` / `sticky` 分级；主进程按 RSS 广播内存压力，渲染进程另有堆占用巡检 | `src/lib/cache/cacheManager.ts` |
