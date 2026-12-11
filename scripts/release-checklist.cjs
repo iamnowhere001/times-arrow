@@ -13,9 +13,10 @@
  *   - **可复现**：同样的仓库状态跑两次，结果相同；每一项都写清判定依据。
  *
  * 与 release.sh 的分工：
- *   - `release.sh` 会**真的跑** verify / 恢复演练 / 冒烟 / 构建，慢但完整；
- *   - 本脚本只**核对状态与产物是否就位**，秒级，可以随时跑。
+ *   - `release.sh` 会**真的跑**冒烟、构建与校验和，慢但完整；
+ *   - 本脚本只**核对状态与产物是否就位**，秒级，可以随时跑，也是 release.sh 的第一道闸。
  *   - 两者互补：本脚本在提交前发现「该配的东西没配」，release.sh 在发版时证明能跑。
+ *   - verify 与恢复演练不在这里重跑：每次提交的 `npm run check` 与每次 push 的 CI 都跑过它们。
  *
  * 退出码：0 = 所有机器项通过；1 = 有机器项失败（人工项不计入）。
  */
@@ -35,6 +36,19 @@ const machine = (id, title, run) => CHECKS.push({ id, title, kind: 'machine', ru
 const manual = (id, title, note) =>
   CHECKS.push({ id, title, kind: 'manual', run: () => ({ ok: null, detail: note }) });
 
+/**
+ * 清掉宿主注入的 GIT_CONFIG_* 后的环境变量。
+ * 某些宿主（编辑器插件等）会塞进指向不存在脚本的配置，让 git 直接报错；
+ * 不清掉的话，「git 用不了」会被误读成「tag 不对 / 工作区不干净」。
+ */
+const cleanGitEnv = () => {
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) {
+    if (key.startsWith('GIT_CONFIG_')) delete env[key];
+  }
+  return env;
+};
+
 // ------------------------------------------------------------ 版本与文档
 machine('version-sync', 'README / AGENTS / ROADMAP / CHANGELOG 均含当前版本号', () => {
   const version = JSON.parse(read('package.json')).version;
@@ -43,6 +57,25 @@ machine('version-sync', 'README / AGENTS / ROADMAP / CHANGELOG 均含当前版�
   return missing.length === 0
     ? { ok: true, detail: `v${version}` }
     : { ok: false, detail: `${missing.join(' / ')} 中没有 v${version}` };
+});
+
+machine('worktree-clean', '工作区干净（否则 tag 与代码对不上）', () => {
+  // 先清掉可能被宿主注入的 GIT_CONFIG_*，理由同 tag-matches：否则 git 直接报错，
+  // 人看到的「工作区不干净」是假象。
+  const env = cleanGitEnv();
+  try {
+    const out = execFileSync('git', ['status', '--porcelain'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      env,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    if (out.trim() === '') return { ok: true, detail: '没有未提交改动' };
+    const count = out.trim().split('\n').length;
+    return { ok: false, detail: `${count} 个改动未提交：发布前先提交或 stash` };
+  } catch (error) {
+    return { ok: null, detail: `无法读取 git 状态（${error.status ?? 'unknown'}），需人工确认` };
+  }
 });
 
 machine('changelog-unreleased', 'CHANGELOG 没有遗留的 [Unreleased] 段落', () => {
@@ -56,12 +89,7 @@ machine('changelog-unreleased', 'CHANGELOG 没有遗留的 [Unreleased] 段落',
 machine('tag-matches', 'git tag 与版本号一致（或明确尚未创建）', () => {
   const version = JSON.parse(read('package.json')).version;
   // 发布流程允许「先提交再打 tag」，所以「尚未创建」不算失败，但要如实提示。
-  // 用 --no-optional-locks 并显式清掉可能被注入的 GIT_CONFIG_* 环境变量：
-  // 某些宿主（编辑器插件等）会塞进指向不存在脚本的配置，让 git 直接报错。
-  const env = { ...process.env };
-  for (const key of Object.keys(env)) {
-    if (key.startsWith('GIT_CONFIG_')) delete env[key];
-  }
+  const env = cleanGitEnv();
   try {
     const out = execFileSync('git', ['tag', '--list', `v${version}`], {
       cwd: ROOT,
@@ -131,8 +159,11 @@ machine('baseline-recorded', 'docs/release-baseline.json 记录了当前版本',
   const history = JSON.parse(read('docs/release-baseline.json'));
   const entry = history.find((item) => item.version === version);
   return entry
-    ? { ok: true, detail: `v${version} 有基线条目` }
-    : { ok: null, detail: `当前 v${version} 还没有基线条目（出包后由 release:build 写入）` };
+    ? { ok: true, detail: `v${version} 已记录` }
+    : {
+        ok: null,
+        detail: '当前版本还没有基线条目：出包后由 release:build 写入（不是失败，是还没出包）',
+      };
 });
 
 // ------------------------------------------------------------ 恢复演练与冒烟
@@ -149,30 +180,33 @@ machine('smoke-suite', '真启动冒烟套件可执行（tests/smoke/electron-sm
 );
 
 // ------------------------------------------------------------ 人工项（必须由人确认）
-manual(
-  'usability-scripts',
-  '七个可用性脚本至少跑 6 个（ROADMAP §6.3）',
-  '需要真人按脚本操作：干净下载 / 浏览 1000 张 / 清重复 100 张 / 批量重命名 / 误操作恢复 / 整理 100 张 / 换机迁移'
-);
-manual(
-  'regression-baseline-six',
-  'v0.7.3 回归基线六项（F68）',
-  '500 张键盘过片 · 标记删除失败逐项可见 · 退出回原网格且选择态与滚动不变 · 深浅主题 · 960×640 窄窗口 · 含视频混合库'
-);
+// 六项，与 ROADMAP §9 一一对应。§6.3 的七个可用性脚本已合并进 1–4，
+// 不再单列：同一件事写在两处，实际只会挑一边做。
 manual(
   'first-launch',
-  '干净 macOS 用户账户首启',
-  '按 README 右键「打开」放行；首次向导可完成、可跳过；隐私检查无遥测、诊断包脱敏'
+  '干净 macOS 账户首启',
+  '下载 DMG → 右键「打开」放行 → 首启向导可完成、可跳过 → 导入文件夹 → 从照片定位到来源'
+);
+manual(
+  'main-flow',
+  '主链路四步（浏览 / 去重 / 重命名 / 整理）',
+  '浏览 1000 张 · 清重复 100 张（阈值、并排对比、标记保留、删除）· 批量重命名 100 张（模板、冲突、失败重试）· 整理 100 张（标签、手动相簿、合并标签）'
+);
+manual('undo', '误操作恢复', '删除后撤销 · 清空回收站再撤销 · 重命名后撤销');
+manual(
+  'migration',
+  '换机 / 迁移',
+  '导出整理档案 → 清空配置 → 重新导入 → 核对收藏 / 标签 / 相簿 / 时间修正'
+);
+manual(
+  'usability-look',
+  '可用性与外观五项',
+  '500 张键盘过片 · 退出回原网格且选择态与滚动位置不变 · 深浅主题 · 960×640 窄窗口 · 含视频混合库'
 );
 manual(
   'distribution',
   '分发完整性',
-  'ad-hoc + SHA256（有账号时 Developer ID + 公证 + staple）；更新包 SHA256 通过、坏包拒绝、升级与回滚各走一遍'
-);
-manual(
-  'release-notes',
-  '发布说明只写用户能感知的变化，并上传 DMG + ZIP + SHA256SUMS',
-  '对外动作由人执行：本脚本不 push、不上传'
+  '更新包 SHA256 通过、坏包拒绝、升级与回滚各走一遍；ad-hoc + SHA256（有账号时 Developer ID + 公证 + staple）；发布说明只写用户能感知的变化'
 );
 
 // ------------------------------------------------------------ 执行与输出
@@ -220,5 +254,8 @@ if (manualCount > 0) {
   console.log(paint(GREEN, '机器项与人工项都已就位。'));
 }
 console.log(
-  paint(DIM, '完整放行判定用 npm run release:check（会真跑 verify / 恢复演练 / 冒烟）。')
+  paint(
+    DIM,
+    '实际出包用 npm run release:build（冒烟 + 构建 + 校验和 + 写基线）；不打包的预检用 npm run release:check。'
+  )
 );

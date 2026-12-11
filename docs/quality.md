@@ -16,8 +16,8 @@
 | `npm run check` | `verify` 的静默包装：日志落 `.logs/verify.log`，成功只回一行 | agent / 脚本调用（省上下文，判定标准不变） |
 | `npm run verify:full` | `verify` + `build` | 改构建 / 打包 / 入口时 |
 | `npm run verify:ci` | `npm ci` → `verify` → 恢复演练 → `build` | 干净机器 / 换机复现；与 CI 同链路 |
-| `npm run release:check` | 版本对账 → 可复现检查 → 恢复演练 → 冒烟 → 基线对比（**不产出安装包**） | 每次发版前 |
-| `npm run release:build` | 上述全部 + `dist:mac` + SHA256SUMS + 写入基线 | 真正出包时 |
+| `npm run release:check` | 清单对账 → 真启动冒烟（**不产出安装包**） | 打包前的预检 |
+| `npm run release:build` | `release:check` + `dist:mac` + SHA256SUMS + 写入基线 | 真正出包时（发版主命令） |
 | `npm run release:checklist` | 秒级、只读：把 §9 里机器能判定的部分逐项核对，判不了的标「需人工」 | 发版前先跑一次；随时想确认状态时 |
 | `npm run baseline` | 只采集并对比 dist / 发布产物体积 | 查体积回归 |
 | `npm run baseline:times` | 手动记录启动 / 首屏时间到当前版本基线 | 有真实测量结果时 |
@@ -47,27 +47,31 @@ ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（t
 ### 发布脚本的边界
 
 `scripts/release.sh` 是发布检查的**唯一入口**，`npm run release:check` / `release:build` 都走它。
-它做三件事：对账（工作区干净 + 四份文档版本号一致 + tag 提示）、验证（可复现检查 / 恢复演练 / 冒烟）、
-采集基线（体积对比）。它**不做**三件事：不打 tag、不 push、不上传 Release —— 对外动作必须由人来做。
+它做三件事：对账（工作区干净 + 清单机器项）、冒烟（真启动 Electron）、出包（`--build` 才有：构建 + 校验和 + 写基线）。
+它**不做**三件事：不打 tag、不 push、不上传 Release —— 对外动作必须由人来做。
 
-- 环境注入 `ELECTRON_RUN_AS_NODE=1` 时 Electron 按 node 模式启动，冒烟跑不了。
-  `--check` 会跳过并明确提示；`--build` 直接失败，不允许「没冒烟就出包」。
+**它刻意不重跑 `verify` 与恢复演练**：这两件事每次提交（`npm run check`）和每次 push（CI）都已经做过，
+在出包时再装一遍依赖、再跑一遍测试，只是多等 2–5 分钟，不提供任何新信息。
+换机或「我这儿碰巧能跑」的怀疑，用 `npm run verify:ci` 单独证明，不塞进发版链路。
+发版链路只保留 CI 覆盖不到的两件事：**真启动冒烟**（CI 没有窗口环境）与**打包**。
+
+- 环境注入 `ELECTRON_RUN_AS_NODE=1` 时 Electron 按 node 模式启动，冒烟跑不了：
+  两种模式都直接失败，不允许「没冒烟就出包」。
 - 受限环境（CI / 沙箱容器里 Chromium sandbox 无法初始化）设 `PHOTOMINDER_DISABLE_SANDBOX=1`，
   脚本改跑 `test:smoke:no-sandbox`：仍然真启动、仍然断言 0 CSP 违规 / 0 控制台错误，只是关掉进程隔离；
   收尾会提示「发布前建议在正常终端补跑 `npm run verify:release`」。
-- `PM_REUSE_NODE_MODULES=1` 只用于本地演练：跳过 `npm ci`、复用现有依赖。正式发版不要设它。
 - 启动时间 / 首屏时间不在脚本里伪造：`capture-baseline.mjs` 只采 dist 与发布产物体积；
   真正测到之后用 `npm run baseline:times -- --startup <ms> --first-screen <ms>` 手动记入，
   基线条目会标 `timesSource: 'manual'`。基线一旦掺假，之后所有「有没有回归」的判断都失去意义。
 
 ### 发布清单：机器项与人工项分开
 
-`npm run release:checklist`（F68）是 §9 人工清单的**机器可判定部分**，与 `release.sh` 互补：
+`npm run release:checklist`（F68）是 §9 人工清单的**机器可判定部分**，也是 `release.sh` 的第一道闸：
 
-- `release.sh` **真跑** verify / 恢复演练 / 冒烟 / 构建，慢但完整；
-- `release:checklist` 只核对状态与产物是否就位（版本号对账、`[Unreleased]`、tag、lock、CI 与本地链路一致、`.nvmrc`、
+- `release.sh` **真跑**冒烟、构建与校验和，慢但完整；
+- `release:checklist` 只核对状态与产物是否就位（版本号对账、`[Unreleased]`、工作区干净、tag、lock、CI 与本地链路一致、`.nvmrc`、
   体积基线、恢复与冒烟套件是否在）。秒级、只读，随时可跑。
-- **判不了的项一律标 ☐ / [人工]，绝不打勾**：七个可用性脚本、六项回归基线、首启放行、分发完整性、发布说明。
+- **判不了的项一律标 ☐ / [人工]，绝不打勾**：首启、主链路四步、误操作恢复、换机迁移、可用性与外观、分发完整性。
   守卫是 `tests/unit/releaseChecklist.test.ts`（挂载点、只读、`ok: null` 不被当成通过）。
 
 ### 文档守卫也在 verify 里
@@ -186,6 +190,7 @@ ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（t
 Node 版本由 `.nvmrc` 提供，时区在 `vitest.config.mts` 里钉死，与 clean runner 对齐。
 
 - `npm run verify:ci` 把同样的链路固化成一条本地命令，换一台干净机器就能证明「不是我这儿碰巧能跑」。
-- CI **不做**签名、公证、打 tag、上传 Release；发布前仍必须本地跑 `verify:release`（含真启动冒烟）与 `release:check`。
-- 人工回归基线（v0.7.3 六项 + §6.3 的 7 个可用性脚本）**不在 CI 里**；由 F68 固化为 `npm run release:checklist`（机器可判定部分）+ 清单里的 [人工] 项，见 `ROADMAP.md` §4.11 / §9。
+- CI **不做**签名、公证、打 tag、上传 Release；发布前仍必须本地跑 `release:build`（含真启动冒烟与打包）。
+- 人工发布清单共 6 项（写在 `ROADMAP.md` §9，`release:checklist` 同步列出）：首启、主链路四步、误操作恢复、换机迁移、可用性与外观、分发完整性。
+  §6.3 的七个可用性脚本已并进这 6 项，不单列。
 - 干净 clone 的基线是 CI 绿；签名 / 公证等账号相关步骤由 F36 接管，不进 CI。
