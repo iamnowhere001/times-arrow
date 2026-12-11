@@ -18,7 +18,7 @@
 | 定位 | **可公开下载**的 macOS 本地照片整理工作台；纯本地、无账号、无遥测。当前按公开测试分发（ad-hoc 签名 + SHA256 + 首次放行说明），签名 / 公证等 Apple 账号到位后由 [`ROADMAP.md`](./ROADMAP.md) §4.8 的 F36 接管；当前不排期 |
 | 隐私与联网 | 全部本地处理。仅三条显式联网通道：AI 分析、可关闭的更新检查、人像模型首次下载；均不上报使用数据 · 完整口径见 [`docs/privacy.md`](./docs/privacy.md) |
 | 技术栈 | Electron 44 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4 |
-| 当前版本 | **v0.7.5**（2026-12-09 发布，tag `v0.7.5`）· 顺畅版：首屏加载体积 −40% · 网格不闪 · `.livp` 实况照片包 · 重复检测跨会话复用 · 提示降噪 · 库健康分析 · 已交付事实见 [`CHANGELOG.md`](./CHANGELOG.md) |
+| 当前版本 | **v0.7.6**（2026-12-11 出包，tag 待打）· 整理版：时光画廊 v2、更新日志独立页签、AI 缓存可清理、删除前全文校验、移动可撤销 · 已交付事实见 [`CHANGELOG.md`](./CHANGELOG.md) |
 | 产品路线 | 双主线见下方「项目状态」；Agent 能力阶梯与批次退出标准见 [`ROADMAP.md`](./ROADMAP.md) §2 / §4（当前批次为 §4.11）；需求清单见同文件 §10；版本号在发布时确定 |
 | 质量护栏 | `npm run verify` 全绿（typecheck / lint / format / test）；agent 可用 `npm run check` 得到一行摘要；测试数量以命令输出为准 · 基线见 [`docs/quality.md`](./docs/quality.md) |
 | 协作手册 | AI 代理与新贡献者的操作约束见 [`AGENTS.md`](./AGENTS.md)；文档地图见 [`docs/README.md`](./docs/README.md) |
