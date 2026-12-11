@@ -25,6 +25,17 @@ export const clearThumbCache = async (
   return api.clearThumbCache(mode);
 };
 
+/** 清空 AI 分析缓存（描述与标签）；用户取消时 data 为 null，不是失败 */
+export const clearAiCache = async (): Promise<
+  IpcResult<{ removed: number; freedBytes: number } | null>
+> => {
+  const api = window.electronAPI;
+  if (!api?.clearAiCache) {
+    return { ok: false, error: '当前环境不支持清空 AI 分析缓存' };
+  }
+  return api.clearAiCache();
+};
+
 /** 打开崩溃日志；成功返回 null，失败返回可直接展示的文案 */
 export const openCrashLogFile = async (): Promise<string | null> => {
   const api = window.electronAPI;

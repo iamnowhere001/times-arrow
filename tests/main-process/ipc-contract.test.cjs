@@ -100,6 +100,7 @@ const CHANNELS = [
   'cancel-scan',
   'check-paths',
   'choose-directory',
+  'clear-ai-cache',
   'clear-thumb-cache',
   'compute-file-ids',
   'config-backup-create',

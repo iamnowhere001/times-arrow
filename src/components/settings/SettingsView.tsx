@@ -4,6 +4,9 @@ import ShortcutsContent from '@/components/common/ShortcutsContent';
 import AboutView from '@/components/about/AboutView';
 import type { GridDensity } from '@/lib/grid/gridDensity';
 import { savePersistedConfig } from '@/lib/persistence/persistence';
+import { clearAiCache, clearThumbCache, loadDataHealth } from '@/lib/dataAssets/health';
+import { clearThumbnailCache } from '@/lib/cache/thumbCache';
+import { formatBytes } from '@/lib/format/format';
 import { setUserReduceTransparency } from '@/lib/ui/appearance';
 import { useAppearance } from '@/hooks/useAppearance';
 import {
@@ -31,6 +34,7 @@ import {
 type Theme = 'dark' | 'light' | 'system';
 type AboutProps = ComponentProps<typeof AboutView>;
 type SettingsTab = 'general' | 'appearance' | 'shortcuts' | 'about';
+type Notify = (message: string, type: 'success' | 'info' | 'error' | 'warning') => void;
 
 export type { SettingsTab };
 
@@ -46,6 +50,10 @@ interface SettingsViewProps {
   onOpenDataAssets: () => void;
   /** 打开 AI 设置弹窗 */
   onOpenAiSettings: () => void;
+  /** 清空 AI 分析缓存后同步渲染层内存副本（App 持有 aiCacheRef 与照片状态） */
+  onAiCacheCleared: () => void;
+  /** Toast 出口：缓存清理结果需要用户看见 */
+  onNotify?: Notify;
   onBack: () => void;
   /** 有新版本可用（侧栏「关于」上的小圆点） */
   hasUpdate: boolean;
@@ -131,6 +139,15 @@ const SparklesIcon = () => (
   </Glyph>
 );
 
+/** 缓存管理：层叠的「可再生数据」，与数据库图标区分开 */
+const LayersIcon = () => (
+  <Glyph size={17}>
+    <path d="M12 3.5l8.5 4.5-8.5 4.5L3.5 8 12 3.5z"></path>
+    <path d="M3.5 12.2L12 16.7l8.5-4.5"></path>
+    <path d="M3.5 16.4L12 20.9l8.5-4.5"></path>
+  </Glyph>
+);
+
 const CheckIcon = () => (
   <Glyph size={11} strokeWidth={2.6}>
     <polyline points="4 12.5 9.5 18 20 6"></polyline>
@@ -149,7 +166,7 @@ const ShieldIcon = () => (
 /* ------------------------------------------------------------------ */
 
 const TABS: { id: SettingsTab; label: string; hint: string; icon: React.ReactNode }[] = [
-  { id: 'general', label: '通用', hint: '数据备份、AI 与更新入口', icon: <SettingsIcon /> },
+  { id: 'general', label: '通用', hint: '数据备份、缓存、AI 与更新入口', icon: <SettingsIcon /> },
   { id: 'appearance', label: '外观', hint: '浅色 / 深色 / 跟随系统', icon: <MonitorIcon /> },
   { id: 'shortcuts', label: '快捷键', hint: '全部键盘操作说明', icon: <KeyboardIcon /> },
   { id: 'about', label: '关于', hint: '版本信息与更新', icon: <InfoIcon /> },
@@ -182,6 +199,12 @@ const SEARCH_ENTRIES: SearchEntry[] = [
     label: 'AI 分析',
     meta: 'DeepSeek API Key',
     keywords: 'ai 分析 密钥 key deepseek 接口 联网 描述 标签',
+  },
+  {
+    tab: 'general',
+    label: '缓存管理',
+    meta: '缩略图 · AI 分析结果',
+    keywords: '缓存 清理 清空 缩略图 ai 分析 结果 存储 空间 释放',
   },
   {
     tab: 'general',
@@ -341,72 +364,258 @@ interface GeneralPanelProps {
   hasUpdate: boolean;
   onOpenDataAssets: () => void;
   onOpenAiSettings: () => void;
+  onAiCacheCleared: () => void;
+  onNotify: Notify;
   onGoAbout: () => void;
 }
+
+const CACHE_ACTION = `${ROW_ACTION} disabled:pointer-events-none disabled:opacity-40`;
+
+interface CacheManagerProps {
+  onAiCacheCleared: () => void;
+  onNotify: Notify;
+}
+
+/**
+ * 缓存管理：只列「可再生」的两类数据 —— 缩略图与 AI 分析结果。
+ *
+ * 人像索引、人像模型与配置不属于缓存：删掉要么需要重新扫描，要么直接丢数据，
+ * 所以这里不给清理按钮。所有删除动作都在主进程弹出系统确认框，渲染层只负责展示结果。
+ */
+const CacheManager: React.FC<CacheManagerProps> = ({ onAiCacheCleared, onNotify }) => {
+  const [health, setHealth] = useState<DataHealthReport | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'corrupt' | 'all' | 'ai' | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await loadDataHealth();
+      if (res.ok) setHealth(res.data);
+      else setError(res.error);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleClearThumbs = async (mode: 'corrupt' | 'all') => {
+    setBusy(mode);
+    try {
+      const res = await clearThumbCache(mode);
+      if (!res.ok) {
+        onNotify(res.error, 'error');
+        return;
+      }
+      // 用户在系统确认框里取消：不是失败，也不该提示成功
+      if (!res.data) return;
+      // 磁盘文件已删，内存里解析过的地址必须一起作废，否则复用时会得到坏图
+      clearThumbnailCache();
+      onNotify(
+        res.data.removed > 0
+          ? `已清理 ${res.data.removed} 个缩略图，释放 ${formatBytes(res.data.freedBytes)}`
+          : '没有需要清理的缩略图',
+        res.data.removed > 0 ? 'success' : 'info'
+      );
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleClearAi = async () => {
+    setBusy('ai');
+    try {
+      const res = await clearAiCache();
+      if (!res.ok) {
+        onNotify(res.error, 'error');
+        return;
+      }
+      if (!res.data) return;
+      // 主进程已删盘；渲染层的内存副本与照片上的 AI 字段同步清掉，
+      // 否则界面会继续显示已经不存在的结果，和「清空」自相矛盾
+      onAiCacheCleared();
+      onNotify('已清空 AI 分析缓存', 'success');
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (loading) {
+    return <div className="px-5 py-4 text-xs text-[var(--text-tertiary)]">正在统计缓存占用…</div>;
+  }
+
+  if (error || !health) {
+    return (
+      <div className="px-5 py-4">
+        <p role="alert" className="text-xs leading-relaxed text-[var(--accent-pink)]">
+          {error ?? '缓存统计不可用'}
+        </p>
+        <button type="button" onClick={() => void load()} className={`${ROW_ACTION} mt-2.5`}>
+          重试
+        </button>
+      </div>
+    );
+  }
+
+  const aiCache = health.storage.items.find((item) => item.key === 'aiCache') ?? null;
+
+  return (
+    <div className="space-y-3 px-5 py-4">
+      <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-glass)] p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-caption font-medium text-[var(--text-primary)]">缩略图缓存</span>
+          <span className="text-micro font-numeric tabular-nums text-[var(--text-tertiary)]">
+            {health.thumbCache.files} 个 · {formatBytes(health.thumbCache.bytes)}
+          </span>
+        </div>
+        <p className="mt-1 text-micro leading-relaxed text-[var(--text-tertiary)]">
+          预算 {formatBytes(health.thumbCache.budgetBytes)}
+          ，超出时按最久未访问自动修剪。清理后浏览时按需重建，不影响照片与标注。
+        </p>
+        {health.thumbCache.corrupt > 0 && (
+          <p className="mt-1 text-micro text-[var(--accent-orange)]">
+            {health.thumbCache.corrupt} 个空或无效文件（
+            {formatBytes(health.thumbCache.corruptBytes)}）
+          </p>
+        )}
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={CACHE_ACTION}
+            disabled={busy !== null || health.thumbCache.corrupt === 0}
+            onClick={() => void handleClearThumbs('corrupt')}
+          >
+            {busy === 'corrupt' ? '清理中…' : '清理损坏项'}
+          </button>
+          <button
+            type="button"
+            className={CACHE_ACTION}
+            disabled={busy !== null || health.thumbCache.files === 0}
+            onClick={() => void handleClearThumbs('all')}
+          >
+            {busy === 'all' ? '清理中…' : '清理全部缩略图'}
+          </button>
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-glass)] p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-caption font-medium text-[var(--text-primary)]">AI 分析缓存</span>
+          <span className="text-micro font-numeric tabular-nums text-[var(--text-tertiary)]">
+            {formatBytes(aiCache?.bytes ?? 0)}
+          </span>
+        </div>
+        <p className="mt-1 text-micro leading-relaxed text-[var(--text-tertiary)]">
+          清空后 AI
+          生成的描述与标签会从界面移除；照片、收藏、手动标签与相册不受影响，需要时可重新分析。
+        </p>
+        <div className="mt-2.5">
+          <button
+            type="button"
+            className={CACHE_ACTION}
+            disabled={busy !== null || !aiCache}
+            onClick={() => void handleClearAi()}
+          >
+            {busy === 'ai' ? '清空中…' : '清空 AI 缓存'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const GeneralPanel: React.FC<GeneralPanelProps> = ({
   version,
   hasUpdate,
   onOpenDataAssets,
   onOpenAiSettings,
+  onAiCacheCleared,
+  onNotify,
   onGoAbout,
-}) => (
-  <div className={PAGE}>
-    {/* 本机留存的承诺由下方那条说明统一承担，这里只报三个入口，不重复说第二遍 */}
-    <PageHeading title="通用" desc="数据备份、AI 分析与更新入口。" />
+}) => {
+  const [cacheOpen, setCacheOpen] = useState(false);
 
-    <div className={`${CARD} divide-y divide-[var(--border-subtle)]`}>
-      <SettingRow
-        icon={<DatabaseIcon />}
-        title="数据与备份"
-        desc="配置快照与一键恢复、脱敏诊断包、导入导出、路径重连与操作日志。"
-        action={
-          <button type="button" onClick={onOpenDataAssets} className={ROW_ACTION}>
-            打开数据与备份
-          </button>
-        }
-      />
-      <SettingRow
-        icon={<SparklesIcon />}
-        title="AI 分析"
-        badge={<span className={BADGE_MUTED}>可选联网</span>}
-        desc="配置 DeepSeek 接口与 API Key。密钥只保存在本机，仅在你主动分析图片时联网。"
-        action={
-          <button type="button" onClick={onOpenAiSettings} className={ROW_ACTION}>
-            AI 设置
-          </button>
-        }
-      />
-      <SettingRow
-        icon={<InfoIcon />}
-        title="关于与更新"
-        badge={
-          hasUpdate ? (
-            <span className={BADGE_ACCENT}>有新版本</span>
-          ) : version ? (
-            <span className={BADGE_MUTED}>v{version}</span>
-          ) : undefined
-        }
-        desc="版本信息、主要功能与更新检查；下载与安装都在「关于」里完成。"
-        action={
-          <button type="button" onClick={onGoAbout} className={ROW_ACTION}>
-            前往关于
-          </button>
-        }
-      />
-    </div>
+  return (
+    <div className={PAGE}>
+      {/* 本机留存的承诺由下方那条说明统一承担，这里只报入口，不重复说第二遍 */}
+      <PageHeading title="通用" desc="数据备份、缓存、AI 分析与更新入口。" />
 
-    <div className="mt-5 flex items-start gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-glass)] px-4 py-3">
-      <span className="mt-0.5 shrink-0 text-[var(--accent-cyan)]">
-        <ShieldIcon />
-      </span>
-      <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-        照片、标签与人脸特征只留在本机。除你主动触发的 AI
-        分析和可关闭的更新检查外，应用不发起任何网络请求。
-      </p>
+      <div className={`${CARD} divide-y divide-[var(--border-subtle)]`}>
+        <SettingRow
+          icon={<DatabaseIcon />}
+          title="数据与备份"
+          desc="配置快照与一键恢复、脱敏诊断包、导入导出、路径重连与操作日志。"
+          action={
+            <button type="button" onClick={onOpenDataAssets} className={ROW_ACTION}>
+              打开数据与备份
+            </button>
+          }
+        />
+        <SettingRow
+          icon={<SparklesIcon />}
+          title="AI 分析"
+          badge={<span className={BADGE_MUTED}>可选联网</span>}
+          desc="配置 DeepSeek 接口与 API Key。密钥只保存在本机，仅在你主动分析图片时联网。"
+          action={
+            <button type="button" onClick={onOpenAiSettings} className={ROW_ACTION}>
+              AI 设置
+            </button>
+          }
+        />
+        <SettingRow
+          icon={<LayersIcon />}
+          title="缓存管理"
+          desc="查看缩略图与 AI 分析结果的占用并清理；两者都会在需要时重新生成。"
+          action={
+            <button
+              type="button"
+              onClick={() => setCacheOpen((open) => !open)}
+              aria-expanded={cacheOpen}
+              className={ROW_ACTION}
+            >
+              {cacheOpen ? '收起' : '管理缓存'}
+            </button>
+          }
+        />
+        {cacheOpen && <CacheManager onAiCacheCleared={onAiCacheCleared} onNotify={onNotify} />}
+        <SettingRow
+          icon={<InfoIcon />}
+          title="关于与更新"
+          badge={
+            hasUpdate ? (
+              <span className={BADGE_ACCENT}>有新版本</span>
+            ) : version ? (
+              <span className={BADGE_MUTED}>v{version}</span>
+            ) : undefined
+          }
+          desc="版本信息、主要功能与更新检查；下载与安装都在「关于」里完成。"
+          action={
+            <button type="button" onClick={onGoAbout} className={ROW_ACTION}>
+              前往关于
+            </button>
+          }
+        />
+      </div>
+
+      <div className="mt-5 flex items-start gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-glass)] px-4 py-3">
+        <span className="mt-0.5 shrink-0 text-[var(--accent-cyan)]">
+          <ShieldIcon />
+        </span>
+        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+          照片、标签与人脸特征只留在本机。除你主动触发的 AI
+          分析和可关闭的更新检查外，应用不发起任何网络请求。
+        </p>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 interface AppearancePanelProps {
   themeMode: Theme;
@@ -728,6 +937,8 @@ export default function SettingsView({
   onGridDensityChange,
   onOpenDataAssets,
   onOpenAiSettings,
+  onAiCacheCleared,
+  onNotify = () => {},
   onBack,
   hasUpdate,
   initialTab = 'general',
@@ -932,6 +1143,8 @@ export default function SettingsView({
                 hasUpdate={hasUpdate}
                 onOpenDataAssets={onOpenDataAssets}
                 onOpenAiSettings={onOpenAiSettings}
+                onAiCacheCleared={onAiCacheCleared}
+                onNotify={onNotify}
                 onGoAbout={handleOpenAbout}
               />
             )}

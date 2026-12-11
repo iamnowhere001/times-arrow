@@ -453,6 +453,8 @@ declare global {
       clearThumbCache: (
         mode: 'all' | 'corrupt'
       ) => Promise<IpcResult<{ removed: number; freedBytes: number } | null>>;
+      /** 清空 AI 分析缓存（描述与标签）；用户取消时 data 为 null */
+      clearAiCache: () => Promise<IpcResult<{ removed: number; freedBytes: number } | null>>;
       /** 同步菜单上下文（是否有选中 / 是否有照片）；撤销状态由主进程从操作日志推导 */
       updateMenuState: (state: {
         hasSelection: boolean;

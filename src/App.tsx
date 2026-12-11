@@ -226,6 +226,23 @@ const App: React.FC = () => {
     applyDateAdjustments,
   } = usePersistedLibraryData({ setPhotos, photosRef });
 
+  /**
+   * 清空 AI 分析缓存后同步渲染层状态。
+   *
+   * 主进程只负责删盘；内存里的 aiCacheRef 与已渲染照片上的 AI 字段还在，
+   * 不一起清掉就会出现「缓存已清空、界面仍显示 AI 描述」的自相矛盾。
+   */
+  const handleAiCacheCleared = useCallback(() => {
+    aiCacheRef.current.clear();
+    setPhotos((prev) =>
+      prev.map((photo) =>
+        photo.aiDescription === undefined && photo.aiTags === undefined
+          ? photo
+          : { ...photo, aiDescription: undefined, aiTags: undefined }
+      )
+    );
+  }, [aiCacheRef, setPhotos]);
+
   // 落盘失败统一提示 / 启动配置加载 / 视频元数据 / 偏好落盘 见 hooks/useAppConfig
 
   // 智能相簿：只存一组筛选条件，内容随图库实时求值（见 hooks/useSmartAlbums）
@@ -1943,6 +1960,8 @@ const App: React.FC = () => {
             onGridDensityChange={setGridDensity}
             onOpenDataAssets={handleOpenDataAssets}
             onOpenAiSettings={handleOpenAiSettings}
+            onAiCacheCleared={handleAiCacheCleared}
+            onNotify={showToast}
             hasUpdate={updateChecker.checkResult?.status === 'available'}
             initialTab={settingsEntry.tab}
             entryKey={settingsEntry.seq}

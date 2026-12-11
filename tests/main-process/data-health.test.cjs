@@ -39,6 +39,12 @@ fs.writeFileSync(path.join(userData, 'config.json'), JSON.stringify(config, null
 fs.writeFileSync(path.join(userData, 'config.json.bak'), JSON.stringify(config, null, 2));
 fs.writeFileSync(path.join(userData, 'config.json.bak.1'), 'not json');
 
+// AI 分析结果缓存：可清空，清空后健康报告里不再出现这一项
+fs.writeFileSync(
+  path.join(userData, 'ai-cache.json'),
+  JSON.stringify({ version: 2, entries: { 'fid-1': { description: '海边', tags: ['旅行'] } } })
+);
+
 const thumbDir = path.join(userData, 'thumbnails');
 fs.mkdirSync(thumbDir, { recursive: true });
 fs.writeFileSync(path.join(thumbDir, 'a.jpg'), Buffer.alloc(100));
@@ -138,6 +144,10 @@ const app = loadMainProcess({ userData });
     JSON.stringify(report?.storage)
   );
   check(
+    '存储分布包含 AI 分析缓存',
+    Boolean(report?.storage?.items?.find((item) => item.key === 'aiCache'))
+  );
+  check(
     '操作日志条数 / 最近时间',
     report?.operationLog.entries === 3 && report?.operationLog.lastAt === ops[2].at
   );
@@ -212,6 +222,33 @@ const app = loadMainProcess({ userData });
     JSON.stringify(clearedAll)
   );
   check('缩略图目录已清空', fs.readdirSync(thumbDir).length === 0);
+
+  section('8. 清空 AI 分析缓存');
+  const aiCachePath = path.join(userData, 'ai-cache.json');
+  app.fakeElectron.dialog.showMessageBox = async () => ({ response: 0 });
+  const cancelledAi = await app.call('clear-ai-cache');
+  check(
+    '取消清空返回 ok(null)，不是失败',
+    cancelledAi.ok === true && cancelledAi.data === null,
+    JSON.stringify(cancelledAi)
+  );
+  check('取消后 AI 缓存文件仍在', fs.existsSync(aiCachePath));
+
+  app.fakeElectron.dialog.showMessageBox = async () => ({ response: 1 });
+  const clearedAi = await app.call('clear-ai-cache');
+  check(
+    '确认清空：返回删除数量与释放字节',
+    clearedAi.ok && clearedAi.data?.removed === 1 && clearedAi.data?.freedBytes > 0,
+    JSON.stringify(clearedAi)
+  );
+  check('AI 缓存文件已删除', !fs.existsSync(aiCachePath));
+
+  const afterAi = await app.call('get-data-health');
+  check(
+    '清空后健康报告不再列出 AI 缓存',
+    afterAi.ok && !afterAi.data?.storage?.items?.some((item) => item.key === 'aiCache'),
+    JSON.stringify(afterAi.ok ? afterAi.data?.storage : afterAi)
+  );
 
   process.exit(summary() === 0 ? 0 : 1);
 })().catch((error) => {

@@ -23,6 +23,7 @@ const path = require('path');
 
 const CONFIG_FILE = 'config.json';
 const BACKUP_FILES = ['config.json.bak', 'config.json.bak.1'];
+const AI_CACHE_FILE = 'ai-cache.json';
 const OPERATION_LOG = 'operation-log.jsonl';
 const MIGRATION_REPORT = 'migration-report.json';
 const CORRUPT_PREFIX = '.corrupt-';
@@ -38,7 +39,7 @@ const KNOWN_TOP_LEVEL = new Set([
   'faces.json',
   'faces',
   'models',
-  'ai-cache.json',
+  AI_CACHE_FILE,
   'ai-config.json',
   OPERATION_LOG,
   'crash-log.jsonl',
@@ -188,7 +189,7 @@ async function storageBreakdown(userDataDir, thumbUsage) {
       paths: [path.join(userDataDir, 'faces.json'), path.join(userDataDir, 'faces')],
     },
     { key: 'models', label: '人像模型', paths: [path.join(userDataDir, 'models')] },
-    { key: 'aiCache', label: 'AI 分析缓存', paths: [path.join(userDataDir, 'ai-cache.json')] },
+    { key: 'aiCache', label: 'AI 分析缓存', paths: [path.join(userDataDir, AI_CACHE_FILE)] },
     { key: 'aiConfig', label: 'AI 配置', paths: [path.join(userDataDir, 'ai-config.json')] },
     {
       key: 'logs',
@@ -504,6 +505,41 @@ function createHealthCheck({
     return { removed, freedBytes };
   }
 
+  /**
+   * 清空 AI 分析缓存。只动 `userData/ai-cache.json`，不接收渲染层路径。
+   * 用户取消返回 null（IpcResult 里表示「用户取消」，不是失败）。
+   */
+  async function clearAiCache() {
+    const cachePath = path.join(userDataDir, AI_CACHE_FILE);
+    const summary = await fileSummary(cachePath);
+    if (!summary.exists) {
+      // 文件已不存在：内存快照也一并作废，避免后续读取拿回旧内容
+      store?.storeCache?.delete(AI_CACHE_FILE);
+      return { removed: 0, freedBytes: 0 };
+    }
+
+    if (dialog?.showMessageBox) {
+      const answer = await dialog.showMessageBox({
+        type: 'warning',
+        buttons: ['取消', '清空缓存'],
+        defaultId: 0,
+        cancelId: 0,
+        message: '清空 AI 分析缓存？',
+        detail: `将删除 ${formatBytes(summary.size)} 的描述与标签结果。照片、收藏、手动标签与相册不受影响；需要时可重新分析。`,
+      });
+      if (answer.response !== 1) return null;
+    }
+
+    try {
+      await fs.promises.unlink(cachePath);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    // 内存里的 storeCache 也要作废，否则下一次读取仍会拿到已删除的旧结果
+    store?.storeCache?.delete(AI_CACHE_FILE);
+    return { removed: 1, freedBytes: summary.size };
+  }
+
   function registerIpc({ handle, ok, fail }) {
     handle('get-data-health', async () => {
       try {
@@ -521,6 +557,15 @@ function createHealthCheck({
       } catch (error) {
         logger?.warn?.('[health] 清理缩略图缓存失败:', error.message);
         return fail(`清理缩略图缓存失败：${error.message}`);
+      }
+    });
+
+    handle('clear-ai-cache', async () => {
+      try {
+        return ok(await clearAiCache());
+      } catch (error) {
+        logger?.warn?.('[health] 清空 AI 分析缓存失败:', error.message);
+        return fail(`清空 AI 分析缓存失败：${error.message}`);
       }
     });
   }
