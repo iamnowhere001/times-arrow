@@ -33,7 +33,7 @@
 | 技术栈 | Electron 44 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4；主进程 CommonJS（`electron/**/*.cjs`），渲染进程 TS ESM（`src/`） |
 | 数据目录 | macOS：`~/Library/Application Support/PhotoMinder/` |
 | 当前版本 | `0.7.6`（2026-12-11 出包，tag 待打） |
-| 当前批次 | 批次 A「工程收口」（F67–F71，`ROADMAP.md` §4.11）；产品优先级以 §4 为准，任务状态以 §10 为准 |
+| 当前批次 | 批次 A「收口」（F76–F80，`ROADMAP.md` §4.11）；产品优先级以 §4 为准，任务状态以 §10 为准；发布按用户价值排期，Agent 等级只做自评（ADR-031） |
 | 质量基线 | `npm run check` 全绿；测试数量以命令输出为准，不写死 |
 
 行为以 [`README.md`](./README.md) 为准；架构、数据模型与关键取舍分别以 [`docs/architecture.md`](./docs/architecture.md)、[`docs/data-model.md`](./docs/data-model.md)、[`docs/decisions.md`](./docs/decisions.md) 为准；能连哪些外部服务见 [`docs/external.md`](./docs/external.md)。
