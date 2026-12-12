@@ -31,12 +31,33 @@ const CONFIG_CORRUPT_PREFIX = 'config.json.corrupt-';
 const DIR_USAGE_CONCURRENCY = 32;
 /** 启动索引缓存（尺寸 / EXIF / 内容指纹）：可再生，删掉只会变慢 */
 const DERIVED_CACHE_FILES = ['metadata-size-cache.json', 'metadata-exif.json', 'file-ids.json'];
+/**
+ * Chromium 自己的运行缓存。
+ *
+ * 它们不属于「用户数据」，但此前没有登记，在存储分布里被算进「其他」——
+ * 用户看到一个几百 MB 的「其他」唯一能做的就是删掉它，而它其实可以安全清理。
+ */
+const RUNTIME_CACHE_DIRS = [
+  'Cache',
+  'Code Cache',
+  'GPUCache',
+  'DawnGraphiteCache',
+  'DawnWebGPUCache',
+  'Shared Dictionary',
+  'Session Storage',
+  'blob_storage',
+  'Service Worker',
+];
+/** 浏览器存储里的界面偏好（主题镜像 / 网格密度等）：可统计，但**不要**当成缓存清掉 */
+const BROWSER_STORAGE_DIRS = ['Local Storage', 'IndexedDB'];
 
 /** 用户数据目录里由本模块单独分组统计的条目；其余落进「其他」 */
 const KNOWN_TOP_LEVEL = new Set([
   CONFIG_FILE,
   ...BACKUP_FILES,
   ...DERIVED_CACHE_FILES,
+  ...RUNTIME_CACHE_DIRS,
+  ...BROWSER_STORAGE_DIRS,
   'backups',
   'thumbnails',
   'faces.json',
@@ -200,6 +221,17 @@ async function storageBreakdown(userDataDir, thumbUsage) {
       paths: DERIVED_CACHE_FILES.map((name) => path.join(userDataDir, name)),
     },
     {
+      key: 'runtime',
+      // 其中 Cache / Code Cache 可通过 Electron session API 清理，其余由 Chromium 自行回收
+      label: '应用运行缓存',
+      paths: RUNTIME_CACHE_DIRS.map((name) => path.join(userDataDir, name)),
+    },
+    {
+      key: 'browserStorage',
+      label: '浏览器存储（界面偏好）',
+      paths: BROWSER_STORAGE_DIRS.map((name) => path.join(userDataDir, name)),
+    },
+    {
       key: 'logs',
       label: '操作与崩溃日志',
       paths: [
@@ -346,6 +378,8 @@ function createHealthCheck({
   /** 磁盘缓存的字节预算（见 media-pipeline.cjs 的 THUMB_CACHE_BUDGET） */
   thumbCacheBudget,
   dialog,
+  /** 清理 Chromium 运行缓存（HTTP cache / code cache）；由主进程注入，不接收渲染层路径 */
+  clearRuntimeCache,
 }) {
   async function buildReport() {
     const configPath = path.join(userDataDir, CONFIG_FILE);
@@ -574,6 +608,36 @@ function createHealthCheck({
       } catch (error) {
         logger?.warn?.('[health] 清空 AI 分析缓存失败:', error.message);
         return fail(`清空 AI 分析缓存失败：${error.message}`);
+      }
+    });
+
+    /**
+     * 清理 Chromium 运行缓存（`Cache/` / `Code Cache/` 等）。
+     * 只调用 Electron 的 session API，不接收渲染层路径 —— 清理范围由主进程决定。
+     * 用户取消返回 `ok(null)`，与其它清理入口同一套语义。
+     */
+    handle('clear-runtime-cache', async () => {
+      if (typeof clearRuntimeCache !== 'function') {
+        return fail('当前环境不支持清理运行缓存');
+      }
+      if (dialog?.showMessageBox) {
+        const answer = await dialog.showMessageBox({
+          type: 'warning',
+          buttons: ['取消', '清理运行缓存'],
+          defaultId: 0,
+          cancelId: 0,
+          message: '清理应用运行缓存？',
+          detail:
+            '会清掉网页缓存与脚本缓存，界面偏好（主题 / 网格密度）不受影响。下次浏览时按需重建，不会删除照片与标注。',
+        });
+        if (answer.response !== 1) return ok(null);
+      }
+      try {
+        await clearRuntimeCache();
+        return ok({ cleared: true });
+      } catch (error) {
+        logger?.warn?.('[health] 清理运行缓存失败:', error.message);
+        return fail(`清理运行缓存失败：${error.message}`);
       }
     });
   }

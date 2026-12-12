@@ -55,6 +55,8 @@ export interface UseKeyboardShortcutsParams {
   isMapOpen: boolean;
   /** 人像页在前台：Esc 返回图库，其余按键让行 */
   isPeopleOpen: boolean;
+  /** 连拍挑选页在前台：Esc 返回图库，其余按键让行 */
+  isBurstsOpen: boolean;
   /** 设置模块在前台：Esc 返回图库，其余按键让行 */
   isSettingsOpen: boolean;
   /** 返回图库（整页视图的 Esc） */
@@ -99,6 +101,7 @@ export function useKeyboardShortcuts({
   isTimelineOpen,
   isMapOpen,
   isPeopleOpen,
+  isBurstsOpen,
   isSettingsOpen,
   onExitToLibrary,
   handleExitDuplicates,
@@ -281,6 +284,14 @@ export function useKeyboardShortcuts({
         }
         return;
       }
+      // 连拍挑选：Esc 返回图库；删除确认与预览层由全屏预览 / 弹层自行处理
+      if (isBurstsOpen) {
+        if (e.key === 'Escape' && !quickLookPhoto) {
+          e.preventDefault();
+          onExitToLibrary();
+        }
+        return;
+      }
       // 设置模块：Esc 退出；其余按键全部让行，避免落到背后的图库。
       // 内部子页切换用鼠标 / Tab，Esc 统一退出整个模块。
       if (isSettingsOpen) {
@@ -411,6 +422,7 @@ export function useKeyboardShortcuts({
     isTimelineOpen,
     isMapOpen,
     isPeopleOpen,
+    isBurstsOpen,
     isSettingsOpen,
     isExportModalOpen,
     isShortcutsOpen,

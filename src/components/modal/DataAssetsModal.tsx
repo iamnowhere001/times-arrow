@@ -1,7 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import ModalShell from '@/components/common/ModalShell';
 import { formatBytes } from '@/lib/format/format';
-import { clearThumbCache, loadDataHealth, openCrashLogFile } from '@/lib/dataAssets/health';
+import {
+  clearRuntimeCache,
+  clearThumbCache,
+  loadDataHealth,
+  openCrashLogFile,
+} from '@/lib/dataAssets/health';
 import {
   cancelBackup,
   createConfigBackup,
@@ -102,6 +107,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
   const [healthError, setHealthError] = useState<string | null>(null);
   const [healthLoading, setHealthLoading] = useState(false);
   const [clearingCache, setClearingCache] = useState<'all' | 'corrupt' | null>(null);
+  const [clearingRuntime, setClearingRuntime] = useState(false);
 
   // ---- 配置备份与恢复与诊断包----
   const [backups, setBackups] = useState<ConfigBackupItem[]>([]);
@@ -161,6 +167,24 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
     }
   };
 
+  /** 清理 Chromium 运行缓存：主进程二次确认，取消时 data 为 null */
+  const handleClearRuntimeCache = async () => {
+    setClearingRuntime(true);
+    try {
+      const res = await clearRuntimeCache();
+      if (!res) return;
+      if (!res.ok) {
+        onNotify?.(res.error, 'error');
+        return;
+      }
+      if (!res.data) return;
+      onNotify?.('已清理运行缓存；网页与脚本缓存会在下次浏览时按需重建', 'success');
+      await loadHealth();
+    } finally {
+      setClearingRuntime(false);
+    }
+  };
+
   useEffect(() => {
     if (!isOpen) return;
     return onBackupProgress((p) => setProgress(p));
@@ -175,6 +199,9 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
   }, [isOpen, tab, loadLog, loadCandidates, loadHealth, loadBackups]);
 
   if (!isOpen) return null;
+
+  // Chromium 运行缓存：有占用才给清理入口；界面偏好（Local Storage）不在其中
+  const runtimeCacheItem = health?.storage.items.find((item) => item.key === 'runtime') ?? null;
 
   const pickDirectory = async (allowCreate: boolean): Promise<string | null> => {
     const res = await chooseDirectory({ allowCreate });
@@ -760,8 +787,23 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                       ))}
                     </div>
                   )}
+                  {runtimeCacheItem && (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5">
+                      <p className="text-micro text-[var(--text-quaternary)]">
+                        其中网页 / 脚本缓存可安全清理，界面偏好不在其中。
+                      </p>
+                      <button
+                        className={smallBtn}
+                        disabled={busy || clearingRuntime}
+                        onClick={() => void handleClearRuntimeCache()}
+                      >
+                        {clearingRuntime ? '清理中…' : '清理运行缓存'}
+                      </button>
+                    </div>
+                  )}
                   <p className="mt-2 text-micro leading-relaxed text-[var(--text-quaternary)]">
-                    可回收的只有缩略图缓存；配置、人像索引与人像模型请通过备份或重新扫描恢复，不要直接删除。
+                    可回收的是缩略图缓存；运行缓存里网页 /
+                    脚本缓存可清理。配置、人像索引与人像模型请通过备份或重新扫描恢复，不要直接删除。
                   </p>
                 </div>
 

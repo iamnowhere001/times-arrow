@@ -528,6 +528,8 @@ const App: React.FC = () => {
   const isMapOpen = mainView === 'map';
   /** 「人像」是否在前台（本地人脸识别后按人物浏览） */
   const isPeopleOpen = mainView === 'people';
+  /** 「连拍挑选」是否在前台：QuickLook 翻页与快捷键据此换作用域 */
+  const isBurstsOpen = mainView === 'bursts';
   /** 设置面板是否打开：Esc 关闭，其余按键让行（面板盖在图上，不能让快捷键穿透） */
   const isSettingsOpen = settingsEntry.open;
   /**
@@ -975,6 +977,8 @@ const App: React.FC = () => {
     timelinePhotos,
     isDuplicateDetectorOpen,
     isTimelineOpen,
+    isBurstsOpen,
+    burstsPhotos: displayPhotos,
     duplicateGroups,
   });
 
@@ -1345,6 +1349,19 @@ const App: React.FC = () => {
   const handleSelectTimeline = useCallback(() => goTo('timeline'), [goTo]);
   const handleSelectMap = useCallback(() => goTo('map'), [goTo]);
   const handleSelectPeople = useCallback(() => goTo('people'), [goTo]);
+  const handleSelectBursts = useCallback(() => goTo('bursts'), [goTo]);
+  /**
+   * 连拍挑选的删除：把「建议删除」交给图库的删除确认（同一套回收站 / 撤销链路）。
+   * 不在这里直接调文件操作 —— 破坏性动作必须先经过用户确认。
+   */
+  const handleBurstDelete = useCallback(
+    (items: Photo[]) => {
+      if (items.length === 0) return;
+      setSelectedIds(new Set(items.map((photo) => photo.id)));
+      modals.deleteConfirm.open();
+    },
+    [modals.deleteConfirm, setSelectedIds]
+  );
   /**
    * 打开设置。
    *
@@ -1548,6 +1565,7 @@ const App: React.FC = () => {
     isTimelineOpen,
     isMapOpen,
     isPeopleOpen,
+    isBurstsOpen,
     isSettingsOpen,
     onExitToLibrary: handleExitToLibrary,
     handleExitDuplicates,
@@ -1711,6 +1729,8 @@ const App: React.FC = () => {
           isMapActive={isMapOpen}
           onSelectPeople={handleSelectPeople}
           isPeopleActive={isPeopleOpen}
+          onSelectBursts={handleSelectBursts}
+          isBurstsActive={isBurstsOpen}
           onCheckDuplicates={handleCheckDuplicatesClick}
           onStartCulling={handleStartCulling}
           rankedTags={rankedTags}
@@ -1752,6 +1772,12 @@ const App: React.FC = () => {
             view={mainView}
             onBackToLibrary={backToLibrary}
             isLeftPaneOpen={isLeftPaneVisible}
+            bursts={{
+              photos: displayPhotos,
+              onBack: backToLibrary,
+              onQuickLook: setQuickLookPhoto,
+              onRequestDelete: handleBurstDelete,
+            }}
             duplicates={{
               onBack: handleExitDuplicates,
               onStartCulling: handleDuplicatesToCulling,

@@ -300,7 +300,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 内容指纹 | `electron/lib/fingerprint.cjs` | 主进程测试 | 渲染层只持有 `fileId`，不重算 |
 | 感知哈希 | `electron/lib/dhash.cjs` | `tests/unit/dhash.test.ts` | 主进程与渲染层共用唯一实现；渲染层只在主进程解不了时降级使用 |
 | 导出保留 EXIF | `src/lib/export/exifPreserve.ts` | `tests/unit/exportExif.test.ts` | 只做字节搬运（JPEG APP1 / PNG eXIf）；WebP 明确不保留，由界面文案说明，不静默丢弃 |
-| 搜索匹配 | `matchesSearch`（`src/lib/filter/filters.ts`） | `tests/unit/filters.test.ts` | 内部用 `WeakMap` 预小写索引；相机标识整体入索引，不拆成厂商 / 机型两段 |
+| 搜索匹配 | `matchesSearch` / `parseSearchQuery`（`src/lib/filter/filters.ts`） | `tests/unit/filters.test.ts` | 内部用 `WeakMap` 预小写索引；相机标识整体入索引，不拆成厂商 / 机型两段；支持 `camera:` 与 `YYYY-MM` 结构化 token，有搜索词时按相关度排序 |
 | 挑片标记 | `src/lib/culling/culling.ts` | `tests/unit/culling.test.ts` | 标记只存会话内；增删返回新 Set，进度与「删除后下一张」都是纯函数，落盘仍走文件操作唯一链路 |
 | 进程内缓存 | `createLruCache`（`src/lib/cache/cacheManager.ts`） | `tests/unit/lruSingleEntry.test.ts` | 只覆盖渲染进程；主进程用不了它（分层禁止 `electron → src`），豁免清单在测试里。跨天失效（`dateKeyCache`）与容量淘汰是两回事，前者该 clear |
 | IPC 返回 | `IpcResult<T>`（`src/types/global.d.ts`） | `ipc-contract.test.cjs` | 注册走 `handle()`；「用户取消」是 `ok:true` + `data:null`，不是失败 |

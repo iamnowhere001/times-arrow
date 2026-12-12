@@ -77,6 +77,10 @@ interface SidebarProps extends LocationSectionProps {
   onSelectPeople: () => void;
   /** 当前是否处于人像视图 */
   isPeopleActive: boolean;
+  /** 打开连拍挑选（整页视图）：连拍分组 + 画质建议保留 */
+  onSelectBursts: () => void;
+  /** 当前是否处于连拍挑选视图 */
+  isBurstsActive: boolean;
   /** 打开相似照片（整页视图）：与筛选无关，属「视图」而非分类 */
   onCheckDuplicates: () => void;
   /** 进入挑片：逐张过当前视图，F 收藏 / X 标记待删 */
@@ -157,6 +161,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   isMapActive,
   onSelectPeople,
   isPeopleActive,
+  onSelectBursts,
+  isBurstsActive,
   onCheckDuplicates,
   onStartCulling,
   onRequestReset,
@@ -268,9 +274,11 @@ const Sidebar: React.FC<SidebarProps> = ({
               isTimelineActive={isTimelineActive}
               isMapActive={isMapActive}
               isPeopleActive={isPeopleActive}
+              isBurstsActive={isBurstsActive}
               onSelectTimeline={onSelectTimeline}
               onSelectMap={onSelectMap}
               onSelectPeople={onSelectPeople}
+              onSelectBursts={onSelectBursts}
             />
 
             <OrganizeSection

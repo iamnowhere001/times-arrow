@@ -281,11 +281,127 @@ const matchesNormalizedSearch = (photo: Photo, normalizedQuery: string): boolean
   !normalizedQuery || searchHaystack(photo).includes(normalizedQuery);
 
 /**
+ * 结构化搜索条件。
+ *
+ * 目前只认两种 token（其余仍按自由文本处理）：
+ * - `camera:iphone`（值可加引号，如 `camera:"iPhone 15"`）；
+ * - `2024-06` / `2024-06-12`（按本地日历日比较）。
+ *
+ * 刻意**不**把裸 `2024` 当成日期：文件名里出现年份很常见，劫持它会让
+ * `IMG_2024...` 这类搜索从「按名字找」变成「按拍摄时间找」。
+ */
+export interface SearchDateFilter {
+  year: number;
+  month: number;
+  day?: number;
+}
+
+export interface ParsedSearchQuery {
+  /** 自由文本（已小写）；全部命中才算匹配 */
+  terms: string[];
+  /** `camera:` 后面的值（已小写）；全部命中才算匹配 */
+  cameras: string[];
+  /** 日期 token；全部命中才算匹配 */
+  dates: SearchDateFilter[];
+}
+
+const SEARCH_TOKEN_RE = /(?:[^\s"]+|"[^"]*")+/g;
+const DATE_TOKEN_RE = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/;
+const unquote = (value: string): string => value.replace(/^"|"$/g, '');
+
+/** 把原始输入拆成结构化条件；解析不出任何条件时等于「无搜索」 */
+export function parseSearchQuery(raw: string): ParsedSearchQuery {
+  const parsed: ParsedSearchQuery = { terms: [], cameras: [], dates: [] };
+  const trimmed = raw.trim();
+  if (!trimmed) return parsed;
+
+  for (const rawToken of trimmed.match(SEARCH_TOKEN_RE) ?? []) {
+    const lower = rawToken.toLowerCase();
+    if (lower.startsWith('camera:')) {
+      const value = unquote(rawToken.slice('camera:'.length)).trim().toLowerCase();
+      if (value) parsed.cameras.push(value);
+      continue;
+    }
+    const unquoted = unquote(rawToken);
+    const dateMatch = DATE_TOKEN_RE.exec(unquoted);
+    if (dateMatch) {
+      parsed.dates.push({
+        year: Number(dateMatch[1]),
+        month: Number(dateMatch[2]),
+        day: dateMatch[3] ? Number(dateMatch[3]) : undefined,
+      });
+      continue;
+    }
+    const term = unquoted.toLowerCase();
+    if (term) parsed.terms.push(term);
+  }
+  return parsed;
+}
+
+const hasParsedQuery = (parsed: ParsedSearchQuery): boolean =>
+  parsed.terms.length > 0 || parsed.cameras.length > 0 || parsed.dates.length > 0;
+
+const matchesParsedSearch = (photo: Photo, parsed: ParsedSearchQuery): boolean => {
+  if (!hasParsedQuery(parsed)) return true;
+  if (parsed.terms.some((term) => !matchesNormalizedSearch(photo, term))) return false;
+
+  if (parsed.cameras.length > 0) {
+    const camera = (cameraKeyOf(photo) ?? '').toLowerCase();
+    if (!parsed.cameras.every((value) => camera.includes(value))) return false;
+  }
+
+  if (parsed.dates.length > 0) {
+    const time = photoTakenTime(photo);
+    if (!time) return false;
+    const date = new Date(time);
+    const year = date.getFullYear();
+    const month = date.getMonth() + 1;
+    const day = date.getDate();
+    if (
+      !parsed.dates.every(
+        (filter) =>
+          filter.year === year &&
+          filter.month === month &&
+          (filter.day === undefined || filter.day === day)
+      )
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+};
+
+/**
+ * 相关度打分：只用于「有搜索词时」的结果排序。
+ *
+ * 命中 3000 张时，如果仍按拍摄时间排，最相关的那张可能在第 8 屏。
+ * 打分口径刻意简单：文件名命中 > 其它字段命中，越靠前越相关；
+ * 结构化条件（相机 / 日期）本身也计入少量权重。最终由调用方按
+ * 「分数 → 拍摄时间 → 原顺序」稳定排序。
+ */
+const searchScoreOf = (photo: Photo, parsed: ParsedSearchQuery): number => {
+  const haystack = searchHaystack(photo);
+  let score = parsed.cameras.length * 8 + parsed.dates.length * 4;
+  const nameLength = photo.name.length;
+
+  for (const term of parsed.terms) {
+    const position = haystack.indexOf(term);
+    if (position < 0) continue;
+    if (position === 0) score += haystack.startsWith(`${term}\u0000`) ? 100 : 60;
+    else if (position < nameLength) score += 40;
+    else score += 10;
+  }
+  return score;
+};
+
+/**
  * 关键词匹配：文件名 / MIME / 相机机型 / 用户标签 / AI 标签与描述。
- * AI 结果接入搜索后，「海边」「猫」这类语义词也能直接命中。
+ * AI 结果接入搜索后，「海边」「猫」这类语义词也能直接命中；
+ * 另支持 `camera:` 与 `2024-06` 两种结构化 token（见 parseSearchQuery）。
  */
 export const matchesSearch = (photo: Photo, rawQuery: string): boolean =>
-  matchesNormalizedSearch(photo, rawQuery.trim().toLowerCase());
+  matchesParsedSearch(photo, parseSearchQuery(rawQuery));
 
 /** 媒体类型展示名（侧栏 / 筛选面板 / 条件条 / 空状态共用） */
 export const MEDIA_FILTER_LABELS: Record<MediaFilter, string> = {
@@ -383,22 +499,33 @@ export const matchesFilters = (
   return true;
 };
 
-/** 先按条件筛选，再按关键词搜索 */
+/** 先按条件筛选，再按关键词搜索；有搜索词时按相关度排序 */
 export const applyPhotoFilters = (
   photos: Photo[],
   filters: PhotoFilters,
   query: string,
   context: FilterContext = EMPTY_CONTEXT
 ): Photo[] => {
-  // 关键词归一化只做一次：此前每个条目都要 trim + toLowerCase 一遍同一个关键词
-  const normalizedQuery = query.trim().toLowerCase();
-  if (!normalizedQuery) {
+  // 关键词解析只做一次：此前每个条目都要 trim + toLowerCase 一遍同一个关键词
+  const parsedQuery = parseSearchQuery(query);
+  if (!hasParsedQuery(parsedQuery)) {
     return photos.filter((photo) => matchesFilters(photo, filters, context));
   }
-  return photos.filter(
-    (photo) =>
-      matchesFilters(photo, filters, context) && matchesNormalizedSearch(photo, normalizedQuery)
-  );
+
+  const matched: Array<{ photo: Photo; score: number; time: number; index: number }> = [];
+  photos.forEach((photo, index) => {
+    if (!matchesFilters(photo, filters, context)) return;
+    if (!matchesParsedSearch(photo, parsedQuery)) return;
+    matched.push({
+      photo,
+      score: searchScoreOf(photo, parsedQuery),
+      time: photoTakenTime(photo) ?? 0,
+      index,
+    });
+  });
+  // 分数高的在前；同分按拍摄时间新到旧；再同分保持原顺序（稳定）
+  matched.sort((a, b) => b.score - a.score || b.time - a.time || a.index - b.index);
+  return matched.map((item) => item.photo);
 };
 
 // ---------------------------------------------------------------------------

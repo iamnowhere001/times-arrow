@@ -318,7 +318,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
                 }
               }}
               className="w-full h-8 pl-9 pr-8 xl:pr-14 rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)] text-body text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden transition-[background-color,border-color,box-shadow] duration-200 focus:bg-[var(--bg-glass)] focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)] hover:border-[var(--border-hover)]"
-              placeholder="搜索名称、相机或标签…"
+              placeholder="搜索名称、相机、标签，支持 camera: / 2024-06"
               aria-label="搜索照片"
             />
             {searchQuery ? (

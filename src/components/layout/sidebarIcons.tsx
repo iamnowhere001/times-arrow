@@ -112,6 +112,15 @@ export const DuplicateIcon = () => (
   </Glyph>
 );
 
+/** 连拍挑选：一叠快速拍下的相框 */
+export const BurstIcon = () => (
+  <Glyph size={18} strokeWidth={1.8}>
+    <rect x="8" y="4" width="12" height="9" rx="2"></rect>
+    <path d="M5 7v8a3 3 0 0 0 3 3h8"></path>
+    <path d="M11 8h6M11 10.5h4"></path>
+  </Glyph>
+);
+
 /** 「关于与更新」入口图标：细描边圆环 + i，与视图类图标同一线宽 */
 export const InfoIcon = () => (
   <Glyph size={18} strokeWidth={1.8}>

@@ -36,6 +36,15 @@ export const clearAiCache = async (): Promise<
   return api.clearAiCache();
 };
 
+/** 清理 Chromium 运行缓存（网页 / 脚本缓存）；用户取消时 data 为 null，不是失败 */
+export const clearRuntimeCache = async (): Promise<IpcResult<{ cleared: boolean } | null>> => {
+  const api = window.electronAPI;
+  if (!api?.clearRuntimeCache) {
+    return { ok: false, error: '当前环境不支持清理运行缓存' };
+  }
+  return api.clearRuntimeCache();
+};
+
 /** 打开崩溃日志；成功返回 null，失败返回可直接展示的文案 */
 export const openCrashLogFile = async (): Promise<string | null> => {
   const api = window.electronAPI;

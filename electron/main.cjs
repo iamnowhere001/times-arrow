@@ -1,4 +1,13 @@
-const { app, ipcMain, dialog, shell, nativeImage, nativeTheme, safeStorage } = require('electron');
+const {
+  app,
+  ipcMain,
+  dialog,
+  shell,
+  nativeImage,
+  nativeTheme,
+  safeStorage,
+  session,
+} = require('electron');
 
 // 协议特权标记必须在 app ready 之前注册，因此协议模块要在顶层立即加载。
 const { registerPmScheme, createPmProtocol } = require('./main/protocol.cjs');
@@ -311,6 +320,11 @@ const health = createHealthCheck({
   logger,
   thumbCacheBudget: THUMB_CACHE_BUDGET,
   dialog,
+  // 运行缓存由 Chromium 管理，只能走 session API 清理；不给渲染层任何路径参数
+  clearRuntimeCache: async () => {
+    await session.defaultSession.clearCache();
+    await session.defaultSession.clearCodeCaches?.({});
+  },
 });
 health.registerIpc({ handle, ok, fail });
 

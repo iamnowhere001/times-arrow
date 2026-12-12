@@ -133,6 +133,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   clearThumbCache: (mode) => ipcRenderer.invoke('clear-thumb-cache', mode),
   /** 清空 AI 分析缓存（描述与标签）；用户取消时 data 为 null */
   clearAiCache: () => ipcRenderer.invoke('clear-ai-cache'),
+  /** 清理 Chromium 运行缓存（网页 / 脚本缓存）；用户取消时 data 为 null */
+  clearRuntimeCache: () => ipcRenderer.invoke('clear-runtime-cache'),
   /**
    * 同步菜单上下文：渲染层只报告「是否有选中 / 是否有照片」。
    * 「能否撤销 / 撤销什么」由主进程从操作日志推导，避免两份状态漂移。

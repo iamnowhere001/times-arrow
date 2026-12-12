@@ -1,0 +1,278 @@
+import React, { useMemo } from 'react';
+import type { Photo } from '@/types';
+import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
+import { useBurstGroups } from '@/hooks/useBurstGroups';
+import { cameraKeyOf } from '@/lib/filter/filters';
+import { photoTakenTime } from '@/lib/media/photoTime';
+import { pickBurstBest, type BurstGroup } from '@/lib/culling/burst';
+import type { QualityScore } from '@/lib/culling/quality';
+import { ChevronLeftIcon, RefreshIcon } from '@/components/icons';
+
+/**
+ * 连拍挑选（整页视图）。
+ *
+ * 回答一件事：**这一串连拍里该留哪张**。
+ * 分组与推荐完全基于已有数据（拍摄时间 / 相机 / dHash / 320px 缩略图），
+ * 不上传、不建新索引；删除仍走图库的回收站链路（由 App 注入确认流程）。
+ */
+
+export interface BurstViewProps {
+  /** 当前图库（已剔除实况配对视频）；本页不按筛选收窄 */
+  photos: Photo[];
+  onBack: () => void;
+  onQuickLook: (photo: Photo) => void;
+  /** 把「建议删除」的照片交给图库的删除确认（同一套回收站 / 撤销链路） */
+  onRequestDelete: (photos: Photo[]) => void;
+  isLeftPaneOpen: boolean;
+}
+
+const pad2 = (value: number) => String(value).padStart(2, '0');
+
+/** 组内时间：`2024-06-12 14:30:05`，连拍要精确到秒才看得出间隔 */
+const formatBurstTime = (ts: number): string => {
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return '—';
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+};
+
+const formatOffset = (ms: number): string => `+${(ms / 1000).toFixed(1)}s`;
+
+const percent = (value: number): number => Math.max(0, Math.min(100, Math.round(value * 100)));
+
+interface BurstPhotoCardProps {
+  photo: Photo;
+  isBest: boolean;
+  offsetMs: number;
+  score?: QualityScore;
+  onQuickLook: (photo: Photo) => void;
+}
+
+const BurstPhotoCard: React.FC<BurstPhotoCardProps> = ({
+  photo,
+  isBest,
+  offsetMs,
+  score,
+  onQuickLook,
+}) => {
+  const src = useThumbnailSrc(photo, 320);
+  const qualityText = score ? `画质 ${percent(score.score)}` : '画质计算中';
+
+  return (
+    <button
+      type="button"
+      onClick={() => onQuickLook(photo)}
+      title={`${photo.name}\n${qualityText}（组内相对排序，不是绝对评分）`}
+      className={`relative w-[132px] shrink-0 overflow-hidden rounded-xl border text-left transition-all ${
+        isBest
+          ? 'border-[rgba(var(--accent-blue-rgb),0.55)] bg-[rgba(var(--accent-blue-rgb),0.08)]'
+          : 'border-[var(--border-subtle)] bg-[var(--bg-input)] hover:border-[var(--border-hover)]'
+      }`}
+    >
+      <div className="relative h-[92px] w-full bg-[var(--bg-glass)]">
+        {src ? (
+          <img
+            src={src}
+            alt={photo.name}
+            loading="lazy"
+            className="h-full w-full object-cover"
+            draggable={false}
+          />
+        ) : (
+          <div className="h-full w-full animate-pulse bg-[var(--bg-glass-hover)]" />
+        )}
+        <span className="absolute left-1.5 top-1.5 rounded-md bg-[rgba(0,0,0,0.55)] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white">
+          {formatOffset(offsetMs)}
+        </span>
+        {isBest && (
+          <span className="absolute right-1.5 top-1.5 rounded-md bg-[rgba(var(--accent-blue-rgb),0.9)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-contrast)]">
+            建议保留
+          </span>
+        )}
+      </div>
+      <div className="space-y-0.5 px-2 py-1.5">
+        <p className="truncate text-caption text-[var(--text-secondary)]">{photo.name}</p>
+        <p className="text-[10px] text-[var(--text-quaternary)]">
+          {qualityText}
+          {score && score.sharpness < 0.25 ? ' · 偏糊' : ''}
+          {score && score.exposure < 0.5 ? ' · 曝光不足' : ''}
+        </p>
+      </div>
+    </button>
+  );
+};
+
+interface BurstGroupRowProps {
+  group: BurstGroup;
+  scores: ReadonlyMap<string, QualityScore>;
+  onQuickLook: (photo: Photo) => void;
+  onRequestDelete: (photos: Photo[]) => void;
+}
+
+const BurstGroupRow: React.FC<BurstGroupRowProps> = ({
+  group,
+  scores,
+  onQuickLook,
+  onRequestDelete,
+}) => {
+  const best = useMemo(() => pickBurstBest(group.photos, scores), [group.photos, scores]);
+  if (!best) return null;
+
+  const others = group.photos.filter((photo) => photo.id !== best.id);
+  const camera = cameraKeyOf(best) ?? '未知相机';
+  const start = photoTakenTime(group.photos[0]) ?? 0;
+
+  return (
+    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-body font-medium text-[var(--text-primary)]">
+            {group.photos.length} 张连拍 · {camera}
+          </p>
+          <p className="mt-0.5 text-micro text-[var(--text-quaternary)]">
+            {formatBurstTime(group.startTime)} – {formatBurstTime(group.endTime)}
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={others.length === 0}
+          onClick={() => onRequestDelete(others)}
+          className="shrink-0 rounded-xl border border-[rgba(var(--accent-orange-rgb),0.32)] bg-[rgba(var(--accent-orange-rgb),0.08)] px-3 py-1.5 text-caption font-medium text-[var(--text-primary)] transition-colors hover:bg-[rgba(var(--accent-orange-rgb),0.16)] disabled:opacity-40"
+        >
+          保留最佳，标记其余 {others.length} 张
+        </button>
+      </div>
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {group.photos.map((photo) => (
+          <BurstPhotoCard
+            key={photo.id}
+            photo={photo}
+            isBest={photo.id === best.id}
+            offsetMs={Math.max(0, (photoTakenTime(photo) ?? start) - start)}
+            score={scores.get(photo.id)}
+            onQuickLook={onQuickLook}
+          />
+        ))}
+      </div>
+    </section>
+  );
+};
+
+const BurstView: React.FC<BurstViewProps> = ({
+  photos,
+  onBack,
+  onQuickLook,
+  onRequestDelete,
+  isLeftPaneOpen,
+}) => {
+  const { groups, isGrouping, isScoring, scored, scoreTotal, scores, rescan } = useBurstGroups(
+    photos,
+    true
+  );
+
+  const totalPhotos = groups.reduce((sum, group) => sum + group.photos.length, 0);
+  const bulkTargets = useMemo(
+    () =>
+      groups.flatMap((group) => {
+        const best = pickBurstBest(group.photos, scores);
+        return best ? group.photos.filter((photo) => photo.id !== best.id) : [];
+      }),
+    [groups, scores]
+  );
+
+  return (
+    <div className="immersive-surface flex h-full min-h-0 flex-col bg-[var(--bg-primary)]">
+      <div
+        className={`app-drag z-20 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--shadow-toolbar)] ${isLeftPaneOpen ? 'px-4' : 'pl-[var(--sidebar-safe-left)] pr-4'}`}
+      >
+        <div className="app-no-drag flex h-[52px] items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={onBack}
+              title="返回图库（Esc）"
+              aria-label="返回图库"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--text-secondary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
+            >
+              <ChevronLeftIcon size={16} strokeWidth={2.2} />
+            </button>
+            <div className="min-w-0">
+              <h1 className="truncate text-title font-semibold leading-tight text-[var(--text-primary)]">
+                连拍挑选
+              </h1>
+              <p className="truncate text-micro text-[var(--text-quaternary)]">
+                按拍摄间隔与感知哈希分组，在缩略图上比较清晰度与曝光
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="hidden text-micro tabular-nums text-[var(--text-tertiary)] sm:inline">
+              {isGrouping
+                ? '正在识别连拍…'
+                : isScoring
+                  ? `画质评分 ${scored} / ${scoreTotal}`
+                  : groups.length > 0
+                    ? `${groups.length} 组 · ${totalPhotos} 张`
+                    : ''}
+            </span>
+            <button
+              type="button"
+              onClick={rescan}
+              disabled={isGrouping}
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-glass)] px-3.5 text-body font-medium text-[var(--text-secondary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
+            >
+              <RefreshIcon />
+              重新识别
+            </button>
+            {groups.length > 0 && (
+              <button
+                type="button"
+                disabled={bulkTargets.length === 0}
+                onClick={() => onRequestDelete(bulkTargets)}
+                className="flex h-9 items-center gap-1.5 rounded-xl border border-[rgba(var(--accent-orange-rgb),0.32)] bg-[rgba(var(--accent-orange-rgb),0.1)] px-3.5 text-body font-medium text-[var(--text-primary)] transition-all duration-200 hover:bg-[rgba(var(--accent-orange-rgb),0.16)] disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
+              >
+                全部保留最佳
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+        {isGrouping && groups.length === 0 ? (
+          <div className="flex h-full items-center justify-center">
+            <div
+              role="status"
+              aria-label="正在识别连拍"
+              className="h-8 w-8 animate-spin rounded-full border-2 border-[rgba(255,255,255,0.16)] border-t-[rgba(255,255,255,0.85)]"
+            />
+          </div>
+        ) : groups.length === 0 ? (
+          <div className="mx-auto mt-16 max-w-md text-center">
+            <p className="text-body font-medium text-[var(--text-primary)]">没有发现连拍</p>
+            <p className="mt-2 text-caption leading-relaxed text-[var(--text-tertiary)]">
+              连拍识别需要照片带拍摄时间与相机信息，并且相邻两张的感知哈希足够接近。
+              截图、扫描件与手动导入的图片通常不参与分组。
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-micro leading-relaxed text-[var(--text-quaternary)]">
+              推荐项按 320px 缩略图上的清晰度与曝光相对排序；删除仍会进系统回收站，可在「编辑 → 撤销」找回。
+            </p>
+            {groups.map((group) => (
+              <BurstGroupRow
+                key={group.id}
+                group={group}
+                scores={scores}
+                onQuickLook={onQuickLook}
+                onRequestDelete={onRequestDelete}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default BurstView;

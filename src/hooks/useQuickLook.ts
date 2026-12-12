@@ -21,6 +21,10 @@ export interface UseQuickLookParams {
   isDuplicateDetectorOpen: boolean;
   /** 时光画廊是否在前台 */
   isTimelineOpen: boolean;
+  /** 连拍挑选页是否在前台 */
+  isBurstsOpen: boolean;
+  /** 连拍挑选页可翻页的全部照片（不按筛选收窄） */
+  burstsPhotos: Photo[];
   /** 重复检测分组（翻页范围限定在检测结果内） */
   duplicateGroups: DuplicateGroup[];
 }
@@ -45,6 +49,8 @@ export function useQuickLook({
   timelinePhotos,
   isDuplicateDetectorOpen,
   isTimelineOpen,
+  isBurstsOpen,
+  burstsPhotos,
   duplicateGroups,
 }: UseQuickLookParams): QuickLookResult {
   const [quickLookPhoto, setQuickLookPhoto] = useState<Photo | null>(null);
@@ -63,11 +69,14 @@ export function useQuickLook({
     if (quickLookScope) return quickLookScope;
     if (isDuplicateDetectorOpen) return duplicateGroups.flatMap((group) => group.photos);
     if (isTimelineOpen) return timelinePhotos;
+    if (isBurstsOpen) return burstsPhotos;
     return visiblePhotos;
   }, [
     quickLookScope,
     isDuplicateDetectorOpen,
     isTimelineOpen,
+    isBurstsOpen,
+    burstsPhotos,
     duplicateGroups,
     visiblePhotos,
     timelinePhotos,

@@ -40,13 +40,15 @@ const DuplicateDetector = lazy(() => import('@/components/duplicate/DuplicateDet
 const TimelineGallery = lazy(() => import('@/components/timeline/TimelineGallery'));
 const LocationMap = lazy(() => import('@/components/map/LocationMap'));
 const PeopleView = lazy(() => import('@/components/people/PeopleView'));
+const BurstView = lazy(() => import('@/components/culling/BurstView'));
 
 type DuplicatesProps = ComponentProps<typeof DuplicateDetector>;
 type TimelineGalleryProps = ComponentProps<typeof TimelineGallery>;
 type LocationMapProps = ComponentProps<typeof LocationMap>;
 type PeopleViewProps = ComponentProps<typeof PeopleView>;
+type BurstViewProps = ComponentProps<typeof BurstView>;
 
-export type FullPageView = 'duplicates' | 'timeline' | 'map' | 'people';
+export type FullPageView = 'duplicates' | 'timeline' | 'map' | 'people' | 'bursts';
 
 export interface AppViewsProps {
   view: FullPageView;
@@ -56,6 +58,8 @@ export interface AppViewsProps {
   isLeftPaneOpen: boolean;
 
   duplicates: Omit<DuplicatesProps, 'isLeftPaneOpen'>;
+  /** 连拍挑选：分组与画质建议（照片来自当前图库，不按筛选收窄） */
+  bursts: Omit<BurstViewProps, 'isLeftPaneOpen'>;
   /** 时光画廊与地图同源：全部照片（带 GPS 的落成光点） */
   timelinePhotos: Photo[];
   onTimelineQuickLook: TimelineGalleryProps['onQuickLook'];
@@ -85,12 +89,32 @@ export default function AppViews({
   onBackToLibrary,
   isLeftPaneOpen,
   duplicates,
+  bursts,
   timelinePhotos,
   onTimelineQuickLook,
   onMapQuickLook,
   people,
   onBackFromPeople,
 }: AppViewsProps) {
+  if (view === 'bursts') {
+    return (
+      <ErrorBoundary
+        label="连拍挑选"
+        fallback={
+          <ViewErrorFallback
+            title="连拍挑选渲染出错"
+            description="图库内容仍然完好，可返回图库继续浏览。"
+            onAction={onBackToLibrary}
+          />
+        }
+      >
+        <Suspense fallback={<ViewLoading />}>
+          <BurstView {...bursts} isLeftPaneOpen={isLeftPaneOpen} />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+
   if (view === 'duplicates') {
     return (
       <ErrorBoundary

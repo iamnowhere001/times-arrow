@@ -9,6 +9,7 @@ import {
   matchesSearch,
   matchesFilters,
   applyPhotoFilters,
+  parseSearchQuery,
   datePresetRange,
   matchDatePreset,
   toDateInputValue,
@@ -416,5 +417,60 @@ describe('buildFilterChips', () => {
       expect(typeof chip.label).toBe('string');
       expect(chip.label.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('结构化搜索与相关度排序（搜索 2.0）', () => {
+  const canon = makePhoto({
+    id: 's1',
+    name: 'Beach Sunset.jpg',
+    exif: { make: 'Canon', model: 'EOS R5' },
+    dateTaken: localTime(2024, 6, 12),
+  });
+  const trip = makePhoto({
+    id: 's2',
+    name: 'Trip Beach.jpg',
+    dateTaken: localTime(2025, 6, 1),
+  });
+  const mountain = makePhoto({
+    id: 's3',
+    name: 'Mountain.jpg',
+    tags: ['beach'],
+    dateTaken: localTime(2026, 6, 1),
+  });
+
+  it('camera: 只按相机匹配，支持带引号的值', () => {
+    expect(matchesSearch(canon, 'camera:canon')).toBe(true);
+    expect(matchesSearch(trip, 'camera:canon')).toBe(false);
+    expect(matchesSearch(canon, 'camera:"EOS R5"')).toBe(true);
+    expect(matchesSearch(canon, 'camera:sony')).toBe(false);
+  });
+
+  it('YYYY-MM / YYYY-MM-DD 按本地日历日匹配', () => {
+    expect(matchesSearch(canon, '2024-06')).toBe(true);
+    expect(matchesSearch(canon, '2024-06-12')).toBe(true);
+    expect(matchesSearch(canon, '2024-06-13')).toBe(false);
+    expect(matchesSearch(canon, '2025-06')).toBe(false);
+  });
+
+  it('裸年份仍按自由文本处理（不劫持文件名里的年份）', () => {
+    const named = makePhoto({ id: 'y', name: 'IMG_2024.jpg', dateTaken: localTime(2020, 1, 1) });
+    expect(parseSearchQuery('2024').dates).toEqual([]);
+    expect(matchesSearch(named, '2024')).toBe(true);
+  });
+
+  it('自由文本 + 结构化条件同时满足才算命中', () => {
+    expect(matchesSearch(canon, 'beach camera:canon 2024-06')).toBe(true);
+    expect(matchesSearch(canon, 'beach camera:canon 2023-06')).toBe(false);
+  });
+
+  it('有搜索词时按相关度排序：文件名 > 标签，同分按拍摄时间', () => {
+    const result = applyPhotoFilters([trip, mountain, canon], createEmptyFilters(), 'beach');
+    expect(result.map((photo) => photo.id)).toEqual(['s1', 's2', 's3']);
+  });
+
+  it('没有搜索词时保持输入顺序（不引入新的默认排序）', () => {
+    const result = applyPhotoFilters([trip, mountain, canon], createEmptyFilters(), '  ');
+    expect(result.map((photo) => photo.id)).toEqual(['s2', 's3', 's1']);
   });
 });

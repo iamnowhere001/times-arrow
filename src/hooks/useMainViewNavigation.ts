@@ -18,7 +18,7 @@ import { useCallback, useState } from 'react';
  * 剩下的两个（侧栏的「时光画廊 / 按地点」入口）仍保留在 App：
  * Sidebar 是 `React.memo` 的，必须给它稳定引用，内联箭头会破坏 memo。
  */
-export type MainView = 'library' | 'timeline' | 'map' | 'people' | 'duplicates';
+export type MainView = 'library' | 'timeline' | 'map' | 'people' | 'duplicates' | 'bursts';
 
 export interface MainViewNavigation {
   mainView: MainView;
