@@ -16,6 +16,11 @@ import type { QualityScore } from '@/lib/culling/quality';
 
 /** 评分并发：解码在渲染线程上，2 路足够且不会把界面挤出帧 */
 const SCORE_CONCURRENCY = 2;
+/**
+ * 单轮评分的上限：连拍集中在少数会话里，1200 张已覆盖真实场景；
+ * 超出部分退回「文件更大 → 更早」的推荐规则，不把后台解码变成电池负担。
+ */
+const MAX_SCORE_TARGETS = 1200;
 
 export interface UseBurstGroupsResult {
   groups: BurstGroup[];
@@ -70,7 +75,7 @@ export function useBurstGroups(photos: Photo[], active: boolean): UseBurstGroups
   }, [active, photos, revision]);
 
   const scoreTargets = useMemo(
-    () => groups.flatMap((group) => group.photos),
+    () => groups.flatMap((group) => group.photos).slice(0, MAX_SCORE_TARGETS),
     [groups]
   );
 

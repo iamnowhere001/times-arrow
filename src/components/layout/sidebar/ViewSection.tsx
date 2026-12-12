@@ -29,7 +29,7 @@ const ViewSection: React.FC<ViewSectionProps> = ({
   onSelectBursts,
 }) => (
   <section aria-label="视图" className={GROUP_CARD}>
-    <SectionLabel title="按时间线、地图、人物或连拍重新查看照片">视图</SectionLabel>
+    <SectionLabel title="按时间线、地图或人物重新查看照片">视图</SectionLabel>
     <div className="space-y-0.5">
       <NavRow
         icon={<TimelineIcon />}

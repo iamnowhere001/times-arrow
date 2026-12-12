@@ -67,7 +67,11 @@ function laplacianVariance(luma: Uint8Array, width: number, height: number): num
     for (let x = 1; x < width - 1; x += 1) {
       const index = row + x;
       const value =
-        4 * luma[index] - luma[index - 1] - luma[index + 1] - luma[index - width] - luma[index + width];
+        4 * luma[index] -
+        luma[index - 1] -
+        luma[index + 1] -
+        luma[index - width] -
+        luma[index + width];
       sum += value;
       sumSquares += value * value;
       count += 1;
@@ -95,9 +99,7 @@ export function scoreImageData(
 
   const variance = laplacianVariance(luma, width, height);
   const sharpness =
-    variance <= SHARP_MIN
-      ? 0
-      : clamp01(Math.log1p(variance) / Math.log1p(SHARP_BENCHMARK));
+    variance <= SHARP_MIN ? 0 : clamp01(Math.log1p(variance) / Math.log1p(SHARP_BENCHMARK));
 
   let clipped = 0;
   for (let value = 0; value <= 4; value += 1) clipped += histogram[value];
@@ -109,9 +111,7 @@ export function scoreImageData(
   const mean = total > 0 ? sum / total : 0;
 
   const exposure = clamp01(
-    1 -
-      clipRatio * CLIP_PENALTY -
-      (Math.abs(mean - EXPOSURE_CENTER) / 255) * MEAN_SHIFT_PENALTY
+    1 - clipRatio * CLIP_PENALTY - (Math.abs(mean - EXPOSURE_CENTER) / 255) * MEAN_SHIFT_PENALTY
   );
 
   return {

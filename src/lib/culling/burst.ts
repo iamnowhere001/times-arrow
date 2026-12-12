@@ -14,7 +14,7 @@
  */
 
 import type { Photo } from '@/types';
-import { hammingDistance } from '@/utils';
+import { hammingDistance } from '@/lib/media/photoHash';
 import { cameraKeyOf } from '@/lib/filter/filters';
 import { isVideoPhoto } from '@/lib/media/mediaTypes';
 import { photoTakenTime } from '@/lib/media/photoTime';
@@ -111,14 +111,14 @@ export async function groupBursts(
 
     const gap = item.time - previous.time;
     let isBurst = gap >= 0 && gap <= maxGapMs;
-    if (isBurst && (!sameCamera(previous.photo, item.photo) || sizeDiffers(previous.photo, item.photo))) {
+    if (
+      isBurst &&
+      (!sameCamera(previous.photo, item.photo) || sizeDiffers(previous.photo, item.photo))
+    ) {
       isBurst = false;
     }
     if (isBurst) {
-      const [leftHash, rightHash] = await Promise.all([
-        hashOf(previous.photo),
-        hashOf(item.photo),
-      ]);
+      const [leftHash, rightHash] = await Promise.all([hashOf(previous.photo), hashOf(item.photo)]);
       const distance =
         leftHash && rightHash ? hammingDistance(leftHash, rightHash) : Number.MAX_SAFE_INTEGER;
       isBurst = distance <= maxHamming;
@@ -156,7 +156,13 @@ export function pickBurstBest(
   for (const photo of photos.slice(1)) {
     const mine = scoreOf(photo);
     const bestScore = scoreOf(best);
-    if (Number.isFinite(mine) && Number.isFinite(bestScore) && mine !== bestScore) {
+    const mineKnown = Number.isFinite(mine);
+    const bestKnown = Number.isFinite(bestScore);
+    if (mineKnown !== bestKnown) {
+      if (mineKnown) best = photo;
+      continue;
+    }
+    if (mineKnown && bestKnown && mine !== bestScore) {
       if (mine > bestScore) best = photo;
       continue;
     }

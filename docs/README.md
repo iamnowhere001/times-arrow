@@ -21,7 +21,7 @@
 | 搜索 / 筛选 / 位置 | `AGENTS.md` §4.3 → `src/lib/filter/` | ipc、external |
 | 缩略图 / 媒体 / 性能 | `AGENTS.md` §4.6 → `src/lib/cache/` → `electron/main/media-pipeline.cjs` | decisions |
 | 主题 / 视觉 | `AGENTS.md` §4.7 → `src/styles/styles.css` → `src/components/common/` | 其余全部 |
-| 人脸 / 重复检测 | [`architecture.md`](./architecture.md) 对应节 → `electron/main/face/` 或 `src/lib/duplicate/` | external |
+| 人脸 / 重复检测 / 连拍挑片 | [`architecture.md`](./architecture.md) 对应节 → `electron/main/face/`、`src/lib/duplicate/` 或 `src/lib/culling/` | external |
 | 打包 / 发布 / 版本 | [`quality.md`](./quality.md) §1 → `build/` → `scripts/release.sh` | data-model、ipc |
 | 产品方向 / 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §4 / §10（当前批次看 §4.11） | 其余全部 |
 | 项目状态 / 路线判断 | [`README.md`](../README.md)「项目状态」→ [`ROADMAP.md`](../ROADMAP.md) §2 / §4.11 / §10.2 | 其余全部 |

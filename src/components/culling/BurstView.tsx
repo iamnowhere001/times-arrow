@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { Photo } from '@/types';
 import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
 import { useBurstGroups } from '@/hooks/useBurstGroups';
@@ -55,7 +55,7 @@ const BurstPhotoCard: React.FC<BurstPhotoCardProps> = ({
   onQuickLook,
 }) => {
   const src = useThumbnailSrc(photo, 320);
-  const qualityText = score ? `画质 ${percent(score.score)}` : '画质计算中';
+  const qualityText = score ? `画质 ${percent(score.score)}` : '画质未评分';
 
   return (
     <button
@@ -80,18 +80,18 @@ const BurstPhotoCard: React.FC<BurstPhotoCardProps> = ({
         ) : (
           <div className="h-full w-full animate-pulse bg-[var(--bg-glass-hover)]" />
         )}
-        <span className="absolute left-1.5 top-1.5 rounded-md bg-[rgba(0,0,0,0.55)] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white">
+        <span className="absolute left-1.5 top-1.5 rounded-md bg-[rgba(0,0,0,0.55)] px-1.5 py-0.5 text-micro font-medium tabular-nums text-white">
           {formatOffset(offsetMs)}
         </span>
         {isBest && (
-          <span className="absolute right-1.5 top-1.5 rounded-md bg-[rgba(var(--accent-blue-rgb),0.9)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-contrast)]">
+          <span className="absolute right-1.5 top-1.5 rounded-md bg-[rgba(var(--accent-blue-rgb),0.9)] px-1.5 py-0.5 text-micro font-semibold text-[var(--accent-contrast)]">
             建议保留
           </span>
         )}
       </div>
       <div className="space-y-0.5 px-2 py-1.5">
         <p className="truncate text-caption text-[var(--text-secondary)]">{photo.name}</p>
-        <p className="text-[10px] text-[var(--text-quaternary)]">
+        <p className="text-micro text-[var(--text-quaternary)]">
           {qualityText}
           {score && score.sharpness < 0.25 ? ' · 偏糊' : ''}
           {score && score.exposure < 0.5 ? ' · 曝光不足' : ''}
@@ -157,6 +157,9 @@ const BurstGroupRow: React.FC<BurstGroupRowProps> = ({
   );
 };
 
+/** 首屏渲染的组数：每张卡片都会请求缩略图，一次铺开几百组会造成缩略图风暴 */
+const GROUP_PAGE_SIZE = 60;
+
 const BurstView: React.FC<BurstViewProps> = ({
   photos,
   onBack,
@@ -168,6 +171,8 @@ const BurstView: React.FC<BurstViewProps> = ({
     photos,
     true
   );
+  /** 只渲染前若干组，避免一次挂载上千张卡片；「显示更多」按页展开 */
+  const [groupLimit, setGroupLimit] = useState(GROUP_PAGE_SIZE);
 
   const totalPhotos = groups.reduce((sum, group) => sum + group.photos.length, 0);
   const bulkTargets = useMemo(
@@ -180,7 +185,7 @@ const BurstView: React.FC<BurstViewProps> = ({
   );
 
   return (
-    <div className="immersive-surface flex h-full min-h-0 flex-col bg-[var(--bg-primary)]">
+    <div className="immersive-surface flex min-h-0 w-full flex-1 flex-col bg-[var(--bg-primary)]">
       <div
         className={`app-drag z-20 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--shadow-toolbar)] ${isLeftPaneOpen ? 'px-4' : 'pl-[var(--sidebar-safe-left)] pr-4'}`}
       >
@@ -257,9 +262,10 @@ const BurstView: React.FC<BurstViewProps> = ({
         ) : (
           <div className="space-y-3">
             <p className="text-micro leading-relaxed text-[var(--text-quaternary)]">
-              推荐项按 320px 缩略图上的清晰度与曝光相对排序；删除仍会进系统回收站，可在「编辑 → 撤销」找回。
+              推荐项按 320px 缩略图上的清晰度与曝光相对排序；删除仍会进系统回收站，可在「编辑 →
+              撤销」找回。
             </p>
-            {groups.map((group) => (
+            {groups.slice(0, groupLimit).map((group) => (
               <BurstGroupRow
                 key={group.id}
                 group={group}
@@ -268,6 +274,17 @@ const BurstView: React.FC<BurstViewProps> = ({
                 onRequestDelete={onRequestDelete}
               />
             ))}
+            {groups.length > groupLimit && (
+              <div className="flex justify-center py-2">
+                <button
+                  type="button"
+                  onClick={() => setGroupLimit((value) => value + GROUP_PAGE_SIZE)}
+                  className="rounded-xl border border-[var(--border-default)] px-4 py-2 text-caption font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+                >
+                  显示更多（剩余 {groups.length - groupLimit} 组）
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

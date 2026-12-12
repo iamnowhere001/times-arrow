@@ -170,7 +170,7 @@ src/
 ├── App.tsx / main.tsx        组合根（状态装配 + 布局骨架）/ 挂载入口
 ├── components/               layout（侧栏 / 工具栏 / 视图路由 / 浮层）· grid（网格 / 列表 / 卡片 /
 │                             缩略图 / 空态）· timeline · map · detail（详情 / QuickLook / 播放器）·
-│                             duplicate · people · about · filter · modal · common · icons
+│                             duplicate · culling · people · about · filter · modal · common · icons
 ├── hooks/                    功能域状态编排（导入 / 选择 / 文件操作 / 筛选 / 更新 / 人脸…）
 ├── services/                 aiService（分析 + 配置）· fileService（读写 / 选目录 / 访达定位）·
 │                             dataAssetsService（日志 / 重连 / 导入导出 / 备份）——均经 IPC 走主进程
@@ -300,6 +300,8 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 内容指纹 | `electron/lib/fingerprint.cjs` | 主进程测试 | 渲染层只持有 `fileId`，不重算 |
 | 感知哈希 | `electron/lib/dhash.cjs` | `tests/unit/dhash.test.ts` | 主进程与渲染层共用唯一实现；渲染层只在主进程解不了时降级使用 |
 | 导出保留 EXIF | `src/lib/export/exifPreserve.ts` | `tests/unit/exportExif.test.ts` | 只做字节搬运（JPEG APP1 / PNG eXIf）；WebP 明确不保留，由界面文案说明，不静默丢弃 |
+| 连拍分组 | `groupBursts`（`src/lib/culling/burst.ts`） | `tests/unit/burstCulling.test.ts` | 相邻对满足「间隔 ≤ 2 秒 + 同机 + 同尺寸 + dHash 汉明 ≤ 10」才成组；只对候选取哈希，不扫描全库解码 |
+| 画质评分 | `scoreImageData`（`src/lib/culling/quality.ts`） | 同上 | 只在 320px 缩略图上算清晰度 / 曝光；分数仅用于组内相对排序，不展示成绝对评分 |
 | 搜索匹配 | `matchesSearch` / `parseSearchQuery`（`src/lib/filter/filters.ts`） | `tests/unit/filters.test.ts` | 内部用 `WeakMap` 预小写索引；相机标识整体入索引，不拆成厂商 / 机型两段；支持 `camera:` 与 `YYYY-MM` 结构化 token，有搜索词时按相关度排序 |
 | 挑片标记 | `src/lib/culling/culling.ts` | `tests/unit/culling.test.ts` | 标记只存会话内；增删返回新 Set，进度与「删除后下一张」都是纯函数，落盘仍走文件操作唯一链路 |
 | 进程内缓存 | `createLruCache`（`src/lib/cache/cacheManager.ts`） | `tests/unit/lruSingleEntry.test.ts` | 只覆盖渲染进程；主进程用不了它（分层禁止 `electron → src`），豁免清单在测试里。跨天失效（`dateKeyCache`）与容量淘汰是两回事，前者该 clear |

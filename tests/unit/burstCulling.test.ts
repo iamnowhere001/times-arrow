@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest';
+import type { Photo } from '@/types';
+import { groupBursts, pickBurstBest } from '@/lib/culling/burst';
+import { scoreImageData } from '@/lib/culling/quality';
+import { localTime } from './fixtures';
+
+/**
+ * 连拍分组与画质评分（§3.7）。
+ *
+ * 这两块的价值在「先淘汰 30% 废片」，所以用例只钉三件事：
+ * 1. 该在一组的一定要在一组（时间 / 相机 / 哈希三条都满足）；
+ * 2. 不该在一组的不能被硬凑（换相机、超间隔、哈希差太远）；
+ * 3. 推荐项与画质分的方向正确 —— 清晰、曝光正常的排在前面。
+ */
+
+let idSeed = 0;
+
+function burstPhoto(overrides: Partial<Photo> = {}): Photo {
+  idSeed += 1;
+  return {
+    id: `b${idSeed}`,
+    name: `IMG_${idSeed}.JPG`,
+    url: `pm://local/file/b${idSeed}`,
+    type: 'image/jpeg',
+    size: 1024 * 1024,
+    lastModified: 0,
+    isFavorite: false,
+    exif: { make: 'Apple', model: 'iPhone 15 Pro' },
+    dimensions: { width: 4032, height: 3024 },
+    ...overrides,
+  };
+}
+
+const hashOf = (value: number): string => value.toString(16).padStart(16, '0');
+
+describe('groupBursts', () => {
+  it('同机、间隔 ≤ 2 秒、哈希接近 → 一组', async () => {
+    const start = localTime(2024, 6, 12, 10, 0, 0);
+    const photos = [0, 500, 1200].map((offset) => burstPhoto({ dateTaken: start + offset }));
+    const hashes = new Map(photos.map((photo, index) => [photo.id, hashOf(index)]));
+    const groups = await groupBursts(photos, async (photo) => hashes.get(photo.id) ?? null);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].photos).toHaveLength(3);
+    expect(groups[0].startTime).toBe(start);
+  });
+
+  it('间隔超过 2 秒不并组', async () => {
+    const start = localTime(2024, 6, 12, 10, 0, 0);
+    const photos = [0, 3000].map((offset) => burstPhoto({ dateTaken: start + offset }));
+    const groups = await groupBursts(photos, async () => hashOf(0));
+    expect(groups).toEqual([]);
+  });
+
+  it('换相机 / 尺寸不同不并组', async () => {
+    const start = localTime(2024, 6, 12, 10, 0, 0);
+    const otherCamera = burstPhoto({
+      dateTaken: start + 500,
+      exif: { make: 'Sony', model: 'A7' },
+    });
+    const photos = [burstPhoto({ dateTaken: start }), otherCamera];
+    expect(await groupBursts(photos, async () => hashOf(0))).toEqual([]);
+
+    const cropped = burstPhoto({
+      dateTaken: start + 500,
+      dimensions: { width: 3000, height: 2000 },
+    });
+    const similar = [burstPhoto({ dateTaken: start }), cropped];
+    expect(await groupBursts(similar, async () => hashOf(0))).toEqual([]);
+  });
+
+  it('哈希差距过大不并组（换了场景）', async () => {
+    const start = localTime(2024, 6, 12, 10, 0, 0);
+    const photos = [burstPhoto({ dateTaken: start }), burstPhoto({ dateTaken: start + 500 })];
+    const hashes = new Map([
+      [photos[0].id, '0000000000000000'],
+      [photos[1].id, '0000000000000fff'],
+    ]);
+    const groups = await groupBursts(photos, async (photo) => hashes.get(photo.id) ?? null);
+    expect(groups).toEqual([]);
+  });
+
+  it('缺拍摄时间 / 视频 / 无 EXIF 相机不参与', async () => {
+    const start = localTime(2024, 6, 12, 10, 0, 0);
+    const noTime = burstPhoto({ dateTaken: undefined, lastModified: 0 });
+    const video = burstPhoto({ dateTaken: start + 100, type: 'video/mp4', name: 'a.mp4' });
+    const noCamera = burstPhoto({ dateTaken: start + 200, exif: {} });
+    const normal = burstPhoto({ dateTaken: start });
+    const groups = await groupBursts([normal, noTime, video, noCamera], async () => hashOf(0));
+    expect(groups).toEqual([]);
+  });
+});
+
+describe('pickBurstBest', () => {
+  it('画质分最高者优先；同分取文件更大，再同分取更早', () => {
+    const early = burstPhoto({ dateTaken: localTime(2024, 6, 12), size: 900 });
+    const sharp = burstPhoto({ dateTaken: localTime(2024, 6, 12, 10, 0, 1), size: 800 });
+    const scores = new Map([
+      [early.id, { score: 0.4 }],
+      [sharp.id, { score: 0.9 }],
+    ]);
+    expect(pickBurstBest([early, sharp], scores)?.id).toBe(sharp.id);
+
+    const bigger = burstPhoto({ dateTaken: localTime(2024, 6, 12, 10, 0, 2), size: 2000 });
+    expect(pickBurstBest([early, bigger], new Map())?.id).toBe(bigger.id);
+  });
+
+  it('空组返回 null', () => {
+    expect(pickBurstBest([], new Map())).toBeNull();
+  });
+});
+
+describe('scoreImageData', () => {
+  const makeImage = (width: number, height: number, value: (x: number, y: number) => number) => {
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const index = (y * width + x) * 4;
+        const gray = value(x, y);
+        data[index] = gray;
+        data[index + 1] = gray;
+        data[index + 2] = gray;
+        data[index + 3] = 255;
+      }
+    }
+    return data;
+  };
+
+  it('纯色图清晰度为 0；棋盘格的清晰度明显更高', () => {
+    const flat = scoreImageData(
+      makeImage(64, 64, () => 128),
+      64,
+      64
+    );
+    const checker = scoreImageData(
+      makeImage(64, 64, (x, y) => ((Math.floor(x / 2) + Math.floor(y / 2)) % 2 === 0 ? 0 : 255)),
+      64,
+      64
+    );
+    expect(flat.sharpness).toBe(0);
+    expect(checker.sharpness).toBeGreaterThan(flat.sharpness);
+    expect(checker.score).toBeGreaterThan(flat.score);
+  });
+
+  it('全黑图曝光分很低', () => {
+    const black = scoreImageData(
+      makeImage(32, 32, () => 0),
+      32,
+      32
+    );
+    expect(black.exposure).toBeLessThan(0.1);
+  });
+
+  it('尺寸过小返回 0 分，不抛错', () => {
+    expect(scoreImageData(new Uint8ClampedArray(4), 1, 1).score).toBe(0);
+  });
+});
