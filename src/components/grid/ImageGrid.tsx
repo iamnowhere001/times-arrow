@@ -12,6 +12,16 @@ import type { ImageGridHandle } from '@/types/grid';
 // 时间语义统一入口：不要在这里内联 `dateTaken || lastModified`
 import { photoTakenTime } from '@/lib/media/photoTime';
 import { GRID_GAP_BY_DENSITY, type GridDensity } from '@/lib/grid/gridDensity';
+import {
+  listColumnBoundaries,
+  listColumnVisibility,
+  loadListColumnWidths,
+  resizeListColumns,
+  saveListColumnWidths,
+  type ListColumnBoundary,
+  type ListColumnVisibility,
+  type ListColumnWidths,
+} from '@/lib/grid/listColumns';
 import { CARD_PADDING, photoAspect } from '@/lib/grid/justifiedLayout';
 import { prefetchThumbnails } from '@/lib/cache/thumbCache';
 import { isVideoPhoto } from '@/utils';
@@ -143,28 +153,129 @@ const SortIndicator: React.FC<{ active: boolean; direction: SortDirection }> = (
   </span>
 );
 
+/**
+ * 表头右缘的列宽分隔线。
+ *
+ * 拖动时以「按下瞬间的宽度」为基准计算总位移，而不是每帧累加 ——
+ * 后者在指针捕获丢失 / 掉帧时会漂移。键盘左右键各移动 16px，保证不靠鼠标也能调。
+ */
+const ListColumnResizer: React.FC<{
+  boundary: ListColumnBoundary;
+  visibility: ListColumnVisibility;
+  containerWidth: number;
+  widths: ListColumnWidths;
+  onChange: (next: ListColumnWidths) => void;
+  onCommit: (next: ListColumnWidths) => void;
+}> = ({ boundary, visibility, containerWidth, widths, onChange, onCommit }) => {
+  const sessionRef = useRef<{
+    startX: number;
+    widths: ListColumnWidths;
+    containerWidth: number;
+  } | null>(null);
+  const latestRef = useRef(widths);
+  latestRef.current = widths;
+
+  const apply = useCallback(
+    (startWidths: ListColumnWidths, startContainerWidth: number, delta: number) => {
+      const next = resizeListColumns(startWidths, startContainerWidth, visibility, boundary, delta);
+      latestRef.current = next;
+      onChange(next);
+      return next;
+    },
+    [boundary, onChange, visibility]
+  );
+
+  return (
+    <span
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="调整列宽"
+      title="拖动调整列宽"
+      tabIndex={0}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        sessionRef.current = {
+          startX: e.clientX,
+          widths,
+          containerWidth,
+        };
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          /* 合成事件没有真实 pointerId：退化成普通拖动仍可用 */
+        }
+      }}
+      onPointerMove={(e) => {
+        const session = sessionRef.current;
+        if (!session) return;
+        if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+        apply(session.widths, session.containerWidth, e.clientX - session.startX);
+      }}
+      onPointerUp={(e) => {
+        const session = sessionRef.current;
+        sessionRef.current = null;
+        try {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
+        } catch {
+          /* 同上 */
+        }
+        if (!session) return;
+        onCommit(
+          resizeListColumns(
+            session.widths,
+            session.containerWidth,
+            visibility,
+            boundary,
+            e.clientX - session.startX
+          )
+        );
+      }}
+      onPointerCancel={() => {
+        sessionRef.current = null;
+        onCommit(latestRef.current);
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        e.stopPropagation();
+        const delta = e.key === 'ArrowRight' ? 16 : -16;
+        onCommit(resizeListColumns(widths, containerWidth, visibility, boundary, delta));
+      }}
+      className="group/resizer absolute right-0 top-1 bottom-1 z-20 w-2 translate-x-1/2 cursor-col-resize touch-none select-none outline-none"
+    >
+      <span className="mx-auto block h-full w-px bg-transparent transition-colors group-hover/resizer:bg-[var(--border-hover)] group-focus-visible/resizer:bg-[var(--accent-blue)]" />
+    </span>
+  );
+};
+
 const SortHeader: React.FC<{
   sortKey: SortKey;
   label: string;
   sortConfig: SortConfig;
   onSort: (key: SortKey) => void;
   className?: string;
-}> = ({ sortKey, label, sortConfig, onSort, className }) => {
+  /** 右侧列宽分隔线；最右一列不传 */
+  resizer?: React.ReactNode;
+}> = ({ sortKey, label, sortConfig, onSort, className, resizer }) => {
   const active = sortConfig.key === sortKey;
   return (
     <th
-      className={`p-0 ${className ?? ''}`}
+      className={`relative p-0 ${className ?? ''}`}
       aria-sort={active ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
     >
       <button
         type="button"
         onClick={() => onSort(sortKey)}
         title={`按${label}排序`}
-        className="group flex h-full w-full items-center px-3 py-3 text-left whitespace-nowrap transition-colors select-none hover:bg-[var(--bg-glass)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent-blue)]"
+        className="group flex h-full w-full items-center overflow-hidden px-3 py-3 text-left whitespace-nowrap transition-colors select-none hover:bg-[var(--bg-glass)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent-blue)]"
       >
-        {label}
+        <span className="truncate">{label}</span>
         <SortIndicator active={active} direction={sortConfig.direction} />
       </button>
+      {resizer}
     </th>
   );
 };
@@ -213,6 +324,24 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
     const [isFastScrolling, setIsFastScrolling] = useState(false);
     const virtualListRef = useRef<VirtualListHandle>(null);
     const virtualGridRef = useRef<VirtualGridHandle>(null);
+
+    /**
+     * 列表列宽：日期 / 大小列可拖拽并记住偏好，名称列始终吃剩余空间。
+     * 宽度由 VirtualList 量出后回传 —— 分隔线夹取要知道名称列当前有多宽。
+     */
+    const [listWidth, setListWidth] = useState(0);
+    const [columnWidths, setColumnWidths] = useState<ListColumnWidths>(() =>
+      loadListColumnWidths()
+    );
+    const handleListWidthChange = useCallback((width: number) => {
+      setListWidth((prev) => (prev === width ? prev : width));
+    }, []);
+    const visibility = useMemo(() => listColumnVisibility(listWidth), [listWidth]);
+    const boundaries = useMemo(() => listColumnBoundaries(visibility), [visibility]);
+    const commitColumnWidths = useCallback((next: ListColumnWidths) => {
+      setColumnWidths(next);
+      saveListColumnWidths(next);
+    }, []);
 
     // 列表 / 网格统一的滚动定位：方向键导航时让选中项进入视口
     useImperativeHandle(
@@ -544,13 +673,29 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
 
     /* ============ 列表视图 ============ */
     if (viewMode === 'list') {
-      // 表头只依赖排序状态，作为 element 传给 VirtualList：滚动帧不会重渲染它。
+      /** 某个左列是否有可拖拽的分隔线（名称 / 日期），大小列右侧不设 */
+      const resizerFor = (left: ListColumnBoundary['left']) => {
+        const boundary = boundaries.find((item) => item.left === left);
+        if (!boundary) return undefined;
+        return (
+          <ListColumnResizer
+            boundary={boundary}
+            visibility={visibility}
+            containerWidth={listWidth}
+            widths={columnWidths}
+            onChange={setColumnWidths}
+            onCommit={commitColumnWidths}
+          />
+        );
+      };
+
+      // 表头只依赖排序状态与列宽，作为 element 传给 VirtualList：滚动帧不会重渲染它。
       // 背景用不透明色（非毛玻璃）：backdrop-filter 在惯性滚动时要每帧全宽重新
       // 采样模糊，是长列表掉帧的常见来源。
       const tableHeader = (
         <thead className="bg-[var(--bg-table-header)] text-[var(--text-secondary)] font-semibold border-b border-[var(--border-subtle)] sticky top-0 z-10">
           <tr>
-            <th className="px-3 py-3 w-10 rounded-tl-lg">
+            <th className="px-3 py-3 rounded-tl-lg">
               <label
                 className="flex items-center justify-center w-10 h-10 cursor-pointer rounded-lg hover:bg-[var(--bg-glass)] transition-colors"
                 title="全选 / 取消全选"
@@ -565,32 +710,43 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
                 />
               </label>
             </th>
-            <th className="px-3 py-3 w-10"></th>
-
-            <SortHeader sortKey="name" label="名称" sortConfig={sortConfig} onSort={onSort} />
+            <th className="px-3 py-3"></th>
 
             <SortHeader
-              sortKey="dateTaken"
-              label="内容创建时间"
+              sortKey="name"
+              label="名称"
               sortConfig={sortConfig}
               onSort={onSort}
-              className="hidden @min-[820px]:table-cell"
+              resizer={resizerFor('name')}
             />
+
+            {visibility.dateTaken && (
+              <SortHeader
+                sortKey="dateTaken"
+                label="内容创建时间"
+                sortConfig={sortConfig}
+                onSort={onSort}
+                resizer={resizerFor('dateTaken')}
+              />
+            )}
 
             <SortHeader
               sortKey="dateModified"
               label="修改时间"
               sortConfig={sortConfig}
               onSort={onSort}
+              resizer={resizerFor('dateModified')}
             />
 
-            <SortHeader
-              sortKey="dateCreated"
-              label="创建时间"
-              sortConfig={sortConfig}
-              onSort={onSort}
-              className="hidden @min-[980px]:table-cell"
-            />
+            {visibility.dateCreated && (
+              <SortHeader
+                sortKey="dateCreated"
+                label="创建时间"
+                sortConfig={sortConfig}
+                onSort={onSort}
+                resizer={resizerFor('dateCreated')}
+              />
+            )}
 
             <SortHeader
               sortKey="size"
@@ -614,6 +770,9 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
               selectedIds={selectedIds}
               exitingIds={exitingIds}
               header={tableHeader}
+              columnWidths={columnWidths}
+              visibility={visibility}
+              onWidthChange={handleListWidthChange}
               onSelect={handleSelect}
               onRange={handleRange}
               onOpen={handleOpen}

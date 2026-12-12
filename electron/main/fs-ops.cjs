@@ -252,6 +252,18 @@ async function writeFileDurable(target, data, encoding) {
 }
 
 /**
+ * 按字节复制一个文件，并确认已经落盘。
+ *
+ * 导出「原格式」时不要绕 base64：一张 50 MB 的原图在渲染层要经历
+ * Buffer → base64 字符串 → IPC 结构化克隆 → Buffer，峰值内存是文件体积的数倍。
+ * 直接在主进程复制既省内存，也不会改变任何字节（HEIC / RAW / 视频都能原样带走）。
+ */
+async function copyFileDurable(source, target) {
+  await fs.promises.copyFile(source, target);
+  await fsyncPath(target);
+}
+
+/**
  * 目标目录是否可写：只读卷（DMG 挂载、写保护的外置盘）在真正落盘时会抛 EROFS，
  * 但那时可能已经占位 / 复制了一半。写操作入口先问一次，能给出可读的原因。
  *
@@ -279,5 +291,6 @@ module.exports = {
   fsyncPath,
   fsyncDirectory,
   writeFileDurable,
+  copyFileDurable,
   ensureWritableDir,
 };

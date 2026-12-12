@@ -351,6 +351,12 @@ declare global {
         fileName: string,
         base64: string
       ) => Promise<IpcResult<{ path: string }>>;
+      /** 按字节复制文件（原格式导出），同名冲突自动追加序号；data.path 是最终写入路径 */
+      copyFileUnique: (
+        sourcePath: string,
+        targetDir: string,
+        fileName: string
+      ) => Promise<IpcResult<{ path: string }>>;
 
       /** 递归扫描目录；scanId 用于取消 */
       scanDirectory: (dirPath: string, scanId?: string) => Promise<IpcResult<ScanDirectoryResult>>;

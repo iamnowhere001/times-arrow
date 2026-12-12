@@ -13,6 +13,10 @@ export const readFileAsBase64 = (path: string) => window.electronAPI?.readFile?.
 export const writeFileUnique = (targetDir: string, fileName: string, base64: string) =>
   window.electronAPI?.writeFileUnique?.(targetDir, fileName, base64);
 
+/** 按字节复制文件（原格式导出）；同名冲突由主进程追加序号，data.path 是最终落盘路径 */
+export const copyFileUnique = (sourcePath: string, targetDir: string, fileName: string) =>
+  window.electronAPI?.copyFileUnique?.(sourcePath, targetDir, fileName);
+
 /** 选择目标目录；取消是 ok:true + data:null，接口不可用时返回 undefined */
 export const chooseDirectory = (options?: { allowCreate?: boolean }) =>
   window.electronAPI?.chooseDirectory?.(options);

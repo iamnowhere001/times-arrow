@@ -106,6 +106,7 @@ function channelParams() {
 const MUST_CHECK = [
   'cache-thumbnail',
   'compute-file-ids',
+  'copy-file-unique',
   'copy-image',
   'delete-file',
   'get-image-hashes',

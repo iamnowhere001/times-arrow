@@ -3,7 +3,7 @@ import ModalShell from '@/components/common/ModalShell';
 import { ExportSummary, Photo } from '@/types';
 import { logger } from '@/lib/logger';
 import { humanizeFsError, isFileGoneError } from '@/lib/fs/fileOperations';
-import { chooseDirectory, readFileAsBase64, writeFileUnique } from '@/services/fileService';
+import { chooseDirectory, copyFileUnique, writeFileUnique } from '@/services/fileService';
 import { extractExifTiff, preserveExif } from '@/lib/export/exifPreserve';
 
 export type ExportFormat = 'original' | 'image/jpeg' | 'image/png' | 'image/webp';
@@ -67,7 +67,7 @@ const bytesToBase64 = (bytes: Uint8Array): Promise<string> =>
 
 /**
  * 单张导出：
- *  - original：主进程直接读 base64 落盘（不解码，HEIC 也能导）
+ *  - original：主进程按字节复制落盘（不解码、不经过 base64，HEIC / 大文件也能导）
  *  - 转换格式：img → canvas → toBlob，并把源文件的 EXIF 写回输出
  * 同名冲突由主进程 writeFileUnique 自动追加序号。
  */
@@ -87,10 +87,8 @@ const exportOne = async (
   }
 
   if (format === 'original') {
-    const readRes = await readFileAsBase64(photo.path);
-    if (!readRes) throw new Error('缺少磁盘路径');
-    if (!readRes.ok) throw new Error(readRes.error);
-    const result = await writeFileUnique(targetDir, fileName, readRes.data);
+    // 原格式交给主进程按字节复制：大文件不经过 base64，内存峰值与文件体积解耦
+    const result = await copyFileUnique(photo.path, targetDir, fileName);
     if (!result) throw new Error('缺少磁盘路径');
     if (!result.ok) throw new Error(result.error);
     // 原格式是逐字节复制，拍摄信息原样保留

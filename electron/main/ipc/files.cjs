@@ -23,6 +23,7 @@ const {
   moveAcrossDevices,
   resumePartialMove,
   writeFileDurable,
+  copyFileDurable,
   ensureWritableDir,
 } = require('../fs-ops.cjs');
 // 全文哈希：只用于「删除前证明这两份文件逐字节相同」，与导入用的内容指纹是两件事
@@ -547,6 +548,35 @@ function createFileIpc({
       await writeFileDurable(finalPath, Buffer.from(base64, 'base64'));
     } catch (error) {
       // 写入失败：清掉占位文件，否则用户会看到一个 0 字节的「导出成功」
+      await discardReservedPath(finalPath);
+      throw error;
+    }
+    await recordOperation({ type: 'export', to: finalPath });
+    return ok({ path: finalPath });
+  });
+
+  // 按字节复制文件（原格式导出）。与 write-file-unique 共用同一套授权 / 占位 / 不覆盖语义，
+  // 但大文件不再绕 base64：一张 50 MB 的原图不必在渲染层与主进程之间来回编码。
+  handle('copy-file-unique', async (event, sourcePath, targetDir, fileName) => {
+    if (!sourcePath || !targetDir || !fileName) {
+      return fail('无效的参数');
+    }
+    if (!isPathAuthorized(sourcePath) || !isPathAuthorized(targetDir)) {
+      return fail(UNAUTHORIZED_ERROR);
+    }
+    const writeDenied = await ensureWritableDir(targetDir);
+    if (writeDenied) return fail(writeDenied);
+    await fs.promises.access(targetDir);
+
+    const safeName = path.basename(fileName);
+    if (!safeName || safeName === '.' || safeName === '..') {
+      return fail('无效的文件名');
+    }
+
+    const finalPath = await reserveUniquePath(targetDir, safeName);
+    try {
+      await copyFileDurable(sourcePath, finalPath);
+    } catch (error) {
       await discardReservedPath(finalPath);
       throw error;
     }

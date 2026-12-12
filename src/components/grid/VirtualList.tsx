@@ -11,6 +11,13 @@ import { Photo } from '@/types';
 import { formatBytes, formatDate, isVideoPhoto } from '@/utils';
 import { useVirtualViewport } from '@/hooks/useVirtualViewport';
 import { ThumbImage } from '@/components/grid/ThumbnailImage';
+import {
+  LIST_FAVORITE_COLUMN_WIDTH,
+  LIST_SELECT_COLUMN_WIDTH,
+  listNameWidth,
+  type ListColumnVisibility,
+  type ListColumnWidths,
+} from '@/lib/grid/listColumns';
 
 /**
  * 列表虚拟化。
@@ -28,8 +35,6 @@ import { ThumbImage } from '@/components/grid/ThumbnailImage';
  *    外层选择条 / 表头 / 空状态。
  */
 
-/** 列表列数（选择框 / 收藏 / 名称 / 内容创建 / 修改 / 创建 / 大小），占位单元格需要 colSpan */
-const LIST_COLUMN_COUNT = 7;
 /** 行高初始估算：py-3(24px) + 40px 缩略图 + 1px 底线 = 65px；挂载后实测校正 */
 const LIST_ROW_ESTIMATED_HEIGHT = 65;
 /** 上下缓冲行数：列表行很轻，给足缓冲避免惯性滚动白屏，同时不挂载过多缩略图 */
@@ -55,6 +60,8 @@ interface ListRowProps {
   rowHeight: number;
   isSelected: boolean;
   isExiting: boolean;
+  /** 哪些日期列参与渲染：与表头、colgroup 共用同一份判定 */
+  visibility: ListColumnVisibility;
   /** 只挂在窗口首行：实测真实行高，校正估算常量 */
   innerRef?: (el: HTMLTableRowElement | null) => void;
   onSelect: (id: string, multiSelect: boolean) => void;
@@ -72,6 +79,7 @@ const ListRow = React.memo(
     rowHeight,
     isSelected,
     isExiting,
+    visibility,
     innerRef,
     onSelect,
     onRange,
@@ -155,7 +163,7 @@ const ListRow = React.memo(
         </td>
 
         <td className="px-3 py-3">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <ThumbImage
               photo={photo}
               size={40}
@@ -169,7 +177,8 @@ const ListRow = React.memo(
                 视频
               </span>
             )}
-            <span className="font-medium truncate max-w-[280px]" title={photo.name}>
+            {/* 名称列宽度由剩余空间决定（见 lib/grid/listColumns）：不再写死 280px */}
+            <span className="min-w-0 flex-1 truncate font-medium" title={photo.name}>
               {photo.name}
             </span>
           </div>
@@ -178,16 +187,20 @@ const ListRow = React.memo(
             行高随之抖动，整列也读不出纵向对齐。
             列多时按「修改时间 → 内容创建时间 → 创建时间」的顺序收：
             修改时间几乎总有值，另外两列在宽屏再出现。 */}
-        <td className="hidden whitespace-nowrap px-3 py-3 text-[var(--text-tertiary)] @min-[820px]:table-cell">
-          {formatDate(photo.dateTaken || 0)}
-        </td>
-        <td className="whitespace-nowrap px-3 py-3 text-[var(--text-tertiary)]">
+        {visibility.dateTaken && (
+          <td className="overflow-hidden text-ellipsis whitespace-nowrap px-3 py-3 text-[var(--text-tertiary)]">
+            {formatDate(photo.dateTaken || 0)}
+          </td>
+        )}
+        <td className="overflow-hidden text-ellipsis whitespace-nowrap px-3 py-3 text-[var(--text-tertiary)]">
           {formatDate(photo.lastModified)}
         </td>
-        <td className="hidden whitespace-nowrap px-3 py-3 text-[var(--text-tertiary)] tabular-nums @min-[980px]:table-cell">
-          {photo.dateCreated ? formatDate(photo.dateCreated) : '—'}
-        </td>
-        <td className="whitespace-nowrap px-3 py-3 text-[var(--text-tertiary)] font-mono text-xs">
+        {visibility.dateCreated && (
+          <td className="overflow-hidden text-ellipsis whitespace-nowrap px-3 py-3 text-[var(--text-tertiary)] tabular-nums">
+            {photo.dateCreated ? formatDate(photo.dateCreated) : '—'}
+          </td>
+        )}
+        <td className="overflow-hidden text-ellipsis whitespace-nowrap px-3 py-3 text-[var(--text-tertiary)] font-mono text-xs">
           {formatBytes(photo.size)}
         </td>
       </tr>
@@ -203,6 +216,12 @@ interface VirtualListProps {
   exitingIds: Set<string>;
   /** 表头节点：父组件渲染一次后传入；滚动重渲染时引用不变，整块表头直接跳过 reconcile */
   header: React.ReactNode;
+  /** 列宽偏好：colgroup 用它固定日期 / 大小列，名称列由容器剩余空间推导 */
+  columnWidths: ListColumnWidths;
+  /** 日期列的可见性：表头、colgroup、行三处必须用同一份判定 */
+  visibility: ListColumnVisibility;
+  /** 容器宽度上报（列宽拖拽的夹取需要知道名称列现在有多宽） */
+  onWidthChange?: (width: number) => void;
   onSelect: (id: string, multiSelect: boolean) => void;
   onRange: (id: string) => void;
   onOpen: (photo: Photo) => void;
@@ -220,6 +239,9 @@ const VirtualList = forwardRef<VirtualListHandle, VirtualListProps>(
       selectedIds,
       exitingIds,
       header,
+      columnWidths,
+      visibility,
+      onWidthChange,
       onSelect,
       onRange,
       onOpen,
@@ -241,6 +263,24 @@ const VirtualList = forwardRef<VirtualListHandle, VirtualListProps>(
     const [rowHeight, setRowHeight] = useState(LIST_ROW_ESTIMATED_HEIGHT);
     const rowHeightRef = useRef(rowHeight);
     rowHeightRef.current = rowHeight;
+
+    // 列宽拖拽要知道名称列当前有多宽，而名称列宽度由容器决定：
+    // 这里量滚动容器（不含滚动条），与旧容器查询断点的口径一致。
+    // 用 layout effect 在首帧绘制前落位，避免窄窗口先闪一下所有日期列。
+    const [containerWidth, setContainerWidth] = useState(0);
+    useLayoutEffect(() => {
+      const el = scrollRef.current;
+      if (!el) return;
+      const report = () => {
+        const width = el.clientWidth;
+        setContainerWidth((prev) => (prev === width ? prev : width));
+        onWidthChange?.(width);
+      };
+      report();
+      const observer = new ResizeObserver(report);
+      observer.observe(el);
+      return () => observer.disconnect();
+    }, [onWidthChange]);
 
     // 恢复上次离开图库时的列表滚动位置（占位行已给出内容高度，可直接落）。
     // 同样必须在绘制前完成，否则会先画首行再跳走。
@@ -305,10 +345,26 @@ const VirtualList = forwardRef<VirtualListHandle, VirtualListProps>(
     const topSpacer = startIndex * rowHeight;
     const bottomSpacer = (items.length - endIndex) * rowHeight;
 
+    /** 可见列数：选择 / 收藏 + 名称 + 修改时间 + 大小 + 两个按需出现的日期列 */
+    const columnCount =
+      2 + 1 + 1 + 1 + (visibility.dateTaken ? 1 : 0) + (visibility.dateCreated ? 1 : 0);
+
+    // 名称列拿剩余宽度；容器窄到连最小名称列都放不下时，表格整体变宽，
+    // 交给外层横向滚动，而不是把名称列压成 0（文件名比日期列重要）。
+    const nameWidth = listNameWidth(containerWidth, columnWidths, visibility);
+    const fixedWidth =
+      LIST_SELECT_COLUMN_WIDTH +
+      LIST_FAVORITE_COLUMN_WIDTH +
+      columnWidths.dateModified +
+      columnWidths.size +
+      (visibility.dateTaken ? columnWidths.dateTaken : 0) +
+      (visibility.dateCreated ? columnWidths.dateCreated : 0);
+    const tableWidth = nameWidth + fixedWidth;
+
     /** 占位行：必须带 <td>（空 tr 的高度在 table 布局下不可靠），并清零 padding / 边框 */
     const spacerRow = (height: number, key: string) => (
       <tr key={key} aria-hidden style={{ height, border: 0 }}>
-        <td colSpan={LIST_COLUMN_COUNT} style={{ padding: 0, border: 0 }} />
+        <td colSpan={columnCount} style={{ padding: 0, border: 0 }} />
       </tr>
     );
 
@@ -325,6 +381,7 @@ const VirtualList = forwardRef<VirtualListHandle, VirtualListProps>(
               rowHeight={rowHeight}
               isSelected={selectedIds.has(photo.id)}
               isExiting={exitingIds.has(photo.id)}
+              visibility={visibility}
               innerRef={i === 0 ? measureRow : undefined}
               onSelect={onSelect}
               onRange={onRange}
@@ -339,6 +396,7 @@ const VirtualList = forwardRef<VirtualListHandle, VirtualListProps>(
         startIndex,
         endIndex,
         rowHeight,
+        visibility,
         selectedIds,
         exitingIds,
         measureRow,
@@ -352,7 +410,8 @@ const VirtualList = forwardRef<VirtualListHandle, VirtualListProps>(
     );
 
     // 列表列比较多，容器变窄时按优先级收列，而不是把日期折成三行：
-    // @container 提供当前列表宽度，表头与行按同一档位同步隐藏。
+    // 可见性由容器宽度统一判定（ImageGrid 与这里共用 listColumnVisibility），
+    // 表头、colgroup 与行三处必须同步。
     return (
       <div
         ref={scrollRef}
@@ -361,10 +420,23 @@ const VirtualList = forwardRef<VirtualListHandle, VirtualListProps>(
           if (e.target === e.currentTarget) onBlankClick?.();
         }}
         onContextMenu={(e) => onContainerContextMenu?.(e)}
-        className="flex-1 overflow-y-auto custom-scrollbar bg-transparent min-h-0 @container"
+        className="flex-1 overflow-y-auto overflow-x-auto custom-scrollbar bg-transparent min-h-0"
         style={{ overflowAnchor: 'none' }}
       >
-        <table className="w-full text-left text-body text-[var(--text-secondary)] border-collapse">
+        <table
+          className="table-fixed text-left text-body text-[var(--text-secondary)] border-collapse"
+          style={{ width: tableWidth }}
+        >
+          {/* 名称列拿「容器 - 其余列」；其余列由用户偏好钉住，拖拽只改这些列的宽度 */}
+          <colgroup>
+            <col style={{ width: LIST_SELECT_COLUMN_WIDTH }} />
+            <col style={{ width: LIST_FAVORITE_COLUMN_WIDTH }} />
+            <col style={{ width: nameWidth }} />
+            {visibility.dateTaken && <col style={{ width: columnWidths.dateTaken }} />}
+            <col style={{ width: columnWidths.dateModified }} />
+            {visibility.dateCreated && <col style={{ width: columnWidths.dateCreated }} />}
+            <col style={{ width: columnWidths.size }} />
+          </colgroup>
           {header}
           <tbody>
             {topSpacer > 0 && spacerRow(topSpacer, 'top-spacer')}

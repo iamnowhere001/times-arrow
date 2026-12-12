@@ -107,6 +107,7 @@ const CHANNELS = [
   'config-backup-create',
   'config-backup-list',
   'config-backup-restore',
+  'copy-file-unique',
   'copy-image',
   'copy-text',
   'crash-notices',

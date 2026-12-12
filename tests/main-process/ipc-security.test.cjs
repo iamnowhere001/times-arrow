@@ -61,6 +61,7 @@ function isResult(r) {
     ['rename-file', []],
     ['move-files', []],
     ['show-in-folder', []],
+    ['copy-file-unique', []],
     ['copy-image', []],
     ['copy-text', []],
     ['open-path', []],

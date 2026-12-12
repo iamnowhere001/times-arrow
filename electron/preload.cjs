@@ -59,6 +59,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   /** 写入 base64 二进制文件，同名冲突自动追加序号，返回最终路径 */
   writeFileUnique: (targetDir, fileName, base64) =>
     ipcRenderer.invoke('write-file-unique', targetDir, fileName, base64),
+  /** 按字节复制文件（原格式导出），同名冲突自动追加序号，返回最终路径 */
+  copyFileUnique: (sourcePath, targetDir, fileName) =>
+    ipcRenderer.invoke('copy-file-unique', sourcePath, targetDir, fileName),
 
   // 高性能图片管线：缩略图走磁盘缓存 + pm:// 协议，元数据一次读取
   scanDirectory: (dirPath, scanId) => ipcRenderer.invoke('scan-directory', dirPath, scanId),
