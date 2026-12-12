@@ -85,6 +85,3 @@ export async function qualityOfPhoto(photo: Photo): Promise<QualityScore | null>
   qualityCache.set(key, score);
   return score;
 }
-
-/** 清空评分缓存（切换图库 / 释放内存时用） */
-export const clearQualityCache = (): void => qualityCache.clear();

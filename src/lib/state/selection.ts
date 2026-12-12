@@ -43,8 +43,3 @@ export function setSelectedIds(action: SelectionUpdater): void {
   if (next === previous) return;
   selectionStore.setState({ selectedIds: next });
 }
-
-/** 清空选择（清空列表 / 删除后复位用） */
-export function clearSelectedIds(): void {
-  setSelectedIds(new Set());
-}

@@ -583,13 +583,6 @@ html:not([data-electron]) .sidebar-glass {
     background-color: var(--glass-tint-strong);
     box-shadow: var(--glass-highlight), var(--glass-shadow-strong);
   }
-
-  /* 背后是纯色（全屏预览的黑底、实色面板）时，模糊没有输入可采，
-     只保留描边与高光 —— 避免白付一次 backdrop-filter。 */
-  .glass-surface--flat {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
 }
 
 /* 降低透明度（系统辅助功能 或 设置里的手动开关）
@@ -729,11 +722,6 @@ html[data-reduce-transparency] .sidebar-aura {
   }
 }
 
-.divider {
-  background: var(--border-subtle);
-  height: 1px;
-}
-
 .tag {
   background: rgba(var(--accent-cyan-rgb), 0.15);
   color: var(--accent-cyan);
@@ -864,17 +852,6 @@ input[type='range']::-webkit-slider-thumb:hover {
   );
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
-}
-
-.tooltip {
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
-  font-size: 12px;
-  font-weight: 500;
-  box-shadow: var(--shadow-md);
-  border: 1px solid var(--border-default);
 }
 
 /* ---------- 交互体验优化补充 ---------- */
