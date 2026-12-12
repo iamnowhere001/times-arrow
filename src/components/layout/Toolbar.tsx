@@ -2,6 +2,8 @@ import React, { useCallback, useState } from 'react';
 import { PhotoFilters, SortConfig, SortKey, ViewMode } from '@/types';
 import { countAdvancedFilters } from '@/lib/filter/filters';
 import { isElectronRuntime } from '@/lib/platform/runtime';
+import { useLayout } from '@/hooks/useLayout';
+import { layoutActions } from '@/lib/state/layout';
 import FilterPanel from '@/components/filter/FilterPanel';
 import SortControl from '@/components/layout/SortControl';
 import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill';
@@ -11,12 +13,8 @@ import Glyph from '@/components/common/Glyph';
 interface ToolbarProps {
   viewMode: ViewMode;
   setViewMode: (mode: ViewMode) => void;
-  isDetailsPaneOpen: boolean;
-  setIsDetailsPaneOpen: (isOpen: boolean) => void;
   /** 图库是否有照片：空库时详情面板没有内容可展示，开关一并隐藏 */
   hasPhotos: boolean;
-  isLeftPaneOpen: boolean;
-  setIsLeftPaneOpen: (isOpen: boolean) => void;
   /** 搜索关键词（文件名 / 相机 / 标签） */
   searchQuery: string;
   onSearchQueryChange: (query: string) => void;
@@ -232,11 +230,7 @@ const ToolButton: React.FC<ToolButtonProps> = ({
 const Toolbar: React.FC<ToolbarProps> = ({
   viewMode,
   setViewMode,
-  isDetailsPaneOpen,
-  setIsDetailsPaneOpen,
   hasPhotos,
-  isLeftPaneOpen,
-  setIsLeftPaneOpen,
   searchQuery,
   onSearchQueryChange,
   searchInputRef,
@@ -252,6 +246,8 @@ const Toolbar: React.FC<ToolbarProps> = ({
   onFilterOpenChange,
   updatePill,
 }) => {
+  // 左右栏的开合属于布局域：工具栏直接订阅，不再由 App 逐层转发
+  const { leftPaneOpen: isLeftPaneOpen, detailsPaneOpen: isDetailsPaneOpen } = useLayout();
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const setFilterOpen = useCallback(
     (open: boolean) => {
@@ -278,7 +274,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
               不再常驻输入框式底座，避免和搜索框抢同一档视觉重量 */}
           <button
             type="button"
-            onClick={() => setIsLeftPaneOpen(!isLeftPaneOpen)}
+            onClick={() => layoutActions.setLeftPaneOpen(!isLeftPaneOpen)}
             title={isLeftPaneOpen ? '隐藏侧边栏' : '显示侧边栏'}
             aria-label={isLeftPaneOpen ? '隐藏侧边栏' : '显示侧边栏'}
             aria-expanded={isLeftPaneOpen}
@@ -458,7 +454,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
           {hasPhotos && (
             <ToolButton
-              onClick={() => setIsDetailsPaneOpen(!isDetailsPaneOpen)}
+              onClick={() => layoutActions.setDetailsPaneOpen(!isDetailsPaneOpen)}
               icon={<PanelIcon />}
               title={isDetailsPaneOpen ? '收起详情面板' : '展开详情面板'}
               active={isDetailsPaneOpen}

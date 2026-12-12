@@ -97,7 +97,7 @@ electron/main.cjs ──→ electron/main/*.cjs ──→ electron/lib/*.cjs
 
 ### 2.4 跨进程契约
 
-同一份 IPC 契约的五处同步点、返回语义、授权规则见 [`ipc.md`](./ipc.md)。这里只记结构事实：`preload.cjs` 是唯一暴露面，`global.d.ts` 是唯一类型面，注册只能在 `electron/main.cjs` / `main/*.cjs`。
+同一份 IPC 契约的同步点（清单 → 生成的 preload / 类型面 → 手写注册）、返回语义、授权规则见 [`ipc.md`](./ipc.md)。这里只记结构事实：`electron/ipc-manifest.cjs` 是唯一源，`preload.cjs` 与 `types/ipc-api.generated.d.ts` 由 `npm run ipc:gen` 生成，注册只能在 `electron/main.cjs` / `main/*.cjs`。
 
 **守卫**：`tests/main-process/ipc-contract.test.cjs` 静态解析四处并比对冻结通道清单。新增 / 删除通道必须显式改清单 —— 这是刻意的变更成本。
 
@@ -175,9 +175,9 @@ src/
 ├── services/                 aiService（分析 + 配置）· fileService（读写 / 选目录 / 访达定位）·
 │                             dataAssetsService（日志 / 重连 / 导入导出 / 备份）——均经 IPC 走主进程
 ├── lib/                      领域与基础设施：about/ album/ cache/ culling/ dataAssets/ drag/ duplicate/ filter/
-│                             format/ fs/ geo/ grid/ heic/ media/ persistence/ platform/ tags/ watcher/
+│                             format/ fs/ geo/ grid/ heic/ media/ persistence/ platform/ state/ tags/ watcher/
 │                             + concurrency.ts / contextMenuActions.ts / logger.ts
-├── types/                    index.ts（领域类型）+ global.d.ts（IPC 契约）
+├── types/                    index.ts（领域类型）+ global.d.ts（共享契约类型）+ ipc-api.generated.d.ts（IPC 类型面，生成）
 ├── utils/index.ts            纯再导出 barrel（不得加实现）
 └── styles/styles.css         主题令牌与基础样式（Tailwind v4 CSS-first）
 tests/                        unit（纯函数）· main-process（打桩 electron）· smoke（真启动）
@@ -305,7 +305,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 搜索匹配 | `matchesSearch` / `parseSearchQuery`（`src/lib/filter/filters.ts`） | `tests/unit/filters.test.ts` | 内部用 `WeakMap` 预小写索引；相机标识整体入索引，不拆成厂商 / 机型两段；支持 `camera:` 与 `YYYY-MM` 结构化 token，有搜索词时按相关度排序 |
 | 挑片标记 | `src/lib/culling/culling.ts` | `tests/unit/culling.test.ts` | 标记只存会话内；增删返回新 Set，进度与「删除后下一张」都是纯函数，落盘仍走文件操作唯一链路 |
 | 进程内缓存 | `createLruCache`（`src/lib/cache/cacheManager.ts`） | `tests/unit/lruSingleEntry.test.ts` | 只覆盖渲染进程；主进程用不了它（分层禁止 `electron → src`），豁免清单在测试里。跨天失效（`dateKeyCache`）与容量淘汰是两回事，前者该 clear |
-| IPC 返回 | `IpcResult<T>`（`src/types/global.d.ts`） | `ipc-contract.test.cjs` | 注册走 `handle()`；「用户取消」是 `ok:true` + `data:null`，不是失败 |
+| IPC 返回 | `IpcResult<T>`（`src/types/global.d.ts`，类型面由 `electron/ipc-manifest.cjs` 生成） | `ipc-contract.test.cjs` | 注册走 `handle()`；「用户取消」是 `ok:true` + `data:null`，不是失败 |
 | CSP | `electron/lib/csp.cjs` | `ipc-security.test.cjs`（静态）+ `tests/smoke/electron-smoke.cjs`（真启动，不在 `verify` 内） | 响应头与构建期 `<meta>` 共用同一份字符串 |
 | 布局几何 | `src/lib/grid/justifiedLayout.ts` | `tests/unit/gridLayout.test.ts` + 静态断言 | 铺行宽度是滚动容器**扣除横向 padding 后**的内容区宽度，不是 `clientWidth`；`CARD_PADDING` 与 `ImageCard` 内边距必须成对修改 |
 | 主题令牌 | `src/styles/styles.css` 的 `@theme` + `:root` / `.light-theme` | `tests/unit/designTokens.test.ts` | 两处声明必须同步；组件里不写十六进制色值 |
@@ -320,6 +320,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 标签变更落盘 | `src/lib/tags/applyTagChanges.ts` | 代码审查 | 批量标签与标签管理共用「改 state + 改 tagsRef + 一次写盘」；撤销按 `before` 反向提交，不各写一份 |
 | 实况照片配对 | `buildLivePairs`（`src/lib/media/mediaTypes.ts`） | `tests/unit/livePairs.test.ts` | 配对键是「目录 + 主干名小写」；配对视频从展示集合里排除，但仍在原始 `photos` 中（就地播放要按 id 取回）；同名多视频只吸收第一个 |
 | 提示停留时长 | `resolveToastDuration`（`src/lib/ui/toastPolicy.ts`） | `tests/unit/toastPolicy.test.ts` | 错误常驻、可撤回 5s、带重试 / 查看 8s、其余按类型；组件与调用点都不各自写死毫秒数（ADR-026） |
+| 跨组件共享状态 | `src/lib/state/` 的领域 store（`layout` / `selection` / `view`） | `tests/unit/domainStore.test.ts` | 模块级快照 + `useSyncExternalStore`，不引第三方状态库、不新增 Context；快照只在字段真的变化时替换（否则无限重渲染）；一个域一个 store，不把照片集合等大体量数据塞进来 |
 
 ---
 
@@ -384,6 +385,21 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 4. 不要把 `--blur-*` 命名成 `--blur-sm`（与 Tailwind 命名空间冲突）。
 5. 跑 `designTokens.test.ts`。
 
+### 6.9 新增端到端用例
+
+1. 放 `tests/e2e/<name>.spec.mjs`；公共夹具在 `tests/e2e/helpers/workspace.mjs`（临时 `appData`、生成样张、固定窗口尺寸）。
+2. 断言以**用户看得见的结果**为准：卡片出现、遮罩消失、磁盘文件名改变；不要用固定 `sleep` 等启动。
+3. 需要定位的元素优先用可访问名（`getByRole` / `getByTitle`）；照片卡片用 `data-testid="photo-card"` + `data-photo-name`。
+4. 视觉基线只在开发机比对；改完样式确认无误后用 `npm run test:e2e:update` 重写 `tests/e2e/__screenshots__/`。
+
+### 6.10 新增一个跨组件状态域
+
+1. 只有「多处读取、写入点集中」的状态才进 `src/lib/state/`；只被一个 Hook 用的状态留在 Hook 内。
+2. 用 `createDomainStore()`（`src/lib/state/createStore.ts`），不要在模块里手写 object + listeners：快照引用稳定与「无变化不通知」是 `useSyncExternalStore` 的硬要求。
+3. 写入走同文件导出的 actions；组件用 `useDomainStore(store)` 或专属的薄 Hook（如 `useLayout`）订阅。
+4. 不要把照片集合这类大体量数据放进去：任何一次写入都会让所有订阅者重渲染。
+5. 补 `tests/unit/domainStore.test.ts` 同级的断言：无变化不通知、有变化只通知一次。
+
 ---
 
 ## 7. 结构性债务与重构顺序
@@ -396,6 +412,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | ~~P4~~ | ~~`services/` 只有 AI 一个用例~~ | ✅ **已完成（2026-12-01）**：新增 `fileService` / `dataAssetsService` 并扩展 `aiService`，5 个组件 28 处直连 IPC 全部收拢到用例层 | — | 行为零变化，`verify` 通过 | `layering.test.cjs` 的 `BASELINE` 归零，组件新增直连即失败 |
 | ~~P5~~ | ~~`strictNullChecks` 未开~~ | ✅ **已完成（2026-12-01）**：三个 TS project 全开 `strict`，实测 0 错误；守卫是 `npm run typecheck` |
 | ~~P6~~ | ~~无 CI~~ | ✅ **已收口（2026-12-04）**：托管 CI 已落地 —— `.github/workflows/ci.yml` 在 `macos-latest` 上跑 `npm ci → verify → build`；`verify:ci` 把同一条链路固化为本地命令，换机可复现。CI 不做签名 / 公证 / 发版，见 [`quality.md`](./quality.md) §7 |
+| P7 | `App.tsx` 仍是状态装配中心 | 2026-12-12 起逐域下沉：窗口布局、选择集、筛选 / 搜索 / 位置已进 `src/lib/state/` 的领域 store，挑片会话已抽成 `useCullingSession`；相簿弹窗、首启向导等剩余状态仍在 App 内 | 剩余状态按「一个域一次搬迁」收敛，App 只做组合与路由 | 每搬一个域都要行为零变化；选择 / 筛选的收敛规则不能跟着搬丢 | `npm run check` 全绿 + `npm run test:e2e` 主链路与视觉基线不回退；搬完更新本节 |
 
 **重构纪律**：
 
@@ -411,7 +428,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 守卫 | 文件 | 锁住什么 |
 | --- | --- | --- |
 | 分层依赖 | `tests/main-process/layering.test.cjs` | components ↛ `window.electronAPI`、hooks ↛ components、lib ↛ 上层、services ↛ UI、types 无运行时依赖、主进程 ↛ src |
-| IPC 契约 | `tests/main-process/ipc-contract.test.cjs` | preload / d.ts / 调用点 / 注册通道四处一致 |
+| IPC 契约 | `tests/main-process/ipc-contract.test.cjs` + `ipc-generated.test.cjs` | 生成产物 / 调用点 / 注册通道三处一致；产物与清单字节一致 |
 | IPC 安全 | `tests/main-process/ipc-security.test.cjs` | 未授权路径被拒、`pm://` 403、五条授权链路、`check-paths` 不授权、体积闸门 |
 | 路径型 handler 鉴权 | `tests/main-process/handler-authz.test.cjs` | 读路径的 handler 体里必须有 `isPathAuthorized()`；探测型不得写白名单；形参带路径语义的新通道必须先归类 |
 | 唯一路径 | `tests/main-process/unique-path.test.cjs` | 并发占位不覆盖 |
@@ -442,7 +459,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 
 | 你改了 | 必须同步（代码 / 守卫） |
 | --- | --- |
-| IPC 通道 | 见 [`ipc.md`](./ipc.md) §5 的五处清单 |
+| IPC 通道 | 见 [`ipc.md`](./ipc.md) §5 的「清单 → 生成 → 注册」步骤 |
 | 持久化结构 | `migrations.cjs` + 迁移守卫测试 |
 | 主题令牌 | `styles.css` 两处 + `designTokens.test.ts` |
 | 品牌口径 | `branding.test.ts` 守住的三处标识 |

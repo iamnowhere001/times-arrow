@@ -6,6 +6,9 @@
  * - **条件**（分类 / 媒体类型 / 筛选 / 搜索）：我要什么；
  * - **位置**（来源 / 文件夹）：我在哪（v0.7.2）。
  *
+ * 状态本身在 `lib/state/view` 的领域 store 里（工具栏 / 情境条 / 筛选面板 / 侧栏
+ * 可以直接订阅）；本 Hook 只保留 UI 语义与派生值，返回的回调全部是模块级稳定引用。
+ *
  * 集中之后：
  * - 侧栏 / 文件夹树 / 筛选面板 / 条件条共享同一份状态，不会出现几套各自漂移；
  * - 「清除全部」在一个地方同时清位置、筛选与搜索词，否则清完仍看不到全部照片；
@@ -14,21 +17,24 @@
  * 本 Hook 只做状态与语义，不碰照片集合：可见列表由 useLibraryDerived 求值。
  */
 
-import {
-  useCallback,
-  useRef,
-  useState,
-  type Dispatch,
-  type RefObject,
-  type SetStateAction,
-} from 'react';
+import { useCallback, useRef, type RefObject } from 'react';
 import { LibraryLocation, MediaFilter, PhotoFilters } from '@/types';
-import { createEmptyFilters } from '@/lib/filter/filters';
 import { EMPTY_LOCATION, parentLocation, selectLocation } from '@/lib/filter/location';
+import { useDomainStore } from '@/hooks/useDomainStore';
+import {
+  applyNavSelection,
+  resetFilters,
+  resetViewContext,
+  setFilters,
+  setLocation,
+  setSearchQuery,
+  updateFilters,
+  viewStore,
+} from '@/lib/state/view';
 
 export interface UseLibraryFiltersResult {
   filters: PhotoFilters;
-  setFilters: Dispatch<SetStateAction<PhotoFilters>>;
+  setFilters: (action: PhotoFilters | ((previous: PhotoFilters) => PhotoFilters)) => void;
   /** 合并式更新：筛选面板、条件条、空状态按钮共用 */
   updateFilters: (patch: Partial<PhotoFilters>) => void;
   /** 只清筛选条件，保留搜索词与位置 */
@@ -37,12 +43,12 @@ export interface UseLibraryFiltersResult {
   resetViewContext: () => void;
 
   searchQuery: string;
-  setSearchQuery: Dispatch<SetStateAction<string>>;
+  setSearchQuery: (action: string | ((previous: string) => string)) => void;
   searchInputRef: RefObject<HTMLInputElement | null>;
 
   /** 当前位置（来源 › 文件夹）；未收窄时为 EMPTY_LOCATION */
   location: LibraryLocation;
-  setLocation: Dispatch<SetStateAction<LibraryLocation>>;
+  setLocation: (action: LibraryLocation | ((previous: LibraryLocation) => LibraryLocation)) => void;
   /** 点文件夹树节点：切到新位置；再点同一个节点退回上一级语义（见 selectLocation） */
   handleSelectFolder: (sourcePath: string, folderPath: string | null) => void;
   /** 返回上一级（来源根 → 整个图库） */
@@ -64,37 +70,12 @@ export interface UseLibraryFiltersResult {
 }
 
 export function useLibraryFilters(): UseLibraryFiltersResult {
-  // 可组合筛选（N3）：统一承载收藏 / 媒体类型 / 标签 / 日期 / 相机 / 格式 / 大小 / 时长
-  const [filters, setFilters] = useState<PhotoFilters>(createEmptyFilters);
-
-  // 搜索（文件名 / 相机 / 格式）
-  const [searchQuery, setSearchQuery] = useState('');
+  const { filters, searchQuery, location } = useDomainStore(viewStore);
   const searchInputRef = useRef<HTMLInputElement>(null);
-
-  /**
-   * 位置（v0.7.2）：独立于筛选的另一个维度。
-   * 与 filters 分开存，理由见 `LibraryLocation` 的类型注释。
-   */
-  const [location, setLocation] = useState<LibraryLocation>(EMPTY_LOCATION);
 
   /** 侧栏分类：与筛选面板共用同一份 filters，避免两处状态漂移 */
   const activeCategory = filters.favoritesOnly ? 'favorites' : 'all';
   const mediaFilter = filters.mediaFilter;
-
-  const updateFilters = useCallback((patch: Partial<PhotoFilters>) => {
-    setFilters((prev) => ({ ...prev, ...patch }));
-  }, []);
-
-  const resetFilters = useCallback(() => {
-    setFilters(createEmptyFilters());
-  }, []);
-
-  /** 条件条的「清除全部」要连搜索词与位置一起清，否则清完仍看不到全部照片 */
-  const resetViewContext = useCallback(() => {
-    resetFilters();
-    setSearchQuery('');
-    setLocation(EMPTY_LOCATION);
-  }, [resetFilters]);
 
   /** 点树节点：再点同一个节点退回上一级（来源根 → 整个图库） */
   const handleSelectFolder = useCallback((sourcePath: string, folderPath: string | null) => {
@@ -110,30 +91,13 @@ export function useLibraryFilters(): UseLibraryFiltersResult {
   }, []);
 
   /** 侧栏标签：点击即筛，再点取消；与筛选面板共用同一份 filters.tags */
-  const handleSelectTag = useCallback(
-    (name: string) => {
-      const current = filters.tags;
-      updateFilters({
-        tags: current.includes(name) ? current.filter((item) => item !== name) : [...current, name],
-      });
-    },
-    [filters.tags, updateFilters]
-  );
-
-  /**
-   * 侧栏分类选择：分类与媒体类型一起写入筛选状态（与筛选面板共用同一份数据）。
-   *
-   * 「所有照片」额外清掉位置：它字面就是「不限位置、不限分类」，
-   * 留着位置会让这一行名不副实（点进去只有某个文件夹的照片）。
-   * 媒体类型 / 收藏只改自己那个维度，位置保留 —— 位置是「在哪」，它们是「要什么」。
-   */
-  const handleSelectNav = useCallback((category: string, filter: MediaFilter) => {
-    setFilters((prev) => ({
-      ...prev,
-      favoritesOnly: category === 'favorites',
-      mediaFilter: filter,
+  const handleSelectTag = useCallback((name: string) => {
+    setFilters((previous) => ({
+      ...previous,
+      tags: previous.tags.includes(name)
+        ? previous.tags.filter((item) => item !== name)
+        : [...previous.tags, name],
     }));
-    if (category === 'all' && filter === 'all') setLocation(EMPTY_LOCATION);
   }, []);
 
   /**
@@ -141,17 +105,14 @@ export function useLibraryFilters(): UseLibraryFiltersResult {
    * 走的是与筛选面板完全相同的 dateFrom / dateTo 条件（闭区间，本地日历日），
    * 因此条件条上会出现可逐条清除的胶囊，不会变成一条看不见的暗规则。
    */
-  const handleFilterByDate = useCallback(
-    (timestamp: number) => {
-      const d = new Date(timestamp);
-      if (Number.isNaN(d.getTime())) return;
-      updateFilters({
-        dateFrom: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime(),
-        dateTo: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime(),
-      });
-    },
-    [updateFilters]
-  );
+  const handleFilterByDate = useCallback((timestamp: number) => {
+    const d = new Date(timestamp);
+    if (Number.isNaN(d.getTime())) return;
+    updateFilters({
+      dateFrom: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime(),
+      dateTo: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime(),
+    });
+  }, []);
 
   return {
     filters,
@@ -169,7 +130,7 @@ export function useLibraryFilters(): UseLibraryFiltersResult {
     handleClearLocation,
     activeCategory,
     mediaFilter,
-    handleSelectNav,
+    handleSelectNav: applyNavSelection,
     handleSelectTag,
     handleFilterByDate,
   };

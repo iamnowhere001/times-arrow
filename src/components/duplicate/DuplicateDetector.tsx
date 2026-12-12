@@ -672,7 +672,7 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   }, [identicalMarkedGroups, markedSummary]);
 
   return (
-    <div className="flex-1 flex flex-col w-full min-h-0">
+    <div data-testid="duplicates-view" className="flex-1 flex flex-col w-full min-h-0">
       <DuplicateDetectorHeader
         onBack={onBack}
         onRecheck={onRecheck}

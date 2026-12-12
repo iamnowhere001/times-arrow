@@ -220,6 +220,10 @@ const ImageCard = React.memo(
 
     return (
       <div
+        data-testid="photo-card"
+        /* e2e 用文件名定位「那一张」：卡片本身没有文字，图片地址是会话内的 blob/pm 协议，
+           只有文件名在测试与用户眼里是同一个稳定标识。 */
+        data-photo-name={photo.name}
         onClick={handleClick}
         onDoubleClick={() => onOpen(photo)}
         onContextMenu={(e) => onMenu(e, photo)}

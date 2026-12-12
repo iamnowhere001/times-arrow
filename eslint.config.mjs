@@ -86,6 +86,18 @@ export default [
     },
   },
 
+  // e2e 用例：Node 侧启动应用，但传给 page.evaluate / waitForFunction 的回调在页面里执行，
+  // 因此两边全局都要声明；不声明会得到一串假的 no-undef
+  {
+    files: ['tests/e2e/**/*.mjs'],
+    languageOptions: {
+      globals: { ...globals.node, ...globals.browser },
+    },
+    rules: {
+      'no-console': 'off',
+    },
+  },
+
   // 必须放最后：关掉所有与 Prettier 冲突的格式规则
   prettier,
 ];

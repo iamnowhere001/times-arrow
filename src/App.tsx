@@ -4,13 +4,6 @@ import { installMemoryPressureListener, startHeapWatch } from '@/lib/cache/cache
 import { buildContextMenuActions } from '@/lib/contextMenuActions';
 import { createFsErrorReporter } from '@/lib/fs/ipcGuard';
 import { createUndoActionFactory, undoLastOperation, type UndoDeps } from '@/lib/fs/lastOperation';
-import {
-  buildCullingSummary,
-  markForDelete,
-  pickNextAfterRemoval,
-  unmarkForDelete,
-  type CullingSummary,
-} from '@/lib/culling/culling';
 import { useToasts } from '@/hooks/useToasts';
 import { useThemeMode } from '@/hooks/useThemeMode';
 import { useWindowChrome } from '@/hooks/useWindowChrome';
@@ -49,12 +42,15 @@ import type { DateAdjustment } from '@/components/modal/AdjustDateModal';
 import CullingSummaryModal from '@/components/modal/CullingSummaryModal';
 import { savePersistedConfig } from '@/lib/persistence/persistence';
 import { useAppConfig } from '@/hooks/useAppConfig';
+import { layoutActions } from '@/lib/state/layout';
 import { useCollapseAnimation } from '@/hooks/useCollapseAnimation';
+import { useCullingSession } from '@/hooks/useCullingSession';
 import { useDragAndDrop } from '@/hooks/useDragAndDrop';
 import { useFileOpFeedback } from '@/hooks/useFileOpFeedback';
 import { useFileOperations } from '@/hooks/useFileOperations';
 import { useIngestPipeline } from '@/hooks/useIngestPipeline';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { useLayout } from '@/hooks/useLayout';
 import { useGridDensity } from '@/hooks/useGridDensity';
 import { useLibraryDerived } from '@/hooks/useLibraryDerived';
 import { useLibraryImport } from '@/hooks/useLibraryImport';
@@ -74,14 +70,6 @@ import type { SettingsTab } from '@/components/settings/SettingsView';
 /** 设置面板与首启向导都只在用户真正打开时才需要，入口包不必带上它们 */
 const SettingsSheet = lazy(() => import('@/components/settings/SettingsSheet'));
 const OnboardingModal = lazy(() => import('@/components/modal/OnboardingModal'));
-
-/** 挑片总结的展示数据：纯统计 + 两个动作需要的上下文 */
-interface CullingSummaryData extends CullingSummary {
-  /** 退出时仍标记待删的照片，供「删除 N 张」使用 */
-  pendingPhotos: Photo[];
-  /** 最后看的那张，供「继续挑片」从下一张开始 */
-  lastPhotoId: string | null;
-}
 
 /** 主内容区的顶层视图：图库 / 时光画廊 / 按地点浏览 / 重复图片检测（整页视图，而非弹窗） */
 const App: React.FC = () => {
@@ -153,12 +141,13 @@ const App: React.FC = () => {
   /** 当前打开的手动相簿；null 表示没在相簿视图里 */
   const [activeManualAlbumId, setActiveManualAlbumId] = useState<string | null>(null);
   // 拖拽状态（isDraggingFile / 遮罩进出场）见 hooks/useDragAndDrop
-  const [isDetailsPaneOpen, setIsDetailsPaneOpen] = useState(true); // Control details pane visibility
-  // 侧栏与详情面板的宽度：macOS 工作台惯例是可拖拽，默认值即当前固定值
-  const [sidebarWidth, setSidebarWidth] = useState(244);
-  const [detailsPaneWidth, setDetailsPaneWidth] = useState(380);
-  // 左栏承载分类导航（含图片 / 视频筛选）与文件夹来源，默认展开
-  const [isLeftPaneOpen, setIsLeftPaneOpen] = useState(true); // Control sidebar visibility
+  // 左栏 / 详情面板的开合与宽度是布局域，见 lib/state/layout；这里只读占位宽度
+  const {
+    leftPaneOpen: isLeftPaneOpen,
+    detailsPaneOpen: isDetailsPaneOpen,
+    sidebarWidth,
+    detailsPaneWidth,
+  } = useLayout();
   /** 「数据与备份」打开时停在的页：来源不可用横幅直接落到「路径重连」 */
   const [dataAssetsTab, setDataAssetsTab] = useState<DataAssetsTab>('operations');
   // 外观模式（明亮 / 暗黑 / 跟随系统）与系统深浅色监听：见 hooks/useThemeMode
@@ -732,10 +721,10 @@ const App: React.FC = () => {
     setViewMode,
     setSortConfig,
     setScale,
-    setIsLeftPaneOpen,
-    setIsDetailsPaneOpen,
-    setSidebarWidth,
-    setDetailsPaneWidth,
+    setIsLeftPaneOpen: layoutActions.setLeftPaneOpen,
+    setIsDetailsPaneOpen: layoutActions.setDetailsPaneOpen,
+    setSidebarWidth: layoutActions.setSidebarWidth,
+    setDetailsPaneWidth: layoutActions.setDetailsPaneWidth,
     setDuplicateSimilarity,
     setDuplicateScope,
     isConfigLoaded,
@@ -982,26 +971,8 @@ const App: React.FC = () => {
     duplicateGroups,
   });
 
-  // 挑片模式：标记只存会话内；删除仍走 useFileOperations 的回收站链路
-  const [isCulling, setIsCulling] = useState(false);
-  const [cullingMarkedIds, setCullingMarkedIds] = useState<Set<string>>(new Set());
-  const [cullingSeenIds, setCullingSeenIds] = useState<Set<string>>(new Set());
-  const [cullingDeletedCount, setCullingDeletedCount] = useState(0);
-  const [cullingTotal, setCullingTotal] = useState(0);
-  const [cullingSummaryData, setCullingSummaryData] = useState<CullingSummaryData | null>(null);
-  const [pendingCullingAfterDuplicates, setPendingCullingAfterDuplicates] = useState(false);
-
-  // 记录本轮真正看过的照片：总结里的「已看」按去重后的实际浏览算，
-  // 不用索引位置估算（跳着看 / 回看都不该重复计数）。
-  useEffect(() => {
-    if (!isCulling || !quickLookPhoto) return;
-    setCullingSeenIds((prev) => {
-      if (prev.has(quickLookPhoto.id)) return prev;
-      const next = new Set(prev);
-      next.add(quickLookPhoto.id);
-      return next;
-    });
-  }, [isCulling, quickLookPhoto]);
+  // 挑片模式：标记只存会话内；删除仍走 useFileOperations 的回收站链路。
+  // 整轮会话的状态与动作见 hooks/useCullingSession（它在 useFileOperations 之后装配）
 
   // 清空列表：跨域复位清单（照片 / 选择 / 预览 / 筛选 / 来源 / 缓存 / 监听）见 hooks/useClearLibrary
   const { handleRequestClearList, handleConfirmClearList, handleClearList } = useClearLibrary({
@@ -1087,181 +1058,39 @@ const App: React.FC = () => {
     makeUndoAction,
   });
 
-  /** 进入挑片：只重置会话状态，从指定照片开始 */
-  const startCullingAt = useCallback(
-    (start: Photo) => {
-      setCullingMarkedIds(new Set());
-      setCullingSeenIds(new Set());
-      setCullingDeletedCount(0);
-      setCullingTotal(visiblePhotos.length);
-      setIsCulling(true);
-      setQuickLookPhoto(start);
-    },
-    [setQuickLookPhoto, visiblePhotos.length]
-  );
-
   /**
-   * 进入挑片：过当前视图；有选中时直接从所选第一张开始。
-   * 不固定翻页快照，收藏与删除都按最新的 photos 状态反映。
+   * 挑片会话：标记 / 查看计数 / 总结与「去挑片」的桥接都在 Hook 内，
+   * 删除仍复用 handleDeleteTargets（回收站 + 撤销同一链路）。
    */
-  const handleStartCulling = useCallback(() => {
-    const selected =
-      selectedIds.size > 0 ? photos.filter((photo) => selectedIds.has(photo.id)) : [];
-    const start =
-      selected.length > 0 && visiblePhotos.some((photo) => photo.id === selected[0].id)
-        ? selected[0]
-        : visiblePhotos[0];
-    if (!start) return;
-    startCullingAt(start);
-  }, [photos, selectedIds, startCullingAt, visiblePhotos]);
-
-  /** 关闭总结：数据清掉，避免下次打开时闪一帧旧数字 */
-  const closeCullingSummary = useCallback(() => {
-    modals.cullingSummary.close();
-    setCullingSummaryData(null);
-  }, [modals.cullingSummary]);
-
-  /**
-   * 结束一轮挑片：先记录结果，再复位会话状态。
-   *
-   * 有「待删」时把标记照片一起带进总结 —— 直接退出会丢失标记，
-   * 总结里必须给用户一个明确的处置入口（删除 / 放弃 / 返回挑片）。
-   */
-  const finishCulling = useCallback(
-    (options?: {
-      deletedIds?: ReadonlySet<string>;
-      pendingPhotos?: Photo[];
-      lastPhotoId?: string | null;
-    }) => {
-      const pendingPhotos = options?.pendingPhotos ?? [];
-      const summary = buildCullingSummary({
-        seenIds: cullingSeenIds,
-        photos,
-        deletedIds: options?.deletedIds,
-        deletedBefore: cullingDeletedCount,
-        pendingMarks: pendingPhotos.length,
-        total: cullingTotal,
-      });
-      // 一张都没看就退出（例如误触 C 后马上 Esc）不出总结，避免空弹窗
-      if (summary.seen > 0) {
-        setCullingSummaryData({
-          ...summary,
-          pendingPhotos,
-          lastPhotoId: options?.lastPhotoId ?? quickLookPhoto?.id ?? null,
-        });
-        modals.cullingSummary.open();
-      }
-      setIsCulling(false);
-      setCullingMarkedIds(new Set());
-      setCullingSeenIds(new Set());
-      setCullingDeletedCount(0);
-      setCullingTotal(0);
-      setQuickLookPhoto(null);
-    },
-    [
-      cullingDeletedCount,
-      cullingSeenIds,
-      cullingTotal,
-      modals.cullingSummary,
-      photos,
-      quickLookPhoto,
-      setQuickLookPhoto,
-    ]
-  );
-
-  const handleCloseQuickLook = useCallback(() => {
-    if (isCulling) {
-      const pendingPhotos = quickLookList.filter((photo) => cullingMarkedIds.has(photo.id));
-      finishCulling({ pendingPhotos, lastPhotoId: quickLookPhoto?.id ?? null });
-      return;
-    }
-    setQuickLookPhoto(null);
-  }, [
-    cullingMarkedIds,
-    finishCulling,
+  const {
     isCulling,
-    quickLookList,
-    quickLookPhoto,
-    setQuickLookPhoto,
-  ]);
-
-  /** X：标记当前并前进（到末尾就停在最后一张） */
-  const handleCullingMark = useCallback(() => {
-    if (!quickLookPhoto) return;
-    setCullingMarkedIds((prev) => markForDelete(prev, quickLookPhoto.id));
-    if (quickLookIndex >= 0 && quickLookIndex < quickLookList.length - 1) handleQuickLookNext();
-  }, [handleQuickLookNext, quickLookIndex, quickLookList.length, quickLookPhoto]);
-
-  /** Z：撤销当前这张的待删标记 */
-  const handleCullingUnmark = useCallback(() => {
-    if (!quickLookPhoto) return;
-    setCullingMarkedIds((prev) => unmarkForDelete(prev, quickLookPhoto.id));
-  }, [quickLookPhoto]);
-
-  /** ⌘⌫：一次删除全部标记；失败项保留标记，全部删完则进入总结 */
-  const handleCullingCommit = useCallback(async () => {
-    if (!quickLookPhoto || cullingMarkedIds.size === 0) return;
-    const targets = quickLookList.filter((photo) => cullingMarkedIds.has(photo.id));
-    if (targets.length === 0) return;
-    const result = await handleDeleteTargets(targets);
-    const remaining = result.failedPhotos.filter((photo) => cullingMarkedIds.has(photo.id));
-    setCullingMarkedIds(new Set(remaining.map((photo) => photo.id)));
-    const nextId = pickNextAfterRemoval(
-      quickLookList.map((photo) => photo.id),
-      quickLookPhoto.id,
-      result.deletedIds
-    );
-    const next = nextId ? (quickLookList.find((photo) => photo.id === nextId) ?? null) : null;
-    if (next) {
-      setCullingDeletedCount((prev) => prev + result.deletedIds.size);
-      setQuickLookPhoto(next);
-    } else {
-      finishCulling({
-        deletedIds: result.deletedIds,
-        pendingPhotos: remaining,
-        lastPhotoId: quickLookPhoto.id,
-      });
-    }
-  }, [
     cullingMarkedIds,
-    finishCulling,
-    handleDeleteTargets,
-    quickLookList,
+    cullingSummaryData,
+    handleStartCulling,
+    handleCloseQuickLook,
+    handleCullingMark,
+    handleCullingUnmark,
+    handleCullingCommit,
+    closeCullingSummary,
+    handleSummaryContinue,
+    handleSummaryDeleteMarks,
+    handleDuplicatesToCulling,
+    handleSummaryCleanDuplicates,
+  } = useCullingSession({
+    photos,
+    visiblePhotos,
+    selectedIds,
     quickLookPhoto,
+    quickLookIndex,
+    quickLookList,
     setQuickLookPhoto,
-  ]);
-
-  /** 总结 → 继续挑片：从最后看的那张的下一张开始，看完一轮回到开头 */
-  const handleSummaryContinue = useCallback(() => {
-    const lastId = cullingSummaryData?.lastPhotoId ?? null;
-    const index = lastId ? visiblePhotos.findIndex((photo) => photo.id === lastId) : -1;
-    const next = index >= 0 ? (visiblePhotos[index + 1] ?? visiblePhotos[0]) : visiblePhotos[0];
-    closeCullingSummary();
-    if (next) startCullingAt(next);
-  }, [closeCullingSummary, cullingSummaryData, startCullingAt, visiblePhotos]);
-
-  /** 总结 → 删除剩余标记：仍走回收站链路，Toast 与撤销由 handleDeleteTargets 统一给出 */
-  const handleSummaryDeleteMarks = useCallback(async () => {
-    const targets = cullingSummaryData?.pendingPhotos ?? [];
-    closeCullingSummary();
-    if (targets.length === 0) return;
-    await handleDeleteTargets(targets);
-  }, [closeCullingSummary, cullingSummaryData, handleDeleteTargets]);
-
-  /**
-   * 从「重复照片」的「去挑片」回来：先退出整页视图，等图库重新接手后再进入挑片，
-   * 否则 QuickLook 的翻页范围仍会按重复分组计算。
-   */
-  useEffect(() => {
-    if (!pendingCullingAfterDuplicates || isDuplicateDetectorOpen) return;
-    setPendingCullingAfterDuplicates(false);
-    handleStartCulling();
-  }, [handleStartCulling, isDuplicateDetectorOpen, pendingCullingAfterDuplicates]);
-
-  const handleDuplicatesToCulling = useCallback(() => {
-    setPendingCullingAfterDuplicates(true);
-    handleExitDuplicates();
-  }, [handleExitDuplicates]);
+    handleQuickLookNext,
+    handleDeleteTargets,
+    cullingSummaryModal: modals.cullingSummary,
+    isDuplicateDetectorOpen,
+    onExitDuplicates: handleExitDuplicates,
+    onCheckDuplicates: handleCheckDuplicates,
+  });
 
   // handleBatchRename（批量重命名）已迁至 hooks/useFileOperations
 
@@ -1433,10 +1262,10 @@ const App: React.FC = () => {
       };
       switch (command) {
         case 'toggle-sidebar':
-          setIsLeftPaneOpen((open) => !open);
+          layoutActions.toggleLeftPane();
           break;
         case 'toggle-details':
-          setIsDetailsPaneOpen((open) => !open);
+          layoutActions.toggleDetailsPane();
           break;
         case 'grid-larger':
           stepScale(0.1);
@@ -1470,12 +1299,6 @@ const App: React.FC = () => {
   const handleCheckDuplicatesClick = useCallback(() => {
     void handleCheckDuplicates();
   }, [handleCheckDuplicates]);
-
-  /** 总结 → 去清理重复照片：挑片与去重是整理链路的相邻两步 */
-  const handleSummaryCleanDuplicates = useCallback(() => {
-    closeCullingSummary();
-    handleCheckDuplicatesClick();
-  }, [closeCullingSummary, handleCheckDuplicatesClick]);
 
   /**
    * 更新胶囊：只在检查到新版本后才出现（已是最新 / 检查中都不占位）。
@@ -1690,8 +1513,6 @@ const App: React.FC = () => {
       {mainView === 'library' && (
         <Sidebar
           onImport={handleImport}
-          width={sidebarWidth}
-          onWidthChange={setSidebarWidth}
           counts={counts}
           activeCategory={activeCategory}
           mediaFilter={mediaFilter}
@@ -1740,7 +1561,6 @@ const App: React.FC = () => {
           hasPhotos={photos.length > 0}
           onOpenSettings={handleOpenSettings}
           updatePill={updatePill}
-          isOpen={isLeftPaneOpen}
         />
       )}
       {/* Loading Overlay for Large File Operations */}
@@ -1832,11 +1652,7 @@ const App: React.FC = () => {
               <Toolbar
                 viewMode={viewMode}
                 setViewMode={setViewMode}
-                isDetailsPaneOpen={isDetailsPaneOpen}
-                setIsDetailsPaneOpen={setIsDetailsPaneOpen}
                 hasPhotos={photos.length > 0}
-                isLeftPaneOpen={isLeftPaneOpen}
-                setIsLeftPaneOpen={setIsLeftPaneOpen}
                 searchQuery={searchQuery}
                 onSearchQueryChange={setSearchQuery}
                 searchInputRef={searchInputRef}
@@ -1971,8 +1787,6 @@ const App: React.FC = () => {
             }
           >
             <DetailsPane
-              width={detailsPaneWidth}
-              onWidthChange={setDetailsPaneWidth}
               selectedPhotos={selectedPhotos}
               batchTags={{
                 rankedTags,
@@ -1985,7 +1799,6 @@ const App: React.FC = () => {
               }}
               onUpdatePhoto={handleUpdatePhoto}
               onRenamePhoto={handleRenamePhoto}
-              isDetailsPaneOpen={isDetailsPaneOpen}
               onNotify={showToast}
               onOpenAiSettings={handleOpenAiSettings}
             />

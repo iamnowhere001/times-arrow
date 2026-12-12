@@ -77,7 +77,7 @@ section('更新类 IPC：渲染层不传路径');
     .map((m) => `${m[1]}(${m[2].trim()})`);
   check('update-* 的 invoke 不传任何参数', withArgs.length === 0, describeHits(withArgs));
 
-  const dts = read('src/types/global.d.ts');
+  const dts = read('src/types/ipc-api.generated.d.ts');
   // 不钉死 6 空格缩进：Prettier 或手工调整后旧口径会一条都扫不到，
   // 而这条断言的失败信息是「实际 0 个」，很容易被当成空转而不是失守。
   const declarations = [...dts.matchAll(/^\s*(update[A-Z]\w*)\s*:\s*\(([^)]*)\)/gm)];

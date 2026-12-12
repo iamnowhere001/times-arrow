@@ -1,6 +1,6 @@
 # 质量基线
 
-> **最后更新**：2026-12-11 · **适用版本**：0.7.6
+> **最后更新**：2026-12-12 · **适用版本**：0.7.6
 > **事实源**：`package.json` 的 `scripts`、`tests/`、`vitest.config.mts`
 >
 > **一条命令证明没改坏：`npm run verify`。**
@@ -23,6 +23,9 @@
 | `npm run baseline:times` | 手动记录启动 / 首屏时间到当前版本基线 | 有真实测量结果时 |
 | `npm run verify:release` | `verify:full` + `test:smoke`（真沙箱） | 发版前；受限环境改用 `test:smoke:no-sandbox` |
 | `npm run test:main -- <关键字>` | 只跑文件名匹配的主进程测试 | 调试单个测试 |
+| `npm run test:e2e` | 构建后用 Playwright 启动真实 Electron：主链路回归 + 六张截图基线 + 启动预算 | 改动 UI / 窗口 / 主题时，以及发版前 |
+| `npm run test:e2e:update` | 同上，并重写截图基线 | 确认样式变化是有意的之后 |
+| `npm run ipc:gen` | 从 `electron/ipc-manifest.cjs` 生成 preload 与 IPC 类型面 | 改了 IPC 清单后；产物过期会被 `ipc-generated` 守卫拦下 |
 
 其余脚本（`typecheck` / `lint` / `format:check` / `test:unit` / `test:main` / `test:smoke` / `build` / `electron:build`）见 `package.json` 的 `scripts` —— 那里是唯一源，本文不复制。
 
@@ -109,6 +112,7 @@ ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（t
 | 纯函数单测 | `tests/unit/*.test.ts` | Vitest，自动发现 | 算法、筛选、时间语义、布局、格式化、静态断言 | DOM、IPC、文件系统 |
 | 主进程集成 | `tests/main-process/*.test.cjs` | Node + 打桩 electron，自动发现 | IPC 契约、安全边界、存储、迁移、更新、崩溃、人脸算法 | 真实窗口、真实渲染 |
 | 端到端冒烟 | `tests/smoke/electron-smoke.cjs` | 真启动 Electron（临时 `appData`，不碰真实配置） | 启动、CSP、控制台错误、基本渲染 | 细粒度逻辑 |
+| 端到端回归 | `tests/e2e/*.spec.mjs` | Playwright 启动真实 Electron（临时 `appData` + 生成样张）；`npm run test:e2e` | 主链路、截图基线、启动与详情首帧预算 | 纯函数细节、CI 上的像素比对 |
 | 恢复演练 | `tests/recovery/run.cjs` | Node + 打桩 electron，临时 HOME / userData | `.bak` 恢复、`orphans` 重连、回收站撤销、配置导入导出 | 真实 GUI 操作 |
 | 静态守卫 | 混在上两层 | 读源码断言 | 分层、唯一入口、品牌、文档一致、设计令牌、网络出口、授权写入点、持久化身份 | 运行时行为 |
 
@@ -117,6 +121,9 @@ ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（t
 - **单测**：`vitest.config.mts` 的 `include: ['tests/unit/**/*.test.ts']`。
 - **主进程**：`tests/main-process/run.cjs` 扫描同目录 `*.test.cjs`，按文件名排序，每个文件独立进程；
   默认最多 4 路并发（不超过 CPU 核数；`PM_TEST_CONCURRENCY=1` 退回串行），输出按文件名顺序整块回放。
+- **e2e**：`playwright.config.mjs` 的 `testDir: tests/e2e` + `*.spec.mjs`，串行单 worker；
+  截图基线在 `tests/e2e/__screenshots__/`，绑定当前 macOS arm64 的字体渲染，样式改动确认无误后用
+  `npm run test:e2e:update` 重写。
 
 新增测试**不需要改 `package.json`**。这是为了避免「加了测试但忘了挂进脚本」的基线漏洞。
 

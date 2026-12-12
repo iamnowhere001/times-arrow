@@ -5,21 +5,25 @@
  * （类型）、`src/**`（实际调用），再加主进程的 `ipcMain.handle` 注册。任何一处漂移
  * 都不会被现有测试发现（历史上 `moveFiles` 的 `priorTargets` 就曾在 preload 漏掉）。
  *
- * 本测试**静态解析源码、不启动 Electron**，断言四件事：
+ * 现在前两处由 `electron/ipc-manifest.cjs` 生成（`npm run ipc:gen`），冻结清单也直接
+ * require 那份清单，本测试仍**静态解析源码、不启动 Electron**，断言四件事：
  *   1. preload 暴露的方法 ⊇ d.ts 声明 ⊇ src 实际调用（双向都查，防止声明了却未暴露）
- *   2. invoke 通道集合与冻结清单一致，且每个通道只注册一次
+ *   2. invoke 通道集合与清单一致，且每个通道只注册一次
  *   3. `pm` 协议 handler 恰好一个
- *   4. `moveFiles` 的形参数量在 preload 与 d.ts 之间一致（曾漏传 priorTargets）
+ *   4. `moveFiles` 的形参数量在清单与 preload 之间一致（曾漏传 priorTargets）
  *
- * 新增 / 删除通道时必须同步修改 CHANNELS 清单 —— 这是刻意的变更成本。
+ * 新增 / 删除通道时改 `electron/ipc-manifest.cjs` 并重新生成 —— 这是刻意的变更成本。
  *
  * 运行：npm run test:main
  */
 const fs = require('fs');
 const path = require('path');
 const { createChecker, APP_ROOT } = require('./harness.cjs');
+const { INVOKE_CHANNELS } = require('../../electron/ipc-manifest.cjs');
 
 const { check, section, summary } = createChecker();
+
+const TYPES_PATH = 'src/types/ipc-api.generated.d.ts';
 
 function walk(dir, ext, acc = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -40,12 +44,12 @@ function preloadMethods() {
   return new Set([...body.matchAll(/^\s{2}([A-Za-z][\w]*)\s*:/gm)].map((m) => m[1]));
 }
 
-/** d.ts 声明：interface Window 内、缩进 6 空格的方法名 */
+/** d.ts 声明：生成的 `interface IpcApi` 内、缩进 4 空格的方法名 */
 function declaredMethods() {
-  const src = read('src/types/global.d.ts');
-  const start = src.indexOf('interface Window');
+  const src = read(TYPES_PATH);
+  const start = src.indexOf('interface IpcApi');
   const region = src.slice(start, src.indexOf('\n  }', start));
-  return new Set([...region.matchAll(/^ {6}([A-Za-z][\w]*)\s*(?:<|[?]?[:(])/gm)].map((m) => m[1]));
+  return new Set([...region.matchAll(/^ {4}([A-Za-z][\w]*)\s*[?]?[:(]/gm)].map((m) => m[1]));
 }
 
 /** src 实际调用：window.electronAPI?.method / window.electronAPI.method */
@@ -87,91 +91,8 @@ function invokeChannels() {
 
 const diff = (a, b) => [...a].filter((x) => !b.has(x)).sort();
 
-/** 冻结清单：与当前实现一致；增删通道需显式修改此处 */
-const CHANNELS = [
-  'ai-analyze',
-  'ai-config-get',
-  'ai-config-set',
-  'ai-config-test',
-  'appearance-get',
-  'authorize-paths',
-  'cache-thumbnail',
-  'cancel-backup',
-  'cancel-scan',
-  'check-paths',
-  'choose-directory',
-  'clear-ai-cache',
-  'clear-runtime-cache',
-  'clear-thumb-cache',
-  'compute-file-ids',
-  'config-backup-create',
-  'config-backup-list',
-  'config-backup-restore',
-  'copy-file-unique',
-  'copy-image',
-  'copy-text',
-  'crash-notices',
-  'delete-file',
-  'export-config',
-  'export-diagnostics',
-  'face-index-clear',
-  'face-model-cancel',
-  'face-model-download',
-  'face-people-list',
-  'face-people-similar',
-  'face-person-merge',
-  'face-person-photos',
-  'face-person-reassign',
-  'face-person-rename',
-  'face-scan-cancel',
-  'face-scan-start',
-  'face-status',
-  'get-data-health',
-  'get-image-hashes',
-  'get-metadata',
-  'get-operation-log',
-  'get-relink-candidates',
-  'get-thumbnail',
-  'import-config',
-  'load-ai-cache',
-  'load-config',
-  'load-hash-index',
-  'move-files',
-  'open-crash-log',
-  'open-path',
-  'peek-thumbnail',
-  'peek-thumbnails',
-  'probe-rename-targets',
-  'read-file',
-  'relink-source',
-  'rename-file',
-  'save-ai-cache',
-  'save-config',
-  'save-hash-index',
-  'scan-directory',
-  'select-paths',
-  'show-in-folder',
-  'start-backup',
-  'start-drag',
-  'stat-files',
-  'storage-notices',
-  'undo-operation',
-  'undo-rename-batch',
-  'undo-move-batch',
-  'unwatch-directory',
-  'update-cancel-download',
-  'update-check',
-  'update-download',
-  'update-install',
-  'update-menu-state',
-  'update-open-download',
-  'update-open-release',
-  'update-reveal-download',
-  'update-status',
-  'verify-file-content',
-  'watch-directory',
-  'write-file-unique',
-];
+/** 冻结清单：唯一源在 electron/ipc-manifest.cjs（与生成产物同源，不再手抄一遍） */
+const CHANNELS = [...INVOKE_CHANNELS].sort();
 
 const preload = preloadMethods();
 const declared = declaredMethods();
@@ -232,17 +153,16 @@ const firstGroup = (match) => (match ? match[1] : '');
 const preloadArity = firstGroup(read('electron/preload.cjs').match(/moveFiles:\s*\(([^)]*)\)/))
   .split(',')
   .filter((s) => s.trim()).length;
-const dtsArity =
-  firstGroup(read('src/types/global.d.ts').match(/moveFiles:\s*\(\s*([\s\S]*?)\n {6}\)/)).match(
-    /^\s*([A-Za-z_]\w*)\??:/gm
-  )?.length ?? 0;
-// 修复前这里是 preload 2 / d.ts 3 的「已知缺口」断言。缺口的后果不是报错而是
-// **静默产生重复副本**：跨卷移动「复制成功、删源失败」后点重试，主进程拿不到
-// priorTargets，会回退正常流程再复制一份。所以这里改成钉「三处必须一致」。
+const manifestArity = require('../../electron/ipc-manifest.cjs').INVOKE.find(
+  (e) => e.method === 'moveFiles'
+).params.length;
+// 缺口的后果不是报错而是**静默产生重复副本**：跨卷移动「复制成功、删源失败」后点重试，
+// 主进程拿不到 priorTargets，会回退正常流程再复制一份。d.ts 由清单生成，因此这里钉
+// 「清单 = 3，且生成的 preload 没在生成之外被手改」。
 check(
-  'moveFiles：preload 与 d.ts 的形参数量一致（均为 3）',
-  preloadArity === 3 && dtsArity === 3,
-  `preload ${preloadArity} / d.ts ${dtsArity}`
+  'moveFiles：清单与 preload 的形参数量一致（均为 3）',
+  preloadArity === 3 && manifestArity === 3,
+  `preload ${preloadArity} / manifest ${manifestArity}`
 );
 
 section('5. 主进程 → 渲染层事件契约（v0.6.2 批次 2）');
@@ -253,7 +173,7 @@ const undoEvent = {
   // 因此用 §3 收集的全量源码，而不是只看入口文件。
   main: mainSources,
   preload: read('electron/preload.cjs'),
-  types: read('src/types/global.d.ts'),
+  types: read(TYPES_PATH),
   app: read('src/App.tsx'),
 };
 check(
@@ -274,7 +194,7 @@ check(
 const undoRequestEvent = {
   main: mainSources,
   preload: read('electron/preload.cjs'),
-  types: read('src/types/global.d.ts'),
+  types: read(TYPES_PATH),
   bridge: read('src/hooks/useAppMenuEvents.ts'),
 };
 check(
@@ -302,7 +222,7 @@ check(
 const menuCommandEvent = {
   main: mainSources,
   preload: read('electron/preload.cjs'),
-  types: read('src/types/global.d.ts'),
+  types: read(TYPES_PATH),
   bridge: read('src/hooks/useAppMenuEvents.ts'),
   app: read('src/App.tsx'),
 };

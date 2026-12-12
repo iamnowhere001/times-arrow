@@ -1,5 +1,5 @@
-# 质量闸门 CI：与本地 npm run verify 同一基线，外加恢复演练与一次生产构建。
-# 不跑 test:smoke（需要真实 Electron 窗口环境）；发布前仍由本地 verify:release 兜底。
+# 质量闸门 CI：与本地 npm run verify 同一基线，外加恢复演练、生产构建与真启动 e2e。
+# 不跑 test:smoke（它在受限环境需要 no-sandbox 变体，留给本地 verify:release 兜底）。
 name: CI
 
 on:
@@ -50,3 +50,43 @@ jobs:
 
       - name: 生产构建
         run: npm run build
+
+  # 真启动 Electron 的回归：导入 → 首屏 → QuickLook → 重命名 → 撤销 → 去重，
+  # 外加冷启动与详情首帧两条预算。截图基线**不在 CI 比对** —— 它绑定开发机的
+  # 字体渲染，跨系统大版本必然有像素差；基线只在本机 `npm run test:e2e` 里生效。
+  e2e:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 缓存 Electron 二进制
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/electron
+          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            electron-${{ runner.os }}-
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci --no-audit --no-fund
+
+      - name: 构建渲染层
+        run: npm run build
+
+      - name: 主链路与性能预算
+        run: npx playwright test tests/e2e/main-flows.spec.mjs tests/e2e/culling.spec.mjs tests/e2e/perf.spec.mjs
+
+      - name: 失败现场（trace / 实际截图）
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure
+          path: .logs/playwright
+          if-no-files-found: ignore
+          retention-days: 7

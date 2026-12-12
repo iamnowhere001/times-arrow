@@ -5,3 +5,6 @@ package-lock.json
 *.md
 src/lib/geo/places.ts
 src/lib/geo/landMask.ts
+# IPC 契约产物由 scripts/gen-ipc.cjs 生成，格式由生成器决定
+electron/preload.cjs
+src/types/ipc-api.generated.d.ts

@@ -608,6 +608,7 @@ const VirtualGrid = forwardRef<
     return (
       <div
         ref={scrollRef}
+        data-testid="photo-grid"
         onScroll={handleScrollWithSignal}
         onPointerDown={handleMarqueePointerDown}
         onPointerMove={handleMarqueePointerMove}

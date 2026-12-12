@@ -90,7 +90,7 @@
 - `pm://file/...` 每次请求都做白名单校验，未授权返回 403。`pm://local/face|thumb/...` 只接收 basename，解析后必须落在 `userData` 的对应目录内。
 - IPC 注册必须走 `handle()`（统一异常兜底 + 重复注册检测），**不要**直接 `ipcMain.handle`。
 - 返回统一 `IpcResult<T>`：`{ ok: true, data }` / `{ ok: false, error, code? }`；「用户取消」是 `{ ok: true, data: null }`，不是失败。
-- 改 IPC 时五处必须同步（preload / `src/types/global.d.ts` / 注册 / 冻结清单 / 调用点），步骤见 [`docs/ipc.md`](./docs/ipc.md) §1。
+- 改 IPC 只改 `electron/ipc-manifest.cjs`，再跑 `npm run ipc:gen` 生成 preload 与 `src/types/ipc-api.generated.d.ts`；注册仍手写（鉴权必须人看），调用点照常接。步骤见 [`docs/ipc.md`](./docs/ipc.md) §1。
 - 更新类 IPC（`update-*`）**不接收渲染层路径**：下载目录、文件名、打开 / 显示 / 安装替换只用主进程内部记录的路径。
 - 备份 / 诊断类 IPC 同理：`config-backup-restore` 只接受主进程列出的备份标识（`config-backup-<ts>.json` 白名单正则），`export-diagnostics` 不接收任何路径；诊断包的目标路径由保存对话框决定。
 - `face-scan-start` 接收一批候选（`{ path, fileId }`），执行时对**每个**路径逐个鉴权；未授权的单张记为失败并计入 `failed`，不要改成「只校验第一项」。`face-model-*` 不接收渲染层路径。
@@ -156,6 +156,7 @@
 
 - `src/utils/index.ts` 是纯再导出 barrel，**不得**加实现（`tests/unit/utilsBarrel.test.ts` 会失败）。新代码 import 具体模块。
 - `src/App.tsx` 只做组合与路由；新功能逻辑放对应 `hooks/` 或 `lib/`。
+- **跨组件共享状态**用 `src/lib/state/` 的领域 store（`createDomainStore` + `useSyncExternalStore`），一个域一个 store；不引第三方状态库、不加 Context、不把照片集合塞进快照。步骤见 [`docs/architecture.md`](./docs/architecture.md) §6.10。
 - 复用既有唯一入口：文件名、时间语义、dHash、搜索匹配（`matchesSearch`）、LRU、IPC 返回类型。
 - 不引入 `any`；不关闭 `react-hooks/exhaustive-deps` 来消音，要写清依赖或说明为什么稳定。
 - 新增依赖前先问：能否用现有实现？是否破坏「纯本地」？是否显著增大 DMG？
@@ -203,7 +204,7 @@
 **唯一源：[`docs/README.md`](./docs/README.md)**（文档地图、单一事实源、冲突裁决顺序）。三句话判断：
 
 - 这份文档**该由谁回答**变了 → 改 [`docs/README.md`](./docs/README.md)。
-- 需要**一起改的代码位置**（IPC 五处、持久化、主题令牌、品牌口径）→ [`docs/architecture.md`](./docs/architecture.md) §9。
+- 需要**一起改的代码位置**（IPC 契约清单与生成物、持久化、主题令牌、品牌口径）→ [`docs/architecture.md`](./docs/architecture.md) §9。
 - 只在 `README.md` / `AGENTS.md` 写**稳定口径**，不要复制字段名、通道清单、测试数量等会漂移的清单；清单归代码与守卫。
 
 `docs/` 下每篇分层文档开头必须有「最后更新 / 适用版本」，本地链接与反引号里的仓库路径必须存在（`tests/unit/docsConsistency.test.ts` 会检查）。`AGENTS.md` 的章节号被 `docs/` 与测试按 `§4.x` 引用，改结构前先全仓搜一遍引用。

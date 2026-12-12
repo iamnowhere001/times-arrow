@@ -4,21 +4,18 @@
  * 管理「当前选中项」及其全部交互：单击 / ⌘ 追加 / Shift 区间连选、全选与反选、
  * 清空，以及筛选条件变化后的自动收敛（防止「选中 A → 筛选把 A 隐藏 → 删除却仍把 A 删掉」）。
  *
+ * 选择集本身在 `lib/state/selection` 的领域 store 里：网格、情境条、详情面板
+ * 都可以直接订阅，不必由 App 逐层转发。锚点与游标留在本 Hook 内 ——
+ * 它们是区间选择的交互游标，不是需要共享的状态。
+ *
  * 区间选择以「最近一次单击」为锚点：锚点被筛掉或被删除时会自动挪到当前选中项，
  * 否则下一次方向键导航会因为找不到锚点而从列表第一项重新开始。
  */
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type Dispatch,
-  type RefObject,
-  type SetStateAction,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { Photo } from '@/types';
+import { useDomainStore } from '@/hooks/useDomainStore';
+import { selectionStore, setSelectedIds } from '@/lib/state/selection';
 
 export interface UseSelectionParams {
   /** 完整照片列表（详情面板的选中项据此取全量数据） */
@@ -29,7 +26,7 @@ export interface UseSelectionParams {
 
 export interface SelectionResult {
   selectedIds: Set<string>;
-  setSelectedIds: Dispatch<SetStateAction<Set<string>>>;
+  setSelectedIds: typeof setSelectedIds;
   /** 当前选中项（详情面板 / 弹层数据源） */
   selectedPhotos: Photo[];
   /** 区间选择的锚点：最近一次「单击」的照片 id（Shift 连选以它为起点） */
@@ -48,7 +45,7 @@ export interface SelectionResult {
 }
 
 export function useSelection({ photos, visiblePhotos }: UseSelectionParams): SelectionResult {
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const { selectedIds } = useDomainStore(selectionStore);
   const selectionAnchorRef = useRef<string | null>(null);
   /**
    * 扩展选择的游标。

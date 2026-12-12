@@ -5,6 +5,8 @@ import { hasLocation } from '@/lib/filter/location';
 import { isElectronRuntime } from '@/lib/platform/runtime';
 import type { RankedTag } from '@/lib/tags/tagOperations';
 import { useSidebarResize, useSidebarScrollFade } from '@/hooks/useSidebarChrome';
+import { useLayout } from '@/hooks/useLayout';
+import { layoutActions } from '@/lib/state/layout';
 import { SettingsIcon } from './sidebarIcons';
 import LocationSection, { type LocationSectionProps } from './sidebar/LocationSection';
 import PhotoSection from './sidebar/PhotoSection';
@@ -93,10 +95,6 @@ interface SidebarProps extends LocationSectionProps {
   onOpenSettings: () => void;
   /** 更新入口：仅在检查到新版本 / 下载中 / 已就绪时出现 */
   updatePill?: UpdatePillState;
-  isOpen: boolean;
-  /** 侧栏宽度（220–300，可拖拽右缘调整） */
-  width: number;
-  onWidthChange: (width: number) => void;
 }
 
 /**
@@ -169,15 +167,14 @@ const Sidebar: React.FC<SidebarProps> = ({
   hasPhotos,
   onOpenSettings,
   updatePill,
-  isOpen,
-  width,
-  onWidthChange,
 }) => {
+  // 宽度与开合属于布局域：侧栏直接订阅，不再由 App 逐层转发
+  const { leftPaneOpen: isOpen, sidebarWidth: width } = useLayout();
   /** 拖拽中关闭宽度过渡，否则指针跟手、边界却在 300ms 后才追上 */
   const { isResizing, beginResize, resizeByKeyboard } = useSidebarResize({
     isOpen,
     width,
-    onWidthChange,
+    onWidthChange: layoutActions.setSidebarWidth,
   });
   /** 导航区滚动渐隐：macOS 滚动条不常驻，被切开的边缘需要柔化提示「下面还有内容」 */
   const { navRef, navEdge } = useSidebarScrollFade();
@@ -349,7 +346,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       {isOpen && (
         <SidebarResizer
           width={width}
-          onWidthChange={onWidthChange}
+          onWidthChange={layoutActions.setSidebarWidth}
           beginResize={beginResize}
           resizeByKeyboard={resizeByKeyboard}
         />

@@ -67,10 +67,10 @@ export interface UseAppConfigParams {
   setViewMode: Dispatch<SetStateAction<ViewMode>>;
   setSortConfig: Dispatch<SetStateAction<SortConfig>>;
   setScale: Dispatch<SetStateAction<number>>;
-  setIsLeftPaneOpen: Dispatch<SetStateAction<boolean>>;
-  setIsDetailsPaneOpen: Dispatch<SetStateAction<boolean>>;
-  setSidebarWidth: Dispatch<SetStateAction<number>>;
-  setDetailsPaneWidth: Dispatch<SetStateAction<number>>;
+  setIsLeftPaneOpen: (open: boolean) => void;
+  setIsDetailsPaneOpen: (open: boolean) => void;
+  setSidebarWidth: (width: number) => void;
+  setDetailsPaneWidth: (width: number) => void;
   setDuplicateSimilarity: Dispatch<SetStateAction<number>>;
   setDuplicateScope: Dispatch<SetStateAction<DuplicateScope>>;
   /** 配置是否已读取完成：完成前不写偏好，避免用默认值覆盖已存配置 */

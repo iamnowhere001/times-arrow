@@ -18,15 +18,13 @@ import { logger } from '@/lib/logger';
 import { revealInFolder } from '@/services/fileService';
 import { usePhotoAnalysis } from '@/hooks/usePhotoAnalysis';
 import { usePhotoRename } from '@/hooks/usePhotoRename';
+import { useLayout } from '@/hooks/useLayout';
+import { layoutActions } from '@/lib/state/layout';
 
 interface DetailsPaneProps {
   selectedPhotos: Photo[];
   onUpdatePhoto: (id: string, data: Partial<Photo>) => void;
   onRenamePhoto?: (id: string, newName: string) => void;
-  isDetailsPaneOpen: boolean;
-  /** 详情面板宽度（320–480，可拖拽左缘调整） */
-  width: number;
-  onWidthChange: (width: number) => void;
   /** 通知回调（替代 alert） */
   onNotify?: (message: string, type: 'success' | 'info' | 'error' | 'warning') => void;
   /** 打开「AI 分析设置」弹窗（配置 DeepSeek API Key 等） */
@@ -44,13 +42,13 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
   selectedPhotos,
   onUpdatePhoto,
   onRenamePhoto,
-  isDetailsPaneOpen,
-  width,
-  onWidthChange,
   onNotify,
   onOpenAiSettings,
   batchTags,
 }) => {
+  // 开合与宽度属于布局域：面板直接订阅，拖宽度不必等 App 把新值转发下来
+  const { detailsPaneOpen: isDetailsPaneOpen, detailsPaneWidth: width } = useLayout();
+  const onWidthChange = layoutActions.setDetailsPaneWidth;
   const isMulti = selectedPhotos.length > 1;
   const photo = selectedPhotos[0];
   const isVideo = photo ? isVideoPhoto(photo) : false;
@@ -302,6 +300,8 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
       // 抽屉式收展：外层只过渡宽度并裁掉溢出，内层保持固定宽度，
       // 内容因此是「滑出去」而不是被挤扁
       <div
+        data-testid="details-pane"
+        data-details-state="empty"
         style={{ width: isDetailsPaneOpen ? width : 0 }}
         className={`relative h-full overflow-hidden ${isResizing ? '' : 'transition-[width] duration-300 ease-entrance'}`}
       >
@@ -335,6 +335,8 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
 
   return (
     <div
+      data-testid="details-pane"
+      data-details-state="photo"
       inert={!isDetailsPaneOpen}
       aria-hidden={!isDetailsPaneOpen}
       style={{ width: isDetailsPaneOpen ? width : 0 }}
