@@ -678,4 +678,9 @@ export interface ExportSummary {
    * 并从「重新导出」集合中排除 —— 再试多少次都只会失败。
    */
   gonePhotos?: Photo[];
+  /**
+   * 拍摄信息（EXIF）的去向说明：转换格式时如实告知「已保留 / 未保留」，
+   * 不让用户以为「导出 = 复制一份」。
+   */
+  exifNote?: string;
 }

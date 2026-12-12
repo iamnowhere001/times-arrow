@@ -12,6 +12,14 @@ const { parseExifBuffer, readImageSize } = require('./media/exif.cjs');
 const { createHeicConverter } = require('../lib/heic-converter.cjs');
 // 图片尺寸缓存：同一文件只解一次，重启不必重新解码（详见 media/size-cache.cjs）
 const { createSizeCache } = require('./media/size-cache.cjs');
+// EXIF / 拍摄时间的派生缓存：与尺寸缓存同一套键与失效规则（见 media/derived-cache.cjs）
+const { createDerivedCache } = require('./media/derived-cache.cjs');
+// 整图预览的编码口径（最长边上限 + 质量），见 media/full-preview.cjs
+const {
+  encodeFullPreview,
+  FULL_PREVIEW_MAX_EDGE,
+  FULL_PREVIEW_VERSION,
+} = require('./media/full-preview.cjs');
 // .livp 实况照片包：主图与实况视频按条目偏移从原包里读，不解压落盘
 const livp = require('./livp.cjs');
 
@@ -172,6 +180,22 @@ function createMediaPipeline({
   const sizeCache = createSizeCache({
     filePath: path.join(userDataDir, 'metadata-size-cache.json'),
     logger,
+  });
+
+  /**
+   * EXIF 派生缓存（拍摄时间 / 机型 / GPS / 方向）。
+   *
+   * 尺寸缓存只省掉「解码取宽高」，不省那 512KB 文件头读取；
+   * 而 1.4 万张照片每次启动都重读一遍 EXIF 就是约 7 GB 的读盘。
+   * 键与失效规则同尺寸缓存（路径 + 体积 + mtime），文件一改就失效。
+   *
+   * 它只存**展示需要的摘要**，不是原始 EXIF 字节；也不参与身份判定。
+   */
+  const exifCache = createDerivedCache({
+    filePath: path.join(userDataDir, 'metadata-exif.json'),
+    logger,
+    version: 1,
+    isValidValue: (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value),
   });
 
   /**
@@ -363,6 +387,22 @@ function createMediaPipeline({
   }
 
   /**
+   * 把全尺寸转码结果压到预览上限（只缩小，不放大）。
+   * 解码失败的图原样返回：宁可留着大文件，也不要让预览变成空白。
+   */
+  function shrinkFullPreview(buffer) {
+    try {
+      const image = nativeImage.createFromBuffer(buffer);
+      if (!image || image.isEmpty()) return buffer;
+      const { width, height } = image.getSize();
+      if (Math.max(width || 0, height || 0) <= FULL_PREVIEW_MAX_EDGE) return buffer;
+      return encodeFullPreview(image);
+    } catch {
+      return buffer;
+    }
+  }
+
+  /**
    * 读取 HEIC/HEIF 并转成 JPEG，转换结果落盘缓存。
    * HEIC 解码成本极高，没有缓存时每次打开大图都要重新转一次。
    */
@@ -370,7 +410,7 @@ function createMediaPipeline({
     const stats = await stat(filePath);
     const key = `full-${crypto
       .createHash('sha1')
-      .update(`${filePath}|${stats.size}|${Math.floor(stats.mtimeMs)}`)
+      .update(`${filePath}|${stats.size}|${Math.floor(stats.mtimeMs)}|v${FULL_PREVIEW_VERSION}`)
       .digest('hex')}`;
     const cachePath = path.join(getThumbDir(), `${key}.jpg`);
 
@@ -400,7 +440,9 @@ function createMediaPipeline({
 
       const raw = await readFile(filePath);
       // 走 worker 线程：同步 WASM 留在主线程会把 IPC 与窗口消息一起卡住
-      const buffer = await heicConverter.convert(raw);
+      const converted = await heicConverter.convert(raw);
+      // 预览只按显示上限转码：原分辨率会让磁盘与渲染进程内存同时失控
+      const buffer = shrinkFullPreview(converted);
       await writeFile(cachePath, buffer);
       thumbBytesTotal += buffer.length;
       noteThumbAccess(key);
@@ -419,7 +461,7 @@ function createMediaPipeline({
     const stats = await stat(filePath);
     const key = `livp-${crypto
       .createHash('sha1')
-      .update(`${filePath}|${stats.size}|${Math.floor(stats.mtimeMs)}`)
+      .update(`${filePath}|${stats.size}|${Math.floor(stats.mtimeMs)}|v${FULL_PREVIEW_VERSION}`)
       .digest('hex')}`;
     const cachePath = path.join(getThumbDir(), `${key}.jpg`);
 
@@ -451,12 +493,12 @@ function createMediaPipeline({
       let buffer;
       if (entryExt === '.heic' || entryExt === '.heif') {
         // 包内是 HEIC：复用同一条 worker 线程软解链路
-        buffer = await heicConverter.convert(extracted.buffer);
+        buffer = shrinkFullPreview(await heicConverter.convert(extracted.buffer));
       } else {
         // 少数包内是 JPEG / PNG：交给 nativeImage 归一成 JPEG
         const image = nativeImage.createFromBuffer(extracted.buffer);
         if (image.isEmpty()) throw new Error(`.livp 主图无法解码: ${filePath}`);
-        buffer = image.toJPEG(92);
+        buffer = encodeFullPreview(image);
       }
       await writeFile(cachePath, buffer);
       thumbBytesTotal += buffer.length;
@@ -987,14 +1029,15 @@ function createMediaPipeline({
 
       const cacheKey = sizeCache.keyOf(filePath, statistics);
       let dimensions = sizeCache.get(cacheKey) || undefined;
-      let meta = { dateTaken: undefined, exif: undefined };
+      // EXIF 与尺寸分开缓存：缓存命中时连文件头都不用再读
+      let meta = exifCache.get(cacheKey);
 
-      if (!dimensions) {
+      if (!dimensions || !meta) {
         try {
           const extracted = await livp.readImageBuffer(filePath);
           if (extracted) {
-            dimensions = readImageSize(extracted.buffer) || undefined;
-            meta = parseExifBuffer(extracted.buffer);
+            if (!dimensions) dimensions = readImageSize(extracted.buffer) || undefined;
+            if (!meta) meta = parseExifBuffer(extracted.buffer);
           }
         } catch {
           /* 包损坏时退回下面的解码兜底 */
@@ -1011,7 +1054,12 @@ function createMediaPipeline({
       }
 
       if (dimensions) sizeCache.set(cacheKey, dimensions);
-      return { dimensions, dateTaken: meta.dateTaken, exif: meta.exif };
+      if (meta) exifCache.set(cacheKey, meta);
+      return {
+        dimensions,
+        dateTaken: meta?.dateTaken,
+        exif: meta?.exif,
+      };
     }
 
     // 视频不做图片式元数据解析：nativeImage 解不了，还要白读一大块文件头
@@ -1025,32 +1073,55 @@ function createMediaPipeline({
     // 缓存 key 要等 stat 拿到体积与修改时间才能拼，先占位
     let cacheKey = null;
     // EXIF 通常位于文件头部，先只读前 512KB；失败再退回完整读取
-    let meta = { dateTaken: undefined, exif: undefined };
+    let meta = null;
+    /** 命中 EXIF 缓存：即使摘要为空也不再退回完整读取（那是缓存的答案，不是解析失败） */
+    let metaFromCache = false;
+
+    /**
+     * 先只 stat，再查缓存：尺寸与 EXIF 都命中时，这次调用连文件都不必打开。
+     * 旧实现先 open 再查缓存，缓存只能省掉解析，省不掉那一次 open 与读盘 ——
+     * 启动恢复一万多张照片时，缺的正是这一步。
+     */
+    let fileStats = null;
     try {
-      const handle = await fs.promises.open(filePath, 'r');
-      try {
-        const stats = await handle.stat();
-        cacheKey = sizeCache.keyOf(filePath, stats);
-        // 命中缓存就不必再解析文件头尺寸 —— 更关键的是不必再走下面的整图解码
-        const cached = sizeCache.get(cacheKey);
-        if (cached) {
-          dimensions = cached;
-          dimensionsFromCache = true;
-        }
-        const chunk = Buffer.alloc(Math.min(512 * 1024, stats.size));
-        await handle.read(chunk, 0, chunk.length, 0);
-        if (!dimensions) dimensions = readImageSize(chunk) || undefined;
-        meta = parseExifBuffer(chunk);
-      } finally {
-        await handle.close();
-      }
-      if (!meta.dateTaken && !meta.exif) {
-        const full = await readFile(filePath);
-        if (!dimensions) dimensions = readImageSize(full) || undefined;
-        meta = parseExifBuffer(full);
-      }
+      fileStats = await stat(filePath);
     } catch {
-      /* 忽略 */
+      /* 读不到就按「无元数据」继续，下面的解码兜底同样会失败并返回空 */
+    }
+
+    if (fileStats) {
+      cacheKey = sizeCache.keyOf(filePath, fileStats);
+      const cachedDimensions = sizeCache.get(cacheKey);
+      if (cachedDimensions) {
+        dimensions = cachedDimensions;
+        dimensionsFromCache = true;
+      }
+      meta = exifCache.get(cacheKey);
+      metaFromCache = Boolean(meta);
+    }
+
+    if (!dimensions || !meta) {
+      try {
+        const handle = await fs.promises.open(filePath, 'r');
+        try {
+          const stats = fileStats ?? (await handle.stat());
+          if (!cacheKey) cacheKey = sizeCache.keyOf(filePath, stats);
+          const chunk = Buffer.alloc(Math.min(512 * 1024, stats.size));
+          await handle.read(chunk, 0, chunk.length, 0);
+          if (!dimensions) dimensions = readImageSize(chunk) || undefined;
+          if (!meta) meta = parseExifBuffer(chunk);
+        } finally {
+          await handle.close();
+        }
+        // 头部没有可用的 EXIF / 尺寸时退回完整读取；缓存已给出答案就不再重读
+        if (!metaFromCache && (!meta || (!meta.dateTaken && !meta.exif))) {
+          const full = await readFile(filePath);
+          if (!dimensions) dimensions = readImageSize(full) || undefined;
+          meta = parseExifBuffer(full);
+        }
+      } catch {
+        /* 忽略 */
+      }
     }
 
     // 头部无法解析尺寸（HEIC / TIFF 等）时，才退回完整解码一次
@@ -1066,7 +1137,7 @@ function createMediaPipeline({
     // 竖拍照片的「文件存储宽高」与「用户实际看到的宽高」相差 90°。
     // 这里统一换算成显示尺寸：网格 / 时间线的卡片比例才能与已校正方向的缩略图对齐。
     // HEIC 不走这条：它的旋转由 irot 盒子给出，`readHeifSize` 里已经换算过。
-    const orientation = Number(meta.orientationValue);
+    const orientation = Number(meta?.orientationValue);
     if (
       dimensions &&
       !dimensionsFromCache &&
@@ -1080,8 +1151,9 @@ function createMediaPipeline({
     // 只缓存换算成「显示尺寸」之后的值：网格与详情面板读到的必须是同一个数，
     // 否则同一条记录在缓存命中前后会给出两个不同的比例。
     if (dimensions && cacheKey) sizeCache.set(cacheKey, dimensions);
+    if (cacheKey && meta && !metaFromCache) exifCache.set(cacheKey, meta);
 
-    return { dimensions, dateTaken: meta.dateTaken, exif: meta.exif };
+    return { dimensions, dateTaken: meta?.dateTaken, exif: meta?.exif };
   }
 
   // ---------------------------------------------------------------------------
@@ -1312,6 +1384,8 @@ function createMediaPipeline({
     readMetadata,
     /** 退出前同步落盘图片尺寸缓存（异步 flush 可能来不及跑完） */
     flushSizeCache: () => sizeCache.flushSync(),
+    /** 退出前同步落盘 EXIF 派生缓存：丢了下次启动要重读一整库的文件头 */
+    flushMetadataCache: () => exifCache.flushSync(),
     computeImageHash,
     registerMediaPipelineIpc,
   };

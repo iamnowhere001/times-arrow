@@ -29,11 +29,14 @@ const MIGRATION_REPORT = 'migration-report.json';
 const CORRUPT_PREFIX = '.corrupt-';
 const CONFIG_CORRUPT_PREFIX = 'config.json.corrupt-';
 const DIR_USAGE_CONCURRENCY = 32;
+/** 启动索引缓存（尺寸 / EXIF / 内容指纹）：可再生，删掉只会变慢 */
+const DERIVED_CACHE_FILES = ['metadata-size-cache.json', 'metadata-exif.json', 'file-ids.json'];
 
 /** 用户数据目录里由本模块单独分组统计的条目；其余落进「其他」 */
 const KNOWN_TOP_LEVEL = new Set([
   CONFIG_FILE,
   ...BACKUP_FILES,
+  ...DERIVED_CACHE_FILES,
   'backups',
   'thumbnails',
   'faces.json',
@@ -191,6 +194,11 @@ async function storageBreakdown(userDataDir, thumbUsage) {
     { key: 'models', label: '人像模型', paths: [path.join(userDataDir, 'models')] },
     { key: 'aiCache', label: 'AI 分析缓存', paths: [path.join(userDataDir, AI_CACHE_FILE)] },
     { key: 'aiConfig', label: 'AI 配置', paths: [path.join(userDataDir, 'ai-config.json')] },
+    {
+      key: 'derived',
+      label: '启动索引缓存',
+      paths: DERIVED_CACHE_FILES.map((name) => path.join(userDataDir, name)),
+    },
     {
       key: 'logs',
       label: '操作与崩溃日志',

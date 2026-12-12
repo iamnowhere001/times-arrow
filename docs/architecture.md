@@ -1,6 +1,6 @@
 # 架构说明
 
-> **最后更新**：2026-12-11 · **适用版本**：0.7.5
+> **最后更新**：2026-12-12 · **适用版本**：0.7.6
 > **事实源**：`electron/main.cjs`、`electron/main/`、`electron/lib/`、`src/`（分层与依赖方向由 `tests/main-process/layering.test.cjs` 断言）
 >
 > 这是「系统怎么分层、依赖往哪走、改一处要动哪些地方」的唯一技术地图。
@@ -155,7 +155,10 @@ electron/
 │   ├── updater.cjs           GitHub Release 检查 / zip·DMG 下载 / SHA256 校验 / 安装入口
 │   ├── update-helper.cjs     自动安装：生成 shell helper / 脱离父进程启动 / 回滚与错误落盘
 │   ├── media/exif.cjs        EXIF 与图片尺寸解析（纯 Buffer）
+│   ├── media/derived-cache.cjs  派生缓存的通用磁盘载体（路径 + 体积 + mtime 键，原子写）
 │   ├── media/size-cache.cjs  图片尺寸磁盘缓存（重启免重解码；派生数据，不进配置）
+│   ├── media/identity-cache.cjs  内容指纹备忘录（启动免重算；不是身份，见 ADR-032）
+│   ├── media/full-preview.cjs  整图预览编码口径（最长边 2560 / q0.82）
 │   ├── media/hash-index.cjs  dHash 跨会话索引（`fileId → 哈希`）的校验与裁剪（派生数据，不进配置）
 │   ├── face/                 model-store.cjs（下载+校验）· scrfd.cjs（检测）·
 │   │                         arcface.cjs（对齐+特征）· cluster.cjs（聚类）·
@@ -278,6 +281,8 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 约定 | 做法 | 落点 |
 | --- | --- | --- |
 | 缩略图 | 按需生成（卡片进视口才请求），不在导入时批量预生成；并发上限 + 同 key 去重 + 先解码后替换避免闪烁；磁盘缓存按**字节预算**淘汰（普通 1 GiB / 整图预览 1.5 GiB），落盘只有 3 档（320 / 640 / 1024） | `src/lib/cache/thumbCache.ts`、`src/components/grid/ThumbnailImage.tsx`、`electron/main/media-pipeline.cjs` |
+| 详情预览 | 面板只取 1024 档缩略图，「看」与「放大」解耦；全尺寸解码只发生在 QuickLook | `src/components/detail/DetailsPreview.tsx`、`src/components/detail/QuickLook.tsx` |
+| 整图预览 | HEIC / `.livp` 转码按显示上限编码（最长边 2560、q0.82），不再按原分辨率落盘 | `electron/main/media/full-preview.cjs`、`electron/main/media-pipeline.cjs` |
 | HEIC 解码 | 渲染层解析 HEIC 容器后交给 WebCodecs 硬解；缩略图优先解内嵌 `thmb` 小图（约 5–60ms）；失败回退主进程 worker 里的 libheif | `src/lib/heic/`、`electron/lib/heic-converter.cjs` |
 | 虚拟化 | 网格与列表只渲染视口内元素（含 overscan），滚动事件 rAF 节流 | `src/components/grid/ImageGrid.tsx`、`src/hooks/useVirtualViewport.ts` |
 | 内存治理 | 真 LRU（命中刷新 + 逐项淘汰）+ `volatile` / `sticky` 分级；主进程按 RSS 广播内存压力，渲染进程另有堆占用巡检 | `src/lib/cache/cacheManager.ts` |
@@ -294,6 +299,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 照片时间语义 | `src/lib/media/photoTime.ts` | `tests/unit/photoTime.test.ts` + 静态扫描 | `photoTakenTime`（2 级链，面向展示）与 `photoOriginalTime`（3 级链，面向原图判定）分开命名；`calendarDayKey` 用本地日历日，不用 UTC 日界 |
 | 内容指纹 | `electron/lib/fingerprint.cjs` | 主进程测试 | 渲染层只持有 `fileId`，不重算 |
 | 感知哈希 | `electron/lib/dhash.cjs` | `tests/unit/dhash.test.ts` | 主进程与渲染层共用唯一实现；渲染层只在主进程解不了时降级使用 |
+| 导出保留 EXIF | `src/lib/export/exifPreserve.ts` | `tests/unit/exportExif.test.ts` | 只做字节搬运（JPEG APP1 / PNG eXIf）；WebP 明确不保留，由界面文案说明，不静默丢弃 |
 | 搜索匹配 | `matchesSearch`（`src/lib/filter/filters.ts`） | `tests/unit/filters.test.ts` | 内部用 `WeakMap` 预小写索引；相机标识整体入索引，不拆成厂商 / 机型两段 |
 | 挑片标记 | `src/lib/culling/culling.ts` | `tests/unit/culling.test.ts` | 标记只存会话内；增删返回新 Set，进度与「删除后下一张」都是纯函数，落盘仍走文件操作唯一链路 |
 | 进程内缓存 | `createLruCache`（`src/lib/cache/cacheManager.ts`） | `tests/unit/lruSingleEntry.test.ts` | 只覆盖渲染进程；主进程用不了它（分层禁止 `electron → src`），豁免清单在测试里。跨天失效（`dateKeyCache`）与容量淘汰是两回事，前者该 clear |

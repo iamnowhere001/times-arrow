@@ -4,8 +4,12 @@ import { ExportSummary, Photo } from '@/types';
 import { logger } from '@/lib/logger';
 import { humanizeFsError, isFileGoneError } from '@/lib/fs/fileOperations';
 import { chooseDirectory, readFileAsBase64, writeFileUnique } from '@/services/fileService';
+import { extractExifTiff, preserveExif } from '@/lib/export/exifPreserve';
 
 export type ExportFormat = 'original' | 'image/jpeg' | 'image/png' | 'image/webp';
+
+/** 单张导出的拍摄信息去向：便于汇总时如实告知，而不是静默丢掉 */
+type ExifOutcome = 'kept' | 'lost' | 'none';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -37,10 +41,34 @@ const extOf = (format: ExportFormat, originalName: string): string => {
   return 'jpg';
 };
 
+/** 读源文件字节：只用于提取 EXIF，失败不影响导出本身 */
+const readSourceBytes = async (photo: Photo): Promise<Uint8Array | null> => {
+  try {
+    const response = await fetch(photo.url);
+    if (!response.ok) return null;
+    return new Uint8Array(await response.arrayBuffer());
+  } catch {
+    return null;
+  }
+};
+
+const bytesToBase64 = (bytes: Uint8Array): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve((reader.result as string).split(',')[1]);
+    reader.onerror = () => reject(new Error('读取转换结果失败'));
+    // 复制到独立 ArrayBuffer：Blob 不接受带偏移的视图，也避免把整块内存留在 Blob 外
+    const buffer = bytes.buffer.slice(
+      bytes.byteOffset,
+      bytes.byteOffset + bytes.byteLength
+    ) as ArrayBuffer;
+    reader.readAsDataURL(new Blob([buffer]));
+  });
+
 /**
  * 单张导出：
  *  - original：主进程直接读 base64 落盘（不解码，HEIC 也能导）
- *  - 转换格式：img → canvas → toBlob 再落盘
+ *  - 转换格式：img → canvas → toBlob，并把源文件的 EXIF 写回输出
  * 同名冲突由主进程 writeFileUnique 自动追加序号。
  */
 const exportOne = async (
@@ -48,7 +76,7 @@ const exportOne = async (
   format: ExportFormat,
   quality: number,
   targetDir: string
-): Promise<void> => {
+): Promise<ExifOutcome> => {
   const baseName = photo.name.includes('.')
     ? photo.name.substring(0, photo.name.lastIndexOf('.'))
     : photo.name;
@@ -65,7 +93,8 @@ const exportOne = async (
     const result = await writeFileUnique(targetDir, fileName, readRes.data);
     if (!result) throw new Error('缺少磁盘路径');
     if (!result.ok) throw new Error(result.error);
-    return;
+    // 原格式是逐字节复制，拍摄信息原样保留
+    return 'kept';
   }
 
   // 格式转换路径
@@ -93,21 +122,26 @@ const exportOne = async (
   canvas.height = 0;
   if (!blob) throw new Error('格式转换失败');
 
-  const base64 = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve((reader.result as string).split(',')[1]);
-    reader.onerror = () => reject(new Error('读取转换结果失败'));
-    reader.readAsDataURL(blob);
-  });
+  const raw = new Uint8Array(await blob.arrayBuffer());
+  // WebP 明确不保留 EXIF（容器写入代价不成比例），不必为此多读一份源文件
+  const source = format === 'image/webp' ? null : await readSourceBytes(photo);
+  const hadExif = Boolean(source && extractExifTiff(source));
+  // canvas 会把 EXIF 一起丢掉：这里从源文件搬回来，用户拿到的仍是「有拍摄信息的那张」
+  const output = preserveExif(source, raw, format);
+  const base64 = await bytesToBase64(output);
 
   const result = await writeFileUnique(targetDir, fileName, base64);
   if (!result) throw new Error('缺少磁盘路径');
   if (!result.ok) throw new Error(result.error);
+
+  if (!hadExif) return 'none';
+  return output.length !== raw.length ? 'kept' : 'lost';
 };
 
 const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFinish }) => {
-  const [format, setFormat] = useState<ExportFormat>('image/jpeg');
-  const [quality, setQuality] = useState(0.9);
+  // 默认「原格式」：导出的第一语义是「复制一份」，转换格式必须由用户显式选择
+  const [format, setFormat] = useState<ExportFormat>('original');
+  const [quality, setQuality] = useState(0.95);
   const [targetDir, setTargetDir] = useState<string | null>(null);
 
   // 导出进行中的状态
@@ -118,8 +152,8 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
 
   useEffect(() => {
     if (isOpen) {
-      setFormat('image/jpeg');
-      setQuality(0.9);
+      setFormat('original');
+      setQuality(0.95);
       setTargetDir(null);
       setIsExporting(false);
       setProgress(0);
@@ -159,6 +193,9 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
     let cancelled = false;
     let firstError: string | undefined;
     const gonePhotos: Photo[] = [];
+    /** 拍摄信息的去向：不为「原格式」，就如实说明保留 / 丢失 */
+    let exifKept = 0;
+    let exifLost = 0;
 
     for (let i = 0; i < photos.length; i++) {
       if (cancelRef.current) {
@@ -167,7 +204,9 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
       }
       setCurrentFile(photos[i].name);
       try {
-        await exportOne(photos[i], format, quality, targetDir);
+        const outcome = await exportOne(photos[i], format, quality, targetDir);
+        if (outcome === 'kept') exifKept += 1;
+        else if (outcome === 'lost') exifLost += 1;
         succeeded++;
       } catch (err) {
         logger.error(`导出 ${photos[i].name} 失败:`, err);
@@ -180,17 +219,24 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
       setProgress(i + 1);
     }
 
+    let exifNote: string | undefined;
+    if (succeeded > 0 && format !== 'original') {
+      if (format === 'image/webp') exifNote = 'WebP 不保留拍摄信息';
+      else if (exifLost > 0) exifNote = `${exifLost} 张未保留拍摄信息（源文件里没有可读取的 EXIF）`;
+      else if (exifKept > 0) exifNote = '拍摄信息已保留';
+    }
+
     setIsExporting(false);
-    onFinish({ succeeded, failed, cancelled, firstError, targetDir, gonePhotos });
+    onFinish({ succeeded, failed, cancelled, firstError, targetDir, gonePhotos, exifNote });
   }, [targetDir, photos, format, quality, onFinish]);
 
   if (!isOpen) return null;
 
   const formatOptions: Array<{ value: ExportFormat; label: string; hint: string }> = [
     { value: 'original', label: '原格式', hint: '直接复制，不重新编码' },
-    { value: 'image/jpeg', label: 'JPEG', hint: '通用兼容' },
-    { value: 'image/png', label: 'PNG', hint: '无损' },
-    { value: 'image/webp', label: 'WebP', hint: '更小体积' },
+    { value: 'image/jpeg', label: 'JPEG', hint: '通用兼容，保留拍摄信息' },
+    { value: 'image/png', label: 'PNG', hint: '无损，保留拍摄信息' },
+    { value: 'image/webp', label: 'WebP', hint: '更小体积，不保留拍摄信息' },
   ];
   const qualityFormats = format === 'image/jpeg' || format === 'image/webp';
   const percent = photos.length > 0 ? Math.round((progress / photos.length) * 100) : 0;
@@ -240,9 +286,14 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
               </button>
             ))}
           </div>
+          {format !== 'original' && !isExporting && (
+            <p className="mt-2 text-xs leading-relaxed text-[var(--text-quaternary)]">
+              {format === 'image/webp'
+                ? 'WebP 会重新压缩，且不保留拍摄时间 / 相机 / 位置。'
+                : '会重新压缩；源文件里的拍摄时间 / 相机 / 位置会写入输出文件。'}
+            </p>
+          )}
         </div>
-
-        {/* 质量滑块（仅 JPEG / WebP） */}
         {qualityFormats && (
           <div>
             <div className="flex justify-between items-center mb-2">

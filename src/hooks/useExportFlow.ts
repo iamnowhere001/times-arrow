@@ -74,7 +74,15 @@ export function useExportFlow({
    * AppOverlays 只接收决好的结果。
    */
   const handleExportFinish = useCallback(
-    ({ succeeded, failed, cancelled, firstError, targetDir, gonePhotos }: ExportSummary) => {
+    ({
+      succeeded,
+      failed,
+      cancelled,
+      firstError,
+      targetDir,
+      gonePhotos,
+      exifNote,
+    }: ExportSummary) => {
       exportModal.close();
       // 源文件已被外部删除 / 移动的条目：剔除出列表，且不进「重新导出」集合
       const gone = gonePhotos ?? [];
@@ -96,17 +104,19 @@ export function useExportFlow({
       const where = dirName ? `到「${dirName}」` : '';
       // 汇总里的「失败」只算真正可重试的：文件消失的条目已单独提示并剔除
       const retriableFailed = failed - gone.length;
+      // 转换格式时把「拍摄信息是否保留」一并说清楚，不静默
+      const note = exifNote ? `；${exifNote}` : '';
       if (cancelled) {
         // 一张都没导出就被取消：用户自己点的，弹层关掉就是结果，不必再弹一条。
         // 已经有文件落到外部目录时才需要说明 —— 那部分结果在应用里看不见。
         if (succeeded > 0 || retriableFailed > 0) {
           showToast(
-            `导出已取消：完成 ${succeeded} 张${retriableFailed > 0 ? `，失败 ${retriableFailed} 张${reason}` : ''}`,
+            `导出已取消：完成 ${succeeded} 张${retriableFailed > 0 ? `，失败 ${retriableFailed} 张${reason}` : ''}${succeeded > 0 ? note : ''}`,
             'warning'
           );
         }
       } else if (retriableFailed === 0) {
-        showToast(`已导出 ${succeeded} 张${where}`, 'success');
+        showToast(`已导出 ${succeeded} 张${where}${note}`, 'success');
       } else if (succeeded > 0) {
         showToast(
           `已导出 ${succeeded} 张，${retriableFailed} 张失败${reason}`,

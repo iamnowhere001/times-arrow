@@ -299,12 +299,14 @@ function createStore({ userDataDir, logger }) {
    */
   async function cleanupStaleTemps(maxAgeMs = 24 * 60 * 60 * 1000) {
     const ownStore = /^(?:config|ai-cache|ai-config|video-meta|hash-index)\.json\.\d+\.\d+\.tmp$/;
+    // 派生缓存（尺寸 / EXIF / 指纹）走 `<name>.json.tmp` 的临时名，同样可能在 rename 前被杀
+    const derivedCache = /^(?:metadata-size-cache|metadata-exif|file-ids)\.json\.tmp$/;
     let removed = 0;
     try {
       const names = await fs.promises.readdir(userDataDir);
       const now = Date.now();
       for (const name of names) {
-        if (!ownStore.test(name)) continue;
+        if (!ownStore.test(name) && !derivedCache.test(name)) continue;
         const full = path.join(userDataDir, name);
         try {
           // eslint-disable-next-line no-await-in-loop

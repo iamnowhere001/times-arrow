@@ -53,6 +53,8 @@ describe('网络出口白名单（AGENTS.md §4.1）', () => {
     const actual = hits(srcFiles);
     expect(actual.length, '未扫到任何已知 fetch，守卫已空转').toBeGreaterThan(0);
     expect(actual).toEqual([
+      // 导出转换时 fetch 的是 pm:// 本地地址，只为取源文件的 EXIF 字节，不涉及网络
+      'src/components/modal/ExportModal.tsx',
       'src/lib/heic/heicDisplay.ts',
       'src/lib/heic/heicThumbnail.ts',
       'src/lib/media/photoHash.ts',
@@ -198,5 +200,27 @@ describe('唯一入口（AGENTS.md §4.4 / §4.5 / §4.7 / §4.8）', () => {
       }
     }
     expect(offenders, '颜色应复用主题令牌，不要在源码里写色值').toEqual([]);
+  });
+});
+
+describe('详情面板只取中间档（§3.2：看与放大解耦）', () => {
+  /**
+   * 详情面板通栏只有 380px，按 2x 也只需要 ~760px 像素。
+   * 曾经它在缩略图之后又解码一张全尺寸原图：一张 4000×3000 的图要占约 46MB 位图，
+   * 连续翻看就是几十上百 MB 的瞬时分配。全尺寸解码只应发生在 QuickLook 里。
+   */
+  it('DetailsPreview 不直接使用原图 / 整图预览', () => {
+    const source = stripComments(
+      readFileSync(join(ROOT, 'src/components/detail/DetailsPreview.tsx'), 'utf8')
+    );
+    expect(source, '详情面板应走缩略图中间档').toContain('useThumbnailSrc');
+    expect(source, '详情面板不应再解码全尺寸原图').not.toMatch(
+      /usePhotoFullSrc|photo\.url|fullSrc/
+    );
+  });
+
+  it('QuickLook 仍然保留整图预览（放大 / 100% 查看需要）', () => {
+    const source = readFileSync(join(ROOT, 'src/components/detail/QuickLook.tsx'), 'utf8');
+    expect(source).toContain('usePhotoFullSrc');
   });
 });

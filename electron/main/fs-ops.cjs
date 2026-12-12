@@ -251,6 +251,21 @@ async function writeFileDurable(target, data, encoding) {
   }
 }
 
+/**
+ * 目标目录是否可写：只读卷（DMG 挂载、写保护的外置盘）在真正落盘时会抛 EROFS，
+ * 但那时可能已经占位 / 复制了一半。写操作入口先问一次，能给出可读的原因。
+ *
+ * 返回 null 表示可写；否则返回面向用户的中文说明。
+ */
+async function ensureWritableDir(dirPath) {
+  try {
+    await fs.promises.access(dirPath, fs.constants.W_OK);
+    return null;
+  } catch {
+    return '目标位置所在磁盘是只读的（或在系统里没有写入权限），无法写入';
+  }
+}
+
 module.exports = {
   UNIQUE_NAME_MAX_ATTEMPTS,
   uniqueNameCandidates,
@@ -264,4 +279,5 @@ module.exports = {
   fsyncPath,
   fsyncDirectory,
   writeFileDurable,
+  ensureWritableDir,
 };

@@ -16,10 +16,12 @@ import { useThemeMode } from '@/hooks/useThemeMode';
 import { useWindowChrome } from '@/hooks/useWindowChrome';
 import { useDuplicateDetection } from '@/hooks/useDuplicateDetection';
 import { useBatchTags } from '@/hooks/useBatchTags';
-import { isPathInLibrary } from '@/lib/persistence/sources';
+import { groupUnavailableSourcesByVolume, isPathInLibrary } from '@/lib/persistence/sources';
 import { buildFolderTree } from '@/lib/filter/folderTree';
 import Sidebar from '@/components/layout/Sidebar';
 import Toolbar from '@/components/layout/Toolbar';
+import SourceVolumeBanner from '@/components/layout/SourceVolumeBanner';
+import type { DataAssetsTab } from '@/components/modal/DataAssetsModal';
 // 整页视图路由与全部弹层各自成文件：App 只负责状态装配与布局骨架
 import AppViews from '@/components/layout/AppViews';
 import AppOverlays from '@/components/layout/AppOverlays';
@@ -157,6 +159,8 @@ const App: React.FC = () => {
   const [detailsPaneWidth, setDetailsPaneWidth] = useState(380);
   // 左栏承载分类导航（含图片 / 视频筛选）与文件夹来源，默认展开
   const [isLeftPaneOpen, setIsLeftPaneOpen] = useState(true); // Control sidebar visibility
+  /** 「数据与备份」打开时停在的页：来源不可用横幅直接落到「路径重连」 */
+  const [dataAssetsTab, setDataAssetsTab] = useState<DataAssetsTab>('operations');
   // 外观模式（明亮 / 暗黑 / 跟随系统）与系统深浅色监听：见 hooks/useThemeMode
   const { theme, setTheme, isLight } = useThemeMode();
   // 桌面窗口细节：失焦时柔和降级 + 滚动时才显现的悬浮滚动条（见 hooks/useWindowChrome）
@@ -665,6 +669,19 @@ const App: React.FC = () => {
     getWatchedDir,
     showToast,
   });
+
+  /**
+   * 不可用来源按「哪块盘」分组：拔掉外置盘时，提示要能回答「是哪块盘、插回来会怎样」，
+   * 而不是只给一句「不可用」。见 SourceVolumeBanner。
+   */
+  const unavailableVolumeGroups = useMemo(
+    () => groupUnavailableSourcesByVolume(sources, unavailableSourcePaths),
+    [sources, unavailableSourcePaths]
+  );
+  const handleRemoveUnavailableSources = useCallback(() => {
+    const removed = sources.filter((source) => unavailableSourcePaths.has(source.path));
+    if (removed.length > 0) removeSources(removed);
+  }, [removeSources, sources, unavailableSourcePaths]);
 
   /**
    * 文件夹树：必须在 useLibrarySources 之后派生 —— 它要以来源为根。
@@ -1550,7 +1567,16 @@ const App: React.FC = () => {
     },
     [importPickedPaths]
   );
-  const handleOpenDataAssets = modals.dataAssets.open;
+  // 打开「数据与备份」可指定落在哪一页：菜单进操作日志，来源不可用横幅进路径重连
+  const openDataAssetsModal = modals.dataAssets.open;
+  const openDataAssets = useCallback(
+    (tab: DataAssetsTab) => {
+      setDataAssetsTab(tab);
+      openDataAssetsModal();
+    },
+    [openDataAssetsModal]
+  );
+  const handleOpenDataAssets = useCallback(() => openDataAssets('operations'), [openDataAssets]);
 
   useAppMenuEvents({
     onImportPaths: handleImportPaths,
@@ -1801,6 +1827,11 @@ const App: React.FC = () => {
                 updatePill={updatePill}
               />
             </ErrorBoundary>
+            <SourceVolumeBanner
+              groups={unavailableVolumeGroups}
+              onRelink={() => openDataAssets('relink')}
+              onRemove={handleRemoveUnavailableSources}
+            />
             <ContextBar
               viewTitle={libraryViewLabel}
               visibleCount={visiblePhotos.length}
@@ -1987,6 +2018,7 @@ const App: React.FC = () => {
       {/* 全部弹层与浮层：右键菜单 / Toast / 业务弹窗 / 全屏预览，见 AppOverlays */}
       <AppOverlays
         modals={modals}
+        dataAssetsTab={dataAssetsTab}
         contextMenu={contextMenu}
         contextMenuActions={contextMenuActions}
         onCloseContextMenu={() => setContextMenu(null)}

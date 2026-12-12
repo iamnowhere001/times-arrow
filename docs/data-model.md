@@ -1,6 +1,6 @@
 # 数据模型与持久化
 
-> **最后更新**：2026-12-11 · **适用版本**：0.7.5
+> **最后更新**：2026-12-12 · **适用版本**：0.7.6
 > **事实源**：`src/types/index.ts`（领域类型）、`electron/lib/fingerprint.cjs`（指纹算法）、`electron/main/store.cjs`（写盘）、`electron/main/migrations.cjs`（迁移）
 
 ## 本文负责什么
@@ -65,12 +65,14 @@
 | `app-state.json` | 上次运行的版本号 | `config-backup.cjs` | 只用于判断「这次启动是不是升级」；损坏最多少一次自动备份 |
 | `migration-report.json` | 最近一次结构迁移的结果 / 错误 | `health.cjs` | 供健康检查与诊断包读取 |
 | `ai.env` | 环境变量兜底文件 | 用户手写 | 优先级最低 |
-| `thumbnails/` | 磁盘缩略图缓存（普通缩略图 + HEIC / `.livp` 的整图预览） | `media-pipeline.cjs` | 可整体删除，按需重建；按**字节预算**淘汰（普通 1 GiB / 整图预览 1.5 GiB，超出时砍到 80%） |
+| `thumbnails/` | 磁盘缩略图缓存（普通缩略图 + HEIC / `.livp` 的整图预览） | `media-pipeline.cjs` | 可整体删除，按需重建；按**字节预算**淘汰（普通 1 GiB / 整图预览 1.5 GiB，超出时砍到 80%）；整图预览最长边压到 2560 px、质量 0.82 |
 | `faces.json` | 人像索引：人脸框、特征向量、人物分组与命名 | `face/service.cjs`（走 `store.cjs`） | 解析失败按空索引处理并提示重新扫描；重扫可重建 |
 | `faces/covers/` | 人像封面（160×160 JPEG） | `face/service.cjs` | 可整体删除；缺图时显示占位，重扫补齐 |
 | `models/buffalo_sc/` | 人脸模型（SCRFD + ArcFace onnx） | `face/model-store.cjs` | 缺失时人像页引导重新下载；下载先校验 SHA256 再解压 |
 | `hash-index.json` | `fileId → 64 bit 感知哈希`（重复检测的跨会话索引） | `store.cjs`（渲染层经 `load-hash-index` / `save-hash-index` 提交） | 可再生：损坏 / 缺失都当空表，重算一遍即可；写盘前丢弃 `path:` 开头的键与非法哈希，超上限保留最新；**不进备份、不进诊断包** |
 | `metadata-size-cache.json` | 图片宽高（按路径 + 体积 + 修改时间缓存） | `media/size-cache.cjs` | 可再生：损坏即当空缓存，最多回到「慢」 |
+| `metadata-exif.json` | 拍摄时间 / 机型 / GPS / 方向摘要（同一套键与失效规则） | `media-pipeline.cjs`（`media/derived-cache.cjs` 落盘） | 可再生；**不是身份**，不进配置 / 备份 / 诊断包 |
+| `file-ids.json` | 路径 + 体积 + mtime → 内容指纹（启动免重算） | `media/identity-cache.cjs` | 可再生；只是备忘录，标注仍只认内容指纹（ADR-032） |
 
 **渲染层的 `localStorage` 只装「开关与视图偏好」**：主题镜像、网格密度、时光画廊布局、幻灯片间隔、视频预取开关、回收站提示已读。
 它们**不参与备份 / 迁移 / 诊断**，原因是三条都成立：
@@ -84,8 +86,8 @@
 **写盘规则（不可绕过）**：
 
 - 一律走 `store.cjs`：临时文件 + `rename` 原子替换，写前轮转备份。不要自己 `writeFile`。人脸索引 `faces.json` 已按这条规则接入。
-- **可再生的派生数据不进 `config.json`**：图片尺寸在 `metadata-size-cache.json`、视频时长在 `video-meta.json`、感知哈希在 `hash-index.json`。config 只装「用户配置 + 标注资产」，否则每次改个缩放比例都要重写整份标注。
-- 启动时清理一天前遗留的 `<store>.json.<pid>.<seq>.tmp`（`store.cjs` 的 `cleanupStaleTemps`）：进程在 write 与 rename 之间被杀会留下这类垃圾，它们不会被任何读取路径用到。
+- **可再生的派生数据不进 `config.json`**：图片尺寸在 `metadata-size-cache.json`、EXIF 摘要在 `metadata-exif.json`、内容指纹备忘在 `file-ids.json`、视频时长在 `video-meta.json`、感知哈希在 `hash-index.json`。config 只装「用户配置 + 标注资产」，否则每次改个缩放比例都要重写整份标注。
+- 启动时清理一天前遗留的 `<store>.json.<pid>.<seq>.tmp` 与派生缓存的 `<name>.json.tmp`（`store.cjs` 的 `cleanupStaleTemps`）：进程在 write 与 rename 之间被杀会留下这类垃圾，它们不会被任何读取路径用到。
 - 「读 - 改 - 写」必须在同一把锁内（`withStoreLock`），否则并发写会互相覆盖。人脸扫描是逐张串行的，写索引集中在批次结束时发生。
 - 任何写盘失败都要有用户可见反馈，不得静默吞错。
 - 人脸特征也是按 `fileId` 记录的：照片重命名 / 移动不会丢失人物归属；内容变了（`fileId` 变）就当作新照片重扫。

@@ -23,6 +23,7 @@ const {
   moveAcrossDevices,
   resumePartialMove,
   writeFileDurable,
+  ensureWritableDir,
 } = require('../fs-ops.cjs');
 // 全文哈希：只用于「删除前证明这两份文件逐字节相同」，与导入用的内容指纹是两件事
 const { computeFileContentHashes } = require('../../lib/fingerprint.cjs');
@@ -135,6 +136,10 @@ function createFileIpc({
     if (oldPath === newPath) {
       return ok({ path: newPath, conflicted: false });
     }
+
+    // 只读卷 / 无写权限：先给可读原因，不在占位或半途失败
+    const renameDenied = await ensureWritableDir(path.dirname(newPath));
+    if (renameDenied) return fail(renameDenied);
 
     /**
      * 仅大小写变化（`IMG_001.JPG` → `img_001.jpg`）。
@@ -341,6 +346,9 @@ function createFileIpc({
     if (!isPathAuthorized(targetDir)) {
       return fail(UNAUTHORIZED_ERROR);
     }
+    // 只读卷整批拒绝：避免一半文件已经复制、另一半才发现写不进去
+    const moveDenied = await ensureWritableDir(targetDir);
+    if (moveDenied) return fail(moveDenied);
 
     const results = [];
     // 这个循环**必须**串行：每一项都要先原子占位、落盘之后，下一项才能正确探测同名。
@@ -521,6 +529,9 @@ function createFileIpc({
     if (!isPathAuthorized(targetDir)) {
       return fail(UNAUTHORIZED_ERROR);
     }
+    // 只读卷：导出会一张张失败并在目录里留下占位文件，先给出可读原因
+    const writeDenied = await ensureWritableDir(targetDir);
+    if (writeDenied) return fail(writeDenied);
     await fs.promises.access(targetDir);
 
     // 只取文件名部分：否则 ../ 前缀能让 path.join 把文件写到授权目录之外

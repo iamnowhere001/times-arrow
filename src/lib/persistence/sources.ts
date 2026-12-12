@@ -18,6 +18,51 @@ export const basenameOfPath = (path: string): string =>
   path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
 /**
+ * 路径所属的外置卷名（macOS 挂在 `/Volumes/<name>`）。
+ *
+ * 卷未挂载时路径本身已经不存在，但挂载点前缀仍能回答「用户上次用的是哪块盘」——
+ * 这正是「来源不可用」提示里最需要的一句话。系统盘路径返回 null：
+ * 提示文案里不需要「Macintosh HD」这种噪音。
+ */
+export function volumeNameOfPath(input: string): string | null {
+  const match = /^\/Volumes\/([^/]+)/.exec(normalizeDirPath(input));
+  return match ? match[1] : null;
+}
+
+export interface UnavailableVolumeGroup {
+  /** 卷名；null 表示系统盘上的路径 */
+  volumeName: string | null;
+  /** 这块盘上不可用的来源路径 */
+  paths: string[];
+}
+
+/**
+ * 把不可用来源按卷分组：提示里说「外置盘 X 未挂载」比罗列 5 条路径有用得多。
+ * 顺序按卷名稳定排序，系统盘的 null 排在最后。
+ */
+export function groupUnavailableSourcesByVolume(
+  sources: Array<Pick<LibrarySource, 'path' | 'kind'>>,
+  unavailablePaths: Set<string>
+): UnavailableVolumeGroup[] {
+  const groups = new Map<string | null, string[]>();
+  for (const source of sources) {
+    if (!unavailablePaths.has(source.path)) continue;
+    const volumeName = volumeNameOfPath(source.path);
+    const bucket = groups.get(volumeName) ?? [];
+    bucket.push(source.path);
+    groups.set(volumeName, bucket);
+  }
+  return [...groups.entries()]
+    .map(([volumeName, paths]) => ({ volumeName, paths }))
+    .sort((a, b) => {
+      if (a.volumeName === b.volumeName) return 0;
+      if (a.volumeName === null) return 1;
+      if (b.volumeName === null) return -1;
+      return a.volumeName.localeCompare(b.volumeName);
+    });
+}
+
+/**
  * 目录路径归一化：统一分隔符、去掉末尾分隔符。
  *
  * 只用于「判断包含关系」，不要拿它当展示路径 —— 它会把 `C:\a\b` 变成 `C:/a/b`。

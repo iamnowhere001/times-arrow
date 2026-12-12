@@ -19,13 +19,15 @@ import {
 } from '@/services/dataAssetsService';
 import { chooseDirectory } from '@/services/fileService';
 
-type Tab = 'operations' | 'relink' | 'backup' | 'config' | 'health';
+export type DataAssetsTab = 'operations' | 'relink' | 'backup' | 'config' | 'health';
 type Notify = (message: string, type: 'success' | 'info' | 'error' | 'warning') => void;
 
 interface DataAssetsModalProps {
   isOpen: boolean;
   onClose: () => void;
   onNotify?: Notify;
+  /** 打开时停在哪一页：来源不可用横幅会直接落到「路径重连」 */
+  initialTab?: DataAssetsTab;
 }
 
 const PAGE_SIZE = 20;
@@ -50,8 +52,13 @@ const primaryBtn =
  * 把四件容易散落各处的收口集中到一个入口：配置导出 / 导入、路径重连、
  * 操作日志与撤销、按原目录增量备份。所有动作都走主进程 IPC，面板只负责展示与确认。
  */
-const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNotify }) => {
-  const [tab, setTab] = useState<Tab>('operations');
+const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
+  isOpen,
+  onClose,
+  onNotify,
+  initialTab = 'operations',
+}) => {
+  const [tab, setTab] = useState<DataAssetsTab>(initialTab);
   const [busy, setBusy] = useState(false);
 
   // ---- 最近操作 ----
@@ -332,7 +339,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({ isOpen, onClose, onNo
     }
   };
 
-  const tabs: { key: Tab; label: string }[] = [
+  const tabs: { key: DataAssetsTab; label: string }[] = [
     { key: 'operations', label: '最近操作' },
     { key: 'relink', label: '路径重连' },
     { key: 'backup', label: '增量备份' },

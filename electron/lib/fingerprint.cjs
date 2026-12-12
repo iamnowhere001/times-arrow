@@ -16,13 +16,18 @@ const { createHash } = require('crypto');
 const SAMPLE_BYTES = 64 * 1024;
 const ID_LENGTH = 32;
 
-/** 单个文件的内容指纹；文件不存在 / 读失败返回 null（调用方决定如何降级） */
-async function computeFileFingerprint(filePath) {
+/**
+ * 单个文件的内容指纹；文件不存在 / 读失败返回 null（调用方决定如何降级）。
+ *
+ * `knownStats` 只用来省掉一次重复 stat：启动索引缓存已经 stat 过、并据此查过缓存，
+ * 不必为了拿体积再问一次文件系统。省略时行为与原来完全一致。
+ */
+async function computeFileFingerprint(filePath, knownStats) {
   if (typeof filePath !== 'string' || !filePath) return null;
 
   let stat;
   try {
-    stat = await fs.promises.stat(filePath);
+    stat = knownStats ?? (await fs.promises.stat(filePath));
   } catch {
     return null;
   }

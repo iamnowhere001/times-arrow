@@ -14,6 +14,7 @@ import ClearListConfirmModal from '@/components/modal/ClearListConfirmModal';
 import AlbumNameModal from '@/components/modal/AlbumNameModal';
 import ConfirmModal from '@/components/modal/ConfirmModal';
 import ShortcutsOverlay from '@/components/common/ShortcutsOverlay';
+import type { DataAssetsTab } from '@/components/modal/DataAssetsModal';
 
 /**
  * 全部弹层与浮层。
@@ -80,6 +81,8 @@ type ToastDismiss = ComponentProps<typeof ToastStack>['onDismiss'];
 export interface AppOverlaysProps {
   /** 十个本地开关（useAppModals） */
   modals: AppModals;
+  /** 「数据与备份」打开时停在哪一页：来源不可用横幅会直接落到「路径重连」 */
+  dataAssetsTab?: DataAssetsTab;
 
   // 右键菜单
   contextMenu: { x: number; y: number; photo?: Photo } | null;
@@ -157,6 +160,7 @@ export interface AppOverlaysProps {
 
 export default function AppOverlays({
   modals,
+  dataAssetsTab,
   contextMenu,
   contextMenuActions,
   onCloseContextMenu,
@@ -303,6 +307,7 @@ export default function AppOverlays({
             isOpen={modals.dataAssets.isOpen}
             onClose={modals.dataAssets.close}
             onNotify={onNotify}
+            initialTab={dataAssetsTab}
           />
         </Deferred>
       )}

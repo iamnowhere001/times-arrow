@@ -23,6 +23,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { computeFileFingerprints } = require('../lib/fingerprint.cjs');
+const { createFileIdCache } = require('./media/identity-cache.cjs');
 const { moveAcrossDevices } = require('./fs-ops.cjs');
 const { CONFIG_VERSION } = require('./migrations.cjs');
 
@@ -77,6 +78,14 @@ function createDataAssets({
 }) {
   const { readStore, mergeStore } = store;
   const logPath = path.join(userDataDir, LOG_FILE);
+  /**
+   * 内容指纹的持久缓存：启动恢复图库时，绝大多数文件上次已经算过且体积 / mtime 未变，
+   * 命中即跳过读盘。它只是派生缓存，不参与持久化身份（见 media/identity-cache.cjs）。
+   */
+  const fileIdCache = createFileIdCache({
+    filePath: path.join(userDataDir, 'file-ids.json'),
+    logger,
+  });
 
   // -------------------------------------------------------------------------
   // 操作日志：追加式 jsonl，撤销另写一行而不是改写历史
@@ -413,7 +422,7 @@ function createDataAssets({
     if (!Array.isArray(paths)) return fail('无效的路径列表');
     const allowed = paths.filter((p) => typeof p === 'string' && p && isPathAuthorized(p));
     if (allowed.length === 0) return ok({});
-    return ok(await computeFileFingerprints(allowed, 8));
+    return ok(await fileIdCache.computeIds(allowed));
   });
 
   /** 导出配置：只带用户数据，刻意不含 ai-config.json（含密钥密文，导出即脱离本机保护边界） */
@@ -698,7 +707,12 @@ function createDataAssets({
     return ok(true);
   });
 
-  return { recordOperation, getUndoState };
+  return {
+    recordOperation,
+    getUndoState,
+    /** 退出前同步落盘指纹缓存（异步 flush 可能来不及跑完） */
+    flushCaches: () => fileIdCache.flushSync(),
+  };
 }
 
 module.exports = { createDataAssets };

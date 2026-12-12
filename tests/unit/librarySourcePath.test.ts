@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isPathInLibrary, isSameOrInsideDir, normalizeDirPath } from '@/lib/persistence/sources';
+import {
+  groupUnavailableSourcesByVolume,
+  isPathInLibrary,
+  isSameOrInsideDir,
+  normalizeDirPath,
+  volumeNameOfPath,
+} from '@/lib/persistence/sources';
 
 /**
  * 路径包含关系的判定。
@@ -74,5 +80,50 @@ describe('isPathInLibrary', () => {
 
   it('空来源列表 → 不在库内', () => {
     expect(isPathInLibrary('/photos', [])).toBe(false);
+  });
+});
+
+describe('volumeNameOfPath（外置盘提示）', () => {
+  it('外置卷取 /Volumes 下的卷名', () => {
+    expect(volumeNameOfPath('/Volumes/PhotoDisk/2024/trip')).toBe('PhotoDisk');
+    expect(volumeNameOfPath('/Volumes/PhotoDisk')).toBe('PhotoDisk');
+  });
+
+  it('系统盘路径不给卷名（提示里不需要噪音）', () => {
+    expect(volumeNameOfPath('/Users/me/Pictures')).toBeNull();
+    expect(volumeNameOfPath('/')).toBeNull();
+  });
+
+  it('名字里带空格也完整保留', () => {
+    expect(volumeNameOfPath('/Volumes/My Photos/2024')).toBe('My Photos');
+  });
+});
+
+describe('groupUnavailableSourcesByVolume', () => {
+  const sources = [
+    dir('/Volumes/DiskA/Photos'),
+    dir('/Volumes/DiskA/Archive'),
+    dir('/Volumes/DiskB/Photos'),
+    dir('/Users/me/Pictures'),
+  ];
+
+  it('同一块盘的来源合成一组，系统盘排在最后', () => {
+    const groups = groupUnavailableSourcesByVolume(
+      sources,
+      new Set([
+        '/Volumes/DiskA/Photos',
+        '/Volumes/DiskA/Archive',
+        '/Volumes/DiskB/Photos',
+        '/Users/me/Pictures',
+      ])
+    );
+    expect(groups.map((group) => group.volumeName)).toEqual(['DiskA', 'DiskB', null]);
+    expect(groups[0].paths).toEqual(['/Volumes/DiskA/Photos', '/Volumes/DiskA/Archive']);
+  });
+
+  it('可用来源不出现在提示里', () => {
+    const groups = groupUnavailableSourcesByVolume(sources, new Set(['/Volumes/DiskB/Photos']));
+    expect(groups).toHaveLength(1);
+    expect(groups[0].volumeName).toBe('DiskB');
   });
 });

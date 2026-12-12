@@ -103,6 +103,7 @@
 - **图标单一源**：`build/icon-source.svg` → `npm run icon:build` → `build/icon.icns`。不要手改 icns，也不要在别处复制 SVG。
   以上四条由 `tests/unit/branding.test.ts` 静态断言守住。
 - `Photo.fileId` = **内容指纹**（`sha256(size + 头尾各 64KB)` 截 128 bit），跨会话、跨重命名 / 移动稳定；`Photo.id` 只是会话内 id，**不要**用来持久化。算法唯一实现在 `electron/lib/fingerprint.cjs`。
+- 启动索引缓存（`userData/file-ids.json` / `metadata-exif.json`）是按 `路径 + 体积 + mtime` 的派生备忘录，命中可跳过读盘；**它不是身份**，标注仍只认内容指纹，文件一改就失效（ADR-032）。
 - 收藏 / 标签 / 时间修正 / 手动相簿成员 / AI 结果都按 `fileId` 记录；智能相簿只存筛选条件（ADR-022）。不要重新引入按路径记录、`rekeyPathData` / `dropPathData` 那条补丁链。
 - 配置写盘：临时文件 + rename 原子替换；写前轮转 `config.json.bak` / `.bak.1`；解析失败备份为 `config.json.corrupt-<timestamp>` 并 Toast 告知。迁移器产生的 `orphans` 是给「路径重连」用的，不要静默丢弃。
 - 升级前快照进 `userData/backups/`（保留 5 份，由 `electron/main/config-backup.cjs` 管理），**恢复前必须先为当前状态再打一份**（`pre-restore`）。运行版本记在 `app-state.json`，不要为了记版本去写 `config.json` —— 那会轮转 `.bak`，破坏已有的恢复链路。

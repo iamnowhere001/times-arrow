@@ -540,6 +540,9 @@ app.on('before-quit', (event) => {
       if (!drained) logger.warn('[quit] 配置写队列在 2s 内未排空，已强制退出');
       // 尺寸缓存是同步写，放在最后：它不参与上面的写队列，但丢了要重新解码一整库
       media.flushSizeCache();
+      // EXIF 摘要与内容指纹同理：丢了下次启动要重读整库的文件头
+      media.flushMetadataCache();
+      dataAssets.flushCaches();
     } catch (error) {
       logger.warn('[quit] 退出前收尾失败:', error?.message || error);
     } finally {
