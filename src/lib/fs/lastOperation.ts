@@ -1,4 +1,5 @@
 import type { ToastAction, ToastType } from '@/types/toast';
+import type { UndoRestoreInfo } from './undoSync';
 
 /**
  * v0.6.2 批次 2：把「撤销」从数据与备份面板搬到操作现场。
@@ -26,7 +27,7 @@ export interface LastOperationApi {
   }>;
   undoOperation(id: string): Promise<{
     ok: boolean;
-    data?: { path: string };
+    data?: { path: string; type?: string; from?: string; to?: string };
     error?: string;
   }>;
 }
@@ -37,6 +38,14 @@ export interface UndoDeps {
   api: LastOperationApi | undefined;
   showToast: ShowToast;
   openDataAssets: () => void;
+  /**
+   * 撤销成功后把列表同步回磁盘状态（路径 / 文件名 / 缩略图 / 被摘除的条目）。
+   *
+   * 主进程只改磁盘，界面不会自己知道；不接这个回调就会出现
+   * 「文件已经改回原名，网格还显示新名字」。可选是为了让纯逻辑测试
+   * 只关心日志与 Toast。
+   */
+  onRestored?: (info: UndoRestoreInfo) => void;
 }
 
 /** 主进程实现了重命名 / 删除 / 移动三类的自动撤销；导出只记日志 */
@@ -66,6 +75,7 @@ export async function undoLastOperation({
   api,
   showToast,
   openDataAssets,
+  onRestored,
 }: UndoDeps): Promise<boolean> {
   if (!api?.getOperationLog || !api?.undoOperation) {
     showToast('无法读取操作日志，请在数据与备份中查看', 'error', dataAssetsAction(openDataAssets));
@@ -124,6 +134,15 @@ export async function undoLastOperation({
   }
 
   if (result.ok) {
+    const restored = result.data;
+    if (restored) {
+      onRestored?.({
+        type: restored.type ?? entry.type,
+        path: restored.path ?? restored.from ?? '',
+        from: restored.from,
+        to: restored.to,
+      });
+    }
     showToast(`已撤销最近一次${describeOperation(entry.type)}`, 'success');
     return true;
   }

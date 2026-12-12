@@ -350,7 +350,9 @@ function createDataAssets({
       if (fs.existsSync(op.from)) return fail('原文件名已被占用，为避免覆盖未自动改回');
       await fs.promises.rename(op.to, op.from);
       await appendOperation({ type: 'undo', target: id, result: 'renamed-back' });
-      return ok({ path: op.from });
+      // 一并回报类型与前后路径：渲染层要据此把列表里的条目换回原名，
+      // 只给 path 的话「磁盘还原了、界面还显示新名字」这种不一致就会再现。
+      return ok({ path: op.from, type: op.type, from: op.from, to: op.to });
     }
 
     if (op.type === 'delete') {
@@ -360,7 +362,8 @@ function createDataAssets({
       const error = await restoreFromTrash(op);
       if (error) return error;
       await appendOperation({ type: 'undo', target: id, result: 'restored' });
-      return ok({ path: op.from });
+      // 删除没有 `to`：渲染层靠 `from` 从会话登记里把条目放回列表
+      return ok({ path: op.from, type: op.type, from: op.from });
     }
 
     if (op.type === 'move') {
@@ -389,7 +392,7 @@ function createDataAssets({
         }
       }
       await appendOperation({ type: 'undo', target: id, result: 'moved-back' });
-      return ok({ path: op.from });
+      return ok({ path: op.from, type: op.type, from: op.from, to: op.to });
     }
 
     return fail(`${op.type} 类型的操作暂不支持自动撤销，请按日志里的路径手工处理`);

@@ -30,6 +30,7 @@ function makeDeps(api: LastOperationApi | undefined) {
     api,
     showToast: vi.fn(),
     openDataAssets: vi.fn(),
+    onRestored: vi.fn(),
   };
 }
 
@@ -57,6 +58,54 @@ describe('撤销上次操作', () => {
     const deps = makeDeps(api);
     expect(await undoLastOperation(deps)).toBe(true);
     expect(toastText(deps)).toBe('已撤销最近一次重命名');
+  });
+
+  it('撤销成功后回报类型与前后路径，供列表同步（磁盘已改，界面不能停在新名字）', async () => {
+    const api = makeApi({
+      getOperationLog: vi.fn(async () => ({
+        ok: true,
+        data: { entries: [{ id: 'op-2', type: 'rename', undone: false }], total: 1 },
+      })),
+      undoOperation: vi.fn(async () => ({
+        ok: true,
+        data: { path: '/lib/a.jpg', type: 'rename', from: '/lib/a.jpg', to: '/lib/b.jpg' },
+      })),
+    });
+    const deps = makeDeps(api);
+    expect(await undoLastOperation(deps)).toBe(true);
+    expect(deps.onRestored).toHaveBeenCalledWith({
+      type: 'rename',
+      path: '/lib/a.jpg',
+      from: '/lib/a.jpg',
+      to: '/lib/b.jpg',
+    });
+  });
+
+  it('主进程没回报类型时按日志条目兜底，路径仍取回报值', async () => {
+    const api = makeApi({
+      getOperationLog: vi.fn(async () => ({
+        ok: true,
+        data: { entries: [{ id: 'op-2', type: 'delete', undone: false }], total: 1 },
+      })),
+      undoOperation: vi.fn(async () => ({ ok: true, data: { path: '/lib/a.jpg' } })),
+    });
+    const deps = makeDeps(api);
+    await undoLastOperation(deps);
+    expect(deps.onRestored).toHaveBeenCalledWith({
+      type: 'delete',
+      path: '/lib/a.jpg',
+      from: undefined,
+      to: undefined,
+    });
+  });
+
+  it('撤销失败时不同步列表', async () => {
+    const api = makeApi({
+      undoOperation: vi.fn(async () => ({ ok: false, error: '回收站里未找到匹配的文件' })),
+    });
+    const deps = makeDeps(api);
+    expect(await undoLastOperation(deps)).toBe(false);
+    expect(deps.onRestored).not.toHaveBeenCalled();
   });
 
   it('只取日志里最新一条（批量操作的降级口径）', async () => {

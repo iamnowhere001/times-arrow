@@ -152,7 +152,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   relinkSource: (oldRoot, newRoot) => ipcRenderer.invoke('relink-source', oldRoot, newRoot),
   /** 操作日志分页查询 */
   getOperationLog: (query) => ipcRenderer.invoke('get-operation-log', query),
-  /** 撤销单条操作（按操作日志 id） */
+  /** 撤销单条操作（按操作日志 id）；回报类型与前后路径，供界面把列表同步回磁盘状态 */
   undoOperation: (id) => ipcRenderer.invoke('undo-operation', id),
   /**
    * 撤销一批重命名：按 batchId 找到这次批量的全部 rename 记录并**逆序**改回。

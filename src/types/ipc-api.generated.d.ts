@@ -151,8 +151,8 @@ declare global {
     relinkSource: (oldRoot: string, newRoot: string) => Promise<IpcResult<{ count: number; conflicts: number; unresolved: number }>>;
     /** 操作日志分页查询 */
     getOperationLog: (query?: { offset?: number; limit?: number; type?: string }) => Promise<IpcResult<{ entries: OperationEntry[]; total: number }>>;
-    /** 撤销单条操作（按操作日志 id） */
-    undoOperation: (id: string) => Promise<IpcResult<{ path: string }>>;
+    /** 撤销单条操作（按操作日志 id）；回报类型与前后路径，供界面把列表同步回磁盘状态 */
+    undoOperation: (id: string) => Promise<IpcResult<{ path: string; type: "rename" | "delete" | "move"; from: string; to?: string }>>;
     /**
      * 撤销一批重命名：按 batchId 找到这次批量的全部 rename 记录并**逆序**改回。
      * 逐条返回结果 —— 部分失败时 restored / failed 同时非空，界面必须如实说明。

@@ -321,6 +321,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 实况照片配对 | `buildLivePairs`（`src/lib/media/mediaTypes.ts`） | `tests/unit/livePairs.test.ts` | 配对键是「目录 + 主干名小写」；配对视频从展示集合里排除，但仍在原始 `photos` 中（就地播放要按 id 取回）；同名多视频只吸收第一个 |
 | 提示停留时长 | `resolveToastDuration`（`src/lib/ui/toastPolicy.ts`） | `tests/unit/toastPolicy.test.ts` | 错误常驻、可撤回 5s、带重试 / 查看 8s、其余按类型；组件与调用点都不各自写死毫秒数（ADR-026） |
 | 跨组件共享状态 | `src/lib/state/` 的领域 store（`layout` / `selection` / `view`） | `tests/unit/domainStore.test.ts` | 模块级快照 + `useSyncExternalStore`，不引第三方状态库、不新增 Context；快照只在字段真的变化时替换（否则无限重渲染）；一个域一个 store，不把照片集合等大体量数据塞进来 |
+| 撤销后的列表同步 | `src/lib/fs/undoSync.ts`（纯映射）+ `src/hooks/useUndoRestore.ts` | `tests/unit/undoSync.test.ts`、`tests/e2e/main-flows.spec.mjs` 的 ⌘Z 用例 | 撤销改了磁盘，列表必须跟着改：条目还在就换回路径 / 文件名 / `pm://` 地址，被摘除的从会话登记里放回；只调 IPC 不写回列表会让「可逆」只兑现一半 |
 
 ---
 

@@ -124,6 +124,14 @@ const settleStartup = () => waitForStartup(userData);
   const undo1 = await call('undo-operation', renameEntry.id);
   check('撤销重命名成功', undo1.ok === true);
   check('文件回到原路径', fs.existsSync(before) && !fs.existsSync(path.join(opsDir, 'after.jpg')));
+  // 只回报 path 的话，渲染层没法把列表里的条目换回原名（磁盘还原了、界面还是新名字）
+  check(
+    '撤销回报类型与前后路径（列表同步依据）',
+    undo1.ok === true &&
+      undo1.data.type === 'rename' &&
+      undo1.data.from === before &&
+      undo1.data.to === path.join(opsDir, 'after.jpg')
+  );
   const again = await call('undo-operation', renameEntry.id);
   check('重复撤销被拒绝', again.ok === false);
 
@@ -163,6 +171,13 @@ const settleStartup = () => waitForStartup(userData);
   const moveEntry = logMove.data.entries[0];
   const undoMove = await call('undo-operation', moveEntry.id);
   check('撤销移动成功', undoMove.ok === true, undoMove.ok ? '' : undoMove.error);
+  check(
+    '撤销移动同样回报前后路径',
+    undoMove.ok === true &&
+      undoMove.data.type === 'move' &&
+      undoMove.data.from === movedFile &&
+      undoMove.data.to === path.join(moveDst, 'moved.jpg')
+  );
   check(
     '文件回到原目录',
     fs.existsSync(movedFile) && !fs.existsSync(path.join(moveDst, 'moved.jpg'))

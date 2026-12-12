@@ -33,6 +33,7 @@ import {
   type TrashResult,
 } from '@/lib/fs/fileOperations';
 import { folderOfPath, joinPath, validateRenameTarget } from '@/lib/fs/pathUtils';
+import { applyPathRestores } from '@/lib/fs/undoSync';
 import {
   planFromEntries,
   renameTargetsOf,
@@ -71,6 +72,11 @@ export interface UseFileOperationsParams {
   // 会话级去重集合（不落盘）的同步 / 清理
   rekeyImportedPaths: (from: string, to: string) => void;
   forgetImportedPaths: (paths: Iterable<string>) => void;
+  /**
+   * 撤销用的会话登记（见 hooks/useUndoRestore）：删除 / 移到库外时把条目记下，
+   * 之后 ⌘Z 撤回来才能把同一条目放回列表。
+   */
+  rememberRemoved: (photos: Photo[]) => void;
   /**
    * 目标目录是否仍在图库来源范围内。
    *
@@ -143,6 +149,7 @@ export function useFileOperations({
   pruneDuplicateGroups,
   rekeyImportedPaths,
   forgetImportedPaths,
+  rememberRemoved,
   isTargetInLibrary,
   makeUndoAction,
 }: UseFileOperationsParams): FileOperationsResult {
@@ -170,20 +177,7 @@ export function useFileOperations({
   const applyRenameUndo = useCallback(
     (restored: Array<{ from: string; to: string }>) => {
       if (restored.length === 0) return;
-      const backByPath = new Map(restored.map((item) => [item.to, item.from]));
-      setPhotos((prev) =>
-        prev.map((p) => {
-          const back = p.path ? backByPath.get(p.path) : undefined;
-          if (!back) return p;
-          return {
-            ...p,
-            path: back,
-            name: fileNameOf(back),
-            url: pmFileUrl(back),
-            thumbnail: undefined,
-          };
-        })
-      );
+      setPhotos((prev) => applyPathRestores(prev, restored));
       for (const item of restored) rekeyImportedPaths(item.to, item.from);
     },
     [setPhotos, rekeyImportedPaths]
@@ -201,25 +195,12 @@ export function useFileOperations({
   const applyMoveUndo = useCallback(
     (restored: Array<{ from: string; to: string }>, originals: Photo[]) => {
       if (restored.length === 0) return;
-      const backByPath = new Map(restored.map((item) => [item.to, item.from]));
       const originalByPath = new Map(
         originals.filter((p) => p.path).map((p) => [p.path as string, p])
       );
 
       // 1) 库内移动：条目还在列表里，路径换回原位即可
-      setPhotos((prev) =>
-        prev.map((p) => {
-          const back = p.path ? backByPath.get(p.path) : undefined;
-          if (!back) return p;
-          return {
-            ...p,
-            path: back,
-            name: fileNameOf(back),
-            url: pmFileUrl(back),
-            thumbnail: undefined,
-          };
-        })
-      );
+      setPhotos((prev) => applyPathRestores(prev, restored));
 
       /**
        * 2) 移到库外的条目当时被 `removeWithCollapse` 摘掉了，要等它的移除计时器
@@ -682,6 +663,8 @@ export function useFileOperations({
 
         // 卡片先淡出再摘除：磁盘上的文件已经没了，但界面上要让人看见它离开
         removeWithCollapse(deletedIds);
+        // 记下被摘掉的条目：⌘Z / 菜单撤销删除时要把同一条目放回列表
+        rememberRemoved(targets.filter((p) => deletedIds.has(p.id)));
         setSelectedIds(new Set());
         // 重复检测分组同步收敛（实现见 hooks/useDuplicateDetection）
         pruneDuplicateGroups(deletedIds);
@@ -742,6 +725,7 @@ export function useFileOperations({
       endFileOp,
       forgetImportedPaths,
       removeWithCollapse,
+      rememberRemoved,
       setSelectedIds,
       pruneDuplicateGroups,
       fsGuard,
@@ -929,6 +913,8 @@ export function useFileOperations({
           // 文件哪天被重新导入，标注会自动续上。
           forgetImportedPaths(moved.map((r) => r.from));
           removeWithCollapse(movedIds);
+          // 移到库外的条目离开了列表：撤销移动时要能原样放回
+          rememberRemoved(movable.filter((p) => movedIds.has(p.id)));
           pruneDuplicateGroups(movedIds);
         }
 
@@ -1026,6 +1012,7 @@ export function useFileOperations({
       rekeyImportedPaths,
       forgetImportedPaths,
       removeWithCollapse,
+      rememberRemoved,
       pruneDuplicateGroups,
       setSelectedIds,
       undoMoveBatch,

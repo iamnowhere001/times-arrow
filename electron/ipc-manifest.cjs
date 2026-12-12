@@ -469,8 +469,8 @@ const INVOKE = [
     method: 'undoOperation',
     channel: 'undo-operation',
     params: [{ name: 'id', type: 'string' }],
-    ret: '{ path: string }',
-    doc: '撤销单条操作（按操作日志 id）',
+    ret: '{ path: string; type: "rename" | "delete" | "move"; from: string; to?: string }',
+    doc: '撤销单条操作（按操作日志 id）；回报类型与前后路径，供界面把列表同步回磁盘状态',
   },
   {
     method: 'undoRenameBatch',

@@ -5,6 +5,7 @@ import { buildContextMenuActions } from '@/lib/contextMenuActions';
 import { createFsErrorReporter } from '@/lib/fs/ipcGuard';
 import { createUndoActionFactory, undoLastOperation, type UndoDeps } from '@/lib/fs/lastOperation';
 import { useToasts } from '@/hooks/useToasts';
+import { useUndoRestore } from '@/hooks/useUndoRestore';
 import { useThemeMode } from '@/hooks/useThemeMode';
 import { useWindowChrome } from '@/hooks/useWindowChrome';
 import { useDuplicateDetection } from '@/hooks/useDuplicateDetection';
@@ -189,24 +190,6 @@ const App: React.FC = () => {
     showToast,
     isAboutActive: settingsEntry.open,
   });
-
-  // v0.6.2 批次 2：现场撤销（成功 Toast 按钮与「编辑 → 撤销上次文件操作」共用同一条链路）。
-  // IPC 不回传 operation id，所以只撤日志里最近一条未撤销记录；批量场景由调用点
-  // 把按钮写成「撤销 1 项」，失败一律给「在数据与备份中查看」出口。
-  const undoDeps = useMemo(
-    () => ({
-      api: (window.electronAPI ?? undefined) as unknown as UndoDeps['api'],
-      showToast,
-      openDataAssets: modals.dataAssets.open,
-    }),
-    [showToast, modals.dataAssets.open]
-  );
-  const makeUndoAction = useMemo(() => createUndoActionFactory(undoDeps), [undoDeps]);
-  const undoLast = useCallback(() => undoLastOperation(undoDeps), [undoDeps]);
-  // 撤销入口定义得比 useKeyboardShortcuts 早：⌘Z 与菜单「编辑 → 撤销」都指向它
-  const handleUndoLastOperation = useCallback(() => {
-    void undoLast();
-  }, [undoLast]);
 
   // 按内容指纹持久化的图库数据：收藏 / 标签 / 时间修正 / AI 缓存，
   // 以及会话级已导入路径的收口（见 hooks/usePersistedLibraryData）
@@ -505,6 +488,34 @@ const App: React.FC = () => {
   });
 
   // 选中集的增删（removeIdsFromSelection 等）已迁至 hooks/useSelection
+
+  // 现场撤销：成功 Toast 按钮与「编辑 → 撤销上次文件操作」共用同一条链路。
+  // IPC 不回传 operation id，所以只撤日志里最近一条未撤销记录；批量场景由调用点
+  // 把按钮写成「撤销 1 项」，失败一律给「在数据与备份中查看」出口。
+  // 撤销会改磁盘，列表同步（路径 / 文件名 / 被摘除的条目）见 hooks/useUndoRestore。
+  const { rememberRemoved, applyUndoRestore } = useUndoRestore({
+    setPhotos,
+    photosRef,
+    importedPathsRef,
+    rekeyImportedPaths,
+    scheduleAfterExit,
+    showToast,
+  });
+  const undoDeps = useMemo(
+    () => ({
+      api: (window.electronAPI ?? undefined) as unknown as UndoDeps['api'],
+      showToast,
+      openDataAssets: modals.dataAssets.open,
+      onRestored: applyUndoRestore,
+    }),
+    [showToast, modals.dataAssets.open, applyUndoRestore]
+  );
+  const makeUndoAction = useMemo(() => createUndoActionFactory(undoDeps), [undoDeps]);
+  const undoLast = useCallback(() => undoLastOperation(undoDeps), [undoDeps]);
+  // 撤销入口定义得比 useKeyboardShortcuts 早：⌘Z 与菜单「编辑 → 撤销」都指向它
+  const handleUndoLastOperation = useCallback(() => {
+    void undoLast();
+  }, [undoLast]);
 
   /** 文件操作（重命名 / 删除）的提交锁：防止确认按钮被连点导致同一批文件提交两次 */
   const fileOpLockRef = useRef(false);
@@ -1054,6 +1065,7 @@ const App: React.FC = () => {
     pruneDuplicateGroups,
     rekeyImportedPaths,
     forgetImportedPaths,
+    rememberRemoved,
     isTargetInLibrary,
     makeUndoAction,
   });

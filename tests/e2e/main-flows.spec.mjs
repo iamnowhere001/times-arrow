@@ -1,7 +1,7 @@
 /**
- * 六条主链路回归：导入 → 首屏 → QuickLook → 重命名 → 去重 → 撤销。
+ * 主链路回归：导入 → 首屏 → QuickLook → 重命名 → 撤销 → ⌘Z 撤销 → 去重。
  *
- * 这六条不是「功能演示」，而是每次 UI 改动最容易被无声弄坏的路径：
+ * 这些不是「功能演示」，而是每次 UI 改动最容易被无声弄坏的路径：
  * 导入链断了会白屏，选择与情境条断了批量操作就消失，去重断了清理链路就断，
  * 撤销断了则「可逆」的承诺不再成立。
  *
@@ -109,6 +109,31 @@ test('撤销上一批重命名：磁盘与界面都回到原样', async () => {
     .toEqual([...library.names].sort());
   // 磁盘回来了、界面也得回来：卡片上的文件名必须同步，否则接着去重会读到不存在的路径
   await expect(page.locator(`[data-photo-name="${renamedFrom}"]`)).toHaveCount(1);
+});
+
+test('⌘Z 撤销最近一次改名：磁盘与网格一起回到原名', async () => {
+  const card = page.getByTestId('photo-card').first();
+  const originalName = await card.getAttribute('data-photo-name');
+  const originalPath = path.join(library.dir, originalName);
+
+  await card.click();
+  await page.getByTitle('批量重命名').click();
+  const modal = page.getByRole('dialog', { name: '批量重命名' });
+  await expect(modal).toBeVisible();
+  await modal.getByRole('button', { name: /^重命名 \d+ 项$/ }).click();
+  await expect(modal).toBeHidden();
+  await expect
+    .poll(() => fs.readdirSync(library.dir).some((name) => name.startsWith('2024-06-30_')), {
+      timeout: 20_000,
+    })
+    .toBe(true);
+
+  // ⌘Z 与成功提示条上的「撤销本次改名」是两条不同链路：前者只撤日志里最近一条。
+  // 它此前只改磁盘、不回写列表，网格与去重页会一直显示新名字（可逆的承诺只兑现了一半）。
+  await page.keyboard.press('Meta+z');
+  await expect(page.getByText(/已撤销最近一次重命名/)).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => fs.existsSync(originalPath), { timeout: 20_000 }).toBe(true);
+  await expect(page.locator(`[data-photo-name="${originalName}"]`)).toHaveCount(1);
 });
 
 test('重复检测能找出那对完全相同的照片', async () => {
