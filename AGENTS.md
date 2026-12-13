@@ -32,8 +32,8 @@
 | 核心承诺 | 文件操作直接作用于磁盘；除显式触发的 AI 分析、可关闭的更新检查、人像模型首次下载外不发起网络请求 |
 | 技术栈 | Electron 44 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4；主进程 CommonJS（`electron/**/*.cjs`），渲染进程 TS ESM（`src/`） |
 | 数据目录 | macOS：`~/Library/Application Support/PhotoMinder/` |
-| 当前版本 | `0.7.6`（2026-12-11 出包，tag 待打） |
-| 当前批次 | 批次 A「收口」（F76–F80）已收口；未发版改动见 `CHANGELOG.md` 的 `[Unreleased]`；产品优先级以 `ROADMAP.md` §4 为准，任务状态以 §10 为准；发布按用户价值排期，Agent 等级只做自评（ADR-031） |
+| 当前版本 | `0.7.7`（2026-12-13 发布，tag `v0.7.7`） |
+| 当前批次 | 批次 A「收口」（F76–F80）已收口，连拍挑片 / 搜索语法提示 / 会话锚点已随 v0.7.7 发出；产品优先级以 `ROADMAP.md` §4 为准，任务状态以 §10 为准；发布按用户价值排期，Agent 等级只做自评（ADR-031） |
 | 质量基线 | `npm run check` 全绿；测试数量以命令输出为准，不写死 |
 
 行为以 [`README.md`](./README.md) 为准；架构、数据模型与关键取舍分别以 [`docs/architecture.md`](./docs/architecture.md)、[`docs/data-model.md`](./docs/data-model.md)、[`docs/decisions.md`](./docs/decisions.md) 为准；能连哪些外部服务见 [`docs/external.md`](./docs/external.md)。
