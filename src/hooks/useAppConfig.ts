@@ -15,6 +15,8 @@ import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction }
 import {
   AiCacheEntry,
   DuplicateScope,
+  LastLocationSnapshot,
+  LibraryLocation,
   LibrarySource,
   ManualAlbum,
   Photo,
@@ -24,6 +26,7 @@ import {
   ViewMode,
 } from '@/types';
 import { normalizeFilters } from '@/lib/filter/filters';
+import { normalizeLastLocationSnapshot, toLastLocationSnapshot } from '@/lib/session/lastLocation';
 import {
   loadPersistedConfig,
   savePersistedConfig,
@@ -83,6 +86,11 @@ export interface UseAppConfigParams {
    * 「这是不是一个空库首启」，提前弹会在数据回来时闪一下。
    */
   onOnboardingState?: (done: boolean) => void;
+  /**
+   * 配置读取完成后回调一次：上次停留的位置（已校验，可能为 null）。
+   * 只在启动时给一次 —— 之后的位置变化由本 Hook 直接写盘，不需要再回灌界面。
+   */
+  onLastLocation?: (snapshot: LastLocationSnapshot | null) => void;
   // 偏好落盘的输入
   theme: Theme;
   viewMode: ViewMode;
@@ -90,6 +98,8 @@ export interface UseAppConfigParams {
   scale: number;
   /** 只记媒体类型这一项（日期 / 标签等高级条件不跨启动保留） */
   mediaFilter: PhotoFilters['mediaFilter'];
+  /** 当前所在位置：随偏好记成「上次停在哪」，只在有位置时覆盖旧值 */
+  location: LibraryLocation;
   isLeftPaneOpen: boolean;
   isDetailsPaneOpen: boolean;
   sidebarWidth: number;
@@ -124,11 +134,13 @@ export function useAppConfig({
   isConfigLoaded,
   setIsConfigLoaded,
   onOnboardingState,
+  onLastLocation,
   theme,
   viewMode,
   sortConfig,
   scale,
   mediaFilter,
+  location,
   isLeftPaneOpen,
   isDetailsPaneOpen,
   sidebarWidth,
@@ -272,6 +284,9 @@ export function useAppConfig({
         if (typeof prefs.detailsPaneWidth === 'number' && Number.isFinite(prefs.detailsPaneWidth)) {
           setDetailsPaneWidth(Math.min(480, Math.max(320, prefs.detailsPaneWidth)));
         }
+        // 「继续上次」的锚点：只交给界面去提示，不在这里自动跳位置 ——
+        // 启动就落进某个文件夹，等于替用户决定这次要做什么（ADR-034）。
+        onLastLocation?.(normalizeLastLocationSnapshot(prefs.lastLocation));
       }
 
       const duplicate = config.duplicate;
@@ -325,6 +340,7 @@ export function useAppConfig({
     dateOverridesRef,
     favoritesRef,
     onOnboardingState,
+    onLastLocation,
     photosRef,
     refreshSourceAvailability,
     setAlbums,
@@ -408,6 +424,20 @@ export function useAppConfig({
 
   // 视图偏好变更 → 延迟合并写盘（缩放滑块 / 面板开合会连续触发）
   const prefsSaveTimerRef = useRef<number | null>(null);
+
+  /**
+   * 「上次停在哪」的写盘口径：只在真的身处某个位置时覆盖。
+   *
+   * 不能无条件写 `toLastLocationSnapshot(location)`：启动时位置必然为空，
+   * 600ms 后的第一次偏好写盘就会把上次的位置清掉，「继续上次」便永远出不来。
+   * 用 ref 保留最后一次真实位置，清除位置时也不主动抹掉 —— 那只是「这次不看它了」。
+   */
+  const lastLocationRef = useRef<LastLocationSnapshot | null>(null);
+  useEffect(() => {
+    const snapshot = toLastLocationSnapshot(location);
+    if (snapshot) lastLocationRef.current = snapshot;
+  }, [location]);
+
   useEffect(() => {
     if (!isConfigLoaded) return;
 
@@ -425,6 +455,7 @@ export function useAppConfig({
           detailsPaneOpen: isDetailsPaneOpen,
           sidebarWidth,
           detailsPaneWidth,
+          lastLocation: lastLocationRef.current,
         },
       });
     };
@@ -462,5 +493,6 @@ export function useAppConfig({
     isDetailsPaneOpen,
     sidebarWidth,
     detailsPaneWidth,
+    location,
   ]);
 }

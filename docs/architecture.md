@@ -303,6 +303,9 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 连拍分组 | `groupBursts`（`src/lib/culling/burst.ts`） | `tests/unit/burstCulling.test.ts` | 相邻对满足「间隔 ≤ 2 秒 + 同机 + 同尺寸 + dHash 汉明 ≤ 10」才成组；只对候选取哈希，不扫描全库解码 |
 | 画质评分 | `scoreImageData`（`src/lib/culling/quality.ts`） | 同上 | 只在 320px 缩略图上算清晰度 / 曝光；分数仅用于组内相对排序，不展示成绝对评分 |
 | 搜索匹配 | `matchesSearch` / `parseSearchQuery`（`src/lib/filter/filters.ts`） | `tests/unit/filters.test.ts` | 内部用 `WeakMap` 预小写索引；相机标识整体入索引，不拆成厂商 / 机型两段；支持 `camera:` 与 `YYYY-MM` 结构化 token，有搜索词时按相关度排序 |
+| 搜索建议 | `analyzeSearchDraft` / `applySearchSuggestion`（`src/lib/filter/searchSuggest.ts`） | `tests/unit/searchSuggest.test.ts` | 只提示解析器**真认识**的 token；未实现的前缀不给入口，未知前缀返回 `unknownPrefix` 由界面说明，不静默降级成关键词；历史只在会话内，不写盘（每次写 `config.json` 都会轮转备份链） |
+| 上次停留的位置 | `src/lib/session/lastLocation.ts` | `tests/unit/lastLocation.test.ts` | 快照只写 `preferences.lastLocation`，**不进 `PhotoFilters`**（ADR-018 / ADR-034）；30 天或来源不可用即不提示；只在真的有位置时覆盖，清除位置不抹掉记录（否则启动第一次写盘就把「继续上次」清空） |
+| 刚导入的这批 | `ingestFiles` 的 `onIngested` + `useLibraryDerived` 的 `importBatchFileIds` | 代码审查 + 手工走查 | 按内容指纹收窄，不按会话 id 或路径；只在会话内，不落盘；「清除全部」必须一并清掉它，否则按钮会保留一个清不掉的收窄 |
 | 挑片标记 | `src/lib/culling/culling.ts` | `tests/unit/culling.test.ts` | 标记只存会话内；增删返回新 Set，进度与「删除后下一张」都是纯函数，落盘仍走文件操作唯一链路 |
 | 进程内缓存 | `createLruCache`（`src/lib/cache/cacheManager.ts`） | `tests/unit/lruSingleEntry.test.ts` | 只覆盖渲染进程；主进程用不了它（分层禁止 `electron → src`），豁免清单在测试里。跨天失效（`dateKeyCache`）与容量淘汰是两回事，前者该 clear |
 | IPC 返回 | `IpcResult<T>`（`src/types/global.d.ts`，类型面由 `electron/ipc-manifest.cjs` 生成） | `ipc-contract.test.cjs` | 注册走 `handle()`；「用户取消」是 `ok:true` + `data:null`，不是失败 |

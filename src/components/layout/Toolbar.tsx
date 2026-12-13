@@ -1,6 +1,11 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { PhotoFilters, SortConfig, SortKey, ViewMode } from '@/types';
 import { countAdvancedFilters } from '@/lib/filter/filters';
+import {
+  analyzeSearchDraft,
+  applySearchSuggestion,
+  recordSearchTerm,
+} from '@/lib/filter/searchSuggest';
 import { isElectronRuntime } from '@/lib/platform/runtime';
 import { useLayout } from '@/hooks/useLayout';
 import { layoutActions } from '@/lib/state/layout';
@@ -258,6 +263,38 @@ const Toolbar: React.FC<ToolbarProps> = ({
   );
   const advancedFilterCount = countAdvancedFilters(filters);
 
+  /**
+   * 搜索建议：解析器认识 `camera:` 与 `2024-06`，但用户只从 placeholder 里见过两个例子。
+   * 这里把同一份语法反过来讲给输入框 —— 空输入时教一遍条件、填值时按库里真实机型补全、
+   * 不认识的前缀显式说出来（`tag:` 目前会静默退化成关键词匹配，那是最难自查的失败）。
+   * 纯逻辑在 `lib/filter/searchSuggest`，组件只负责面板与键盘。
+   */
+  const [isSuggestOpen, setIsSuggestOpen] = useState(false);
+  const [activeSuggestion, setActiveSuggestion] = useState(0);
+  const analysis = useMemo(
+    () => analyzeSearchDraft(searchQuery, { cameras: filterOptions.cameras }),
+    [searchQuery, filterOptions.cameras]
+  );
+  /** 键盘只在「能应用」的项上走：教学项点不动，就不该被 Enter 选中 */
+  const applicable = useMemo(
+    () => analysis.suggestions.filter((item) => item.insert !== undefined),
+    [analysis.suggestions]
+  );
+  const showSuggestions = isSuggestOpen && analysis.suggestions.length > 0;
+  const activeSuggestionId = showSuggestions ? applicable[activeSuggestion]?.id : undefined;
+
+  const applySuggestionAt = useCallback(
+    (index: number) => {
+      const suggestion = applicable[index];
+      if (!suggestion) return;
+      onSearchQueryChange(applySearchSuggestion(searchQuery, suggestion));
+      setActiveSuggestion(0);
+      // 应用后焦点留在输入框：接着补下一个条件，而不是被丢到网格上
+      searchInputRef.current?.focus();
+    },
+    [applicable, onSearchQueryChange, searchQuery, searchInputRef]
+  );
+
   const hasMacTrafficLights = isElectronRuntime();
 
   return (
@@ -300,22 +337,63 @@ const Toolbar: React.FC<ToolbarProps> = ({
               ref={searchInputRef}
               type="text"
               value={searchQuery}
-              onChange={(e) => onSearchQueryChange(e.target.value)}
+              onChange={(e) => {
+                onSearchQueryChange(e.target.value);
+                setActiveSuggestion(0);
+                setIsSuggestOpen(true);
+              }}
+              onFocus={() => setIsSuggestOpen(true)}
+              onBlur={(e) => {
+                // 焦点落进建议面板（用户去点某一项）时不关闭，否则 mousedown 就把面板拆了
+                const next = e.relatedTarget;
+                if (next instanceof Node && e.currentTarget.parentElement?.contains(next)) return;
+                setIsSuggestOpen(false);
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Escape') {
                   e.preventDefault();
-                  if (searchQuery) {
+                  if (isSuggestOpen) {
+                    setIsSuggestOpen(false);
+                  } else if (searchQuery) {
                     onSearchQueryChange('');
                   } else {
                     searchInputRef.current?.blur();
                   }
-                } else if (e.key === 'Enter') {
+                  return;
+                }
+                if (showSuggestions && applicable.length > 0) {
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    setActiveSuggestion((index) => (index + 1) % applicable.length);
+                    return;
+                  }
+                  if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setActiveSuggestion(
+                      (index) => (index - 1 + applicable.length) % applicable.length
+                    );
+                    return;
+                  }
+                  if (e.key === 'Tab' || e.key === 'Enter') {
+                    e.preventDefault();
+                    applySuggestionAt(activeSuggestion);
+                    return;
+                  }
+                }
+                if (e.key === 'Enter') {
+                  // 没有候选可用时 Enter 仍是「搜完就走」：顺手记住这个词，下次开头就有
+                  recordSearchTerm(searchQuery);
+                  setIsSuggestOpen(false);
                   searchInputRef.current?.blur();
                 }
               }}
               className="w-full h-8 pl-9 pr-8 xl:pr-14 rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)] text-body text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden transition-[background-color,border-color,box-shadow] duration-200 focus:bg-[var(--bg-glass)] focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)] hover:border-[var(--border-hover)]"
               placeholder="搜索名称、相机、标签，支持 camera: / 2024-06"
               aria-label="搜索照片"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={showSuggestions}
+              aria-controls="search-suggestions"
             />
             {searchQuery ? (
               <button
@@ -346,6 +424,74 @@ const Toolbar: React.FC<ToolbarProps> = ({
               <span className="absolute right-2 top-1/2 -translate-y-1/2 hidden xl:flex items-center pointer-events-none transition-opacity duration-150 group-focus-within:opacity-0">
                 <span className="kbd !h-[18px] !min-w-[18px] !px-1 !text-xs">⌘F</span>
               </span>
+            )}
+
+            {/* 建议面板：语法教学 + 值补全 + 未知条件说明。
+                只有「能应用」的项是按钮；说明项不给可点外观 —— 点了没反应比没有更糟。 */}
+            {showSuggestions && (
+              <div
+                id="search-suggestions"
+                role="listbox"
+                aria-label="搜索建议"
+                className="glass-surface glass-surface--strong absolute left-0 top-full z-50 mt-2 w-[336px] max-w-[calc(100vw-24px)] rounded-2xl p-1.5 animate-fadeIn"
+                onMouseDown={(event) => event.preventDefault()}
+              >
+                <ul className="space-y-0.5">
+                  {analysis.suggestions.map((suggestion) => {
+                    const canApply = suggestion.insert !== undefined;
+                    const highlighted = canApply && suggestion.id === activeSuggestionId;
+                    return (
+                      <li key={suggestion.id}>
+                        {canApply ? (
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={highlighted}
+                            onMouseEnter={() => {
+                              const target = applicable.findIndex(
+                                (item) => item.id === suggestion.id
+                              );
+                              if (target >= 0) setActiveSuggestion(target);
+                            }}
+                            onClick={() => {
+                              const target = applicable.findIndex(
+                                (item) => item.id === suggestion.id
+                              );
+                              if (target >= 0) applySuggestionAt(target);
+                            }}
+                            className={`flex w-full items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] ${
+                              highlighted ? 'bg-[var(--bg-glass-hover)]' : ''
+                            }`}
+                          >
+                            <span className="truncate text-body text-[var(--text-primary)]">
+                              {suggestion.label}
+                            </span>
+                            {suggestion.hint && (
+                              <span className="ml-auto shrink-0 text-micro text-[var(--text-tertiary)]">
+                                {suggestion.hint}
+                              </span>
+                            )}
+                          </button>
+                        ) : (
+                          <div className="flex items-baseline gap-2 rounded-lg px-2.5 py-1.5">
+                            <span className="truncate text-body text-[var(--text-secondary)]">
+                              {suggestion.label}
+                            </span>
+                            {suggestion.hint && (
+                              <span className="ml-auto shrink-0 text-micro text-[var(--text-tertiary)]">
+                                {suggestion.hint}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="px-2.5 pb-0.5 pt-1 text-micro text-[var(--text-quaternary)]">
+                  ↑↓ 选择 · Enter 应用 · Esc 关闭
+                </p>
+              </div>
             )}
           </div>
 

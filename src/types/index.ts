@@ -186,6 +186,20 @@ export interface VideoMetaRecord {
 }
 
 /**
+ * 「上次停在哪」的快照（config 的 `preferences.lastLocation`）。
+ *
+ * 它是导航状态，不是筛选条件：不进 `PhotoFilters`、不参与智能相簿与 `filtersEqual`
+ * （ADR-018 的同一条线）。只用来在情境条上给一句「继续上次」的可点提示 ——
+ * 启动时不会自动跳过去，来源不在或过期就不提示（判定见 `lib/session/lastLocation.ts`）。
+ */
+export interface LastLocationSnapshot {
+  sourcePath: string;
+  folderPath: string | null;
+  /** 最近一次记录时间：让「上次」自然过期 */
+  savedAt: number;
+}
+
+/**
  * 视图偏好：决定「重启后打开看到什么样」。
  * 与照片数据无关，全部是原始类型，直接写进 config.json。
  */
@@ -204,6 +218,11 @@ export interface ViewPreferences {
   /** 侧栏宽度（220–300）与详情面板宽度（320–480） */
   sidebarWidth?: number;
   detailsPaneWidth?: number;
+  /**
+   * 上次停留的位置。`null` 表示「明确没有」—— 写入时用它覆盖旧值；
+   * 缺省表示「这一版还不知道这件事」，读盘时按没有处理。
+   */
+  lastLocation?: LastLocationSnapshot | null;
 }
 
 /** 重复检测参数 */

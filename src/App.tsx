@@ -1,5 +1,11 @@
 import React, { lazy, Suspense, useState, useCallback, useMemo, useEffect, useRef } from 'react';
-import { Photo, SortConfig, ViewMode, SortKey, ManualAlbum } from '@/types';
+import { Photo, SortConfig, ViewMode, SortKey, ManualAlbum, LastLocationSnapshot } from '@/types';
+import { isFilterActive } from '@/lib/filter/filters';
+import {
+  describeLastLocation,
+  isLastLocationResumable,
+  lastLocationToLocation,
+} from '@/lib/session/lastLocation';
 import { installMemoryPressureListener, startHeapWatch } from '@/lib/cache/cacheManager';
 import { buildContextMenuActions } from '@/lib/contextMenuActions';
 import { createFsErrorReporter } from '@/lib/fs/ipcGuard';
@@ -94,6 +100,7 @@ const App: React.FC = () => {
     setSearchQuery,
     searchInputRef,
     location,
+    setLocation,
     handleSelectFolder,
     handleGoUpLocation,
     handleClearLocation,
@@ -323,6 +330,33 @@ const App: React.FC = () => {
     resetViewContext();
   }, [exitManualAlbumView, resetViewContext]);
 
+  /**
+   * 会话锚点之一：「刚导入的这批」。
+   *
+   * 刚导入的几百张是最自然的整理单位，但它们在「全部照片 14,000 项」里会立刻消失。
+   * 导入完成时记下这一批的内容指纹，情境条上给一个「只看这批」的出口。
+   *
+   * 只在会话内存在：跨重启的「这批」要把 fileId 列表落盘，而它恰恰是最不需要跨天
+   * 记住的状态（今天的导入今天整理）；重启后的续做由「继续上次」负责。
+   */
+  const [recentImport, setRecentImport] = useState<{ ids: string[]; count: number } | null>(null);
+  const [isImportScopeOn, setIsImportScopeOn] = useState(false);
+  const handleIngested = useCallback((ingested: Photo[]) => {
+    const ids = ingested.map((photo) => photo.fileId).filter((id): id is string => !!id);
+    // 一两张不值得单开一个「范围」：用户刚拖进来时本来就在看那几张
+    if (ids.length < 2) return;
+    setRecentImport({ ids, count: ids.length });
+    // 新的一批进来：先让用户看到全部，是否只看这批由他自己点
+    setIsImportScopeOn(false);
+  }, []);
+  const importBatchFileIds = useMemo(
+    () => (isImportScopeOn && recentImport ? new Set(recentImport.ids) : null),
+    [isImportScopeOn, recentImport]
+  );
+
+  /** 会话锚点之二：「上次停在哪」—— 由配置读回，提示而不自动跳（ADR-034） */
+  const [lastLocation, setLastLocation] = useState<LastLocationSnapshot | null>(null);
+
   // 图库派生数据：分组 / 排序 / 时间线 / 可见列表 / 统计 / 相簿计数 / 空状态（见 hooks/useLibraryDerived）
   const {
     timelinePhotos,
@@ -348,6 +382,7 @@ const App: React.FC = () => {
     manualAlbum: activeManualAlbum,
     activeCategory,
     location,
+    importBatchFileIds,
   });
 
   // 手动相簿的读写：计数与「加入相簿」都按展示集合算，侧栏数字才与网格一致
@@ -741,16 +776,68 @@ const App: React.FC = () => {
     isConfigLoaded,
     setIsConfigLoaded,
     onOnboardingState: setOnboardingDone,
+    onLastLocation: setLastLocation,
     theme,
     viewMode,
     sortConfig,
     scale,
     mediaFilter,
+    location,
     isLeftPaneOpen,
     isDetailsPaneOpen,
     sidebarWidth,
     detailsPaneWidth,
   });
+
+  /**
+   * 「继续上次」：只在最干净的默认态出现。
+   *
+   * 已经有位置 / 条件 / 搜索 / 相簿 /「这批」时，「我在哪」已经被回答了，
+   * 再补一句只是噪音。来源不可用（卷没插）与过期（30 天）也一律不提示 ——
+   * 点击后落到空库比没有提示更伤。判定与文案在 lib/session/lastLocation。
+   */
+  const resumeHint = useMemo(() => {
+    if (!lastLocation) return null;
+    if (location.sourcePath) return null;
+    if (searchQuery.trim() || isFilterActive(filters)) return null;
+    if (activeManualAlbum || isImportScopeOn) return null;
+    const available = sources
+      .filter((source) => !unavailableSourcePaths.has(source.path))
+      .map((source) => source.path);
+    if (!isLastLocationResumable(lastLocation, available)) return null;
+    return {
+      label: describeLastLocation(lastLocation),
+      onResume: () => {
+        setLocation(lastLocationToLocation(lastLocation));
+        // 用过就不再提示：它只服务「这次回来接上」
+        setLastLocation(null);
+      },
+    };
+  }, [
+    activeManualAlbum,
+    filters,
+    isImportScopeOn,
+    lastLocation,
+    location.sourcePath,
+    searchQuery,
+    setLocation,
+    sources,
+    unavailableSourcePaths,
+  ]);
+
+  /** 「刚导入的这批」：默认态给入口，生效时变成可清除的收窄段 */
+  const importHint = useMemo(() => {
+    if (!recentImport || isImportScopeOn) return null;
+    // 整个库都是「这批」时收窄没有意义，别给入口
+    if (photos.length > 0 && recentImport.count >= photos.length) return null;
+    return { count: recentImport.count, onShow: () => setIsImportScopeOn(true) };
+  }, [isImportScopeOn, photos.length, recentImport]);
+
+  const importBatch = useMemo(() => {
+    if (!isImportScopeOn || !recentImport) return null;
+    // 数字用实际命中数：这批里被删掉 / 移出图库的条目不该继续计数
+    return { count: visiblePhotos.length, onClear: () => setIsImportScopeOn(false) };
+  }, [isImportScopeOn, recentImport, visiblePhotos.length]);
 
   // 视频元数据回写（延迟合并落盘）与视图偏好落盘已随 hooks/useAppConfig 一并迁出
 
@@ -935,6 +1022,8 @@ const App: React.FC = () => {
     showToast,
     // 首次导入提示要用「导入前列表是否为空」判断，每次调用读最新值
     hasPhotos: hasPhotosRefCallback,
+    // 「刚导入的这批」的锚点：只记用户发起的导入，恢复图库不触发
+    onIngested: handleIngested,
   });
 
   // 启动自动恢复：不再弹确认框，配置就绪、列表为空且有常驻来源时直接重扫。
@@ -1719,6 +1808,9 @@ const App: React.FC = () => {
               onMoveSelected={() => handleMoveSelected()}
               onExportSelected={handleExportSelected}
               onShowDeleteConfirm={modals.deleteConfirm.open}
+              importBatch={importBatch}
+              importHint={importHint}
+              resumeHint={resumeHint}
               onStartCulling={handleStartCulling}
             />
             <ErrorBoundary

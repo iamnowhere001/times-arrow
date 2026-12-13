@@ -80,10 +80,17 @@ export interface IngestPipelineResult {
    * 写进 `Photo.gridAspect`（不是 `dimensions`）：缩略图是缩放过的，绝对值不可信。
    */
   noteMeasuredAspect: (id: string, aspect: number) => void;
-  /** 统一导入管线：只登记「磁盘路径 + pm:// 原图地址」，返回真正加入列表的条目数 */
+  /**
+   * 统一导入管线：只登记「磁盘路径 + pm:// 原图地址」，返回真正加入列表的条目数。
+   *
+   * `onIngested` 拿到的是**这一次真正入库的照片**（取消时是已处理的那部分）：
+   * 「刚导入的这批」这个会话锚点靠它建立，不需要调用方去比对导入前后的数组。
+   * 恢复图库不传它 —— 那是重启重扫，不是一次新的导入批次。
+   */
   ingestFiles: (
     infos: FileInfo[],
-    onProgress?: (done: number, total: number) => void
+    onProgress?: (done: number, total: number) => void,
+    onIngested?: (photos: Photo[]) => void
   ) => Promise<number>;
 }
 
@@ -293,7 +300,9 @@ export function useIngestPipeline({
     async (
       infos: FileInfo[],
       /** 每批提交后回调（已处理数 / 总数），供遮罩显示真实进度 */
-      onProgress?: (done: number, total: number) => void
+      onProgress?: (done: number, total: number) => void,
+      /** 本次真正入库的照片（含取消前已提交的部分），供会话锚点使用 */
+      onIngested?: (photos: Photo[]) => void
     ): Promise<number> => {
       if (!infos || infos.length === 0) return 0;
 
@@ -388,6 +397,9 @@ export function useIngestPipeline({
 
       // 元数据后台补齐，不阻塞首屏
       loadMetadata(created);
+
+      // 取消发生在中途时也要报：这批已经进了列表，用户看到的数量必须是真实的那部分
+      if (created.length > 0) onIngested?.(created);
 
       return created.length;
     },

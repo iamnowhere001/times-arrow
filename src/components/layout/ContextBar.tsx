@@ -57,6 +57,24 @@ interface ContextBarProps {
   onShowDeleteConfirm: () => void;
   /** 进入挑片模式：有选择时从所选第一张开始，逐张过完当前视图 */
   onStartCulling?: () => void;
+
+  /* ---- 会话锚点 ---- */
+  /**
+   * 「刚导入的这批」正在生效：情境条最左显示一个可清除的收窄段。
+   * 它是会话内的第三个维度（与位置 / 条件并列），因此有自己的段样式，
+   * 而不是折成一枚条件胶囊 —— 胶囊意味着「可保存为相簿」，这批不是。
+   */
+  importBatch?: { count: number; onClear: () => void } | null;
+  /**
+   * 「刚导入的这批」还没生效时的入口：默认态右侧的一颗提示。
+   * 与 `resumeHint` 同时存在时排在前面 —— 它说的是「刚刚发生的事」，更即时。
+   */
+  importHint?: { count: number; onShow: () => void } | null;
+  /**
+   * 「继续上次」：只在默认态（没有位置 / 条件 / 选中）出现。
+   * 它是提示不是状态 —— 点了才跳，不点就留在全部照片。
+   */
+  resumeHint?: { label: string; onResume: () => void } | null;
 }
 
 const CloseIcon = ({ size = 12 }: { size?: number }) => (
@@ -191,6 +209,44 @@ const UpGlyph = () => (
   </svg>
 );
 
+/** 「刚导入的这批」的行首标记：一份往下落进框里的东西，与文件夹、条件都区分开 */
+const ImportBatchGlyph = () => (
+  <svg
+    width="12"
+    height="12"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className="shrink-0"
+    aria-hidden="true"
+  >
+    <path d="M12 3v9" />
+    <polyline points="8.5 8.5 12 12 15.5 8.5" />
+    <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+  </svg>
+);
+
+/** 「继续上次」的行尾箭头：明确这是「点一下会过去」，不是一个状态标签 */
+const ContinueGlyph = () => (
+  <svg
+    width="11"
+    height="11"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className="shrink-0"
+    aria-hidden="true"
+  >
+    <polyline points="9 6 15 12 9 18" />
+  </svg>
+);
+
 /** 悬停语义色：静止态统一中性，靠悬停表达「这一下会做什么颜色的动作」 */
 const TONE = {
   neutral: 'hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]',
@@ -262,6 +318,9 @@ const ContextBar: React.FC<ContextBarProps> = ({
   onRemoveFromAlbum,
   onShowDeleteConfirm,
   onStartCulling,
+  importBatch,
+  importHint,
+  resumeHint,
 }) => {
   const context = buildViewContext({
     filters,
@@ -270,9 +329,12 @@ const ContextBar: React.FC<ContextBarProps> = ({
     location: locationLabel ? { label: locationLabel, canGoUp: !!locationCanGoUp } : null,
   });
   const inSelectMode = selectedCount > 0;
+  /** 「这批」也是收窄态：它和位置一样回答「在看哪一部分」，只是不持久 */
+  const hasImportBatch = !!importBatch;
+  const isNarrowed = context.active || hasImportBatch;
 
   // 图库为空且没有任何上下文时整条不出现：空状态页自己会解释「下一步做什么」
-  if (!inSelectMode && !context.active && visibleCount === 0) return null;
+  if (!inSelectMode && !isNarrowed && visibleCount === 0) return null;
 
   const clearChip = (chip: ViewContextChip) => {
     if (chip.kind === 'search') onClearSearch();
@@ -315,7 +377,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
             清除
           </button>
         </div>
-      ) : context.active ? (
+      ) : isNarrowed ? (
         <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
           {/* 位置段：回答「我在哪」，带返回上级与清除两个动作。
               刻意不折成条件胶囊 —— 它不是筛选条件，是导航状态。 */}
@@ -349,6 +411,21 @@ const ContextBar: React.FC<ContextBarProps> = ({
                   <CloseIcon />
                 </button>
               )}
+            </div>
+          )}
+          {importBatch && (
+            <div className="flex shrink-0 items-center gap-1 rounded-md border border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.1)] py-1 pl-2 pr-1 text-xs text-[var(--accent-blue)]">
+              <ImportBatchGlyph />
+              <span className="whitespace-nowrap">这批 {importBatch.count} 项</span>
+              <button
+                type="button"
+                onClick={importBatch.onClear}
+                title="不再只看这批，回到原来的范围"
+                aria-label="退出「刚导入的这批」"
+                className="flex h-4 w-4 items-center justify-center rounded-full transition-colors hover:bg-[rgba(var(--accent-blue-rgb),0.18)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+              >
+                <CloseIcon />
+              </button>
             </div>
           )}
           {context.chips.length > 0 && (
@@ -471,17 +548,23 @@ const ContextBar: React.FC<ContextBarProps> = ({
             )}
           </div>
 
+          {/*
+            删除曾经是这一排里唯一的实心按钮：粉底、白字、带投影 —— 视觉重心落在
+            整条唯一的不可逆动作上，与「彩色只给当前选择与需要被看见的结论」相悖。
+            现在与其余动作同一档（ghost + 语义色文字，悬停才上底色），
+            危险由位置（最右、单独一段）与颜色（粉）表达，而不是由体量压过其他按钮。
+          */}
           <button
             type="button"
             onClick={onShowDeleteConfirm}
             title="移至回收站（⌘⌫）"
-            className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg bg-[linear-gradient(135deg,var(--accent-pink),var(--accent-pink-deep))] px-2.5 text-xs font-semibold text-[var(--accent-contrast)] shadow-[0_2px_10px_-4px_rgba(var(--accent-pink-rgb),0.6)] transition-all duration-200 hover:brightness-110 active:scale-[0.98]"
+            className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-[var(--accent-pink)] transition-[color,background-color] duration-150 hover:bg-[rgba(var(--accent-pink-rgb),0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-pink-rgb),0.45)] active:bg-[rgba(var(--accent-pink-rgb),0.2)]"
           >
             <TrashIcon />
             <span className="hidden sm:inline">删除</span>
           </button>
         </div>
-      ) : context.active ? (
+      ) : isNarrowed ? (
         <div className="flex shrink-0 items-center gap-1">
           <span
             className={`rounded-md px-2 py-1 font-numeric text-xs tabular-nums ${
@@ -494,28 +577,73 @@ const ContextBar: React.FC<ContextBarProps> = ({
             {visibleCount} <span className="text-[var(--text-quaternary)]">/</span> {totalCount} 项
           </span>
 
-          <button
-            type="button"
-            onClick={onSaveAsAlbum}
-            title={
-              context.location
-                ? '把当前筛选条件保存为智能相簿（不含当前位置：相簿只存条件）'
-                : '把当前条件保存为智能相簿，内容会随图库自动更新'
-            }
-            className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-[var(--accent-blue)] transition-colors duration-200 hover:bg-[rgba(var(--accent-blue-rgb),0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
-          >
-            <SaveIcon />
-            存为智能相簿
-          </button>
+          {/* 「这批」不是可保存的条件：只有真的存在筛选 / 搜索时才给存相簿的出口 */}
+          {context.active && (
+            <button
+              type="button"
+              onClick={onSaveAsAlbum}
+              title={
+                context.location
+                  ? '把当前筛选条件保存为智能相簿（不含当前位置与「刚导入的这批」：相簿只存条件）'
+                  : '把当前条件保存为智能相簿，内容会随图库自动更新'
+              }
+              className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-[var(--accent-blue)] transition-colors duration-200 hover:bg-[rgba(var(--accent-blue-rgb),0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+            >
+              <SaveIcon />
+              存为智能相簿
+            </button>
+          )}
 
           <button
             type="button"
-            onClick={onResetAll}
-            title="清除位置、筛选条件与搜索词"
+            onClick={() => {
+              // 「这批」有自己的出口：不清掉它，按「清除全部」之后还停在原范围，等于按钮说谎
+              importBatch?.onClear();
+              onResetAll();
+            }}
+            title={
+              hasImportBatch
+                ? '退出「刚导入的这批」，并清除位置、筛选条件与搜索词'
+                : '清除位置、筛选条件与搜索词'
+            }
             className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-[var(--text-tertiary)] transition-colors duration-200 hover:bg-[rgba(var(--accent-pink-rgb),0.12)] hover:text-[var(--accent-pink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-pink-rgb),0.4)]"
           >
             清除全部
           </button>
+        </div>
+      ) : importHint || resumeHint ? (
+        /* 默认态右侧只放「接着上次干活」的两个入口：刚刚导入的这批优先于上次的位置 */
+        <div className="flex shrink-0 items-center gap-1.5">
+          {importHint && (
+            <button
+              type="button"
+              onClick={importHint.onShow}
+              title="把范围收窄到刚刚导入的这批，方便先过一遍"
+              className="group flex h-7 items-center gap-1.5 rounded-md border border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.1)] pl-2 pr-1.5 text-xs font-medium text-[var(--accent-blue)] transition-colors duration-150 hover:bg-[rgba(var(--accent-blue-rgb),0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+            >
+              <ImportBatchGlyph />
+              <span className="whitespace-nowrap">刚导入 {importHint.count} 项</span>
+              <span className="text-[var(--accent-blue)] opacity-70 group-hover:opacity-100">
+                <ContinueGlyph />
+              </span>
+            </button>
+          )}
+          {resumeHint && (
+            <button
+              type="button"
+              onClick={resumeHint.onResume}
+              title={`回到上次整理的位置：${resumeHint.label}`}
+              className="group flex h-7 items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] pl-2 pr-1.5 text-xs text-[var(--text-secondary)] transition-colors duration-150 hover:border-[rgba(var(--accent-blue-rgb),0.4)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+            >
+              <span className="text-[var(--accent-cyan)]">
+                <FolderGlyph />
+              </span>
+              <span className="max-w-[180px] truncate">继续上次：{resumeHint.label}</span>
+              <span className="text-[var(--text-quaternary)] group-hover:text-[var(--text-tertiary)]">
+                <ContinueGlyph />
+              </span>
+            </button>
+          )}
         </div>
       ) : null}
     </div>

@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
-import { LibrarySource } from '@/types';
+import { LibrarySource, type Photo } from '@/types';
 import { logger } from '@/lib/logger';
 import { humanizeFsError } from '@/lib/fs/fileOperations';
 import { basenameOfPath } from '@/lib/persistence/sources';
@@ -20,7 +20,8 @@ export interface UseLibraryImportParams {
   // ---- 低层导入管线（useIngestPipeline）----
   ingestFiles: (
     infos: FileInfo[],
-    onProgress?: (done: number, total: number) => void
+    onProgress?: (done: number, total: number) => void,
+    onIngested?: (photos: Photo[]) => void
   ) => Promise<number>;
   activeScanIdRef: RefObject<string | null>;
   cancelRequestedRef: RefObject<boolean>;
@@ -44,6 +45,11 @@ export interface UseLibraryImportParams {
   showToast: (message: string, type?: ToastType, action?: ToastAction) => void;
   /** 当前列表里是否已有内容：用来判断这次导入是不是「从空库开始」的首次导入 */
   hasPhotos: () => boolean;
+  /**
+   * 一次用户发起的导入真正入库后回调（恢复图库不触发）。
+   * 用来建立「刚导入的这批」这个会话锚点 —— 不需要调用方比对导入前后的数组。
+   */
+  onIngested?: (photos: Photo[]) => void;
 }
 
 export interface LibraryImportResult {
@@ -87,6 +93,7 @@ export function useLibraryImport({
   watchCurrentDir,
   showToast,
   hasPhotos,
+  onIngested,
 }: UseLibraryImportParams): LibraryImportResult {
   /**
    * 首次导入后的「下一步」提示（v0.7.2）。
@@ -152,9 +159,13 @@ export function useLibraryImport({
         setLoadingTotal(infos.length);
         // 总数与进度已由卡片右侧的计数说明，这里只留一句状态，不重复数字
         setLoadingCurrentFile('正在加入图库');
-        const added = await ingestFiles(infos, (done, total) => {
-          if (total > 0) setLoadingProgress(Math.min(done, total));
-        });
+        const added = await ingestFiles(
+          infos,
+          (done, total) => {
+            if (total > 0) setLoadingProgress(Math.min(done, total));
+          },
+          onIngested
+        );
 
         if (activeScanIdRef.current !== scanId || cancelRequestedRef.current) return;
 
@@ -223,6 +234,7 @@ export function useLibraryImport({
       hasPhotos,
       ingestFiles,
       maybeShowNextStepHint,
+      onIngested,
       rememberSources,
       setLoadingCurrentFile,
       setLoadingProgress,
@@ -396,9 +408,13 @@ export function useLibraryImport({
         const stat = statRes.data;
         const infos = stat.infos;
         setLoadingTotal(infos.length);
-        const added = await ingestFiles(infos, (done, total) => {
-          if (total > 0) setLoadingProgress(Math.min(done, total));
-        });
+        const added = await ingestFiles(
+          infos,
+          (done, total) => {
+            if (total > 0) setLoadingProgress(Math.min(done, total));
+          },
+          onIngested
+        );
 
         // 一个都没读到：整体性错误（不再冒充「空」），带原因与重试
         if (infos.length === 0) {
@@ -449,6 +465,7 @@ export function useLibraryImport({
       hasPhotos,
       ingestFiles,
       maybeShowNextStepHint,
+      onIngested,
       rememberSources,
       setLoadingProgress,
       setLoadingTotal,

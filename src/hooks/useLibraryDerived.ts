@@ -49,6 +49,11 @@ export interface UseLibraryDerivedParams {
   activeCategory: string;
   /** 位置（来源 文件夹）；未收窄时传 EMPTY_LOCATION */
   location: LibraryLocation;
+  /**
+   * 「刚导入的这批」的内容指纹集合；null / 空集合表示不收窄。
+   * 只有会话内存在：它回答「这次导入进了什么」，不是一条可保存的筛选条件。
+   */
+  importBatchFileIds?: ReadonlySet<string> | null;
 }
 
 export interface LibraryDerivedResult {
@@ -124,6 +129,7 @@ export function useLibraryDerived({
   manualAlbum,
   activeCategory,
   location,
+  importBatchFileIds,
 }: UseLibraryDerivedParams): LibraryDerivedResult {
   /**
    * 实况照片配对。
@@ -186,10 +192,22 @@ export function useLibraryDerived({
     [sortedPhotos, filters, deferredSearchQuery, livePhotoIds]
   );
 
-  const visiblePhotos = useMemo(
+  const locatedPhotos = useMemo(
     () => applyLocationScope(filteredPhotos, location),
     [filteredPhotos, location]
   );
+
+  /**
+   * 「刚导入的这批」：会话内的第三个收窄维度，与位置 / 筛选 / 搜索正交叠加。
+   *
+   * 按内容指纹比较而不是 id：照片被改名或移动后仍然指得准，删掉的自然不在列表里。
+   * 传 null 表示不收窄 —— 它不是一个持久的筛选条件，因此不进 `PhotoFilters`，
+   * 也不出现在「存为智能相簿」里。
+   */
+  const visiblePhotos = useMemo(() => {
+    if (!importBatchFileIds || importBatchFileIds.size === 0) return locatedPhotos;
+    return locatedPhotos.filter((photo) => !!photo.fileId && importBatchFileIds.has(photo.fileId));
+  }, [locatedPhotos, importBatchFileIds]);
 
   const locationBreadcrumb = useMemo(() => deriveLocationBreadcrumb(location), [location]);
 
