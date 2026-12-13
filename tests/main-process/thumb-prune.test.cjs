@@ -10,11 +10,22 @@
  *
  * 另加一条：整图预览走 `pm://file`，不经过 pm://thumb 的访问记账 ——
  * 不显式补记，淘汰时会退化成按 mtime 的 FIFO，常看的大图反而先被删。
+ *
+ * 再一条（F88）：整图预览的文件名必须带**代际**。只把版本混进哈希时，档位升级后
+ * 旧文件既不会被命中、也无法被认出，于是永久占着磁盘（本机曾积下 388 个 / 824 MB）。
+ * 现在按名字就能筛出旧代际，启动清理直接删掉，后续按需重建。
  */
+const fs = require('fs');
+const path = require('path');
 const {
   createMediaPipeline,
   chooseThumbPruneTargets,
 } = require('../../electron/main/media-pipeline.cjs');
+const {
+  fullPreviewCachePrefix,
+  isLegacyFullPreviewName,
+  FULL_PREVIEW_VERSION,
+} = require('../../electron/main/media/full-preview.cjs');
 const { createChecker, tempDir } = require('./harness.cjs');
 
 const check = createChecker();
@@ -99,4 +110,66 @@ try {
 }
 check.check('非法 key 不抛错（协议层可安全直呼）', threw === null, threw?.message);
 
-process.exit(check.summary() > 0 ? 1 : 0);
+check.section('6. 旧代际判定只看文件名（不 stat、不解码）');
+
+const currentFull = `${fullPreviewCachePrefix('full')}-0123456789abcdef.jpg`;
+const currentLivp = `${fullPreviewCachePrefix('livp')}-0123456789abcdef.jpg`;
+check.check(
+  '代际写在前缀里（版本自增即可换名）',
+  fullPreviewCachePrefix('full') === `full-v${FULL_PREVIEW_VERSION}` &&
+    fullPreviewCachePrefix('livp') === `livp-v${FULL_PREVIEW_VERSION}`,
+  `${fullPreviewCachePrefix('full')} / ${fullPreviewCachePrefix('livp')}`
+);
+check.check('上一代的 full-<hash> 判为旧', isLegacyFullPreviewName('full-0123456789abcdef.jpg'));
+check.check('上一代的 livp-<hash> 判为旧', isLegacyFullPreviewName('livp-0123456789abcdef.jpg'));
+check.check('无扩展名同样按名字判定', isLegacyFullPreviewName('full-0123456789abcdef'));
+check.check(
+  '当前代际不算旧',
+  !isLegacyFullPreviewName(currentFull) && !isLegacyFullPreviewName(currentLivp)
+);
+check.check('普通缩略图（纯哈希名）不算旧', !isLegacyFullPreviewName(`${'c'.repeat(40)}.jpg`));
+
+(async () => {
+  check.section('7. 清理真的会删掉旧档位文件');
+
+  const media = createMediaPipeline({
+    userDataDir: tempDir('pm-thumb-generation-'),
+    nativeImage: {},
+    logger: { warn() {}, info() {}, debug() {}, error() {} },
+    authorizeRoot() {},
+    isPathAuthorized: () => true,
+    UNAUTHORIZED_ERROR: 'unauthorized',
+  });
+  const dir = media.getThumbDir();
+  const write = (name, bytes) => fs.writeFileSync(path.join(dir, name), Buffer.alloc(bytes));
+
+  write('full-0123456789abcdef.jpg', 4096);
+  write('livp-0123456789abcdef.jpg', 2048);
+  write(currentFull, 1024);
+  write(`${'d'.repeat(40)}.jpg`, 512);
+
+  await media.pruneThumbCache({ force: true });
+
+  check.check(
+    '旧档位的整图预览被删除',
+    !fs.existsSync(path.join(dir, 'full-0123456789abcdef.jpg')) &&
+      !fs.existsSync(path.join(dir, 'livp-0123456789abcdef.jpg'))
+  );
+  check.check('当前代际保留（下一步仍可命中）', fs.existsSync(path.join(dir, currentFull)));
+  check.check('普通缩略图不受影响', fs.existsSync(path.join(dir, `${'d'.repeat(40)}.jpg`)));
+
+  let retryThrew = null;
+  try {
+    await media.pruneThumbCache({ force: true });
+  } catch (error) {
+    retryThrew = error;
+  }
+  check.check('没有旧文件时重复清理不报错', retryThrew === null, retryThrew?.message);
+
+  check.check(
+    '当前代际文件没有在预算清理里被误删（条目数低于阈值）',
+    fs.existsSync(path.join(dir, currentFull))
+  );
+
+  process.exit(check.summary() > 0 ? 1 : 0);
+})();

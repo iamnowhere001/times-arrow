@@ -178,3 +178,40 @@ export function pickBurstBest(
   }
   return best;
 }
+
+/**
+ * 并排对比要摆哪几张。
+ *
+ * 组内超过上限时不能简单截前几张：建议保留项可能排在很后面，而「拿它的邻居跟它比」
+ * 才是这个视图唯一的用途。所以超限时保留推荐项与最早的那张（通常是参照基准），
+ * 其余按拍摄顺序补足 —— 顺序保持时间升序，避免每次打开面板位置都在跳。
+ */
+export function selectComparePhotos(
+  photos: readonly Photo[],
+  bestId: string | null,
+  max: number
+): Photo[] {
+  if (photos.length <= max) return [...photos];
+  const limit = Math.max(1, max);
+  const picked = new Set<string>();
+  if (bestId) picked.add(bestId);
+  for (const photo of photos) {
+    if (picked.size >= limit) break;
+    picked.add(photo.id);
+  }
+  return photos.filter((photo) => picked.has(photo.id));
+}
+
+const pad2 = (value: number) => String(value).padStart(2, '0');
+
+/** 组内时间：`2024-06-12 14:30:05` —— 连拍要精确到秒才看得出间隔 */
+export function formatBurstTime(timestamp: number): string {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return '—';
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(
+    date.getHours()
+  )}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
+}
+
+/** 相对组首的偏移：`+1.4s`；负值按 0 处理（组内排序本应升序） */
+export const formatBurstOffset = (ms: number): string => `+${Math.max(0, ms / 1000).toFixed(1)}s`;

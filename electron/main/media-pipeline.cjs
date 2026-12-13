@@ -16,11 +16,13 @@ const { createHeicConverter } = require('../lib/heic-converter.cjs');
 const { createSizeCache } = require('./media/size-cache.cjs');
 // EXIF / 拍摄时间的派生缓存：与尺寸缓存同一套键与失效规则（见 media/derived-cache.cjs）
 const { createDerivedCache } = require('./media/derived-cache.cjs');
-// 整图预览的编码口径（最长边上限 + 质量），见 media/full-preview.cjs
+// 整图预览的编码口径（最长边上限 + 质量）与缓存代际规则，见 media/full-preview.cjs
 const {
   encodeFullPreview,
+  fullPreviewCachePrefix,
+  isLegacyFullPreviewName,
   FULL_PREVIEW_MAX_EDGE,
-  FULL_PREVIEW_VERSION,
+  FULL_PREVIEW_PREFIXES,
 } = require('./media/full-preview.cjs');
 // .livp 实况照片包：主图与实况视频按条目偏移从原包里读，不解压落盘
 const livp = require('./livp.cjs');
@@ -41,8 +43,10 @@ const stat = promisify(fs.stat);
  * 分开预算的理由：一个 6 MB 的整图预览和一个 45 KB 的缩略图在「文件数」口径下
  * 权重完全相同 —— 实测 15,905 个文件没超任何数量上限，却占了 7.8 GB，
  * 其中 7.2 GB 是整图预览。数量不是资源，字节才是。
+ *
+ * 前缀表与「旧代际判定」放在 `media/full-preview.cjs`：代际版本在那里，
+ * 这里只消费，避免两处各写一份 `v2`。
  */
-const FULL_PREVIEW_PREFIXES = ['full-', 'livp-'];
 
 /** 该缓存文件名属于哪一类（整图预览 / 普通缩略图） */
 function thumbEntryKind(name) {
@@ -354,12 +358,30 @@ function createMediaPipeline({
    */
   async function pruneThumbCache({ force = false } = {}) {
     try {
-      if (!force && !thumbCacheOverBudget()) return;
       const dir = getThumbDir();
       const entries = await readdir(dir);
-      if (entries.length < PRUNE_MIN_ENTRIES) return;
+
+      /**
+       * 先清旧代际的整图预览。
+       *
+       * 档位升级后这些文件的键已经不再被查找，等于永远不会命中的死数据；
+       * 但它们和当前代际的文件混在同一个目录里，旧的淘汰逻辑只会按预算砍，
+       * 砍不到时（例如总量刚好在预算内）就永久留着。这里按文件名判定，
+       * 不需要 stat，因此可以放在预算短路之前 —— 每次启动与每次定时清理都顺手做掉。
+       */
+      const legacyNames = entries.filter(isLegacyFullPreviewName);
+      if (legacyNames.length > 0) {
+        await Promise.all(legacyNames.map((name) => unlink(path.join(dir, name)).catch(() => {})));
+        logger.info?.(`[thumb] 清理 ${legacyNames.length} 个旧档位预览缓存，后续按需重建`);
+      }
+
+      if (!force && !thumbCacheOverBudget()) return;
+      const legacySet = new Set(legacyNames);
+      const current =
+        legacyNames.length > 0 ? entries.filter((name) => !legacySet.has(name)) : entries;
+      if (current.length < PRUNE_MIN_ENTRIES) return;
       const withStat = await Promise.all(
-        entries.map((name) =>
+        current.map((name) =>
           statLimiter(async () => {
             try {
               const key = name.endsWith('.jpg') ? name.slice(0, -4) : name;
@@ -435,9 +457,9 @@ function createMediaPipeline({
    */
   async function readHeicAsJpeg(filePath) {
     const stats = await stat(filePath);
-    const key = `full-${crypto
+    const key = `${fullPreviewCachePrefix('full')}-${crypto
       .createHash('sha1')
-      .update(`${filePath}|${stats.size}|${Math.floor(stats.mtimeMs)}|v${FULL_PREVIEW_VERSION}`)
+      .update(`${filePath}|${stats.size}|${Math.floor(stats.mtimeMs)}`)
       .digest('hex')}`;
     const cachePath = path.join(getThumbDir(), `${key}.jpg`);
 
@@ -486,9 +508,9 @@ function createMediaPipeline({
    */
   async function readLivpAsJpeg(filePath) {
     const stats = await stat(filePath);
-    const key = `livp-${crypto
+    const key = `${fullPreviewCachePrefix('livp')}-${crypto
       .createHash('sha1')
-      .update(`${filePath}|${stats.size}|${Math.floor(stats.mtimeMs)}|v${FULL_PREVIEW_VERSION}`)
+      .update(`${filePath}|${stats.size}|${Math.floor(stats.mtimeMs)}`)
       .digest('hex')}`;
     const cachePath = path.join(getThumbDir(), `${key}.jpg`);
 

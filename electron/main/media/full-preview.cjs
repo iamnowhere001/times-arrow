@@ -21,6 +21,35 @@ const FULL_PREVIEW_QUALITY = 82;
 const FULL_PREVIEW_VERSION = 2;
 
 /**
+ * 整图预览的两类来源：HEIC 转码与 `.livp` 包内主图。
+ *
+ * 它们共用一套预算与代际规则，所以前缀放在这里，而不是各自实现。
+ */
+const FULL_PREVIEW_PREFIXES = ['full-', 'livp-'];
+const FULL_PREVIEW_KINDS = ['full', 'livp'];
+
+/**
+ * 当前代际的缓存文件名前缀（不含连字符）：`full-v2` / `livp-v2`。
+ *
+ * 版本必须出现在**文件名**里，而不能只混进哈希：只有混进哈希时，旧档位文件
+ * 既不会被命中（键变了），也无法被认出（名字还是 `full-<hash>.jpg`），
+ * 结果就是永久占着磁盘。写进前缀之后，清理可以按名字判断，不必逐个解码。
+ */
+const fullPreviewCachePrefix = (kind) => `${kind}-v${FULL_PREVIEW_VERSION}`;
+
+/**
+ * 是否是上一代（或更早）的整图预览缓存文件。
+ *
+ * 只按名字判断，不 stat、不读盘：启动清理要能在上万个缓存文件里一眼挑出它们。
+ * 普通缩略图（纯 sha1 文件名）一律返回 false —— 它们的预算与淘汰规则另算。
+ */
+function isLegacyFullPreviewName(name) {
+  const base = name.endsWith('.jpg') ? name.slice(0, -4) : name;
+  if (!FULL_PREVIEW_PREFIXES.some((prefix) => base.startsWith(prefix))) return false;
+  return !FULL_PREVIEW_KINDS.some((kind) => base.startsWith(`${fullPreviewCachePrefix(kind)}-`));
+}
+
+/**
  * 把一张已解码的图编码成整图预览。
  *
  * @param {{ getSize: () => { width: number, height: number }, resize: Function, toJPEG: Function }} image
@@ -45,7 +74,10 @@ function encodeFullPreview(image, options = {}) {
 
 module.exports = {
   encodeFullPreview,
+  fullPreviewCachePrefix,
+  isLegacyFullPreviewName,
   FULL_PREVIEW_MAX_EDGE,
+  FULL_PREVIEW_PREFIXES,
   FULL_PREVIEW_QUALITY,
   FULL_PREVIEW_VERSION,
 };

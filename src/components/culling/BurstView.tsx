@@ -4,9 +4,15 @@ import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
 import { useBurstGroups } from '@/hooks/useBurstGroups';
 import { cameraKeyOf } from '@/lib/filter/filters';
 import { photoTakenTime } from '@/lib/media/photoTime';
-import { pickBurstBest, type BurstGroup } from '@/lib/culling/burst';
+import {
+  formatBurstOffset,
+  formatBurstTime,
+  pickBurstBest,
+  type BurstGroup,
+} from '@/lib/culling/burst';
 import type { QualityScore } from '@/lib/culling/quality';
 import { ChevronLeftIcon, RefreshIcon } from '@/components/icons';
+import BurstCompareView from './BurstCompareView';
 
 /**
  * 连拍挑选（整页视图）。
@@ -25,17 +31,6 @@ export interface BurstViewProps {
   onRequestDelete: (photos: Photo[]) => void;
   isLeftPaneOpen: boolean;
 }
-
-const pad2 = (value: number) => String(value).padStart(2, '0');
-
-/** 组内时间：`2024-06-12 14:30:05`，连拍要精确到秒才看得出间隔 */
-const formatBurstTime = (ts: number): string => {
-  const d = new Date(ts);
-  if (Number.isNaN(d.getTime())) return '—';
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
-};
-
-const formatOffset = (ms: number): string => `+${(ms / 1000).toFixed(1)}s`;
 
 const percent = (value: number): number => Math.max(0, Math.min(100, Math.round(value * 100)));
 
@@ -81,7 +76,7 @@ const BurstPhotoCard: React.FC<BurstPhotoCardProps> = ({
           <div className="h-full w-full animate-pulse bg-[var(--bg-glass-hover)]" />
         )}
         <span className="absolute left-1.5 top-1.5 rounded-md bg-[rgba(0,0,0,0.55)] px-1.5 py-0.5 text-micro font-medium tabular-nums text-white">
-          {formatOffset(offsetMs)}
+          {formatBurstOffset(offsetMs)}
         </span>
         {isBest && (
           <span className="absolute right-1.5 top-1.5 rounded-md bg-[rgba(var(--accent-blue-rgb),0.9)] px-1.5 py-0.5 text-micro font-semibold text-[var(--accent-contrast)]">
@@ -106,6 +101,7 @@ interface BurstGroupRowProps {
   scores: ReadonlyMap<string, QualityScore>;
   onQuickLook: (photo: Photo) => void;
   onRequestDelete: (photos: Photo[]) => void;
+  onCompare: (group: BurstGroup) => void;
 }
 
 const BurstGroupRow: React.FC<BurstGroupRowProps> = ({
@@ -113,6 +109,7 @@ const BurstGroupRow: React.FC<BurstGroupRowProps> = ({
   scores,
   onQuickLook,
   onRequestDelete,
+  onCompare,
 }) => {
   const best = useMemo(() => pickBurstBest(group.photos, scores), [group.photos, scores]);
   if (!best) return null;
@@ -132,14 +129,24 @@ const BurstGroupRow: React.FC<BurstGroupRowProps> = ({
             {formatBurstTime(group.startTime)} – {formatBurstTime(group.endTime)}
           </p>
         </div>
-        <button
-          type="button"
-          disabled={others.length === 0}
-          onClick={() => onRequestDelete(others)}
-          className="shrink-0 rounded-xl border border-[rgba(var(--accent-orange-rgb),0.32)] bg-[rgba(var(--accent-orange-rgb),0.08)] px-3 py-1.5 text-caption font-medium text-[var(--text-primary)] transition-colors hover:bg-[rgba(var(--accent-orange-rgb),0.16)] disabled:opacity-40"
-        >
-          保留最佳，标记其余 {others.length} 张
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onCompare(group)}
+            title="并排对比这一组，同步缩放查看细节"
+            className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-caption font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+          >
+            并排对比
+          </button>
+          <button
+            type="button"
+            disabled={others.length === 0}
+            onClick={() => onRequestDelete(others)}
+            className="shrink-0 rounded-xl border border-[rgba(var(--accent-orange-rgb),0.32)] bg-[rgba(var(--accent-orange-rgb),0.08)] px-3 py-1.5 text-caption font-medium text-[var(--text-primary)] transition-colors hover:bg-[rgba(var(--accent-orange-rgb),0.16)] disabled:opacity-40"
+          >
+            保留最佳，标记其余 {others.length} 张
+          </button>
+        </div>
       </div>
       <div className="flex gap-2 overflow-x-auto pb-1">
         {group.photos.map((photo) => (
@@ -173,6 +180,17 @@ const BurstView: React.FC<BurstViewProps> = ({
   );
   /** 只渲染前若干组，避免一次挂载上千张卡片；「显示更多」按页展开 */
   const [groupLimit, setGroupLimit] = useState(GROUP_PAGE_SIZE);
+  /** 正在并排对比的组 id；null 表示关着 */
+  const [compareGroupId, setCompareGroupId] = useState<string | null>(null);
+
+  const compareGroup = useMemo(
+    () => (compareGroupId ? (groups.find((group) => group.id === compareGroupId) ?? null) : null),
+    [compareGroupId, groups]
+  );
+  const compareBest = useMemo(
+    () => (compareGroup ? pickBurstBest(compareGroup.photos, scores) : null),
+    [compareGroup, scores]
+  );
 
   const totalPhotos = groups.reduce((sum, group) => sum + group.photos.length, 0);
   const bulkTargets = useMemo(
@@ -272,6 +290,7 @@ const BurstView: React.FC<BurstViewProps> = ({
                 scores={scores}
                 onQuickLook={onQuickLook}
                 onRequestDelete={onRequestDelete}
+                onCompare={(target) => setCompareGroupId(target.id)}
               />
             ))}
             {groups.length > groupLimit && (
@@ -288,6 +307,14 @@ const BurstView: React.FC<BurstViewProps> = ({
           </div>
         )}
       </div>
+
+      <BurstCompareView
+        isOpen={compareGroup !== null}
+        group={compareGroup}
+        bestId={compareBest?.id ?? null}
+        scores={scores}
+        onClose={() => setCompareGroupId(null)}
+      />
     </div>
   );
 };

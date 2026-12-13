@@ -151,4 +151,18 @@ test('重复检测能找出那对完全相同的照片', async () => {
   // 组默认是收起的：展开后组员文件名必须真的出现在界面上
   await identicalGroup.click();
   await expect(view.getByText('dup-b.png', { exact: true })).toBeVisible();
+
+  // 并排对比：两张同屏 + 同步缩放 + 键盘可达（重复检测与连拍共用同一套视口逻辑）
+  const identicalRow = identicalGroup.locator('xpath=ancestor::div[contains(@class,"group/row")]');
+  await identicalRow.getByRole('button', { name: '并排对比' }).click();
+  const compare = page.getByRole('dialog', { name: '并排对比重复照片' });
+  await expect(compare).toBeVisible();
+  await expect(compare.getByRole('img', { name: 'dup-a.png' })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('+');
+  await expect(compare.getByText('150%')).toBeVisible();
+  await page.keyboard.press('0');
+  await expect(compare.getByText('100%')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(compare).toBeHidden();
 });

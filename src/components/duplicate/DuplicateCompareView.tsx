@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent, PointerEvent } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { DuplicateGroup, Photo } from '@/types';
 import { formatBytes } from '@/utils';
-import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
+import { useCompareViewport } from '@/hooks/useCompareViewport';
+import ComparePane from '@/components/common/ComparePane';
 import ModalShell from '@/components/common/ModalShell';
+import { formatZoomPercent } from '@/lib/ui/compareViewport';
 import { formatDateTime, recommendationCaveatOf, recommendationReasonOf } from './duplicateModel';
 import { CheckIcon, WarningIcon } from './duplicateIcons';
 
@@ -20,7 +21,6 @@ interface DuplicateCompareViewProps {
 
 /** 并排最多几张：2–4 张开在一屏里仍能看清细节；再多就该回列表分批处理 */
 const MAX_PANES = 4;
-const ZOOM_STEPS = [1, 1.5, 2, 3];
 
 /** 元数据对比表：顺序与判断「谁更原始」的字段顺序一致 */
 const META_ROWS = [
@@ -87,19 +87,33 @@ export default function DuplicateCompareView({
   /** 用户显式改选了另一张（既不是推荐项，也不是被标记后的临时保留项） */
   const keptIsExplicit = Boolean(kept && !keptIsOriginal && keepDecided);
 
-  const [zoomIndex, setZoomIndex] = useState(0);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const [focusIndex, setFocusIndex] = useState(0);
-  const dragRef = useRef<{ startX: number; startY: number; baseX: number; baseY: number } | null>(
-    null
-  );
   const panelRef = useRef<HTMLDivElement>(null);
 
-  // 打开新的一组时复位缩放：它属于「上一组」的状态，带过来只会让人困惑
+  const {
+    zoom,
+    offset,
+    focusIndex,
+    canZoomIn,
+    canZoomOut,
+    setFocusIndex,
+    zoomIn,
+    zoomOut,
+    resetZoom,
+    dragHandlers,
+    handleKeyDown,
+  } = useCompareViewport({
+    isOpen,
+    resetKey: group,
+    paneCount: photos.length,
+    onActivate: (index) => {
+      const photo = photos[index];
+      if (photo) onKeep(photo);
+    },
+  });
+
+  // 打开新的一组时把焦点交给面板：Esc / 方向键要立刻可用
   useEffect(() => {
     if (!isOpen) return;
-    setZoomIndex(0);
-    setOffset({ x: 0, y: 0 });
     panelRef.current?.focus();
   }, [isOpen, group]);
 
@@ -108,55 +122,7 @@ export default function DuplicateCompareView({
     if (!isOpen) return;
     const at = photos.findIndex((photo) => photo.id === keepId);
     setFocusIndex(at >= 0 ? at : 0);
-  }, [isOpen, group, keepId, photos]);
-
-  const zoom = ZOOM_STEPS[zoomIndex];
-
-  const handleKeyDown = useCallback(
-    (event: KeyboardEvent) => {
-      if (photos.length === 0) return;
-      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-        event.preventDefault();
-        const delta = event.key === 'ArrowRight' ? 1 : -1;
-        setFocusIndex((prev) => (prev + delta + photos.length) % photos.length);
-        return;
-      }
-      if (event.key === ' ' || event.key === 'Enter') {
-        event.preventDefault();
-        onKeep(photos[focusIndex]);
-      }
-    },
-    [focusIndex, photos, onKeep]
-  );
-
-  const startDrag = (event: PointerEvent) => {
-    if (zoom <= 1) return;
-    dragRef.current = {
-      startX: event.clientX,
-      startY: event.clientY,
-      baseX: offset.x,
-      baseY: offset.y,
-    };
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-  };
-
-  const moveDrag = (event: PointerEvent) => {
-    const drag = dragRef.current;
-    if (!drag) return;
-    setOffset({
-      x: drag.baseX + (event.clientX - drag.startX),
-      y: drag.baseY + (event.clientY - drag.startY),
-    });
-  };
-
-  const endDrag = () => {
-    dragRef.current = null;
-  };
-
-  const changeZoom = (next: number) => {
-    setZoomIndex(Math.max(0, Math.min(ZOOM_STEPS.length - 1, next)));
-    if (next === 0) setOffset({ x: 0, y: 0 });
-  };
+  }, [isOpen, group, keepId, photos, setFocusIndex]);
 
   const focused = photos[focusIndex];
   const truncated = (group?.photos.length ?? 0) > MAX_PANES;
@@ -202,30 +168,30 @@ export default function DuplicateCompareView({
             <p className="text-xs text-[var(--text-tertiary)] truncate">
               {truncated
                 ? `只并排显示前 ${MAX_PANES} 张（当前保留项一定在内）`
-                : '←/→ 切换焦点 · 空格键把当前这张设为保留 · Esc 关闭'}
+                : '←/→ 切换焦点 · 空格键把当前这张设为保留 · +/- 缩放 · Esc 关闭'}
             </p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <button
-              onClick={() => changeZoom(0)}
+              onClick={resetZoom}
               className="px-2.5 py-1.5 text-xs rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
             >
               适应窗口
             </button>
             <button
-              onClick={() => changeZoom(zoomIndex - 1)}
-              disabled={zoomIndex === 0}
+              onClick={zoomOut}
+              disabled={!canZoomOut}
               className="w-7 h-7 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] disabled:opacity-40 transition-colors"
               aria-label="缩小"
             >
               −
             </button>
             <span className="text-xs tabular-nums text-[var(--text-tertiary)] w-10 text-center">
-              {Math.round(zoom * 100)}%
+              {formatZoomPercent(zoom)}
             </span>
             <button
-              onClick={() => changeZoom(zoomIndex + 1)}
-              disabled={zoomIndex === ZOOM_STEPS.length - 1}
+              onClick={zoomIn}
+              disabled={!canZoomIn}
               className="w-7 h-7 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] disabled:opacity-40 transition-colors"
               aria-label="放大"
             >
@@ -304,21 +270,56 @@ export default function DuplicateCompareView({
         )}
 
         <div className="flex-1 min-h-0 flex">
-          {photos.map((photo, index) => (
-            <ComparePane
-              key={photo.id}
-              photo={photo}
-              keep={photo.id === keepId}
-              focused={index === focusIndex}
-              zoom={zoom}
-              offset={offset}
-              onFocus={() => setFocusIndex(index)}
-              onKeep={() => onKeep(photo)}
-              onPointerDown={startDrag}
-              onPointerMove={moveDrag}
-              onPointerUp={endDrag}
-            />
-          ))}
+          {photos.map((photo, index) => {
+            const keep = photo.id === keepId;
+            return (
+              <ComparePane
+                key={photo.id}
+                photo={photo}
+                focused={index === focusIndex}
+                zoom={zoom}
+                offset={offset}
+                dragHandlers={dragHandlers}
+                onFocus={() => setFocusIndex(index)}
+                footer={
+                  <div className="shrink-0 px-3 py-2 border-t border-[var(--border-subtle)] flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className="text-xs font-medium text-[var(--text-primary)] truncate"
+                        title={photo.name}
+                      >
+                        {photo.name}
+                      </p>
+                      <p className="text-xs text-[var(--text-tertiary)] truncate">
+                        {photo.dimensions
+                          ? `${photo.dimensions.width} × ${photo.dimensions.height}`
+                          : '尺寸未知'}{' '}
+                        · {formatBytes(photo.size || 0)}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => onKeep(photo)}
+                      aria-pressed={keep}
+                      className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                        keep
+                          ? 'bg-[var(--accent-green)] text-[var(--accent-contrast)]'
+                          : 'text-[var(--text-secondary)] border border-[var(--border-default)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)]'
+                      }`}
+                    >
+                      {keep ? '保留中' : '保留这张'}
+                    </button>
+                  </div>
+                }
+                badge={
+                  keep ? (
+                    <span className="absolute top-2 left-2 text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--accent-green)] text-[var(--accent-contrast)]">
+                      保留
+                    </span>
+                  ) : undefined
+                }
+              />
+            );
+          })}
         </div>
 
         {/* 元数据差异表：把「为什么留这张」摊开，而不是让用户自己猜。
@@ -367,92 +368,5 @@ export default function DuplicateCompareView({
         </div>
       </div>
     </ModalShell>
-  );
-}
-
-function ComparePane({
-  photo,
-  keep,
-  focused,
-  zoom,
-  offset,
-  onFocus,
-  onKeep,
-  onPointerDown,
-  onPointerMove,
-  onPointerUp,
-}: {
-  photo: Photo;
-  keep: boolean;
-  focused: boolean;
-  zoom: number;
-  offset: { x: number; y: number };
-  onFocus: () => void;
-  onKeep: () => void;
-  onPointerDown: (event: PointerEvent) => void;
-  onPointerMove: (event: PointerEvent) => void;
-  onPointerUp: () => void;
-}) {
-  const src = useThumbnailSrc(photo, 1600);
-  return (
-    <div
-      className={`relative flex-1 min-w-0 border-r border-[var(--border-subtle)] last:border-r-0 flex flex-col ${
-        focused ? 'bg-[var(--bg-glass-hover)]' : ''
-      }`}
-      onMouseDown={onFocus}
-    >
-      <div
-        className="flex-1 min-h-0 overflow-hidden flex items-center justify-center cursor-grab active:cursor-grabbing"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-      >
-        {src ? (
-          <img
-            src={src}
-            alt={photo.name}
-            draggable={false}
-            className="max-w-full max-h-full object-contain select-none transition-transform duration-150"
-            style={{
-              transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})`,
-            }}
-          />
-        ) : (
-          <span className="text-xs text-[var(--text-quaternary)]">无法预览</span>
-        )}
-      </div>
-
-      <div className="shrink-0 px-3 py-2 border-t border-[var(--border-subtle)] flex items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-[var(--text-primary)] truncate" title={photo.name}>
-            {photo.name}
-          </p>
-          <p className="text-xs text-[var(--text-tertiary)] truncate">
-            {photo.dimensions
-              ? `${photo.dimensions.width} × ${photo.dimensions.height}`
-              : '尺寸未知'}{' '}
-            · {formatBytes(photo.size || 0)}
-          </p>
-        </div>
-        <button
-          onClick={onKeep}
-          aria-pressed={keep}
-          className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-            keep
-              ? 'bg-[var(--accent-green)] text-[var(--accent-contrast)]'
-              : 'text-[var(--text-secondary)] border border-[var(--border-default)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)]'
-          }`}
-        >
-          {keep ? '保留中' : '保留这张'}
-        </button>
-      </div>
-
-      {keep && (
-        <span className="absolute top-2 left-2 text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--accent-green)] text-[var(--accent-contrast)]">
-          保留
-        </span>
-      )}
-    </div>
   );
 }

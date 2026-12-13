@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Photo } from '@/types';
-import { groupBursts, pickBurstBest } from '@/lib/culling/burst';
+import {
+  formatBurstOffset,
+  groupBursts,
+  pickBurstBest,
+  selectComparePhotos,
+} from '@/lib/culling/burst';
 import { scoreImageData } from '@/lib/culling/quality';
 import { localTime } from './fixtures';
 
@@ -152,5 +157,47 @@ describe('scoreImageData', () => {
 
   it('尺寸过小返回 0 分，不抛错', () => {
     expect(scoreImageData(new Uint8ClampedArray(4), 1, 1).score).toBe(0);
+  });
+});
+
+describe('selectComparePhotos', () => {
+  const photos = [0, 1, 2, 3, 4, 5].map((index) => burstPhoto({ name: `IMG_${index}.JPG` }));
+
+  it('不超过上限时原样返回（顺序即拍摄顺序）', () => {
+    const picked = selectComparePhotos(photos.slice(0, 3), photos[0].id, 4);
+    expect(picked.map((photo) => photo.id)).toEqual(photos.slice(0, 3).map((photo) => photo.id));
+  });
+
+  it('超过上限时一定包含建议保留项，即使它排在最后', () => {
+    const picked = selectComparePhotos(photos, photos[5].id, 4);
+    expect(picked).toHaveLength(4);
+    expect(picked.map((photo) => photo.id)).toContain(photos[5].id);
+  });
+
+  it('结果仍按原顺序（时间升序），不因补入推荐项而重排', () => {
+    const picked = selectComparePhotos(photos, photos[5].id, 4);
+    const indexes = picked.map((photo) => photos.indexOf(photo));
+    expect(indexes).toEqual([...indexes].sort((a, b) => a - b));
+  });
+
+  it('上限为 1 时只留建议保留项；空组返回空', () => {
+    expect(selectComparePhotos(photos, photos[2].id, 1).map((photo) => photo.id)).toEqual([
+      photos[2].id,
+    ]);
+    expect(selectComparePhotos([], null, 4)).toEqual([]);
+  });
+
+  it('没有建议保留项时按顺序补足，不重复', () => {
+    const picked = selectComparePhotos(photos, null, 3);
+    expect(picked).toHaveLength(3);
+    expect(new Set(picked.map((photo) => photo.id)).size).toBe(3);
+  });
+});
+
+describe('formatBurstOffset', () => {
+  it('按秒展示组内偏移，负值收敛到 0', () => {
+    expect(formatBurstOffset(1400)).toBe('+1.4s');
+    expect(formatBurstOffset(0)).toBe('+0.0s');
+    expect(formatBurstOffset(-500)).toBe('+0.0s');
   });
 });
