@@ -1,3 +1,5 @@
+import type { ExifData } from './index';
+
 declare global {
   // ---------------------------------------------------------------------------
   // IPC 统一返回协议
@@ -43,6 +45,21 @@ declare global {
     size: number;
     mtime: number;
     created?: number;
+  }
+
+  /**
+   * 导入准备的结果（`prepare-ingest`）。
+   *
+   * 一次读盘同时给出内容指纹与元数据，替代「先算指纹、再逐张索取元数据」两趟链路。
+   * `metadataComplete` 为 true 表示主进程已经跑过完整元数据解析（含格式兜底），
+   * 渲染层不必再为这张照片调用 `getMetadata`。
+   */
+  interface IngestPrepEntry {
+    fileId: string;
+    dimensions?: { width: number; height: number };
+    dateTaken?: number;
+    exif?: ExifData;
+    metadataComplete?: boolean;
   }
 
   /**

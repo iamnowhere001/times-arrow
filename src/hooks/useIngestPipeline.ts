@@ -310,56 +310,86 @@ export function useIngestPipeline({
       const fresh = infos.filter((info) => !importedPathsRef.current.has(info.path));
       if (fresh.length === 0) return 0;
 
-      // 内容指纹是标注资产跨重启的身份：一次性批量向主进程索取，避免逐文件 IPC。
-      let fileIds: Record<string, string> = {};
-      try {
-        const res = await window.electronAPI?.computeFileIds?.(fresh.map((info) => info.path));
-        if (res?.ok) fileIds = res.data ?? {};
-      } catch (error) {
-        logger.warn('内容指纹计算失败:', error);
-      }
-
-      /**
-       * 没有内容指纹就不入库（AGENTS.md §4.3 / ADR-003）。
-       *
-       * 旧实现在这里退化成 `path:<绝对路径>` 冒充身份，后果是一条静默的降级链：
-       * 同一张照片日后指纹算成功，fileId 从 `path:…` 变成 16 进制，之前按路径记下的
-       * 收藏 / 标签全部失联，迁移器还会把它们当孤儿塞进 `orphans`。
-       * 路径不是内容，绝不能进标注命名空间 —— 算不出身份就明确告诉用户，
-       * 而不是先塞一个假身份进去。
-       */
-      const identified = fresh.filter((info) => fileIds[info.path]);
-      const missingIdentity = fresh.length - identified.length;
-      if (missingIdentity > 0) {
-        logger.warn(`有 ${missingIdentity} 个文件未能建立内容指纹，本次未入库`);
-        onIdentityMissing?.(missingIdentity);
-      }
-      if (identified.length === 0) return 0;
-
-      const total = identified.length;
-
       const session = Date.now();
       const controller = new AbortController();
       importAbortRef.current = controller;
       const isCancelled = () => controller.signal.aborted || cancelRequestedRef.current;
 
       const created: Photo[] = [];
-      // 分批提交：每批一次 setState（每次都会触发全量排序 / 分组），批越大重排次数越少
-      const COMMIT_SIZE = 2000;
+      /** 没有拿到完整元数据的照片（退回 compute-file-ids 的那些）：入库后仍走后台补齐 */
+      const metadataFallback: Photo[] = [];
+      let missingIdentity = 0;
+
+      /**
+       * 按块「准备 → 入库」，而不是先把整库元数据准备完再提交。
+       *
+       * 两件事一起决定了这条链路的形状：准备（指纹 + 元数据）是一次读盘，
+       * 块太大就要等整块读完才有第一批照片；每次 `setPhotos` 又会触发全量排序 / 分组，
+       * 块太小则重排次数翻倍。1000 是两端的折中：万张图库的首屏出现时间
+       * 不再取决于「整库都读完」。
+       */
+      const CHUNK_SIZE = 1000;
+      const total = fresh.length;
 
       try {
-        for (let start = 0; start < total; start += COMMIT_SIZE) {
+        for (let offset = 0; offset < total; offset += CHUNK_SIZE) {
+          if (isCancelled()) break;
+          const chunk = fresh.slice(offset, offset + CHUNK_SIZE);
+
+          // 1) 导入准备：一次读盘同时拿到内容指纹与元数据（尺寸 / EXIF / 拍摄时间）。
+          //    头部够用的 JPEG / PNG 不会再被打开第二遍，也不必逐张往返 IPC。
+          const prepared = new Map<string, IngestPrepEntry>();
+          try {
+            const res = await window.electronAPI?.prepareIngest?.(chunk.map((info) => info.path));
+            if (res?.ok) {
+              for (const [path, entry] of Object.entries(res.data ?? {})) {
+                if (entry?.fileId) prepared.set(path, entry);
+              }
+            }
+          } catch (error) {
+            logger.warn('导入准备失败，退回逐张元数据链路:', error);
+          }
+          // 取消后不再提交任何条目：用户看到的数量必须是真实的那部分
           if (isCancelled()) break;
 
-          const end = Math.min(start + COMMIT_SIZE, total);
+          // 2) 兜底：没有准备结果的文件（主进程旧版本 / 单项失败）仍按内容指纹单独补
+          const unprepared = chunk.filter((info) => !prepared.has(info.path));
+          if (unprepared.length > 0) {
+            let fileIds: Record<string, string> = {};
+            try {
+              const res = await window.electronAPI?.computeFileIds?.(
+                unprepared.map((info) => info.path)
+              );
+              if (res?.ok) fileIds = res.data ?? {};
+            } catch (error) {
+              logger.warn('内容指纹计算失败:', error);
+            }
+            for (const [path, fileId] of Object.entries(fileIds)) {
+              prepared.set(path, { fileId });
+            }
+          }
+
+          // 3) 建条目并提交这一块
           const batch: Photo[] = [];
-          for (let i = start; i < end; i += 1) {
-            const info = identified[i];
-            // 已由上面的过滤保证存在；这里再兜一次是为了让「fileId 一定不是路径」成为类型之外的事实
-            const fileId = fileIds[info.path];
-            if (!fileId) continue;
+          for (let i = 0; i < chunk.length; i += 1) {
+            const info = chunk[i];
+            const entry = prepared.get(info.path);
+            /**
+             * 没有内容指纹就不入库（AGENTS.md §4.3 / ADR-003）。
+             *
+             * 旧实现会退化成 `path:<绝对路径>` 冒充身份，后果是一条静默的降级链：
+             * 同一张照片日后指纹算成功，fileId 从 `path:…` 变成 16 进制，之前按路径记下的
+             * 收藏 / 标签全部失联，迁移器还会把它们当孤儿塞进 `orphans`。
+             * 路径不是内容，绝不能进标注命名空间 —— 算不出身份就明确告诉用户，
+             * 而不是先塞一个假身份进去。
+             */
+            const fileId = entry?.fileId;
+            if (!fileId) {
+              missingIdentity += 1;
+              continue;
+            }
             const photo: Omit<Photo, 'isFavorite'> = {
-              id: `photo-${session}-${i}`,
+              id: `photo-${session}-${offset + i}`,
               fileId,
               name: info.name,
               url: pmFileUrl(info.path),
@@ -370,8 +400,12 @@ export function useIngestPipeline({
               lastModified: info.mtime,
               dateCreated: info.created || undefined,
             };
+            // 导入准备已经把尺寸 / EXIF / 拍摄时间带回来了，网格首屏不必再等一轮 IPC
+            if (entry?.dimensions) photo.dimensions = entry.dimensions;
+            if (entry?.dateTaken) photo.dateTaken = entry.dateTaken;
+            if (entry?.exif) photo.exif = entry.exif;
             // 标注资产一律按内容指纹关联；文件挪过位置也能自动找回
-            batch.push({
+            const merged: Photo = {
               ...photo,
               ...annotationPatch(photo, {
                 favorites: favoritesRef.current,
@@ -379,14 +413,16 @@ export function useIngestPipeline({
                 dateOverrides: dateOverridesRef.current,
                 aiCache: aiCacheRef.current,
               }),
-            });
+            };
+            batch.push(merged);
+            if (!entry?.metadataComplete) metadataFallback.push(merged);
           }
 
           // 只有真正进入列表的路径才标记为已导入，取消后可以重新添加
           batch.forEach((photo) => importedPathsRef.current.add(photo.path as string));
           created.push(...batch);
-          setPhotos((prev) => prev.concat(batch));
-          onProgress?.(end, total);
+          if (batch.length > 0) setPhotos((prev) => prev.concat(batch));
+          onProgress?.(Math.min(offset + chunk.length, total), total);
 
           // 让出主线程：保证进度条与「取消」按钮始终可响应
           await new Promise((resolve) => setTimeout(resolve, 0));
@@ -395,8 +431,13 @@ export function useIngestPipeline({
         if (importAbortRef.current === controller) importAbortRef.current = null;
       }
 
-      // 元数据后台补齐，不阻塞首屏
-      loadMetadata(created);
+      if (missingIdentity > 0) {
+        logger.warn(`有 ${missingIdentity} 个文件未能建立内容指纹，本次未入库`);
+        onIdentityMissing?.(missingIdentity);
+      }
+
+      // 元数据后台补齐：只处理「没拿到完整元数据」的那些照片（旧链路 / 单项失败）
+      if (metadataFallback.length > 0) void loadMetadata(metadataFallback);
 
       // 取消发生在中途时也要报：这批已经进了列表，用户看到的数量必须是真实的那部分
       if (created.length > 0) onIngested?.(created);

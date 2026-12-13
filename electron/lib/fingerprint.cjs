@@ -23,6 +23,20 @@ const ID_LENGTH = 32;
  * 不必为了拿体积再问一次文件系统。省略时行为与原来完全一致。
  */
 async function computeFileFingerprint(filePath, knownStats) {
+  const sample = await computeFileFingerprintWithSample(filePath, knownStats);
+  return sample ? sample.id : null;
+}
+
+/**
+ * 与 `computeFileFingerprint` 同一个算法，但把**已读到的文件头**一并返回。
+ *
+ * 导入链路接下来就要用同一段头部解析尺寸 / EXIF / 拍摄时间。分开调用会把
+ * 头 64 KB 读两遍（几万张照片就是几百 MB 白读），这里只读一遍、两边复用。
+ * 返回的 `head` 最多 `SAMPLE_BYTES` 字节（小文件则是整个文件）。
+ *
+ * 返回 `{ id, stats, head }`；文件不存在 / 读失败返回 null。
+ */
+async function computeFileFingerprintWithSample(filePath, knownStats) {
   if (typeof filePath !== 'string' || !filePath) return null;
 
   let stat;
@@ -38,16 +52,19 @@ async function computeFileFingerprint(filePath, knownStats) {
   hash.update(`size:${size}\0`);
 
   let handle;
+  let head;
   try {
     handle = await fs.promises.open(filePath, 'r');
     if (size <= SAMPLE_BYTES * 2) {
-      const buf = Buffer.allocUnsafe(Math.max(size, 0));
-      const { bytesRead } = await handle.read(buf, 0, buf.length, 0);
-      hash.update(buf.subarray(0, bytesRead));
+      head = Buffer.allocUnsafe(Math.max(size, 0));
+      const { bytesRead } = await handle.read(head, 0, head.length, 0);
+      head = head.subarray(0, bytesRead);
+      hash.update(head);
     } else {
-      const head = Buffer.allocUnsafe(SAMPLE_BYTES);
+      head = Buffer.allocUnsafe(SAMPLE_BYTES);
       const headRead = await handle.read(head, 0, SAMPLE_BYTES, 0);
-      hash.update(head.subarray(0, headRead.bytesRead));
+      head = head.subarray(0, headRead.bytesRead);
+      hash.update(head);
 
       const tail = Buffer.allocUnsafe(SAMPLE_BYTES);
       const tailRead = await handle.read(tail, 0, SAMPLE_BYTES, size - SAMPLE_BYTES);
@@ -65,7 +82,7 @@ async function computeFileFingerprint(filePath, knownStats) {
     }
   }
 
-  return hash.digest('hex').slice(0, ID_LENGTH);
+  return { id: hash.digest('hex').slice(0, ID_LENGTH), stats: stat, head };
 }
 
 /** 批量计算，带受控并发；返回 path → id，算不出的路径不出现在结果里 */
@@ -171,6 +188,7 @@ async function computeFileContentHashes(paths, concurrency = 2) {
 
 module.exports = {
   computeFileFingerprint,
+  computeFileFingerprintWithSample,
   computeFileFingerprints,
   computeFileContentHash,
   computeFileContentHashes,

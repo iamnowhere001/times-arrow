@@ -5,7 +5,9 @@ const path = require('path');
 const crypto = require('crypto');
 const { promisify } = require('util');
 // dHash 算法本体的唯一定义处：与渲染层共用，避免同一算法两份实现互相漂移
-const { dHashFromBGRA } = require('../lib/dhash.cjs');
+const { dHashFromBGRA, HASH_WIDTH, HASH_HEIGHT } = require('../lib/dhash.cjs');
+// 内容指纹：与 data-assets 的 compute-file-ids 共用同一份实现
+const { computeFileFingerprintWithSample } = require('../lib/fingerprint.cjs');
 // EXIF / 图片尺寸解析：纯 Buffer 逻辑，单独维护（改字段解析不必翻整条管线）
 const { parseExifBuffer, readImageSize } = require('./media/exif.cjs');
 // HEIC 转码在 worker 线程里执行：libheif 是同步 WASM，留在主线程会卡住整个应用
@@ -103,6 +105,8 @@ function createMediaPipeline({
 
   const thumbLimiter = createLimiter(8);
   const metaLimiter = createLimiter(8);
+  // 导入准备同时读指纹（64 KB）与元数据；与缩略图错开，避免争抢磁盘队列
+  const prepareLimiter = createLimiter(8);
   // HEIC 解码非常吃 CPU 与内存，必须严格限制并发
   const heicLimiter = createLimiter(2);
   const hashLimiter = createLimiter(4);
@@ -197,6 +201,29 @@ function createMediaPipeline({
     version: 1,
     isValidValue: (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value),
   });
+
+  /**
+   * 感知指纹（dHash）的派生缓存。
+   *
+   * 生成缩略图时图片已经被解码过一次，顺手缩到 9x8 再算一次哈希几乎免费；
+   * 而重复检测若拿不到它，就要把同一张图重新解码一遍。键同尺寸缓存
+   * （路径 + 体积 + mtime），所以换文件自然失效；它只是缓存，不参与身份判定。
+   */
+  const hashMemo = createDerivedCache({
+    filePath: path.join(userDataDir, 'metadata-hash.json'),
+    logger,
+    version: 1,
+    isValidValue: (value) => typeof value === 'string' && /^[0-9a-f]{16}$/i.test(value),
+  });
+
+  /**
+   * 两套键，各管一层缓存：
+   * - `hashKeyOf` 与渲染层 `hashKeyOf` 完全一致（路径 + 体积 + 修改时间），用于进程内 LRU；
+   * - `hashMemoKeyOf` 走派生缓存的 sha1 前缀，用于可跨会话复用的磁盘载体。
+   * 磁盘上不放原始路径，因此两者不能混用。
+   */
+  const hashKeyOf = (filePath, stats) => `${filePath}|${stats.size}|${Math.floor(stats.mtimeMs)}`;
+  const hashMemoKeyOf = (filePath, stats) => hashMemo.keyOf(filePath, stats);
 
   /**
    * 缩略图渲染管线版本。
@@ -509,27 +536,69 @@ function createMediaPipeline({
 
   /**
    * 读取 EXIF 原始方向值（1~8）。
+   *
    * 只读文件头部（EXIF 集中在开头），解析失败 / 无标记时返回 1（正常）。
    * HEIC 直接返回 1：libheif 解码时已经应用了 irot/imir 旋转，再按 EXIF 转一次会转错。
+   *
+   * 先查 EXIF 派生缓存：元数据补齐通常已经解析过同一个文件头，
+   * 再次读 128 KB 只为拿一个 1~8 的整数是纯浪费。缓存未命中时按
+   * `路径 + 体积 + mtime` 记在内存里，同一文件的不同缩略图档位（320/640/1024）
+   * 不会各自重读一遍。
    */
-  async function readExifOrientation(filePath) {
+  async function readExifOrientation(filePath, stats, cacheKey) {
     if (isHeicFile(filePath)) return 1;
+
+    if (cacheKey) {
+      const cachedMeta = exifCache.get(cacheKey);
+      if (cachedMeta) {
+        const value = Number(cachedMeta.orientationValue);
+        return value >= 1 && value <= 8 ? value : 1;
+      }
+      const memo = orientationMemo.get(cacheKey);
+      if (memo !== undefined) return memo;
+    }
+
+    let value = 1;
     try {
       const handle = await fs.promises.open(filePath, 'r');
       try {
-        const { size } = await handle.stat();
-        const chunk = Buffer.alloc(Math.min(256 * 1024, size));
+        const fileStats = stats ?? (await handle.stat());
+        const chunk = Buffer.alloc(Math.min(128 * 1024, fileStats.size));
         await handle.read(chunk, 0, chunk.length, 0);
         // 惰性加载：exifreader 体积不小，只在真的解析 EXIF 时才拉起来
         const ExifReader = require('exifreader');
         const tags = ExifReader.load(chunk) || {};
-        const value = Number(tags.Orientation?.value);
-        return value >= 1 && value <= 8 ? value : 1;
+        const parsed = Number(tags.Orientation?.value);
+        if (parsed >= 1 && parsed <= 8) value = parsed;
       } finally {
         await handle.close();
       }
     } catch {
-      return 1;
+      value = 1;
+    }
+
+    if (cacheKey) rememberOrientation(cacheKey, value);
+    return value;
+  }
+
+  /**
+   * 方向的内存备忘录（有上限，按写入顺序淘汰最旧的）。
+   *
+   * 它只存 1~8 的整数，一条不到 100 字节；不落盘是因为 EXIF 派生缓存已经覆盖
+   * 跨会话复用，这里解决的是「同一会话内三个档位各读一次」。
+   */
+  const orientationMemo = new Map();
+  const ORIENTATION_MEMO_LIMIT = 20000;
+
+  function rememberOrientation(cacheKey, value) {
+    orientationMemo.set(cacheKey, value);
+    if (orientationMemo.size <= ORIENTATION_MEMO_LIMIT) return;
+    const drop = orientationMemo.size - Math.floor(ORIENTATION_MEMO_LIMIT * 0.7);
+    let removed = 0;
+    for (const key of orientationMemo.keys()) {
+      if (removed >= drop) break;
+      orientationMemo.delete(key);
+      removed += 1;
     }
   }
 
@@ -621,7 +690,24 @@ function createMediaPipeline({
     }
   }
 
-  async function buildThumbBuffer(filePath, maxSize) {
+  /** 已解码的图缩到 9x8 算 dHash；失败只返回 null（不影响缩略图本身） */
+  function hashDecodedImage(image) {
+    try {
+      const small = image.resize({ width: HASH_WIDTH, height: HASH_HEIGHT, quality: 'good' });
+      return dHashFromBitmap(small.toBitmap(), HASH_WIDTH, HASH_HEIGHT);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * 生成缩略图，并顺手算出感知哈希。
+   *
+   * 返回 `{ buffer, hash }`：图片已经解码过一次，再缩到 9x8 是零成本；
+   * 重复检测随后就能直接命中，不必把同一张图重新解码。
+   * 哈希基于**方向校正后**的像素，与渲染层解码缩略图得到的哈希同一口径。
+   */
+  async function buildThumbBuffer(filePath, maxSize, stats) {
     let image = nativeImage.createFromPath(filePath);
     // 记录是否由 nativeImage 原生解码：只有这条路径才需要自行套用 EXIF 方向
     const nativelyDecoded = !image.isEmpty();
@@ -655,10 +741,11 @@ function createMediaPipeline({
 
     // 先缩放再旋转：位图小、代价低，且最长边与方向无关，缩放比例不受影响
     if (nativelyDecoded) {
-      resized = applyExifOrientation(resized, await readExifOrientation(filePath));
+      const cacheKey = stats ? exifCache.keyOf(filePath, stats) : null;
+      resized = applyExifOrientation(resized, await readExifOrientation(filePath, stats, cacheKey));
     }
 
-    return resized.toJPEG(80);
+    return { buffer: resized.toJPEG(80), hash: hashDecodedImage(resized) };
   }
 
   /** 缩略图缓存的 key（与 ensureThumbnail / 感知哈希复用同一套命名） */
@@ -739,9 +826,14 @@ function createMediaPipeline({
         rememberThumbKey(key);
         return thumbUrlForKey(key);
       }
-      const buffer = await buildThumbBuffer(filePath, maxSize);
-      await writeFile(outPath, buffer);
-      thumbBytesTotal += buffer.length;
+      const built = await buildThumbBuffer(filePath, maxSize, stats);
+      await writeFile(outPath, built.buffer);
+      thumbBytesTotal += built.buffer.length;
+      if (built.hash) {
+        // 缩略图刚解过这张图：把哈希留在内存与派生缓存里，重复检测直接命中
+        hashCacheSet(hashKeyOf(filePath, stats), built.hash);
+        hashMemo.set(hashMemoKeyOf(filePath, stats), built.hash);
+      }
       rememberThumbKey(key);
       noteThumbWrite();
       return thumbUrlForKey(key);
@@ -1017,14 +1109,24 @@ function createMediaPipeline({
 
   // EXIF / 图片尺寸解析见 ./media/exif.cjs（纯 Buffer 逻辑，单独维护）
 
-  async function readMetadata(filePath) {
+  /**
+   * 读取尺寸 / EXIF / 拍摄时间。
+   *
+   * `preloaded` 用于导入准备链路：内容指纹已经读过文件头，这里直接复用，
+   * 不再为同一个文件 stat + 读一遍 64 KB。省略时行为与原来完全一致。
+   *
+   * @param {{ stats?: import('fs').Stats, head?: Buffer }} [preloaded]
+   */
+  async function readMetadata(filePath, preloaded) {
     // .livp 是压缩包：元数据在包内主图上，按条目偏移取出后复用同一套解析
     if (livp.isLivpFile(filePath)) {
-      let statistics;
-      try {
-        statistics = await stat(filePath);
-      } catch {
-        return { dimensions: undefined, dateTaken: undefined, exif: undefined };
+      let statistics = preloaded?.stats;
+      if (!statistics) {
+        try {
+          statistics = await stat(filePath);
+        } catch {
+          return { dimensions: undefined, dateTaken: undefined, exif: undefined };
+        }
       }
 
       const cacheKey = sizeCache.keyOf(filePath, statistics);
@@ -1082,11 +1184,13 @@ function createMediaPipeline({
      * 旧实现先 open 再查缓存，缓存只能省掉解析，省不掉那一次 open 与读盘 ——
      * 启动恢复一万多张照片时，缺的正是这一步。
      */
-    let fileStats = null;
-    try {
-      fileStats = await stat(filePath);
-    } catch {
-      /* 读不到就按「无元数据」继续，下面的解码兜底同样会失败并返回空 */
+    let fileStats = preloaded?.stats ?? null;
+    if (!fileStats) {
+      try {
+        fileStats = await stat(filePath);
+      } catch {
+        /* 读不到就按「无元数据」继续，下面的解码兜底同样会失败并返回空 */
+      }
     }
 
     if (fileStats) {
@@ -1098,6 +1202,13 @@ function createMediaPipeline({
       }
       meta = exifCache.get(cacheKey);
       metaFromCache = Boolean(meta);
+    }
+
+    // 指纹链路已经读过的头部：先拿它解析。尺寸与摘要都解析出来时，
+    // 下面的 512 KB 读取自然被跳过 —— 同一段文件头不会读第二遍。
+    if (preloaded?.head && (!dimensions || !meta)) {
+      if (!dimensions) dimensions = readImageSize(preloaded.head) || undefined;
+      if (!meta) meta = parseExifBuffer(preloaded.head);
     }
 
     if (!dimensions || !meta) {
@@ -1154,6 +1265,82 @@ function createMediaPipeline({
     if (cacheKey && meta && !metaFromCache) exifCache.set(cacheKey, meta);
 
     return { dimensions, dateTaken: meta?.dateTaken, exif: meta?.exif };
+  }
+
+  /** 这些扩展名的尺寸 / EXIF 都在头部 64 KB 内，能直接复用指纹读到的文件头 */
+  const SIMPLE_HEADER_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp']);
+
+  /**
+   * 头部里是否真的带 EXIF 段。
+   *
+   * 用来区分两种「解析结果为空」：文件本来就没有 EXIF（截图 / 导出图），
+   * 还是 EXIF 段存在但没被 64 KB 完整覆盖（需要退回 512 KB / 完整读取）。
+   * 只看字节标记，不解析内容。
+   */
+  const hasExifMarker = (buffer) => buffer.includes('Exif\0\0');
+
+  /**
+   * 导入准备：一次读盘同时得到内容指纹与元数据。
+   *
+   * 旧链路是「compute-file-ids 读 128 KB 算指纹」+「逐张 get-metadata 再读 512 KB」，
+   * 同一张照片的文件头被读两遍，还要为每张照片往返一次 IPC。
+   * 这里让指纹把已读到的头部直接交给元数据解析：绝大多数 JPEG / PNG 只读 64 KB 就够，
+   * 不需要再打开文件；HEIC / TIFF / .livp 仍走完整元数据链路（格式复杂，不能省）。
+   *
+   * 返回 `{ fileId, dimensions?, dateTaken?, exif?, metadataComplete: true }`；
+   * 读不到指纹的文件不出现在结果里（与 compute-file-ids 的降级口径一致）。
+   */
+  async function prepareIngestEntry(filePath) {
+    const sample = await computeFileFingerprintWithSample(filePath);
+    if (!sample) return null;
+
+    const entry = { fileId: sample.id, metadataComplete: true };
+    if (isVideoFile(filePath)) return entry;
+
+    const ext = path.extname(filePath).toLowerCase();
+    const useHeader = SIMPLE_HEADER_EXTENSIONS.has(ext);
+    let meta = await readMetadata(filePath, {
+      stats: sample.stats,
+      head: useHeader ? sample.head : undefined,
+    });
+
+    // 头部解析不到尺寸，或 EXIF 段存在但 64 KB 内没读出拍摄时间：
+    // 退回完整的 512 KB / 全文件链路，宁可多读一次也不丢时间。
+    const needsFullPass =
+      !meta.dimensions || (useHeader && !meta.dateTaken && hasExifMarker(sample.head));
+    if (needsFullPass) {
+      const full = await readMetadata(filePath, { stats: sample.stats });
+      meta = {
+        dimensions: full.dimensions ?? meta.dimensions,
+        dateTaken: full.dateTaken ?? meta.dateTaken,
+        exif: full.exif ?? meta.exif,
+      };
+    }
+
+    if (meta.dimensions) entry.dimensions = meta.dimensions;
+    if (meta.dateTaken) entry.dateTaken = meta.dateTaken;
+    if (meta.exif) entry.exif = meta.exif;
+    return entry;
+  }
+
+  /** 批量准备导入：只处理已授权路径，单项失败不影响其它文件 */
+  async function prepareIngest(filePaths) {
+    const list = Array.isArray(filePaths) ? filePaths : [];
+    const allowed = list.filter((p) => typeof p === 'string' && p && isPathAuthorized(p));
+    const result = {};
+    await Promise.all(
+      allowed.map((filePath) =>
+        prepareLimiter(async () => {
+          try {
+            const entry = await prepareIngestEntry(filePath);
+            if (entry) result[filePath] = entry;
+          } catch {
+            /* 单张失败：渲染层会退回 compute-file-ids + 后台补元数据 */
+          }
+        })
+      )
+    );
+    return result;
   }
 
   // ---------------------------------------------------------------------------
@@ -1219,11 +1406,23 @@ function createMediaPipeline({
       return null;
     }
 
-    const cacheKey = `${filePath}|${stats.size}|${Math.floor(stats.mtimeMs)}`;
+    const cacheKey = hashKeyOf(filePath, stats);
+    const memoKey = hashMemoKeyOf(filePath, stats);
     if (imageHashCache.has(cacheKey)) return hashCacheGet(cacheKey);
+    // 缩略图生成时已经算过同一张图的哈希：直接复用，不再解码
+    const memo = hashMemo.get(memoKey);
+    if (memo) {
+      hashCacheSet(cacheKey, memo);
+      return memo;
+    }
 
     return hashLimiter(async () => {
       if (imageHashCache.has(cacheKey)) return hashCacheGet(cacheKey);
+      const lateMemo = hashMemo.get(memoKey);
+      if (lateMemo) {
+        hashCacheSet(cacheKey, lateMemo);
+        return lateMemo;
+      }
 
       try {
         // 优先用已落盘的缩略图（解码成本远低于整张原图，HEIC 尤其明显）
@@ -1255,12 +1454,48 @@ function createMediaPipeline({
         // 9x8 → 每行 8 次相邻比较 → 64 bit
         const resized = image.resize({ width: 9, height: 8, quality: 'good' });
         const hash = dHashFromBitmap(resized.toBitmap(), 9, 8);
-        if (hash) hashCacheSet(cacheKey, hash);
+        if (hash) {
+          hashCacheSet(cacheKey, hash);
+          hashMemo.set(memoKey, hash);
+        }
         return hash;
       } catch {
         return null;
       }
     });
+  }
+
+  /**
+   * 只查指纹缓存，**不解码**。
+   *
+   * 重复检测在渲染层解码前先问一遍：命中就省掉一次完整解码，
+   * 未命中返回 null、由渲染层按原链路降级。与 `get-image-hashes` 的分工是
+   * 「问有没有」与「算出来」—— 后者会解码，不能用来做预检。
+   */
+  async function lookupImageHashes(filePaths) {
+    const list = Array.isArray(filePaths) ? filePaths : [];
+    // 缓存整体为空时不必逐张 stat：首轮检测在没浏览过的库上就是这样
+    if (hashMemo.size === 0 && imageHashCache.size === 0) return list.map(() => null);
+    const hashes = await Promise.all(
+      list.map(async (filePath) => {
+        if (typeof filePath !== 'string' || !filePath) return null;
+        if (!isPathAuthorized(filePath) || isVideoFile(filePath)) return null;
+        let stats;
+        try {
+          stats = await statLimiter(() => stat(filePath));
+        } catch {
+          return null;
+        }
+        const cacheKey = hashKeyOf(filePath, stats);
+        const memoKey = hashMemoKeyOf(filePath, stats);
+        if (imageHashCache.has(cacheKey)) return hashCacheGet(cacheKey);
+        const memo = hashMemo.get(memoKey);
+        if (!memo) return null;
+        hashCacheSet(cacheKey, memo);
+        return memo;
+      })
+    );
+    return hashes;
   }
 
   function registerMediaPipelineIpc({ handle, ok, fail }) {
@@ -1348,6 +1583,22 @@ function createMediaPipeline({
       // 单项解码失败降级为 null，整体不失败 —— 哈希算不出来不该让整批重复检测停摆
       return ok(hashes);
     });
+
+    // 只查缓存、不解码：重复检测据此跳过已经浏览过 / 检测过的照片
+    handle('lookup-image-hashes', async (event, filePaths) => {
+      const list = Array.isArray(filePaths) ? filePaths : [];
+      // 未授权的项保留占位（返回 null）：调用方按索引对齐读结果，不能因为一项被拒就错位
+      const checked = list.map((p) => (isPathAuthorized(p) ? p : null));
+      return ok(await lookupImageHashes(checked));
+    });
+
+    // 导入准备：一次读盘同时返回内容指纹与元数据（尺寸 / EXIF / 拍摄时间）
+    handle('prepare-ingest', async (event, paths) => {
+      if (!Array.isArray(paths)) return fail('无效的路径列表');
+      // 注册点先过一遍白名单：内部实现同样会逐个鉴权，这里多一层是给「注册即可见」的守卫
+      const allowed = paths.filter((p) => typeof p === 'string' && p && isPathAuthorized(p));
+      return ok(await prepareIngest(allowed));
+    });
   }
 
   return {
@@ -1382,10 +1633,14 @@ function createMediaPipeline({
     peekThumbnail,
     cacheThumbnail,
     readMetadata,
+    prepareIngest,
+    lookupImageHashes,
     /** 退出前同步落盘图片尺寸缓存（异步 flush 可能来不及跑完） */
     flushSizeCache: () => sizeCache.flushSync(),
     /** 退出前同步落盘 EXIF 派生缓存：丢了下次启动要重读一整库的文件头 */
     flushMetadataCache: () => exifCache.flushSync(),
+    /** dHash 派生缓存：丢了只意味着重复检测重新解码 */
+    flushHashMemo: () => hashMemo.flushSync(),
     computeImageHash,
     registerMediaPipelineIpc,
   };

@@ -556,6 +556,8 @@ app.on('before-quit', (event) => {
       media.flushSizeCache();
       // EXIF 摘要与内容指纹同理：丢了下次启动要重读整库的文件头
       media.flushMetadataCache();
+      // dHash 派生缓存：丢了只意味着重复检测重新解码，但那是分钟级的重活
+      media.flushHashMemo();
       dataAssets.flushCaches();
     } catch (error) {
       logger.warn('[quit] 退出前收尾失败:', error?.message || error);

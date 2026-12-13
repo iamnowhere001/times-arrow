@@ -72,6 +72,7 @@
 | `hash-index.json` | `fileId → 64 bit 感知哈希`（重复检测的跨会话索引） | `store.cjs`（渲染层经 `load-hash-index` / `save-hash-index` 提交） | 可再生：损坏 / 缺失都当空表，重算一遍即可；写盘前丢弃 `path:` 开头的键与非法哈希，超上限保留最新；**不进备份、不进诊断包** |
 | `metadata-size-cache.json` | 图片宽高（按路径 + 体积 + 修改时间缓存） | `media/size-cache.cjs` | 可再生：损坏即当空缓存，最多回到「慢」 |
 | `metadata-exif.json` | 拍摄时间 / 机型 / GPS / 方向摘要（同一套键与失效规则） | `media-pipeline.cjs`（`media/derived-cache.cjs` 落盘） | 可再生；**不是身份**，不进配置 / 备份 / 诊断包 |
+| `metadata-hash.json` | 路径 + 体积 + mtime → 64 bit 感知哈希（生成缩略图时顺手算出） | `media-pipeline.cjs`（`media/derived-cache.cjs` 落盘） | 可再生；只为「重复检测不必重新解码」服务，丢了只是重算；不进配置 / 备份 / 诊断包 |
 | `file-ids.json` | 路径 + 体积 + mtime → 内容指纹（启动免重算） | `media/identity-cache.cjs` | 可再生；只是备忘录，标注仍只认内容指纹（ADR-032） |
 
 **渲染层的 `localStorage` 只装「开关与视图偏好」**：主题镜像、网格密度、时光画廊布局、幻灯片间隔、视频预取开关、回收站提示已读。
@@ -86,7 +87,7 @@
 **写盘规则（不可绕过）**：
 
 - 一律走 `store.cjs`：临时文件 + `rename` 原子替换，写前轮转备份。不要自己 `writeFile`。人脸索引 `faces.json` 已按这条规则接入。
-- **可再生的派生数据不进 `config.json`**：图片尺寸在 `metadata-size-cache.json`、EXIF 摘要在 `metadata-exif.json`、内容指纹备忘在 `file-ids.json`、视频时长在 `video-meta.json`、感知哈希在 `hash-index.json`。config 只装「用户配置 + 标注资产」，否则每次改个缩放比例都要重写整份标注。
+- **可再生的派生数据不进 `config.json`**：图片尺寸在 `metadata-size-cache.json`、EXIF 摘要在 `metadata-exif.json`、内容指纹备忘在 `file-ids.json`、缩略图阶段的感知哈希在 `metadata-hash.json`、视频时长在 `video-meta.json`、去重索引在 `hash-index.json`。config 只装「用户配置 + 标注资产」，否则每次改个缩放比例都要重写整份标注。
 - 启动时清理一天前遗留的 `<store>.json.<pid>.<seq>.tmp` 与派生缓存的 `<name>.json.tmp`（`store.cjs` 的 `cleanupStaleTemps`）：进程在 write 与 rename 之间被杀会留下这类垃圾，它们不会被任何读取路径用到。
 - 「读 - 改 - 写」必须在同一把锁内（`withStoreLock`），否则并发写会互相覆盖。人脸扫描是逐张串行的，写索引集中在批次结束时发生。
 - 任何写盘失败都要有用户可见反馈，不得静默吞错。

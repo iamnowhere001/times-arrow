@@ -406,6 +406,26 @@ const INVOKE = [
     doc: '批量计算内容指纹（标注资产的跨重启身份）；未授权路径不出现在结果里',
   },
   {
+    method: 'prepareIngest',
+    channel: 'prepare-ingest',
+    params: [{ name: 'paths', type: 'string[]' }],
+    ret: 'Record<string, IngestPrepEntry>',
+    doc: [
+      '导入准备：一次读盘同时得到内容指纹与元数据（尺寸 / EXIF / 拍摄时间）。',
+      '未授权路径不出现在结果里；`metadataComplete` 为 true 表示元数据已补齐，渲染层无需再逐张索取。',
+    ].join('\n'),
+  },
+  {
+    method: 'lookupImageHashes',
+    channel: 'lookup-image-hashes',
+    params: [{ name: 'paths', type: 'string[]' }],
+    ret: 'Array<string | null>',
+    doc: [
+      '只查感知哈希缓存，不解码。命中返回 64 bit 十六进制，未命中返回 null。',
+      '用于重复检测在渲染层解码前预检，未授权 / 视频同样返回 null。',
+    ].join('\n'),
+  },
+  {
     method: 'verifyFileContent',
     channel: 'verify-file-content',
     params: [{ name: 'paths', type: 'string[]' }],

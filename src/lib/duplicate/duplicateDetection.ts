@@ -517,6 +517,58 @@ async function resolveExistingThumbs(
 }
 
 /**
+ * 解码前先问主进程要一遍已有指纹（只查缓存，不解码）。
+ *
+ * 缩略图生成时主进程已经顺手算过同一张图的 dHash，并按内容缓存落盘；
+ * 重复检测如果先自己解码，就等于把这份结果丢掉重算。
+ * 主进程不可用 / 不支持该通道时静默跳过，后续链路照常解码。
+ *
+ * @returns 命中条数（调用方据此推进进度）
+ */
+async function seedHashesFromMainCache(
+  pending: Photo[],
+  onHit: () => void,
+  shouldCancel: () => boolean
+): Promise<number> {
+  const api = window.electronAPI;
+  if (!api?.lookupImageHashes) return 0;
+
+  let hits = 0;
+  for (let start = 0; start < pending.length; start += PEEK_IPC_BATCH) {
+    if (shouldCancel()) break;
+    const slice = pending.slice(start, start + PEEK_IPC_BATCH);
+    const paths: string[] = [];
+    const targets: Photo[] = [];
+    for (const photo of slice) {
+      if (photo.path) {
+        paths.push(photo.path);
+        targets.push(photo);
+      }
+    }
+    if (paths.length === 0) continue;
+
+    let hashes: Array<string | null> | null = null;
+    try {
+      const response = await api.lookupImageHashes(paths);
+      hashes = response.ok ? response.data : null;
+    } catch {
+      hashes = null;
+    }
+    if (!hashes || hashes.length !== targets.length) return hits;
+
+    hashes.forEach((hash, index) => {
+      if (!hash) return;
+      const photo = targets[index];
+      imageHashCache.set(hashKeyOf(photo), hash);
+      rememberHashForFileId(photo.fileId, hash);
+      hits += 1;
+      onHit();
+    });
+  }
+  return hits;
+}
+
+/**
  * 补全 dHash（按快慢依次降级）：
  * 1. 渲染进程 createImageBitmap —— 并行解码，最快；
  * 2. 主进程 nativeImage —— 可复用已落盘缩略图，覆盖浏览器解不了的格式；
@@ -543,10 +595,17 @@ async function precomputeHashes(
   }
   if (pending.length === 0) return;
 
+  // 0) 主进程缓存预检：浏览时生成缩略图顺手算过的指纹直接命中，不再解码
+  await seedHashesFromMainCache(pending, () => onProgressDelta(1), shouldCancel);
+  if (shouldCancel()) return;
+
+  const stillPending = pending.filter((photo) => !imageHashCache.has(hashKeyOf(photo)));
+  if (stillPending.length === 0) return;
+
   // 批量探测磁盘缩略图：一次 IPC 覆盖一批，而不是逐张往返。
   // 快速解码路径不可用时不必探测 —— 那一轮改由主进程按同样的优先级取源。
   const thumbSources = FAST_HASH_SUPPORTED
-    ? await resolveExistingThumbs(pending, shouldCancel)
+    ? await resolveExistingThumbs(stillPending, shouldCancel)
     : new Map<string, string>();
   if (shouldCancel()) return;
 
@@ -555,7 +614,7 @@ async function precomputeHashes(
   const heicSupported = canDecodeHeicInRenderer();
 
   await mapWithConcurrency(
-    pending,
+    stillPending,
     HASH_CONCURRENCY,
     async (photo) => {
       // 小图优先：内存缓存（免费）→ 磁盘缩略图（几十 KB）→ 原图（几 MB）

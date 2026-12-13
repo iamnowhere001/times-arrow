@@ -131,6 +131,16 @@ declare global {
     /** 批量计算内容指纹（标注资产的跨重启身份）；未授权路径不出现在结果里 */
     computeFileIds: (paths: string[]) => Promise<IpcResult<Record<string, string>>>;
     /**
+     * 导入准备：一次读盘同时得到内容指纹与元数据（尺寸 / EXIF / 拍摄时间）。
+     * 未授权路径不出现在结果里；`metadataComplete` 为 true 表示元数据已补齐，渲染层无需再逐张索取。
+     */
+    prepareIngest: (paths: string[]) => Promise<IpcResult<Record<string, IngestPrepEntry>>>;
+    /**
+     * 只查感知哈希缓存，不解码。命中返回 64 bit 十六进制，未命中返回 null。
+     * 用于重复检测在渲染层解码前预检，未授权 / 视频同样返回 null。
+     */
+    lookupImageHashes: (paths: string[]) => Promise<IpcResult<Array<string | null>>>;
+    /**
      * 批量全文 sha256（path → 哈希）。
      * 用于删除「完全重复」前的逐字节确认：内容指纹只覆盖头尾各 64KB。
      * 未授权 / 读不到的路径不出现在结果里，调用方必须按「未通过校验」处理。
