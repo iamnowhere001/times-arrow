@@ -9,11 +9,12 @@
  * （点来源 = 重新扫描 / 补进列表；不可用时给出说明与移除入口）。
  */
 
-import { useCallback, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { useCallback, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { LibrarySource, type Photo } from '@/types';
 import { logger } from '@/lib/logger';
 import { humanizeFsError } from '@/lib/fs/fileOperations';
 import { basenameOfPath } from '@/lib/persistence/sources';
+import type { IngestOutcome } from '@/lib/ui/ingestSummary';
 import { ToastAction, type ToastType } from '@/types/toast';
 
 export interface UseLibraryImportParams {
@@ -21,7 +22,8 @@ export interface UseLibraryImportParams {
   ingestFiles: (
     infos: FileInfo[],
     onProgress?: (done: number, total: number) => void,
-    onIngested?: (photos: Photo[]) => void
+    onIngested?: (photos: Photo[]) => void,
+    options?: { countAsImport?: boolean }
   ) => Promise<number>;
   activeScanIdRef: RefObject<string | null>;
   cancelRequestedRef: RefObject<boolean>;
@@ -32,8 +34,11 @@ export interface UseLibraryImportParams {
   setLoadingProgress: Dispatch<SetStateAction<number>>;
   setLoadingCurrentFile: Dispatch<SetStateAction<string>>;
   setLoadingKind: Dispatch<SetStateAction<'import' | 'restore'>>;
+  /** 手势边界：一次导入（可能含多个文件夹）共用遮罩与**一条**汇总提示 */
   beginDropWork: () => void;
   endDropWork: () => void;
+  /** 把某条分支的结果并进本次手势的累加器（见 lib/ui/ingestSummary） */
+  reportIngest: (partial: Partial<IngestOutcome>) => void;
   // ---- 来源（useLibrarySources）----
   sourcesRef: RefObject<LibrarySource[]>;
   unavailableSourcePaths: Set<string>;
@@ -43,8 +48,6 @@ export interface UseLibraryImportParams {
   // ---- 目录监听（useWatcherSync）----
   watchCurrentDir: (dirPath: string) => Promise<void>;
   showToast: (message: string, type?: ToastType, action?: ToastAction) => void;
-  /** 当前列表里是否已有内容：用来判断这次导入是不是「从空库开始」的首次导入 */
-  hasPhotos: () => boolean;
   /**
    * 一次用户发起的导入真正入库后回调（恢复图库不触发）。
    * 用来建立「刚导入的这批」这个会话锚点 —— 不需要调用方比对导入前后的数组。
@@ -85,6 +88,7 @@ export function useLibraryImport({
   setLoadingKind,
   beginDropWork,
   endDropWork,
+  reportIngest,
   sourcesRef,
   unavailableSourcePaths,
   rememberSources,
@@ -92,28 +96,8 @@ export function useLibraryImport({
   refreshSourceAvailability,
   watchCurrentDir,
   showToast,
-  hasPhotos,
   onIngested,
 }: UseLibraryImportParams): LibraryImportResult {
-  /**
-   * 首次导入后的「下一步」提示（v0.7.2）。
-   *
-   * 只在「这次会话里图库从空变成有」时出现一次，且刻意不加强制引导层：
-   * 用户此刻已经在浏览了，再弹一个向导只会挡住照片。提示里给的三条路
-   * 都是已有入口（网格 / 相似照片 / 选中后右键），不新增任何功能。
-   */
-  const nextStepHintShownRef = useRef(false);
-  const maybeShowNextStepHint = useCallback(
-    (wasEmpty: boolean, added: number) => {
-      if (!wasEmpty || added <= 0 || nextStepHintShownRef.current) return;
-      nextStepHintShownRef.current = true;
-      showToast(
-        '照片已在列表里。可以先用侧栏「相似照片」清理重复，或选中一批后右键批量重命名。',
-        'info'
-      );
-    },
-    [showToast]
-  );
   // 打开目录：主进程递归扫描（可取消）→ 统一导入管线（同样可取消）
   const loadDirectory = useCallback(
     async (dirPath: string) => {
@@ -121,11 +105,12 @@ export function useLibraryImport({
       if (cancelRequestedRef.current) return;
 
       const dirName = dirPath.split('/').pop() || 'Unknown Folder';
-      const wasEmpty = !hasPhotos();
       const scanId = `scan-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       activeScanIdRef.current = scanId;
 
-      showLoadingSoon();
+      // 打开一个目录也是一次手势：遮罩与汇总提示都在 endDropWork 收口。
+      // 上层（对话框一次选了多个文件夹）会再套一层，多个目录因此只出一条提示。
+      beginDropWork();
 
       try {
         // 返回结果区分「为空 / 根目录不可访问 / 部分内容失败」，不再一律冒充空数组
@@ -134,7 +119,8 @@ export function useLibraryImport({
         // 被取消：丢弃扫描结果，不写入列表
         if (activeScanIdRef.current !== scanId || cancelRequestedRef.current) return;
 
-        // 根目录级错误（不存在 / 无权限 / 不是文件夹）：与「空目录」明确区分
+        // 根目录级错误（不存在 / 无权限 / 不是文件夹）：与「空目录」明确区分。
+        // 失败带原因与重试，不并入汇总 —— 汇总只说得清数量，说不清原因。
         if (!scanRes.ok) {
           logger.error('Scan directory failed:', scanRes.error);
           showToast(`无法读取目录「${dirName}」：${humanizeFsError(scanRes.error)}`, 'error', {
@@ -151,7 +137,8 @@ export function useLibraryImport({
 
         const infos = scan.files;
         if (infos.length === 0) {
-          showToast(`文件夹 "${dirName}" 不包含任何图片或视频`, 'info');
+          // 空文件夹不是失败，但必须解释「为什么列表没变」
+          reportIngest({ emptySources: 1, folders: 1, subject: dirName });
           return;
         }
 
@@ -159,7 +146,9 @@ export function useLibraryImport({
         setLoadingTotal(infos.length);
         // 总数与进度已由卡片右侧的计数说明，这里只留一句状态，不重复数字
         setLoadingCurrentFile('正在加入图库');
-        const added = await ingestFiles(
+        // 记下这次是「哪个文件夹」：一项都没加时，文案里点名比泛指「文件夹」有用
+        reportIngest({ folders: 1, subject: dirName });
+        await ingestFiles(
           infos,
           (done, total) => {
             if (total > 0) setLoadingProgress(Math.min(done, total));
@@ -172,15 +161,12 @@ export function useLibraryImport({
         // N8：目录打开成功即记入常驻来源（已在列表也记 —— 来源记的是「你整理哪些目录」）
         rememberSources([{ path: dirPath, kind: 'directory' }]);
 
-        if (added === 0 && infos.length > 0) {
-          showToast(`文件夹 "${dirName}" 中的内容已在列表中`, 'info');
-        } else {
-          showToast(`文件夹 "${dirName}" 已加载 ${added} 个项目`, 'success');
-          maybeShowNextStepHint(wasEmpty, added);
-        }
+        // 入库结果（新增 / 已在列表）由 ingestFiles 报进累加器，这里不再补成功回执：
+        // 照片已经出现在网格里，那就是回执（ADR-026）。
 
         // 部分子目录 / 文件读取失败（无权限 / 瞬时占用）——给一条可重试的提示。
         // 重试重跑整次扫描：importedPathsRef 按路径去重，只会补进此前漏掉的项。
+        // 这类失败保留独立提示（带原因与重试），不与汇总合并：汇总给不出重试入口。
         const failedDirs = scan.failedDirs ?? 0;
         const failedFiles = scan.failedFiles ?? 0;
         const skippedDeepDirs = scan.skippedDeepDirs ?? 0;
@@ -219,27 +205,24 @@ export function useLibraryImport({
           },
         });
       } finally {
-        if (activeScanIdRef.current === scanId) {
-          activeScanIdRef.current = null;
-          cancelShowLoading();
-          clearLoading();
-        }
+        if (activeScanIdRef.current === scanId) activeScanIdRef.current = null;
+        // 计数必须成对归还：被新一轮扫描接管时也要还，否则手势永远不闭合、
+        // 汇总提示永远不会发出。
+        endDropWork();
       }
     },
     [
       activeScanIdRef,
+      beginDropWork,
       cancelRequestedRef,
-      cancelShowLoading,
-      clearLoading,
-      hasPhotos,
+      endDropWork,
       ingestFiles,
-      maybeShowNextStepHint,
       onIngested,
       rememberSources,
+      reportIngest,
       setLoadingCurrentFile,
       setLoadingProgress,
       setLoadingTotal,
-      showLoadingSoon,
       showToast,
       watchCurrentDir,
     ]
@@ -293,9 +276,15 @@ export function useLibraryImport({
             if (scan.files.length > 0) {
               setLoadingTotal(scan.files.length);
               setLoadingCurrentFile(`正在恢复「${name}」（${step}/${totalSteps}）…`);
-              addedTotal += await ingestFiles(scan.files, (done, total) => {
-                if (total > 0) setLoadingProgress(Math.min(done, total));
-              });
+              addedTotal += await ingestFiles(
+                scan.files,
+                (done, total) => {
+                  if (total > 0) setLoadingProgress(Math.min(done, total));
+                },
+                undefined,
+                // 恢复不是一次新的导入：不回执「已加入 N 项」
+                { countAsImport: false }
+              );
             }
           } catch (error) {
             logger.warn(`恢复来源失败「${source.path}」:`, error);
@@ -328,9 +317,15 @@ export function useLibraryImport({
               stat.failedPaths.forEach((path) => failedPaths.add(path));
               if (!cancelRequestedRef.current && stat.infos.length > 0) {
                 setLoadingTotal(stat.infos.length);
-                addedTotal += await ingestFiles(stat.infos, (done, total) => {
-                  if (total > 0) setLoadingProgress(Math.min(done, total));
-                });
+                addedTotal += await ingestFiles(
+                  stat.infos,
+                  (done, total) => {
+                    if (total > 0) setLoadingProgress(Math.min(done, total));
+                  },
+                  undefined,
+                  // 同上：恢复单独添加的文件也不回执
+                  { countAsImport: false }
+                );
               }
             }
           } catch (error) {
@@ -391,7 +386,6 @@ export function useLibraryImport({
   const importFilePaths = useCallback(
     async (files: string[], ignored: number) => {
       if (!window.electronAPI || files.length === 0) return;
-      const wasEmpty = !hasPhotos();
       beginDropWork();
       try {
         const statRes = await window.electronAPI.statFiles(files);
@@ -407,14 +401,6 @@ export function useLibraryImport({
         }
         const stat = statRes.data;
         const infos = stat.infos;
-        setLoadingTotal(infos.length);
-        const added = await ingestFiles(
-          infos,
-          (done, total) => {
-            if (total > 0) setLoadingProgress(Math.min(done, total));
-          },
-          onIngested
-        );
 
         // 一个都没读到：整体性错误（不再冒充「空」），带原因与重试
         if (infos.length === 0) {
@@ -427,23 +413,25 @@ export function useLibraryImport({
           return;
         }
 
+        setLoadingTotal(infos.length);
+        const added = await ingestFiles(
+          infos,
+          (done, total) => {
+            if (total > 0) setLoadingProgress(Math.min(done, total));
+          },
+          onIngested
+        );
+
         // N8：成功读到的文件记为常驻来源，下次启动可原地补回
         if (added > 0) {
           rememberSources(infos.map((info) => ({ path: info.path, kind: 'file' as const })));
         }
 
-        const ignoreNote = ignored > 0 ? `，已忽略 ${ignored} 个不支持的文件` : '';
-        if (added === 0) {
-          showToast(
-            `已选中的 ${infos.length} 个项目已在列表中${ignoreNote}`,
-            ignored > 0 ? 'warning' : 'info'
-          );
-        } else {
-          showToast(`已添加 ${added} 个项目${ignoreNote}`, ignored > 0 ? 'warning' : 'success');
-          maybeShowNextStepHint(wasEmpty, added);
-        }
+        // 不支持的文件类型只报数量，与新增 / 重复一起压成一条（见 ingestSummary）
+        if (ignored > 0) reportIngest({ unsupported: ignored });
 
-        // 部分失败：单独一条提示，避免挤掉成功汇总（失败原因可能是已被外部移动 / 删除）
+        // 部分失败：保留独立提示（带原因与重试）。汇总说得出数量，说不出原因，
+        // 也给不出「只重跑这几张」的入口 —— 失败是坏消息，不因降噪被合并掉。
         if (stat.failedPaths.length > 0) {
           showToast(`${stat.failedPaths.length} 个文件无法读取，可能已被移动或删除`, 'warning', {
             label: '重试',
@@ -462,11 +450,10 @@ export function useLibraryImport({
     [
       beginDropWork,
       endDropWork,
-      hasPhotos,
       ingestFiles,
-      maybeShowNextStepHint,
       onIngested,
       rememberSources,
+      reportIngest,
       setLoadingProgress,
       setLoadingTotal,
       showToast,
@@ -475,26 +462,34 @@ export function useLibraryImport({
 
   /**
    * 统一导入：一个对话框可同时多选图片 / 视频文件与文件夹（可混合）。
-   * 文件走 stat + ingestFiles；文件夹复用递归扫描管线（可取消、各自 toast）。
+   * 文件走 stat + ingestFiles；文件夹复用递归扫描管线（可取消）。
    * 分流方式与拖放导入保持一致。
+   *
+   * 整次选择包在**一个手势**里：文件与多个文件夹的结果最后合成一条提示，
+   * 不再「每个文件夹各报一条」。
    */
   const importPickedPaths = useCallback(
     async (picked: PickedPaths) => {
       if (!window.electronAPI) return;
       cancelRequestedRef.current = false;
 
-      if (picked.files.length > 0) {
-        await importFilePaths(picked.files, picked.ignored);
-      } else if (picked.ignored > 0 && picked.directories.length === 0) {
-        showToast(`已忽略 ${picked.ignored} 个不支持的文件（仅支持图片与视频）`, 'warning');
-      }
+      beginDropWork();
+      try {
+        if (picked.files.length > 0) {
+          await importFilePaths(picked.files, picked.ignored);
+        } else if (picked.ignored > 0 && picked.directories.length === 0) {
+          reportIngest({ unsupported: picked.ignored });
+        }
 
-      for (const dirPath of picked.directories) {
-        if (cancelRequestedRef.current) break;
-        await loadDirectory(dirPath);
+        for (const dirPath of picked.directories) {
+          if (cancelRequestedRef.current) break;
+          await loadDirectory(dirPath);
+        }
+      } finally {
+        endDropWork();
       }
     },
-    [cancelRequestedRef, importFilePaths, loadDirectory, showToast]
+    [beginDropWork, cancelRequestedRef, endDropWork, importFilePaths, loadDirectory, reportIngest]
   );
 
   const handleImport = useCallback(async () => {
@@ -511,13 +506,13 @@ export function useLibraryImport({
       if (picked.files.length > 0 || picked.directories.length > 0) {
         await importPickedPaths(picked);
       } else if (picked.ignored > 0) {
-        showToast(`已忽略 ${picked.ignored} 个不支持的文件（仅支持图片与视频）`, 'warning');
+        reportIngest({ unsupported: picked.ignored });
       }
     } catch (error) {
       logger.error('Error importing:', error);
       showToast('导入失败', 'error');
     }
-  }, [importPickedPaths, showToast]);
+  }, [importPickedPaths, reportIngest, showToast]);
 
   // ---------------------------------------------------------------------------
   // 库来源交互（N8）：点来源 = 重新扫描 / 补进列表；移除来源 = 只摘记录、不动磁盘

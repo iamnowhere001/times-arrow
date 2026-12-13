@@ -56,12 +56,8 @@ export function useExportFlow({
       showToast('视频不做转码导出；备份视频请在访达中直接复制原文件', 'info');
       return;
     }
-    if (targets.length < selectedPhotos.length) {
-      showToast(
-        `已跳过 ${selectedPhotos.length - targets.length} 个视频（视频不做转码导出，可在访达中直接复制）`,
-        'info'
-      );
-    }
+    // 混合选择时不再单独报「跳过了几个视频」：弹层里列的就是真正要导出的那批，
+    // 数量差在打开的那一刻已经看得见（ADR-026）。
     setExportTargets(targets);
     exportModal.open();
   }, [selectedPhotos, showToast, exportModal]);

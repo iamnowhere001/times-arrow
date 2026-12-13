@@ -563,18 +563,16 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
           blockedIds.forEach((id) => next.delete(id));
           return next;
         });
+        // 两类拦截说的是同一件事「这批没删成」，合并成一条：
+        // 分成两条会在同一秒里叠两张几乎一样的警告。
+        const notes: string[] = [];
         if (result.mismatched.length > 0) {
-          onNotify(
-            `${result.mismatched.length} 张虽然内容指纹相同，但完整内容并不一致，已取消删除并保留`,
-            'warning'
-          );
+          notes.push(`${result.mismatched.length} 张虽然内容指纹相同，但完整内容并不一致`);
         }
         if (result.unverified.length > 0) {
-          onNotify(
-            `${result.unverified.length} 张无法读取完整内容（可能已被移动或没有权限），已取消删除`,
-            'warning'
-          );
+          notes.push(`${result.unverified.length} 张无法读取完整内容（可能已被移动或没有权限）`);
         }
+        onNotify(`${notes.join('；')}，已取消删除并保留`, 'warning');
       }
 
       const toDelete = [...plan.others, ...result.verified];

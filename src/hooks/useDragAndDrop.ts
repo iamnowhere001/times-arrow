@@ -25,28 +25,32 @@ import { isInternalDrag, markInternalDragStart } from '@/lib/drag/internalDrag';
 import { EXIT_DURATION } from '@/hooks/useCollapseAnimation';
 import { isImageName, isVideoName, mediaKindOf, mediaMimeType } from '@/utils';
 import { logger } from '@/lib/logger';
+import type { IngestOutcome } from '@/lib/ui/ingestSummary';
 import { ToastAction, type ToastType } from '@/types/toast';
 
 export interface UseDragAndDropParams {
   setPhotos: Dispatch<SetStateAction<Photo[]>>;
   ingestFiles: (
     infos: FileInfo[],
-    onProgress?: (done: number, total: number) => void
+    onProgress?: (done: number, total: number) => void,
+    onIngested?: (photos: Photo[]) => void,
+    options?: { countAsImport?: boolean }
   ) => Promise<number>;
   rememberSources: (incoming: Array<{ path: string; kind: 'directory' | 'file' }>) => void;
   watchCurrentDir: (dirPath: string) => Promise<void>;
   showToast: (message: string, type?: ToastType, action?: ToastAction) => void;
+  /** 把某条分支的结果并进本次拖放的累加器（见 lib/ui/ingestSummary） */
+  reportIngest: (partial: Partial<IngestOutcome>) => void;
   /** 进行中的扫描 id：拖入的文件夹扫描也要支持取消 */
   activeScanIdRef: RefObject<string | null>;
   cancelRequestedRef: RefObject<boolean>;
-  /** 一次拖放可能有多条异步分支：计数归零才收起遮罩 */
+  /** 一次拖放可能有多条异步分支：计数归零才收起遮罩、才出汇总提示 */
   beginDropWork: () => void;
   endDropWork: () => void;
   setLoading: Dispatch<SetStateAction<boolean>>;
   setLoadingProgress: Dispatch<SetStateAction<number>>;
   setLoadingTotal: Dispatch<SetStateAction<number>>;
   setLoadingCurrentFile: Dispatch<SetStateAction<string>>;
-  clearLoading: () => void;
 }
 
 export interface DragAndDropResult {
@@ -68,6 +72,7 @@ export function useDragAndDrop({
   rememberSources,
   watchCurrentDir,
   showToast,
+  reportIngest,
   activeScanIdRef,
   cancelRequestedRef,
   beginDropWork,
@@ -76,7 +81,6 @@ export function useDragAndDrop({
   setLoadingProgress,
   setLoadingTotal,
   setLoadingCurrentFile,
-  clearLoading,
 }: UseDragAndDropParams): DragAndDropResult {
   const [isDraggingFile, setIsDraggingFile] = useState(false); // Global drag state
   // 拖拽遮罩需要完整的进出场：mounted 决定它是否在 DOM 里，active 决定它是淡入还是淡出
@@ -158,7 +162,7 @@ export function useDragAndDrop({
       }
 
       if (mediaFiles.length === 0 && maybeDirs.length === 0) {
-        showToast(`已忽略 ${rejected.length} 个不支持的文件（仅支持图片与视频）`, 'warning');
+        reportIngest({ unsupported: rejected.length });
         return;
       }
 
@@ -223,23 +227,10 @@ export function useDragAndDrop({
             if (added > 0) {
               rememberSources(resolved.map((item) => ({ path: item.path, kind: 'file' as const })));
             }
-            // 同一次拖放里混有不支持的文件 / stat 失败的文件时一并说明，避免「悄悄少了几个」
-            const rejectNote =
-              rejected.length > 0 ? `，已忽略 ${rejected.length} 个不支持的文件` : '';
-            const statNote =
-              statFailedCount > 0 ? `，${statFailedCount} 个文件无法读取完整信息` : '';
-            if (added === 0) {
-              // 「已添加 0 个项目」会让人怀疑是导入失败，这里说清楚是重复
-              showToast(
-                `已选中的 ${resolved.length} 个项目已在列表中${statNote}${rejectNote}`,
-                rejected.length > 0 ? 'warning' : 'info'
-              );
-            } else {
-              showToast(
-                `已添加 ${added} 个项目${statNote}${rejectNote}`,
-                rejected.length > 0 ? 'warning' : 'success'
-              );
-            }
+            // 同一次拖放里混有不支持的文件 / stat 失败的文件时一并计入汇总，
+            // 避免「悄悄少了几个」；新增与重复由 ingestFiles 自己上报。
+            if (rejected.length > 0) reportIngest({ unsupported: rejected.length });
+            if (statFailedCount > 0) reportIngest({ unreadable: statFailedCount });
           } catch {
             showToast('处理拖拽文件失败', 'error');
           } finally {
@@ -275,35 +266,31 @@ export function useDragAndDrop({
                 }
                 const infos = scanRes.data.files;
                 if (infos.length === 0) {
-                  showToast(`文件夹「${dir.name}」中没有可导入的图片或视频`, 'warning');
+                  reportIngest({ emptySources: 1, folders: 1, subject: dir.name });
                   continue;
                 }
                 setLoadingTotal(infos.length);
                 setLoadingCurrentFile(`正在加入 ${infos.length} 个项目…`);
-                const added = await ingestFiles(infos, (done, total) => {
+                await ingestFiles(infos, (done, total) => {
                   if (total > 0) setLoadingProgress(Math.min(done, total));
                 });
                 // N8：拖入的文件夹记为常驻来源；监听目录一并切到它（外部增删照常感知）
                 rememberSources([{ path: dirPath, kind: 'directory' }]);
                 void watchCurrentDir(dirPath);
-                // 部分子目录 / 文件读取失败时一并说明，避免「悄悄少了几个」；
-                // 符号链接目录不跟随（防环），同样说明，但不计入「无法读取」
+                // 部分子目录 / 文件读取失败、符号链接目录未跟随：一并计入汇总，
+                // 不再为每个文件夹单发一条。拖放没有「只重跑失败的项」这种入口，
+                // 重新拖一次即可，所以合并不会丢掉恢复手段。
                 const skippedSymlinks = scanRes.data.skippedSymlinkDirs ?? 0;
                 const failedCount =
                   (scanRes.data.failedDirs ?? 0) +
                   (scanRes.data.failedFiles ?? 0) +
                   (scanRes.data.skippedDeepDirs ?? 0);
-                const notes = [
-                  failedCount > 0 ? `${failedCount} 项无法读取或未扫描已跳过` : '',
-                  skippedSymlinks > 0 ? `${skippedSymlinks} 个符号链接目录未跟随` : '',
-                ].filter(Boolean);
-                const failNote = notes.length > 0 ? `（${notes.join('，')}）` : '';
-                showToast(
-                  added === 0
-                    ? `文件夹「${dir.name}」中的内容已在列表中${failNote}`
-                    : `已从文件夹「${dir.name}」加入 ${added} 个项目${failNote}`,
-                  added === 0 ? 'info' : 'success'
-                );
+                reportIngest({
+                  folders: 1,
+                  subject: dir.name,
+                  skippedEntries: failedCount,
+                  skippedLinks: skippedSymlinks,
+                });
               } catch (error) {
                 logger.error('Error importing dropped folder:', error);
                 showToast(`导入文件夹「${dir.name}」失败`, 'error');
@@ -320,6 +307,7 @@ export function useDragAndDrop({
       // 拿不到路径的文件（非 Electron / 受限来源）走内存预览降级方案
       if (unresolved.length === 0) return;
 
+      beginDropWork();
       setLoading(true);
       setLoadingProgress(0);
       setLoadingTotal(unresolved.length);
@@ -358,17 +346,14 @@ export function useDragAndDrop({
           if (newPhotos.length > 0) {
             setPhotos((prevPhotos) => [...prevPhotos, ...newPhotos]);
           }
-          showToast(
-            resolved.length > 0
-              ? `另有 ${newPhotos.length} 个项目无磁盘路径，仅可预览`
-              : `已添加 ${newPhotos.length} 个项目`,
-            'info'
-          );
+          // 「仅可预览」是用户在别处看不到的差别（没有磁盘路径 = 不能重命名 / 删除），
+          // 必须说出来；它和新增 / 跳过一起压进同一条汇总。
+          reportIngest({ noPath: newPhotos.length });
         } catch (error) {
           logger.error('Error processing dropped files:', error);
           showToast('处理拖拽文件失败', 'error');
         } finally {
-          clearLoading();
+          endDropWork();
         }
       })();
     },
@@ -376,10 +361,10 @@ export function useDragAndDrop({
       activeScanIdRef,
       beginDropWork,
       cancelRequestedRef,
-      clearLoading,
       endDropWork,
       ingestFiles,
       rememberSources,
+      reportIngest,
       setLoading,
       setLoadingCurrentFile,
       setLoadingProgress,

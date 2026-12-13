@@ -33,7 +33,9 @@ export interface UseWatcherSyncParams {
   /** 统一入库管线（added / addedDirs 的落点） */
   ingestFiles: (
     infos: FileInfo[],
-    onProgress?: (done: number, total: number) => void
+    onProgress?: (done: number, total: number) => void,
+    onIngested?: (photos: Photo[]) => void,
+    options?: { countAsImport?: boolean }
   ) => Promise<number>;
   showToast: (message: string, type?: ToastType, action?: ToastAction) => void;
 }
@@ -98,9 +100,9 @@ export function useWatcherSync({
   /**
    * 应用一条（已过滤回环的）外部变动事件：
    *   removed → 前缀匹配（目录删除只报目录路径）后走统一剔除管线（silent，由汇总提示）；
-   *   added → stat 补全后走 ingestFiles；
+   *   added → stat 补全后走 ingestFiles（countAsImport: false，不回执「已加入 N 项」）；
    *   addedDirs → 拖入监听范围的文件夹，走完整扫描管线（静默导入）。
-   * 有实际变动时给一条 info 汇总；均 0 则完全静默。
+   * 只有**移除**才给一条 info 汇总；纯新增完全静默 —— 网格里多出来的照片就是回执。
    */
   const applyWatcherEvent = useCallback(
     async (e: DirectoryChangeEvent) => {
@@ -134,7 +136,11 @@ export function useWatcherSync({
         try {
           const statRes = await window.electronAPI.statFiles(addedPaths);
           if (statRes.ok && statRes.data.infos.length > 0) {
-            addedCount = await ingestFiles(statRes.data.infos);
+            // 外部新增不是用户发起的导入：不回执「已加入 N 项」，
+            // 只有「移除」需要解释（见下方的汇总提示）
+            addedCount = await ingestFiles(statRes.data.infos, undefined, undefined, {
+              countAsImport: false,
+            });
           }
           // failedPaths：分类后到 stat 之间又消失的文件（TOCTOU），忽略即可
         } catch (error) {
@@ -151,7 +157,9 @@ export function useWatcherSync({
             const result = await window.electronAPI.scanDirectory(dir, `watch-${Date.now()}`);
             // 部分子目录读不了（字段）：监听场景静默跳过，不追加重试提示
             if (result.ok && result.data.files.length > 0) {
-              addedFromDirs += await ingestFiles(result.data.files);
+              addedFromDirs += await ingestFiles(result.data.files, undefined, undefined, {
+                countAsImport: false,
+              });
             }
           } catch (error) {
             logger.warn('处理外部新增目录失败:', error);
@@ -160,10 +168,17 @@ export function useWatcherSync({
       }
 
       const totalAdded = addedCount + addedFromDirs;
-      if (totalAdded > 0 || removedCount > 0) {
+      /**
+       * 只在**移除**时提示。
+       *
+       * 新增通常正是用户自己在访达里复制文件造成的 —— 网格里多出来的照片
+       * 就是回执，再弹一条「外部变动：新增 N 项」只是在复述他刚做的事。
+       * 移除不一样：照片凭空少了必须解释，否则像是丢了。
+       */
+      if (removedCount > 0) {
         const parts: string[] = [];
         if (totalAdded > 0) parts.push(`新增 ${totalAdded} 项`);
-        if (removedCount > 0) parts.push(`移除 ${removedCount} 项`);
+        parts.push(`移除 ${removedCount} 项`);
         showToast(`外部变动：${parts.join('，')}`, 'info');
       }
     },

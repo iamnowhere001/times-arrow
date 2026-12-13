@@ -113,8 +113,6 @@ const App: React.FC = () => {
 
   /** 事件回调需读取最新照片列表：用 ref 避免闭包过期与依赖抖动 */
   const photosRef = useRef<Photo[]>([]);
-  /** 稳定引用：导入流程要判断「导入前是否为空」，每次调用读最新值 */
-  const hasPhotosRefCallback = useCallback(() => photosRef.current.length > 0, []);
   /**
    * 筛选面板是否展开（状态在 Toolbar 内，由其上报）。
    * 全局快捷键需要据此让行：面板里的胶囊是普通按钮，不隔离的话
@@ -465,20 +463,6 @@ const App: React.FC = () => {
   );
 
   // Loading 遮罩与导入管线：入库 / 元数据补齐 / 延迟显示 / 取消链路（见 hooks/useIngestPipeline）
-  /**
-   * 「算不出内容指纹」的出口：稳定引用。
-   * 内联箭头会让 ingestFiles 每次渲染重建，进而击穿依赖它的 memo（见 AGENTS.md §4.7）。
-   */
-  const handleIdentityMissing = useCallback(
-    (count: number) => {
-      showToast(
-        `${count} 个文件无法读取内容指纹，本次未加入图库（可检查文件权限后重试）`,
-        'warning'
-      );
-    },
-    [showToast]
-  );
-
   const {
     loading,
     loadingProgress,
@@ -497,6 +481,7 @@ const App: React.FC = () => {
     clearLoading,
     beginDropWork,
     endDropWork,
+    reportIngest,
     handleCancelLoading,
     noteMeasuredAspect,
     ingestFiles,
@@ -507,9 +492,9 @@ const App: React.FC = () => {
     tagsRef,
     aiCacheRef,
     importedPathsRef,
-    // 算不出内容指纹的文件不会入库（见 useIngestPipeline）：必须说出来，
-    // 否则用户只会看到「拖进来几张、列表里少几张」
-    onIdentityMissing: handleIdentityMissing,
+    // 一次导入的所有分支（文件 / 文件夹 / 仅预览）在这里汇总成一条提示，
+    // 不再各自弹一条（见 lib/ui/ingestSummary）
+    showToast,
   });
 
   // 批量文件操作（重命名 / 删除 / 移动）的反馈状态（见 hooks/useFileOpFeedback）：
@@ -1013,6 +998,7 @@ const App: React.FC = () => {
     setLoadingKind,
     beginDropWork,
     endDropWork,
+    reportIngest,
     sourcesRef,
     unavailableSourcePaths,
     rememberSources,
@@ -1020,8 +1006,6 @@ const App: React.FC = () => {
     refreshSourceAvailability,
     watchCurrentDir,
     showToast,
-    // 首次导入提示要用「导入前列表是否为空」判断，每次调用读最新值
-    hasPhotos: hasPhotosRefCallback,
     // 「刚导入的这批」的锚点：只记用户发起的导入，恢复图库不触发
     onIngested: handleIngested,
   });
@@ -1556,7 +1540,8 @@ const App: React.FC = () => {
     setLoadingProgress,
     setLoadingTotal,
     setLoadingCurrentFile,
-    clearLoading,
+    // 一次拖放的几条分支（文件 / 文件夹 / 仅预览）共用一条汇总提示
+    reportIngest,
   });
 
   // 空状态 / 情境条文案的派生（isEmptyLibrary / gridViewTitle 等）已并入 hooks/useLibraryDerived

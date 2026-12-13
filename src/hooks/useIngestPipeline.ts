@@ -22,7 +22,14 @@ import {
 import { logger } from '@/lib/logger';
 import { assetKeyOf } from '@/lib/media/photoIdentity';
 import { annotationPatch } from '@/lib/media/photoAnnotations';
+import {
+  EMPTY_INGEST_OUTCOME,
+  mergeIngestOutcome,
+  summarizeIngest,
+  type IngestOutcome,
+} from '@/lib/ui/ingestSummary';
 import { AiCacheEntry, Photo } from '@/types';
+import type { ToastAction, ToastType } from '@/types/toast';
 import { mapWithConcurrency, mediaKindOf, mediaMimeType, pmFileUrl } from '@/utils';
 
 export interface UseIngestPipelineParams {
@@ -34,13 +41,8 @@ export interface UseIngestPipelineParams {
   aiCacheRef: RefObject<Map<string, AiCacheEntry>>;
   /** 已导入路径集合：入库去重的依据 */
   importedPathsRef: RefObject<Set<string>>;
-  /**
-   * 有文件算不出内容指纹时的出口。
-   *
-   * 这类文件不会被入库（见 ingestFiles 里的说明），但用户必须知道「我拖进来的图
-   * 为什么没出现」—— 静默丢弃比报错更糟。数量由调用方转成一条 Toast。
-   */
-  onIdentityMissing?: (count: number) => void;
+  /** 提示出口：一次导入手势的汇总结果由这里发出（见 lib/ui/ingestSummary） */
+  showToast: (message: string, type?: ToastType, action?: ToastAction) => void;
 }
 
 export interface IngestPipelineResult {
@@ -65,9 +67,20 @@ export interface IngestPipelineResult {
   /** 取消尚未显示的 loading 定时器 */
   cancelShowLoading: () => void;
   clearLoading: () => void;
-  /** 一次拖放可能同时走「文件」与「文件夹」两条异步分支：计数归零才收起遮罩 */
+  /**
+   * 一次拖放 / 一次导入可能同时走「文件」「文件夹」「仅预览」几条异步分支：
+   * 计数归零才收起遮罩，也才把这次手势的结果汇总成**一条**提示。
+   */
   beginDropWork: () => void;
   endDropWork: () => void;
+  /**
+   * 把某条分支的结果并进当前手势的累加器。
+   *
+   * 手势进行中只累加不发声；`endDropWork` 归零时统一压成一条
+   * （规则见 lib/ui/ingestSummary）。没有手势在进行时立即出声 ——
+   * 恢复图库这类不在手势里的链路仍能照常提示。
+   */
+  reportIngest: (partial: Partial<IngestOutcome>) => void;
   /** 中断进行中的「扫描 + 入库」：主进程停止扫描，渲染进程停止分批提交 */
   handleCancelLoading: () => void;
   /** 元数据（尺寸 / EXIF / 拍摄时间）批量补齐：主进程一次读取，渲染层按批合并成一次 setState */
@@ -86,11 +99,17 @@ export interface IngestPipelineResult {
    * `onIngested` 拿到的是**这一次真正入库的照片**（取消时是已处理的那部分）：
    * 「刚导入的这批」这个会话锚点靠它建立，不需要调用方去比对导入前后的数组。
    * 恢复图库不传它 —— 那是重启重扫，不是一次新的导入批次。
+   *
+   * `options.countAsImport` 默认 true：把「新增 / 已在列表」报进手势汇总。
+   * 恢复图库与目录监听传 false —— 它们不是用户发起的一次导入，
+   * 结果也不该以「已加入 N 项」的形式回执（ADR-026）；只有
+   * 「算不出内容指纹」这类问题照报，因为文件确实被丢掉了。
    */
   ingestFiles: (
     infos: FileInfo[],
     onProgress?: (done: number, total: number) => void,
-    onIngested?: (photos: Photo[]) => void
+    onIngested?: (photos: Photo[]) => void,
+    options?: { countAsImport?: boolean }
   ) => Promise<number>;
 }
 
@@ -101,7 +120,7 @@ export function useIngestPipeline({
   tagsRef,
   aiCacheRef,
   importedPathsRef,
-  onIdentityMissing,
+  showToast,
 }: UseIngestPipelineParams): IngestPipelineResult {
   // Loading state for large file operations
   const [loading, setLoading] = useState(false);
@@ -146,21 +165,45 @@ export function useIngestPipeline({
   useEffect(() => () => cancelShowLoading(), [cancelShowLoading]);
 
   /**
-   * 一次拖放可能同时走「文件」与「文件夹」两条异步分支。
-   * 用计数保证只有全部结束才收起遮罩，否则先完成的分支会把还在跑的遮罩提前关掉。
+   * 一次手势（拖放 / 对话框导入 / 点来源）可能同时走几条异步分支。
+   * 用计数保证两件事都只在「全部结束」时发生：收起遮罩、汇总提示。
+   * 先完成的分支若各自收尾，就会把还在跑的遮罩提前关掉、把同一次导入
+   * 拆成好几条提示 —— 那正是提示框显得太多的来源。
    */
-  const dropBusyRef = useRef(0);
+  const gestureDepthRef = useRef(0);
+  const outcomeRef = useRef<IngestOutcome>(EMPTY_INGEST_OUTCOME);
+
+  /** 把累加结果压成一条提示（或什么都不发）；无论发不发都清空累加器 */
+  const flushIngestReport = useCallback(() => {
+    const outcome = outcomeRef.current;
+    outcomeRef.current = EMPTY_INGEST_OUTCOME;
+    // 用户主动取消：遮罩收起就是反馈，这批的统计不再有意义
+    if (cancelRequestedRef.current) return;
+    const summary = summarizeIngest(outcome);
+    if (summary) showToast(summary.message, summary.type);
+  }, [showToast]);
+
+  const reportIngest = useCallback(
+    (partial: Partial<IngestOutcome>) => {
+      outcomeRef.current = mergeIngestOutcome(outcomeRef.current, partial);
+      // 没有手势在进行（如恢复图库）：立刻出声，不要攒着等一个永远不来的收尾
+      if (gestureDepthRef.current === 0) flushIngestReport();
+    },
+    [flushIngestReport]
+  );
+
   const beginDropWork = useCallback(() => {
-    dropBusyRef.current += 1;
+    gestureDepthRef.current += 1;
     showLoadingSoon();
   }, [showLoadingSoon]);
+
   const endDropWork = useCallback(() => {
-    dropBusyRef.current = Math.max(0, dropBusyRef.current - 1);
-    if (dropBusyRef.current === 0) {
-      cancelShowLoading();
-      clearLoading();
-    }
-  }, [cancelShowLoading, clearLoading]);
+    gestureDepthRef.current = Math.max(0, gestureDepthRef.current - 1);
+    if (gestureDepthRef.current > 0) return;
+    cancelShowLoading();
+    clearLoading();
+    flushIngestReport();
+  }, [cancelShowLoading, clearLoading, flushIngestReport]);
 
   /** 中断进行中的「扫描 + 入库」：主进程停止扫描，渲染进程停止分批提交 */
   const handleCancelLoading = useCallback(() => {
@@ -302,13 +345,19 @@ export function useIngestPipeline({
       /** 每批提交后回调（已处理数 / 总数），供遮罩显示真实进度 */
       onProgress?: (done: number, total: number) => void,
       /** 本次真正入库的照片（含取消前已提交的部分），供会话锚点使用 */
-      onIngested?: (photos: Photo[]) => void
+      onIngested?: (photos: Photo[]) => void,
+      options?: { countAsImport?: boolean }
     ): Promise<number> => {
       if (!infos || infos.length === 0) return 0;
+      const countAsImport = options?.countAsImport !== false;
 
       // 按路径去重，重复打开同一目录时不再产生重复条目
       const fresh = infos.filter((info) => !importedPathsRef.current.has(info.path));
-      if (fresh.length === 0) return 0;
+      if (fresh.length === 0) {
+        // 一条都没进列表：这里必须留下「为什么」，否则用户会以为导入失败了
+        if (countAsImport) reportIngest({ already: infos.length });
+        return 0;
+      }
 
       const session = Date.now();
       const controller = new AbortController();
@@ -433,8 +482,15 @@ export function useIngestPipeline({
 
       if (missingIdentity > 0) {
         logger.warn(`有 ${missingIdentity} 个文件未能建立内容指纹，本次未入库`);
-        onIdentityMissing?.(missingIdentity);
       }
+
+      // 入库结果只在这里上报：只有本函数知道「多少条真的进了列表、
+      // 多少条因已在列表被去重、多少条没有身份」。调用方不必再自己减一遍 ——
+      // 那种减法正是把 identityMissing 错算成「重复」的根源。
+      reportIngest({
+        ...(countAsImport ? { added: created.length, already: infos.length - fresh.length } : {}),
+        identityMissing: missingIdentity,
+      });
 
       // 元数据后台补齐：只处理「没拿到完整元数据」的那些照片（旧链路 / 单项失败）
       if (metadataFallback.length > 0) void loadMetadata(metadataFallback);
@@ -450,7 +506,7 @@ export function useIngestPipeline({
       favoritesRef,
       importedPathsRef,
       loadMetadata,
-      onIdentityMissing,
+      reportIngest,
       setPhotos,
       tagsRef,
     ]
@@ -474,6 +530,7 @@ export function useIngestPipeline({
     clearLoading,
     beginDropWork,
     endDropWork,
+    reportIngest,
     handleCancelLoading,
     loadMetadata,
     noteMeasuredAspect,
