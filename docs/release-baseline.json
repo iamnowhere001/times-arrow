@@ -46,5 +46,13 @@
     "dmgBytes": 93737704,
     "zipBytes": 121135954,
     "electron": "^44.3.0"
+  },
+  {
+    "version": "0.7.7",
+    "capturedAt": "2026-12-13T07:14:38.609Z",
+    "distBytes": 1249333,
+    "dmgBytes": 93747488,
+    "zipBytes": 121168305,
+    "electron": "^44.3.0"
   }
 ]

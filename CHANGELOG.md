@@ -77,7 +77,15 @@
 
 - **撤销后列表立即同步**：批量重命名 / 移动撤销后，网格与侧栏计数不再等下一次刷新才更新。
 
-## [0.7.6] — 2026-12-11（已出包，tag 待打）
+### 发布验证（2026-12-13）
+
+- 环境：macOS arm64，Node v22.23.4；`npm run check` 两轮全绿（版本提升前后），`npm run release:check` 全绿（工作区干净 + 清单机器项 + 真启动冒烟），`npm run release:build` 出包。真启动冒烟以 `test:smoke:no-sandbox` 变体通过（0 CSP 违规 / 0 控制台错误）——本机 Chromium sandbox 无法初始化，正式分发前建议在普通终端补跑 `npm run verify:release`。
+- 资产：DMG `PhotoMinder-0.7.7-arm64.dmg` **89.4MB**（93,747,488 字节），SHA256 `771135cb…e1463b9`；ZIP `PhotoMinder-0.7.7-arm64.zip` 115.6MB（121,168,305 字节），SHA256 `2740010e…49192`；`shasum -a 256 -c` 本地复核两件均 OK，`codesign --verify --deep --strict` 通过（ad-hoc）。zip 顶层即 `PhotoMinder.app`（更新 helper 依赖此结构）。
+- 产物 `Info.plist`：`CFBundleDisplayName`「显影」、`CFBundleName` `PhotoMinder`、版本 `0.7.7`、`CFBundleIdentifier` `com.photominder.app`。
+- 体积较 v0.7.6：DMG +0.0%、ZIP +0.0%、dist +3.5%（1.19 MB，来自连拍视图、搜索建议与会话锚点）；无异常增长；基线条目已写入 `docs/release-baseline.json`。
+- 待人工确认：⚠ 可用性脚本与 v0.7.3 回归基线六项、首启放行；tag `v0.7.7` / push / Release 上传由发布流程执行（脚本不代做对外动作）。
+
+## [0.7.6] — 2026-12-11（已发布，tag `v0.7.6`）
 
 主题：**整理**。把审查清单里的缺陷收口，并让「看历史」与「清缓存」各归其位：时光画廊升级为时间罗盘 + 长卷，逐版更新记录从关于页拆成独立页签，AI 分析缓存可以在设置里一键清空；删除重复与移动文件这两件最容易误触的事补上校验与撤销。
 
@@ -117,7 +125,7 @@
 - 环境：macOS arm64，Node v22.23.4；`npm run release:check` 全绿（`npm ci` → typecheck / lint / format / 三层测试 / 构建、恢复演练 20 项、真启动冒烟），`npm run release:build` 出包。真启动冒烟以 `test:smoke:no-sandbox` 变体通过（0 CSP 违规 / 0 控制台错误）——本机 Chromium sandbox 无法初始化，正式分发前建议在普通终端补跑 `npm run verify:release`。恢复演练在构建机负载下偶发过一次 `.bak` 时序竞态，单独重连跑三次均 20/20 通过，非代码缺陷。
 - 资产：DMG `PhotoMinder-0.7.6-arm64.dmg` **89.4MB**（93,737,704 字节），SHA256 `d6b5da64…e7c451`；ZIP `PhotoMinder-0.7.6-arm64.zip` 115.5MB（121,135,954 字节），SHA256 `315b5690…c7c67c`；`shasum -a 256 -c` 本地复核两件均 OK，`codesign --verify --deep --strict` 通过（ad-hoc）。
 - 体积较 v0.7.5：DMG −0.0%、ZIP +0.0%、dist +4.0%（1.15 MB，来自新增更新日志页签的静态内容），无异常增长；基线条目已写入 `docs/release-baseline.json`。
-- 待人工确认：⚠ 可用性脚本与 v0.7.3 回归基线六项、tag `v0.7.6` / push / Release 上传（脚本不代做对外动作）。
+- 对外发布（2026-12-11）：annotated tag `v0.7.6` 已打并 push；GitHub Release `477768103` 含 DMG / ZIP / `SHA256SUMS.txt` 三件，远端 digest 与本地 SHA256 一致，`/releases/latest` 已指向 v0.7.6。可用性脚本与 v0.7.3 回归基线六项仍属人工项。
 
 ## [0.7.5] — 2026-12-09（已发布，tag `v0.7.5`）
 
