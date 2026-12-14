@@ -1,6 +1,6 @@
 # 跨进程契约（IPC）
 
-> **最后更新**：2026-12-13 · **适用版本**：0.7.7
+> **最后更新**：2026-12-13 · **适用版本**：0.7.8
 > **事实源**：`electron/ipc-manifest.cjs`（唯一源）→ `npm run ipc:gen` → `electron/preload.cjs`（暴露面）+ `src/types/ipc-api.generated.d.ts`（类型面）；主进程 `handle()` 注册仍手写
 
 ## 本文负责什么
