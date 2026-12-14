@@ -1,4 +1,11 @@
 {
   "files": [],
-  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
+  // 三个 project 都必须在这里登记：编辑器靠这个 solution 文件给 tests/unit 找到
+  // 归属项目（tsconfig.test.json 带 @/* 别名与 node 类型），漏了会让测试文件
+  // 用默认配置打开，@/ 与 node 全局全部报假错。
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" },
+    { "path": "./tsconfig.test.json" }
+  ]
 }

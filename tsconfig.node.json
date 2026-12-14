@@ -14,5 +14,13 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["electron/**/*.js", "electron/**/*.cjs", "build/**/*.js", "vite.config.mts"]
+  // 配置文件同样要在这里登记：.mts 被 ESLint 忽略（`**/*.mts` 交给 oxlint），
+  // 只有进这个 project 才会被 `npm run typecheck` 检查到。漏登记 = 无人校验。
+  "include": [
+    "electron/**/*.js",
+    "electron/**/*.cjs",
+    "build/**/*.js",
+    "vite.config.mts",
+    "vitest.config.mts"
+  ]
 }

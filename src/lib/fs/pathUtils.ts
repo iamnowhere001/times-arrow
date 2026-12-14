@@ -21,8 +21,10 @@
  */
 
 /** 三平台都不接受的字符：`< > : " / \ | ? *`，外加 C0 控制字符与 DEL */
+// eslint-disable-next-line no-control-regex -- 这条规则就是用来匹配控制字符的
 const ILLEGAL_CHARS_RE = /[<>:"/\\|?*\u0000-\u001f\u007f]/g;
 /** 用于「是否含有非法字符」的判定（非全局，避免 lastIndex 副作用） */
+// eslint-disable-next-line no-control-regex -- 同上：判定用的同一个字符类
 const HAS_ILLEGAL_CHAR_RE = /[<>:"/\\|?*\u0000-\u001f\u007f]/;
 
 /** Windows 保留设备名（大小写不敏感，且带扩展名也仍然保留） */

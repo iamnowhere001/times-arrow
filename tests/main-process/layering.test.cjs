@@ -4,8 +4,7 @@
  * 目的：把「谁可以 import 谁」从口头约定变成可执行断言。测试**只读源码、不启动 Electron**，
  * 因此能跑在 `test:main` 里，且失败信息直接给出 `文件:行号`。
  *
- * 当前 TypeScript 侧由 oxlint 检查（`npm run lint:ts`），JS/CJS 由 ESLint 检查
- * （见 README「工程配置」）。两层之外，这份守卫继续提供「依赖方向」这一机器约束。
+ * 依赖方向由这份守卫提供机器约束（lint 只管单文件内的规则，看不到 import 方向）。
  *
  * 关于 BASELINE：`src/components` 直连 `window.electronAPI` 采用「棘轮」语义：
  * **基线内允许、基线外一律失败**，修完一处后只下调对应数字。基线不是认可，只是还款计划。

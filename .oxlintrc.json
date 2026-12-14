@@ -1,10 +1,102 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "categories": {
-    "correctness": "off"
-  },
+
+  // 单一 linter（2026-12-14）：ESLint 已移除，JS / CJS / MJS 与 TS / TSX 全部交给 oxlint。
+  //
+  // 为什么不再分两层：`typescript-eslint` 的 peer 范围与 TypeScript 7 不兼容，所以历史上
+  // 只能「ESLint 守 JS/CJS + oxlint 守 TS」。oxlint 自带 TS 解析器，加 `--type-aware`
+  // （oxlint-tsgolint）后连类型相关规则也覆盖，一个工具即可覆盖两侧 —— 两层分工的前提消失了。
+  //
+  // `rules` 里的 62 条 = `@eslint/js` 的 `recommended` 等价集（逐条移植，severity 不变）。
+  // 只缺两条，oxlint 未实现：
+  //   - `no-dupe-args`：ESLint 9 起已移交 parser，重复形参本就是语法错误；
+  //   - `no-octal`：只抓 `010` 这种遗留八进制字面量，ESM / strict 下本就是语法错误。
+  //
+  // `categories.correctness` 保持 off：它的实际内容比 `eslint:recommended` 激进得多
+  // （含 unbound-method / no-floating-promises / react-compiler 的 set-state-in-effect 等），
+  // 打开会一次性冒出 286 条与本次迁移无关的报错。要升级到那套规则，应当单独一轮。
+
+  "categories": { "correctness": "off" },
   "plugins": ["eslint", "typescript", "react"],
+  // 主进程 / 构建脚本要 node 全局，e2e 的 page.evaluate 回调要 browser 全局
+  "env": { "node": true, "browser": true },
+
+  "ignorePatterns": [
+    "dist/**",
+    "release/**",
+    "node_modules/**",
+    ".logs/**",
+    // 生成物：地名表与陆地掩码由脚本产出，格式不受我们控制
+    "src/lib/geo/places.ts",
+    "src/lib/geo/landMask.ts",
+    "**/*.d.ts"
+  ],
+
   "rules": {
+    "constructor-super": "error",
+    "for-direction": "error",
+    "getter-return": "error",
+    "no-async-promise-executor": "error",
+    "no-case-declarations": "error",
+    "no-class-assign": "error",
+    "no-compare-neg-zero": "error",
+    "no-cond-assign": "error",
+    "no-const-assign": "error",
+    "no-constant-binary-expression": "error",
+    "no-constant-condition": "error",
+    "no-control-regex": "error",
+    "no-debugger": "error",
+    "no-delete-var": "error",
+    "no-dupe-class-members": "error",
+    "no-dupe-else-if": "error",
+    "no-dupe-keys": "error",
+    "no-duplicate-case": "error",
+    "no-empty-character-class": "error",
+    "no-empty-pattern": "error",
+    "no-empty-static-block": "error",
+    "no-ex-assign": "error",
+    "no-extra-boolean-cast": "error",
+    "no-fallthrough": "error",
+    "no-func-assign": "error",
+    "no-global-assign": "error",
+    "no-import-assign": "error",
+    "no-invalid-regexp": "error",
+    "no-irregular-whitespace": "error",
+    "no-loss-of-precision": "error",
+    "no-misleading-character-class": "error",
+    "no-new-native-nonconstructor": "error",
+    "no-nonoctal-decimal-escape": "error",
+    "no-obj-calls": "error",
+    "no-prototype-builtins": "error",
+    "no-redeclare": "error",
+    "no-regex-spaces": "error",
+    "no-self-assign": "error",
+    "no-setter-return": "error",
+    "no-shadow-restricted-names": "error",
+    "no-sparse-arrays": "error",
+    "no-this-before-super": "error",
+    "no-unassigned-vars": "error",
+    "no-undef": "error",
+    "no-unexpected-multiline": "error",
+    "no-unreachable": "error",
+    "no-unsafe-finally": "error",
+    "no-unsafe-negation": "error",
+    "no-unsafe-optional-chaining": "error",
+    "no-unused-labels": "error",
+    "no-unused-private-class-members": "error",
+    "no-useless-assignment": "error",
+    "no-useless-backreference": "error",
+    "no-useless-catch": "error",
+    "no-useless-escape": "error",
+    "no-with": "error",
+    "preserve-caught-error": "error",
+    "require-yield": "error",
+    "use-isnan": "error",
+    "valid-typeof": "error",
+
+    // ---- 项目自有规则（覆盖上面的 recommended 同名项）----
+    // 空 catch 是有意的（探测失败即视为不存在），其余空块仍要提示
+    "no-empty": ["warn", { "allowEmptyCatch": true }],
     "no-unused-vars": [
       "error",
       {
@@ -19,5 +111,26 @@
     "no-unused-expressions": "error",
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error"
-  }
+  },
+
+  // `no-console` 刻意不启用：主进程的 logger 与 scripts 的输出就是 console，
+  // 旧 ESLint 配置里那几条 `'no-console': 'off'` 实际从未生效过（规则本就没开）。
+  "overrides": [
+    {
+      // 逐项 await 是刻意的（逐文件落盘 / 逐个校验后才能探测同名），
+      // 保留 warn 让「不小心写成串行」还能被看见；确需保留处用
+      // `eslint-disable-next-line no-await-in-loop -- 原因` 标注（oxlint 认同一套注释）。
+      "files": ["electron/**", "build/**", "scripts/**", "tests/**"],
+      "rules": { "no-await-in-loop": "warn" }
+    },
+    {
+      // 类型感知规则对 CJS 关掉：tsgolint 走 `require()` 的跨模块推断在这里不可靠。
+      // 实测 7 处 `await-thenable` 全是误报 —— 被 await 的 `migrateAllStores`
+      // 明确是 `async function`（electron/main/migrations.cjs:72），`run` 也返回它的
+      // Promise。保留规则只会逼人写一堆「解释一个不存在的问题」的 disable 注释。
+      // CJS 侧因此与旧 ESLint 的能力边界一致：只跑非类型规则。
+      "files": ["**/*.cjs"],
+      "rules": { "await-thenable": "off", "no-unnecessary-type-assertion": "off" }
+    }
+  ]
 }

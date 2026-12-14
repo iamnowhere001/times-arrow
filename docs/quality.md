@@ -37,15 +37,30 @@ agent 把整段读进上下文等于每次验证烧掉上万 token，而且噪�
 `npm run check` **只是 `verify` 的包装**，判定标准一字不改：
 
 - 成功：`OK verify 7s`（一行）；
-- 失败：`error TS` / `✖` / `FAIL` / `AssertionError` 命中行（前 40 条）+ 日志末尾 40 行；
+- 失败：`error TS` / `×` / `FAIL` / `AssertionError` 命中行（前 40 条）+ 日志末尾 40 行；
 - 全量日志永远在 `.logs/verify.log`（已 gitignore），复核用 `grep -n "error TS" .logs/verify.log`。
 
 它不替代 `verify`：脚本调用的仍是同一条命令，`release.sh` / CI 也继续用 `verify`。
 
-### 为什么 lint 分两层
+### 为什么只有一个 linter
 
-ESLint 只检查 JS/CJS（主进程、构建脚本），TS/TSX 交给 oxlint（type-aware）。
-原因是 `typescript-eslint` 的 peer 范围与 TypeScript 7 不兼容。**不要把 TS 重新纳入 ESLint。**
+`npm run lint` = `oxlint --type-aware .`，一个工具覆盖 JS / CJS / MJS / TS / TSX。
+
+历史上是两层（ESLint 守 JS/CJS、oxlint 守 TS），原因是 `typescript-eslint` 的 peer 范围
+与 TypeScript 7 不兼容。oxlint 自带 TS 解析器，加上 `oxlint-tsgolint` 后连类型相关规则
+也覆盖 —— 分层的前提消失了，2026-12-14 移除 ESLint（连带 4 个 devDependency）。
+
+规则集以 `.oxlintrc.json` 为唯一源，其中 62 条逐条移植自 `@eslint/js` 的 `recommended`
+（severity 不变），只缺 oxlint 未实现的 `no-dupe-args`（ESLint 9 起已移交 parser）
+与 `no-octal`（只抓 `010` 这类遗留八进制字面量）。
+
+**不要打开 `categories.correctness`**：它的实际内容比 `recommended` 激进得多，含
+`unbound-method` / `no-floating-promises` / react-compiler 的 `set-state-in-effect` 等，
+一次性会冒出数百条与「修 lint」无关的报错。要升级到那套规则，单独开一轮。
+
+类型感知规则（`await-thenable` / `no-unnecessary-type-assertion`）对 `**/*.cjs` 关闭：
+tsgolint 走 `require()` 的跨模块推断在 CJS 侧不可靠（实测 7 处全是误报）。CJS 侧的能力
+边界因此与旧 ESLint 一致 —— 只跑非类型规则。
 
 ### 发布脚本的边界
 

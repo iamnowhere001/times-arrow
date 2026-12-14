@@ -27,9 +27,9 @@ fi
 
 echo "FAIL verify ${elapsed}s · 完整日志 .logs/verify.log"
 echo "--- 失败要点 ---"
-# 只留真正的失败行：tsc / ESLint / oxlint / vitest / prettier。
+# 只留真正的失败行：tsc / oxlint / vitest / prettier。
 # 刻意不匹配 PASS 行与「(0 errors, N warnings)」，否则失败要点会被无害输出淹没。
-grep -nE 'error TS[0-9]+|FAIL |AssertionError|✖|Code style issues|SyntaxError|^ ×' "$LOG" \
+grep -nE 'error TS[0-9]+|FAIL |AssertionError|Code style issues|SyntaxError|^ ×' "$LOG" \
   | grep -vE '\(0 errors' \
   | head -30
 echo "--- 末尾 40 行 ---"

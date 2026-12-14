@@ -104,7 +104,7 @@ DMG 约 **90MB**（安装后约 **290MB**），其中 Electron Framework 本体�
 npm run verify   # typecheck + lint + format:check + test
 ```
 
-agent 或脚本调用可以用 `npm run check`：它等价于 `verify`，全量日志落到 `.logs/verify.log`，成功只回一行。完整命令、测试分层、lint 为什么分两层、本机沙箱限制见 [`docs/quality.md`](./docs/quality.md)。测试数量不写死在文档里，以命令输出为准。
+agent 或脚本调用可以用 `npm run check`：它等价于 `verify`，全量日志落到 `.logs/verify.log`，成功只回一行。完整命令、测试分层、lint 为什么只有一个工具、本机沙箱限制见 [`docs/quality.md`](./docs/quality.md)。测试数量不写死在文档里，以命令输出为准。
 
 托管 CI 在 macOS runner 上跑同一条基线（`npm ci → verify → build`），不跑真启动冒烟；发布前仍需本地 `verify:release`。
 
@@ -482,7 +482,7 @@ flowchart LR
 
 ### 实现约束
 
-- 开发环境、lint 分层、沙箱限制与验证命令统一见 [`docs/quality.md`](./docs/quality.md)，不在本文件复述。
+- 开发环境、lint 配置、沙箱限制与验证命令统一见 [`docs/quality.md`](./docs/quality.md)，不在本文件复述。
 - 已知结构性债务与重构顺序见 [`docs/architecture.md`](./docs/architecture.md) §7，需求缺口见 [`ROADMAP.md`](./ROADMAP.md) §10。
 
 ---

@@ -48,6 +48,8 @@ async function pool(items, size, fn) {
   const workers = Array.from({ length: Math.min(size, items.length) }, async () => {
     while (cursor < items.length) {
       const index = cursor++;
+      // 并发来自上面的 N 个 worker，单个 worker 内部必须串行
+      // eslint-disable-next-line no-await-in-loop -- 每个 worker 同时只跑一个任务
       await fn(items[index]);
     }
   });
@@ -116,6 +118,8 @@ const report = (label, ms, files) =>
   let prepared = 0;
   for (let offset = 0; offset < files.length; offset += BATCH) {
     const slice = files.slice(offset, offset + BATCH);
+    // 分批是为了复现渲染层的 IPC 分批，串行才是被测量的行为
+    // eslint-disable-next-line no-await-in-loop -- 测的就是分批串行耗时
     const result = await newRun.media.prepareIngest(slice);
     prepared += Object.keys(result).length;
   }

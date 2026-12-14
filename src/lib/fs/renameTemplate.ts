@@ -65,6 +65,10 @@ export function unknownTokens(template: string): string[] {
 export const templateUsesToken = (template: string, token: RenameTokenName): boolean =>
   tokensInTemplate(template).includes(token);
 
+/** EXIF 片段里的非法字符（含 C0 控制字符与 DEL），统一换成空格 */
+// eslint-disable-next-line no-control-regex -- 这条规则就是用来匹配控制字符的
+const SEGMENT_ILLEGAL_CHARS_RE = /[<>:"/\\|?*\u0000-\u001f\u007f]/g;
+
 /**
  * 把 EXIF 里的相机 / 机型值变成可落盘的片段。
  *
@@ -74,10 +78,7 @@ export const templateUsesToken = (template: string, token: RenameTokenName): boo
  */
 const cameraSegment = (value: string | undefined): string => {
   if (!value) return '';
-  return value
-    .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return value.replace(SEGMENT_ILLEGAL_CHARS_RE, ' ').replace(/\s+/g, ' ').trim();
 };
 
 const pad = (value: number, width: number): string => String(value).padStart(width, '0');

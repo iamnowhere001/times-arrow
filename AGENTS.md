@@ -54,7 +54,7 @@
 | `npm run verify:full` | `verify` + `build`；改构建 / 入口 / 打包配置时 |
 | `npx tsc -p tsconfig.app.json --noEmit` | 只查渲染层类型 |
 
-其余脚本（发版、冒烟、恢复演练、体积基线）、测试分层、lint 为什么分两层、本机沙箱限制、棘轮规则，统一见 [`docs/quality.md`](./docs/quality.md) —— 那里是命令的唯一源，本表只列 agent 高频项。
+其余脚本（发版、冒烟、恢复演练、体积基线）、测试分层、lint 为什么只有一个工具、本机沙箱限制、棘轮规则，统一见 [`docs/quality.md`](./docs/quality.md) —— 那里是命令的唯一源，本表只列 agent 高频项。
 
 **输出纪律**：不要把上千行命令输出贴进上下文；`npm run check` 失败时只看摘要与 `.logs/verify.log` 里的失败行。要定点调试，用 `test:unit` / `test:main` 的关键字过滤，不要反复跑全量。
 

@@ -13,7 +13,7 @@ function countingPhoto(id: string, favorite: boolean, reads: { value: number }):
       reads.value += 1;
       return favorite;
     },
-  } as Photo;
+  };
 }
 
 const albums: SmartAlbum[] = [

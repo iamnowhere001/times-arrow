@@ -168,7 +168,7 @@ describe('低优先级保留位', () => {
     expect(log).toEqual(['l1', 'l2', 'high']);
     expect(queue.stats()).toEqual({ active: 3, high: 0, low: 1 });
 
-    highs: {
+    {
       lows.forEach((task) => task.release());
       high.release();
       await flush();

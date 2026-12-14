@@ -552,7 +552,7 @@ async function seedHashesFromMainCache(
       const response = await api.lookupImageHashes(paths);
       hashes = response.ok ? response.data : null;
     } catch {
-      hashes = null;
+      // 读失败等同「没有哈希」，初值 null 已经表达了这个意思，不必再赋一次
     }
     if (!hashes || hashes.length !== targets.length) return hits;
 
@@ -670,7 +670,7 @@ async function precomputeHashes(
         );
         hashes = response.ok ? response.data : null;
       } catch {
-        hashes = null;
+        // 初值 null 即「本批没拿到哈希」，下面按 `!hashes` 走兜底
       }
       // 主进程不可用：本批不做标记，交给下面的逐张兜底
       if (!hashes || hashes.length !== slice.length) break;
