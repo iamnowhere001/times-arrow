@@ -12,8 +12,10 @@ import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
  * 「放大 / 100% 查看」交给 QuickLook，它才需要原图。
  */
 const DETAIL_PREVIEW_SIZE = 1024;
-/** 预览图统一：宽度占满、高度封顶（长截图/竖幅不会把面板撑爆），等比缩放不裁切 */
-export const PREVIEW_IMG_CLASS = 'w-full h-auto max-h-[44vh] object-contain';
+/** 预览图统一：宽度占满、高度封顶（长截图/竖幅不会把面板撑爆），等比缩放不裁切。
+    封顶从 44vh 收到 34vh：预览已固定在面板顶部，不参与正文滚动，必须给下面的
+    信息 / 标签 / AI 留出可读的高度，否则窄窗口里正文只剩一条缝。 */
+export const PREVIEW_IMG_CLASS = 'w-full h-auto max-h-[34vh] object-contain';
 
 export const DetailsPreview: React.FC<{ photo: Photo; alt: string }> = ({ photo, alt }) => {
   const src = useThumbnailSrc(photo, DETAIL_PREVIEW_SIZE);

@@ -1673,187 +1673,192 @@ const App: React.FC = () => {
         {/* 整页视图（重复检测 / 时光画廊 / 按地点 / 关于更新）由 AppViews 接管。
             图库视图留在下方：它与 App 状态有六十余处直接耦合，抽出去只是一次同规模的
             props 转发，行数不减、维护点翻倍 —— 真正的减负要靠「状态下沉」。 */}
-        {mainView !== 'library' ? (
-          <AppViews
-            view={mainView}
-            onBackToLibrary={backToLibrary}
-            isLeftPaneOpen={isLeftPaneVisible}
-            isLight={isLight}
-            bursts={{
-              photos: displayPhotos,
-              onBack: backToLibrary,
-              onQuickLook: setQuickLookPhoto,
-              onRequestDelete: handleBurstDelete,
-            }}
-            duplicates={{
-              onBack: handleExitDuplicates,
-              onStartCulling: handleDuplicatesToCulling,
-              duplicateGroups,
-              onDeleteDuplicates: handleDeleteDuplicates,
-              isProcessing: isProcessingDuplicates,
-              isRepartitioning: isRepartitioningDuplicates,
-              progress: duplicateProgress,
-              onQuickLook: setQuickLookPhoto,
-              onRecheck: () => handleCheckDuplicates(),
-              onCancel: handleCancelDuplicates,
-              similarity: duplicateSimilarity,
-              onSimilarityChange: setDuplicateSimilarity,
-              exactOnly: duplicateExactOnly,
-              onExactOnlyChange: setDuplicateExactOnly,
-              scope: duplicateScope,
-              onScopeChange: setDuplicateScope,
-              selectedCount: duplicateSelectedCount,
-              onIgnoreGroup: handleIgnoreGroup,
-              ignoredGroups,
-              onRestoreIgnored: handleRestoreIgnoredGroup,
-              scanReport,
-              photos,
-              onNotify: showToast,
-              lastScanDescription,
-              onRestoreLastScan: handleRestoreLastScan,
-            }}
-            timelinePhotos={timelinePhotos}
-            onTimelineQuickLook={setQuickLookPhoto}
-            onMapQuickLook={handleMapQuickLook}
-            people={{ photos: timelinePhotos, onQuickLook: setQuickLookPhoto }}
-            onBackFromPeople={backToLibrary}
-          />
-        ) : isBootstrapping ? (
-          // 启动 / 恢复窗口期：只留一块与主内容同底色的中性占位，
-          // 避免先渲染出「空图库欢迎页 + 0 张计数」再被真实内容替换。
-          <div className="flex flex-1 items-center justify-center min-h-0 text-[var(--text-tertiary)]">
-            <span className="text-sm animate-pulse select-none">正在载入图库…</span>
-          </div>
-        ) : (
-          <>
-            {/* 工具栏单独兜底：它挂掉时图库与快捷键仍应可用，
+        {/* 视图切换的入场动画统一挂在这一层：key 变即换画布，图库与整页视图
+            共用同一条 --ease-entrance 曲线；内部视图不再各自加一遍入场。 */}
+        <div key={mainView} className="flex min-h-0 flex-1 flex-col animate-viewIn">
+          {mainView !== 'library' ? (
+            <AppViews
+              view={mainView}
+              onBackToLibrary={backToLibrary}
+              isLeftPaneOpen={isLeftPaneVisible}
+              isLight={isLight}
+              bursts={{
+                photos: displayPhotos,
+                onBack: backToLibrary,
+                onQuickLook: setQuickLookPhoto,
+                onRequestDelete: handleBurstDelete,
+              }}
+              duplicates={{
+                onBack: handleExitDuplicates,
+                onStartCulling: handleDuplicatesToCulling,
+                duplicateGroups,
+                onDeleteDuplicates: handleDeleteDuplicates,
+                isProcessing: isProcessingDuplicates,
+                isRepartitioning: isRepartitioningDuplicates,
+                progress: duplicateProgress,
+                onQuickLook: setQuickLookPhoto,
+                onRecheck: () => handleCheckDuplicates(),
+                onCancel: handleCancelDuplicates,
+                similarity: duplicateSimilarity,
+                onSimilarityChange: setDuplicateSimilarity,
+                exactOnly: duplicateExactOnly,
+                onExactOnlyChange: setDuplicateExactOnly,
+                scope: duplicateScope,
+                onScopeChange: setDuplicateScope,
+                selectedCount: duplicateSelectedCount,
+                onIgnoreGroup: handleIgnoreGroup,
+                ignoredGroups,
+                onRestoreIgnored: handleRestoreIgnoredGroup,
+                scanReport,
+                photos,
+                onNotify: showToast,
+                lastScanDescription,
+                onRestoreLastScan: handleRestoreLastScan,
+              }}
+              timelinePhotos={timelinePhotos}
+              onTimelineQuickLook={setQuickLookPhoto}
+              onMapQuickLook={handleMapQuickLook}
+              people={{ photos: timelinePhotos, onQuickLook: setQuickLookPhoto }}
+              onBackFromPeople={backToLibrary}
+            />
+          ) : isBootstrapping ? (
+            // 启动 / 恢复窗口期：只留一块与主内容同底色的中性占位，
+            // 避免先渲染出「空图库欢迎页 + 0 张计数」再被真实内容替换。
+            <div className="flex flex-1 items-center justify-center min-h-0 text-[var(--text-tertiary)]">
+              <span className="text-sm animate-pulse select-none">正在载入图库…</span>
+            </div>
+          ) : (
+            <>
+              {/* 工具栏单独兜底：它挂掉时图库与快捷键仍应可用，
                 不该让整屏降级到顶层「界面出了点问题」 */}
-            <ErrorBoundary
-              label="工具栏"
-              fallback={
-                <div className="app-drag shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-xs text-[var(--text-tertiary)]">
-                  工具栏渲染出错，图库与快捷键仍可用；重新加载应用可恢复。
-                </div>
-              }
-            >
-              <Toolbar
-                viewMode={viewMode}
-                setViewMode={setViewMode}
-                hasPhotos={photos.length > 0}
-                searchQuery={searchQuery}
-                onSearchQueryChange={setSearchQuery}
-                searchInputRef={searchInputRef}
-                filters={filters}
-                onFiltersChange={updateFilters}
-                onResetFilters={resetFilters}
-                filterOptions={filterOptions}
-                hasVideos={counts.videos > 0 || filters.durationFilter !== 'any'}
+              <ErrorBoundary
+                label="工具栏"
+                fallback={
+                  <div className="app-drag shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-xs text-[var(--text-tertiary)]">
+                    工具栏渲染出错，图库与快捷键仍可用；重新加载应用可恢复。
+                  </div>
+                }
+              >
+                <Toolbar
+                  hasPhotos={photos.length > 0}
+                  searchQuery={searchQuery}
+                  onSearchQueryChange={setSearchQuery}
+                  searchInputRef={searchInputRef}
+                  filters={filters}
+                  onFiltersChange={updateFilters}
+                  onResetFilters={resetFilters}
+                  filterOptions={filterOptions}
+                  hasVideos={counts.videos > 0 || filters.durationFilter !== 'any'}
+                  onFilterOpenChange={handleFilterOpenChange}
+                  updatePill={updatePill}
+                />
+              </ErrorBoundary>
+              <SourceVolumeBanner
+                groups={unavailableVolumeGroups}
+                onRelink={() => openDataAssets('relink')}
+                onRemove={handleRemoveUnavailableSources}
+              />
+              <ContextBar
+                viewTitle={libraryViewLabel}
+                visibleCount={visiblePhotos.length}
+                totalCount={counts.all}
                 sortConfig={sortConfig}
                 onSort={handleSortChange}
                 scale={scale}
                 onScaleChange={setScale}
-                onFilterOpenChange={handleFilterOpenChange}
-                updatePill={updatePill}
-              />
-            </ErrorBoundary>
-            <SourceVolumeBanner
-              groups={unavailableVolumeGroups}
-              onRelink={() => openDataAssets('relink')}
-              onRemove={handleRemoveUnavailableSources}
-            />
-            <ContextBar
-              viewTitle={libraryViewLabel}
-              visibleCount={visiblePhotos.length}
-              totalCount={counts.all}
-              locationLabel={locationBreadcrumb?.label ?? null}
-              locationCanGoUp={locationBreadcrumb?.canGoUp ?? false}
-              onGoUpLocation={handleGoUpLocation}
-              onClearLocation={handleClearLocation}
-              filters={filters}
-              searchQuery={searchQuery}
-              activeAlbumName={
-                activeManualAlbum?.name ?? albums.find((album) => album.id === activeAlbumId)?.name
-              }
-              onPatch={updateFilters}
-              onResetFilters={resetFiltersWithExit}
-              onClearSearch={() => setSearchQuery('')}
-              onResetAll={resetViewWithExit}
-              onSaveAsAlbum={modals.saveAlbum.open}
-              selectedCount={selectedIds.size}
-              allVisibleSelected={allVisibleSelected}
-              onClearSelection={handleClearSelection}
-              onSelectAll={handleSelectAllVisible}
-              onFavoriteSelected={handleFavoriteSelected}
-              onAddToAlbum={() => openAddToAlbum(selectedPhotos)}
-              onRemoveFromAlbum={
-                activeManualAlbum
-                  ? () => removeFromAlbum(activeManualAlbum.id, selectedPhotos)
-                  : undefined
-              }
-              onBatchRename={modals.rename.open}
-              onMoveSelected={() => handleMoveSelected()}
-              onExportSelected={handleExportSelected}
-              onShowDeleteConfirm={modals.deleteConfirm.open}
-              importBatch={importBatch}
-              importHint={importHint}
-              resumeHint={resumeHint}
-              onStartCulling={handleStartCulling}
-            />
-            <ErrorBoundary
-              label="图库"
-              fallback={
-                <ViewErrorFallback
-                  title="图库渲染出错"
-                  description="工具栏与详情面板仍可使用，可尝试切换视图或清空照片列表。"
-                  actionLabel="清空照片列表"
-                  onAction={handleClearList}
-                />
-              }
-            >
-              <ImageGrid
-                ref={gridRef}
-                photos={visiblePhotos}
-                selectedIds={selectedIds}
-                onToggleSelect={handleToggleSelect}
-                onRangeSelect={handleRangeSelect}
-                onMarqueeSelect={handleMarqueeSelect}
-                onSelectAll={handleSelectAllVisible}
-                onClearSelection={handleClearSelection}
-                onMeasuredAspect={noteMeasuredAspect}
                 viewMode={viewMode}
-                scale={scale}
-                gridDensity={gridDensity}
-                sortConfig={sortConfig}
-                onSort={handleSortChange}
-                onToggleFavorite={toggleFavorite}
-                onQuickLook={setQuickLookPhoto}
-                onDragOut={startDragOut}
-                onContextMenu={handleGridContextMenu}
-                onShowDeleteConfirm={modals.deleteConfirm.open}
-                onFilterByDate={filterByDateWithExit}
-                viewKey={gridViewTitle}
-                emptyKind={emptyKind}
-                emptyHint={emptyCopy.hint}
-                emptyTitle={emptyCopy.title}
-                emptyDescription={emptyCopy.description}
-                onImport={emptyCopy.action === 'import' ? handleImport : undefined}
-                onShowAll={
-                  emptyCopy.action === 'clearFilters' ||
-                  emptyCopy.action === 'showAll' ||
-                  emptyCopy.action === 'showAllMedia' ||
-                  emptyCopy.action === 'goUp'
-                    ? handleEmptyShowAll
+                setViewMode={setViewMode}
+                locationLabel={locationBreadcrumb?.label ?? null}
+                locationCanGoUp={locationBreadcrumb?.canGoUp ?? false}
+                onGoUpLocation={handleGoUpLocation}
+                onClearLocation={handleClearLocation}
+                filters={filters}
+                searchQuery={searchQuery}
+                activeAlbumName={
+                  activeManualAlbum?.name ??
+                  albums.find((album) => album.id === activeAlbumId)?.name
+                }
+                onPatch={updateFilters}
+                onResetFilters={resetFiltersWithExit}
+                onClearSearch={() => setSearchQuery('')}
+                onResetAll={resetViewWithExit}
+                onSaveAsAlbum={modals.saveAlbum.open}
+                selectedCount={selectedIds.size}
+                allVisibleSelected={allVisibleSelected}
+                onClearSelection={handleClearSelection}
+                onSelectAll={handleSelectAllVisible}
+                onFavoriteSelected={handleFavoriteSelected}
+                onAddToAlbum={() => openAddToAlbum(selectedPhotos)}
+                onRemoveFromAlbum={
+                  activeManualAlbum
+                    ? () => removeFromAlbum(activeManualAlbum.id, selectedPhotos)
                     : undefined
                 }
-                showAllLabel={emptyCopy.actionLabel}
-                onClearSearch={
-                  emptyCopy.action === 'clearSearch' ? handleEmptyClearSearch : undefined
-                }
-                exitingIds={exitingIds}
+                onBatchRename={modals.rename.open}
+                onMoveSelected={() => handleMoveSelected()}
+                onExportSelected={handleExportSelected}
+                onShowDeleteConfirm={modals.deleteConfirm.open}
+                importBatch={importBatch}
+                importHint={importHint}
+                resumeHint={resumeHint}
+                onStartCulling={handleStartCulling}
               />
-            </ErrorBoundary>
-          </>
-        )}
+              <ErrorBoundary
+                label="图库"
+                fallback={
+                  <ViewErrorFallback
+                    title="图库渲染出错"
+                    description="工具栏与详情面板仍可使用，可尝试切换视图或清空照片列表。"
+                    actionLabel="清空照片列表"
+                    onAction={handleClearList}
+                  />
+                }
+              >
+                <ImageGrid
+                  ref={gridRef}
+                  photos={visiblePhotos}
+                  selectedIds={selectedIds}
+                  onToggleSelect={handleToggleSelect}
+                  onRangeSelect={handleRangeSelect}
+                  onMarqueeSelect={handleMarqueeSelect}
+                  onSelectAll={handleSelectAllVisible}
+                  onClearSelection={handleClearSelection}
+                  onMeasuredAspect={noteMeasuredAspect}
+                  viewMode={viewMode}
+                  scale={scale}
+                  gridDensity={gridDensity}
+                  sortConfig={sortConfig}
+                  onSort={handleSortChange}
+                  onToggleFavorite={toggleFavorite}
+                  onQuickLook={setQuickLookPhoto}
+                  onDragOut={startDragOut}
+                  onContextMenu={handleGridContextMenu}
+                  onShowDeleteConfirm={modals.deleteConfirm.open}
+                  onFilterByDate={filterByDateWithExit}
+                  viewKey={gridViewTitle}
+                  emptyKind={emptyKind}
+                  emptyHint={emptyCopy.hint}
+                  emptyTitle={emptyCopy.title}
+                  emptyDescription={emptyCopy.description}
+                  onImport={emptyCopy.action === 'import' ? handleImport : undefined}
+                  onShowAll={
+                    emptyCopy.action === 'clearFilters' ||
+                    emptyCopy.action === 'showAll' ||
+                    emptyCopy.action === 'showAllMedia' ||
+                    emptyCopy.action === 'goUp'
+                      ? handleEmptyShowAll
+                      : undefined
+                  }
+                  showAllLabel={emptyCopy.actionLabel}
+                  onClearSearch={
+                    emptyCopy.action === 'clearSearch' ? handleEmptyClearSearch : undefined
+                  }
+                  exitingIds={exitingIds}
+                />
+              </ErrorBoundary>
+            </>
+          )}
+        </div>
       </main>
       {/* Details Pane：仅图库视图展示，重复检测页把整幅宽度让给分组列表。
           空库时不渲染：首屏唯一的任务是让用户把照片带进来，

@@ -1,6 +1,7 @@
-import React, { useCallback, useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import BatchTagsPanel, { type BatchTagsPanelProps } from './BatchTagsPanel';
 import { AnalyzePanel } from './AnalyzePanel';
+import { DetailsSectionNav, type DetailSection } from './DetailsSectionNav';
 import { FileInfoPanel } from './FileInfoPanel';
 import { PreviewSection, type ExportPreviewData } from './PreviewSection';
 import { TagEditor } from './TagEditor';
@@ -165,6 +166,41 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
   const videoExt = isVideo ? extOfName(photo.name) : '';
   const playbackUncertain = isVideo ? isVideoPlaybackUncertain(photo.name) : false;
 
+  /** 正文滚动容器：分区导航按它测量，切图 / 进入多选后也要把它滚回顶部 */
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 });
+    // 单选切到多选时首张照片没变（photo.id 相同），只盯 id 会让批量面板停在半截
+  }, [photo?.id, isMulti]);
+
+  /** 分区导航只列当前这类媒体真实存在的段落：视频没有 AI 分析段 */
+  const sections = useMemo<DetailSection[]>(
+    () => [
+      { key: 'info', label: '信息' },
+      { key: 'tags', label: '标签' },
+      ...(isVideo ? [] : [{ key: 'ai', label: 'AI 分析' }]),
+    ],
+    [isVideo]
+  );
+
+  /**
+   * 抽屉的开合编排。
+   *
+   * - 打开：宽度立即展开，内容晚 80ms 淡入 —— 先有「地方」，再有内容。
+   * - 收起：内容先 150ms 退场，宽度延迟 60ms 才收 —— 反过来会像内容被挤扁。
+   * - 拖宽度时两者都停用过渡：边界必须与指针逐帧同步。
+   */
+  const drawerOuterClass = `relative h-full overflow-hidden ${
+    isResizing
+      ? ''
+      : `transition-[width] duration-300 ease-entrance ${isDetailsPaneOpen ? 'delay-0' : 'delay-[60ms]'}`
+  }`;
+  const drawerContentClass = `transition-[opacity,transform] ease-entrance ${
+    isDetailsPaneOpen
+      ? 'opacity-100 translate-x-0 duration-200 delay-[80ms]'
+      : 'opacity-0 translate-x-2 duration-150 delay-0'
+  }`;
+
   useEffect(() => {
     return () => {
       if (previewData?.url) URL.revokeObjectURL(previewData.url);
@@ -303,13 +339,11 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
         data-testid="details-pane"
         data-details-state="empty"
         style={{ width: isDetailsPaneOpen ? width : 0 }}
-        className={`relative h-full overflow-hidden ${isResizing ? '' : 'transition-[width] duration-300 ease-entrance'}`}
+        className={drawerOuterClass}
       >
         <div
           style={{ width }}
-          className={`h-full bg-[var(--bg-elevated)] border-l border-[var(--border-subtle)] p-6 flex flex-col items-center justify-center text-center transition-[opacity,transform] duration-200 ease-entrance ${
-            isDetailsPaneOpen ? 'opacity-100 translate-x-0 delay-75' : 'opacity-0 translate-x-3'
-          }`}
+          className={`h-full bg-[var(--bg-elevated)] border-l border-[var(--border-subtle)] p-6 flex flex-col items-center justify-center text-center ${drawerContentClass}`}
         >
           <div className="relative mb-4 h-16 w-16" aria-hidden="true">
             <span className="absolute inset-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-glass)]" />
@@ -342,235 +376,253 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
       inert={!isDetailsPaneOpen}
       aria-hidden={!isDetailsPaneOpen}
       style={{ width: isDetailsPaneOpen ? width : 0 }}
-      className={`relative h-full overflow-hidden ${isResizing ? '' : 'transition-[width] duration-300 ease-entrance'}`}
+      className={drawerOuterClass}
     >
       <div
         style={{ width }}
-        className={`h-full bg-[var(--bg-elevated)] border-l border-[var(--border-subtle)] overflow-y-auto custom-scrollbar select-text flex flex-col transition-[opacity,transform] duration-200 ease-entrance ${
-          isDetailsPaneOpen ? 'opacity-100 translate-x-0 delay-75' : 'opacity-0 translate-x-3'
-        }`}
+        className={`h-full bg-[var(--bg-elevated)] border-l border-[var(--border-subtle)] select-text flex flex-col overflow-hidden ${drawerContentClass}`}
       >
-        <div className="px-5 py-3.5 border-b border-[var(--border-subtle)]">
+        <div className="flex h-11 shrink-0 items-center border-b border-[var(--border-subtle)] px-5">
           <h2 className="text-subhead font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
             {/* 与情境条的「已选 N 项」同一口径：两处同时可见，不能一个「已选」一个「已选择」 */}
             {isMulti ? `已选 ${selectedPhotos.length} 项` : '详情'}
           </h2>
         </div>
 
+        {/* 预览固定在顶部：翻看标签与 EXIF 时，照片始终留在视线里 */}
         {!isMulti && (
-          <>
-            <PreviewSection
-              photo={photo}
-              isVideo={isVideo}
-              isExportMode={isExportMode}
-              previewData={previewData}
-              isGeneratingPreview={isGeneratingPreview}
-              rename={rename}
-              onVideoMetadata={handleVideoMetadata}
-              onVideoError={() => setVideoStatus('error')}
-            />
+          <PreviewSection
+            photo={photo}
+            isVideo={isVideo}
+            isExportMode={isExportMode}
+            previewData={previewData}
+            isGeneratingPreview={isGeneratingPreview}
+            rename={rename}
+            onVideoMetadata={handleVideoMetadata}
+            onVideoError={() => setVideoStatus('error')}
+          />
+        )}
+        {!isMulti && (
+          <DetailsSectionNav sections={sections} scrollRef={bodyRef} resetKey={photo.id} />
+        )}
 
+        <div
+          ref={bodyRef}
+          data-testid="details-body"
+          className="min-h-0 flex-1 overflow-y-auto custom-scrollbar"
+        >
+          {!isMulti && (
             <div className="p-5 space-y-6">
-              {/* 导出与压缩基于 canvas 重编码，仅对图片有意义。
+              <section data-details-section="info" aria-label="信息" className="space-y-6">
+                {/* 导出与压缩基于 canvas 重编码，仅对图片有意义。
                     这里是「操作」，和下方「文件信息」那类「数据」分开表达：
                     一行标题 + 副标题 + 一个真正的开关（点击区覆盖整行右侧，语义清晰）。 */}
-              {!isVideo && (
-                <div className="pb-4 border-b border-[var(--border-subtle)]">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <label className="text-xs font-semibold text-[var(--text-secondary)] block">
-                        导出与压缩
-                      </label>
-                      <p className="text-micro text-[var(--text-quaternary)] mt-0.5">
-                        转换格式或降低体积后另存
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={isExportMode}
-                      onClick={() => setIsExportMode(!isExportMode)}
-                      title={isExportMode ? '关闭导出与压缩' : '开启导出与压缩'}
-                      className="shrink-0 group flex items-center gap-2"
-                    >
-                      <span
-                        className={`text-micro font-medium transition-colors ${
-                          isExportMode
-                            ? 'text-[var(--accent-cyan)]'
-                            : 'text-[var(--text-quaternary)] group-hover:text-[var(--text-tertiary)]'
-                        }`}
-                      >
-                        {isExportMode ? '已启用' : '启用'}
-                      </span>
-                      <span
-                        className={`relative w-9 h-5 rounded-full transition-colors duration-200 ${
-                          isExportMode ? 'bg-[var(--accent-blue)]' : 'bg-[var(--bg-glass-active)]'
-                        }`}
-                      >
-                        <span
-                          className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-entrance ${
-                            isExportMode ? 'translate-x-4' : 'translate-x-0'
-                          }`}
-                        />
-                      </span>
-                    </button>
-                  </div>
-
-                  {isExportMode && (
-                    <div className="mt-3 bg-[var(--bg-glass)] rounded-md p-3 border border-[var(--border-subtle)] space-y-4 animate-fadeIn">
-                      <div>
-                        <label className="text-caption font-medium text-[var(--text-secondary)] mb-1 block">
-                          格式
+                {!isVideo && (
+                  <div>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <label className="text-xs font-semibold text-[var(--text-secondary)] block">
+                          导出与压缩
                         </label>
-                        <div
-                          className="flex bg-[var(--bg-input)] rounded-sm p-1 border border-[var(--border-subtle)] shadow-xs"
-                          role="radiogroup"
-                          aria-label="导出格式"
-                        >
-                          {['image/jpeg', 'image/png', 'image/webp'].map((fmt) => (
-                            <button
-                              key={fmt}
-                              type="button"
-                              role="radio"
-                              aria-checked={exportSettings.format === fmt}
-                              onClick={() => setExportSettings((s) => ({ ...s, format: fmt }))}
-                              className={`flex-1 py-1.5 text-caption font-medium rounded-sm transition-all ${
-                                exportSettings.format === fmt
-                                  ? 'bg-[var(--accent-blue)] text-[var(--accent-contrast)] shadow-xs'
-                                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)]'
-                              }`}
-                            >
-                              {fmt === 'image/jpeg' ? 'JPEG' : fmt === 'image/png' ? 'PNG' : 'WEBP'}
-                            </button>
-                          ))}
-                        </div>
+                        <p className="text-micro text-[var(--text-quaternary)] mt-0.5">
+                          转换格式或降低体积后另存
+                        </p>
                       </div>
-
-                      {exportSettings.format !== 'image/png' && (
-                        <div>
-                          <div className="flex justify-between mb-1">
-                            <label
-                              htmlFor="export-quality"
-                              className="text-xs font-medium text-[var(--text-secondary)]"
-                            >
-                              质量
-                            </label>
-                            <span className="text-xs font-medium text-[var(--accent-cyan)]">
-                              {Math.round(exportSettings.quality * 100)}%
-                            </span>
-                          </div>
-                          <input
-                            id="export-quality"
-                            type="range"
-                            min="0.1"
-                            max="1"
-                            step="0.05"
-                            value={exportSettings.quality}
-                            onChange={(e) =>
-                              setExportSettings((s) => ({
-                                ...s,
-                                quality: parseFloat(e.target.value),
-                              }))
-                            }
-                            className="w-full h-1.5 rounded-full appearance-none cursor-pointer accent-[var(--accent-blue)]"
-                          />
-                        </div>
-                      )}
-
                       <button
                         type="button"
-                        onClick={
-                          previewError
-                            ? () => setExportSettings((settings) => ({ ...settings }))
-                            : handleDownload
-                        }
-                        disabled={isGeneratingPreview || (!previewData && !previewError)}
-                        className="w-full py-2 bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-[var(--accent-contrast)] text-body font-medium rounded-md shadow-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100"
+                        role="switch"
+                        aria-checked={isExportMode}
+                        onClick={() => setIsExportMode(!isExportMode)}
+                        title={isExportMode ? '关闭导出与压缩' : '开启导出与压缩'}
+                        className="shrink-0 group flex items-center gap-2"
                       >
-                        <svg
-                          className="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
+                        <span
+                          className={`text-micro font-medium transition-colors ${
+                            isExportMode
+                              ? 'text-[var(--accent-cyan)]'
+                              : 'text-[var(--text-quaternary)] group-hover:text-[var(--text-tertiary)]'
+                          }`}
                         >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2"
-                            d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                          ></path>
-                        </svg>
-                        {isGeneratingPreview
-                          ? '正在生成预览…'
-                          : previewError
-                            ? '重新生成预览'
-                            : '保存图片'}
+                          {isExportMode ? '已启用' : '启用'}
+                        </span>
+                        <span
+                          className={`relative w-9 h-5 rounded-full transition-colors duration-200 ${
+                            isExportMode ? 'bg-[var(--accent-blue)]' : 'bg-[var(--bg-glass-active)]'
+                          }`}
+                        >
+                          <span
+                            className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-entrance ${
+                              isExportMode ? 'translate-x-4' : 'translate-x-0'
+                            }`}
+                          />
+                        </span>
                       </button>
-                      {previewError && (
-                        <p
-                          role="alert"
-                          className="text-micro leading-5 text-[var(--color-signal-danger)]"
-                        >
-                          {previewError}
-                        </p>
-                      )}
                     </div>
-                  )}
-                </div>
-              )}
 
-              {/* 视频信息：时长 / 分辨率 / 容器只能由播放器读取后上报 */}
-              {isVideo && (
-                <VideoInfoPanel
-                  key={`video-${photo.id}`}
-                  photo={photo}
-                  videoStatus={videoStatus}
-                  videoDuration={videoDuration}
-                  videoExt={videoExt}
-                  playbackUncertain={playbackUncertain}
-                  onRevealInFinder={handleRevealInFinder}
+                    {isExportMode && (
+                      <div className="mt-3 bg-[var(--bg-glass)] rounded-md p-3 border border-[var(--border-subtle)] space-y-4 animate-fadeIn">
+                        <div>
+                          <label className="text-caption font-medium text-[var(--text-secondary)] mb-1 block">
+                            格式
+                          </label>
+                          <div
+                            className="flex bg-[var(--bg-input)] rounded-sm p-1 border border-[var(--border-subtle)] shadow-xs"
+                            role="radiogroup"
+                            aria-label="导出格式"
+                          >
+                            {['image/jpeg', 'image/png', 'image/webp'].map((fmt) => (
+                              <button
+                                key={fmt}
+                                type="button"
+                                role="radio"
+                                aria-checked={exportSettings.format === fmt}
+                                onClick={() => setExportSettings((s) => ({ ...s, format: fmt }))}
+                                className={`flex-1 py-1.5 text-caption font-medium rounded-sm transition-all ${
+                                  exportSettings.format === fmt
+                                    ? 'bg-[var(--accent-blue)] text-[var(--accent-contrast)] shadow-xs'
+                                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)]'
+                                }`}
+                              >
+                                {fmt === 'image/jpeg'
+                                  ? 'JPEG'
+                                  : fmt === 'image/png'
+                                    ? 'PNG'
+                                    : 'WEBP'}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {exportSettings.format !== 'image/png' && (
+                          <div>
+                            <div className="flex justify-between mb-1">
+                              <label
+                                htmlFor="export-quality"
+                                className="text-xs font-medium text-[var(--text-secondary)]"
+                              >
+                                质量
+                              </label>
+                              <span className="text-xs font-medium text-[var(--accent-cyan)]">
+                                {Math.round(exportSettings.quality * 100)}%
+                              </span>
+                            </div>
+                            <input
+                              id="export-quality"
+                              type="range"
+                              min="0.1"
+                              max="1"
+                              step="0.05"
+                              value={exportSettings.quality}
+                              onChange={(e) =>
+                                setExportSettings((s) => ({
+                                  ...s,
+                                  quality: parseFloat(e.target.value),
+                                }))
+                              }
+                              className="w-full h-1.5 rounded-full appearance-none cursor-pointer accent-[var(--accent-blue)]"
+                            />
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={
+                            previewError
+                              ? () => setExportSettings((settings) => ({ ...settings }))
+                              : handleDownload
+                          }
+                          disabled={isGeneratingPreview || (!previewData && !previewError)}
+                          className="w-full py-2 bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-[var(--accent-contrast)] text-body font-medium rounded-md shadow-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100"
+                        >
+                          <svg
+                            className="w-4 h-4"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth="2"
+                              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                            ></path>
+                          </svg>
+                          {isGeneratingPreview
+                            ? '正在生成预览…'
+                            : previewError
+                              ? '重新生成预览'
+                              : '保存图片'}
+                        </button>
+                        {previewError && (
+                          <p
+                            role="alert"
+                            className="text-micro leading-5 text-[var(--color-signal-danger)]"
+                          >
+                            {previewError}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* 视频信息：时长 / 分辨率 / 容器只能由播放器读取后上报 */}
+                {isVideo && (
+                  <VideoInfoPanel
+                    key={`video-${photo.id}`}
+                    photo={photo}
+                    videoStatus={videoStatus}
+                    videoDuration={videoDuration}
+                    videoExt={videoExt}
+                    playbackUncertain={playbackUncertain}
+                    onRevealInFinder={handleRevealInFinder}
+                  />
+                )}
+
+                <FileInfoPanel key={`info-${photo.id}`} photo={photo} isVideo={isVideo} />
+              </section>
+
+              <section data-details-section="tags" aria-label="标签">
+                {/* 用户标签：可编辑、参与搜索，也可作为筛选 / 智能相簿条件 */}
+                <TagEditor
+                  key={`tags-${photo.id}`}
+                  tags={photo.tags ?? []}
+                  tagInput={tagInput}
+                  onTagInputChange={setTagInput}
+                  onAddTag={handleAddTag}
+                  onRemoveTag={handleRemoveTag}
                 />
-              )}
-
-              <FileInfoPanel key={`info-${photo.id}`} photo={photo} isVideo={isVideo} />
-
-              {/* 用户标签：可编辑、参与搜索，也可作为筛选 / 智能相簿条件 */}
-              <TagEditor
-                key={`tags-${photo.id}`}
-                tags={photo.tags ?? []}
-                tagInput={tagInput}
-                onTagInputChange={setTagInput}
-                onAddTag={handleAddTag}
-                onRemoveTag={handleRemoveTag}
-              />
+              </section>
 
               {/* AI 分析需要把整段内容读成 base64，视频体积过大，暂不提供 */}
               {!isVideo && (
-                <AnalyzePanel
-                  photo={photo}
-                  isAnalyzing={isAnalyzing}
-                  onAnalyze={handleAnalyze}
-                  onOpenAiSettings={onOpenAiSettings}
-                />
+                <section data-details-section="ai" aria-label="AI 分析">
+                  <AnalyzePanel
+                    photo={photo}
+                    isAnalyzing={isAnalyzing}
+                    onAnalyze={handleAnalyze}
+                    onOpenAiSettings={onOpenAiSettings}
+                  />
+                </section>
               )}
             </div>
-          </>
-        )}
+          )}
 
-        {isMulti && (
-          <div className="p-5 space-y-3">
-            {batchTags && <BatchTagsPanel selectedPhotos={selectedPhotos} {...batchTags} />}
-            <p className="text-body text-[var(--text-secondary)] leading-relaxed">
-              其它批量操作用图库上方的操作条完成：收藏、重命名、移动到文件夹、导出或移入回收站。
-            </p>
-            <div className="mt-4 flex items-baseline justify-between border-t border-[var(--border-subtle)] pt-4">
-              <span className="section-label">总大小</span>
-              <span className="text-body font-medium tabular-nums text-[var(--text-primary)]">
-                {formatBytes(selectedPhotos.reduce((acc, p) => acc + p.size, 0))}
-              </span>
+          {isMulti && (
+            <div className="p-5 space-y-3">
+              {batchTags && <BatchTagsPanel selectedPhotos={selectedPhotos} {...batchTags} />}
+              <p className="text-body text-[var(--text-secondary)] leading-relaxed">
+                其它批量操作用图库上方的操作条完成：收藏、重命名、移动到文件夹、导出或移入回收站。
+              </p>
+              <div className="mt-4 flex items-baseline justify-between border-t border-[var(--border-subtle)] pt-4">
+                <span className="section-label">总大小</span>
+                <span className="text-body font-medium tabular-nums text-[var(--text-primary)]">
+                  {formatBytes(selectedPhotos.reduce((acc, p) => acc + p.size, 0))}
+                </span>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
       {resizeHandle}
     </div>

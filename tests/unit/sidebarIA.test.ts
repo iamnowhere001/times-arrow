@@ -236,3 +236,24 @@ describe('导入入口归位（静态断言）', () => {
     expect(app).toContain('onImport={handleImport}');
   });
 });
+
+/**
+ * 浏览控制归位（2026-12-14）：顶栏回到「全局入口」，
+ * 排序 / 缩放 / 网格与列表切换下沉到视图条，与「在看什么」排在同一条线上。
+ */
+describe('浏览控制归位（静态断言）', () => {
+  const readOther = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8');
+
+  it('顶栏不再持有排序、缩放与视图切换', () => {
+    const toolbar = readOther('src/components/layout/Toolbar.tsx');
+    expect(toolbar).not.toContain('SortControl');
+    expect(toolbar).not.toContain('网格大小');
+    expect(toolbar).not.toContain('网格视图');
+  });
+
+  it('视图条通过 ViewControls 承载浏览控制', () => {
+    const contextBar = readOther('src/components/layout/ContextBar.tsx');
+    expect(contextBar).toContain('<ViewControls');
+    expect(contextBar).toContain('sortConfig={sortConfig}');
+  });
+});

@@ -127,6 +127,7 @@ describe('排版与圆角阶梯（P2-1 / P2-2）', () => {
       'src/components/layout/ContextBar.tsx',
       'src/components/layout/FolderTree.tsx',
       'src/components/layout/SortControl.tsx',
+      'src/components/layout/ViewControls.tsx',
       'src/components/grid/ImageGrid.tsx',
       'src/components/grid/ImageCard.tsx',
       'src/components/grid/EmptyStates.tsx',

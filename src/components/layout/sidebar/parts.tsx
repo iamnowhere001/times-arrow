@@ -17,7 +17,7 @@ import Glyph from '@/components/common/Glyph';
  */
 
 /** 一行只有一套走法。全栏共用这三个片段拼行，只调密度不做新控件。 */
-export const GROUP_CARD = 'rounded-md bg-[var(--bg-sidebar-group)] p-1';
+export const GROUP_CARD = 'py-0.5';
 export const GROUP_DIVIDER = 'my-1.5 mx-1 border-t border-[var(--border-sidebar-divider)]';
 
 export const ROW_BASE =

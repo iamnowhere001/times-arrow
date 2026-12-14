@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { PhotoFilters, SortConfig, SortKey, ViewMode } from '@/types';
+import { PhotoFilters } from '@/types';
 import { countAdvancedFilters } from '@/lib/filter/filters';
 import {
   analyzeSearchDraft,
@@ -10,14 +10,11 @@ import { isElectronRuntime } from '@/lib/platform/runtime';
 import { useLayout } from '@/hooks/useLayout';
 import { layoutActions } from '@/lib/state/layout';
 import FilterPanel from '@/components/filter/FilterPanel';
-import SortControl from '@/components/layout/SortControl';
 import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill';
 import { FunnelIcon } from '@/components/icons';
 import Glyph from '@/components/common/Glyph';
 
 interface ToolbarProps {
-  viewMode: ViewMode;
-  setViewMode: (mode: ViewMode) => void;
   /** 图库是否有照片：空库时详情面板没有内容可展示，开关一并隐藏 */
   hasPhotos: boolean;
   /** 搜索关键词（文件名 / 相机 / 标签） */
@@ -34,17 +31,6 @@ interface ToolbarProps {
   /** 库中是否含视频：决定筛选面板是否展示时长条件 */
   hasVideos: boolean;
   /**
-   * 排序与网格缩放 —— 浏览设置。
-   * 原先以浮动胶囊压在网格第一行照片上：既遮内容，又只有滚到顶才看得见。
-   * 它们属于「怎么看」，和视图切换同级，因此常驻顶栏右区；缩放做成紧凑滑杆，
-   * 最小窗口下也不收起，靠搜索框让出宽度而不是直接消失。
-   */
-  sortConfig: SortConfig;
-  onSort: (key: SortKey) => void;
-  /** 网格大小（0.5–2.0），与「显示 → 网格大小」共用同一份状态 */
-  scale: number;
-  onScaleChange: (scale: number) => void;
-  /**
    * 筛选面板开合上报。
    * App 的全局快捷键需要据此让行：面板里的胶囊是普通按钮，
    * 不隔离的话按 Delete 会在面板之上再叠一个「移至回收站」确认框。
@@ -53,26 +39,6 @@ interface ToolbarProps {
   /** 左栏收起时补位显示的更新胶囊（展开时由侧栏顶带承担） */
   updatePill?: UpdatePillState;
 }
-
-const GridIcon = () => (
-  <Glyph size={16}>
-    <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-    <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-    <rect x="14" y="14" width="7" height="7" rx="1"></rect>
-    <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-  </Glyph>
-);
-
-const ListIcon = () => (
-  <Glyph size={16}>
-    <line x1="8" y1="6" x2="21" y2="6"></line>
-    <line x1="8" y1="12" x2="21" y2="12"></line>
-    <line x1="8" y1="18" x2="21" y2="18"></line>
-    <line x1="3" y1="6" x2="3.01" y2="6"></line>
-    <line x1="3" y1="12" x2="3.01" y2="12"></line>
-    <line x1="3" y1="18" x2="3.01" y2="18"></line>
-  </Glyph>
-);
 
 /** macOS 标准「侧边栏」图标：圆角矩形 + 实心左侧面板（SF Symbol sidebar.left），
     收起 / 展开共用同一图标，状态由侧栏本身表达 */
@@ -88,24 +54,6 @@ const PanelIcon = () => (
     <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
     <line x1="15" y1="3" x2="15" y2="21"></line>
   </Glyph>
-);
-
-/** 网格缩放：对角双向箭头，标识右区的滑杆调整的是缩略图大小 */
-const ResizeIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
-  <svg
-    className={className}
-    fill="none"
-    stroke="currentColor"
-    viewBox="0 0 24 24"
-    strokeWidth="1.7"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <polyline points="4 9 4 4 9 4"></polyline>
-    <polyline points="20 15 20 20 15 20"></polyline>
-    <line x1="4" y1="4" x2="10" y2="10"></line>
-    <line x1="20" y1="20" x2="14" y2="14"></line>
-  </svg>
 );
 
 const SearchIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
@@ -218,22 +166,14 @@ const ToolButton: React.FC<ToolButtonProps> = ({
 
 /**
  * 顶栏：三段式布局。
- * 左「侧栏开关」→ 中「搜索 + 筛选」→ 右「排序 + 网格缩放 + 视图控制」。
+ * 左「侧栏开关」→ 中「搜索 + 筛选」→ 右「详情面板」。
  *
- * 顶栏只放「作用于当前视图」的东西：左区只剩开关，右区是浏览设置
- * （排序 / 缩放）与视图开关（网格 / 列表、详情面板）。导入、挑片、相似照片、
- * 清空照片列表等动作都归侧栏 / 菜单 —— 顶栏不该同时挤着四层界面区。
- *
- * 排序与缩放上一版是压在网格第一行照片上的浮动胶囊：遮内容、只有滚到顶才看得见，
- * 还与「网格 / 列表」这对同级开关分居两处。现在合进顶栏右区，顶栏之下只留一条
- * 随上下文切换的情境条（见 ContextBar），杂志式的一排「工具条」到此收敛。
- *
- * 「现在在看什么」只由情境条回答：侧栏展开时还有高亮行佐证，收起时它就是唯一
- * 的方位提示。顶栏再写一遍视图名与数量，只是两张相邻的横条互相复读。
+ * 顶栏只放「作用于整个应用」的东西：搜索与筛选是入口，详情开关是整窗布局。
+ * 排序、网格缩放与网格 / 列表切换回答的是「怎么看当前这批照片」，
+ * 已经下沉到情境条右端（见 ViewControls），和「我在看什么」排在同一条阅读线上。
+ * 导入、挑片、相似照片、清空照片列表等动作仍归侧栏 / 菜单。
  */
 const Toolbar: React.FC<ToolbarProps> = ({
-  viewMode,
-  setViewMode,
   hasPhotos,
   searchQuery,
   onSearchQueryChange,
@@ -243,10 +183,6 @@ const Toolbar: React.FC<ToolbarProps> = ({
   onResetFilters,
   filterOptions,
   hasVideos,
-  sortConfig,
-  onSort,
-  scale,
-  onScaleChange,
   onFilterOpenChange,
   updatePill,
 }) => {
@@ -327,8 +263,8 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
         {/* ===== 中：搜索（⌘F 聚焦，Esc 清空）+ 筛选 ===== */}
         <div className="flex-1 min-w-0 flex justify-center items-center gap-1.5 px-2">
-          {/* 缩放控件常驻右区后，搜索框至少留 140px：窄窗先让它缩短，而不是被挤到只剩图标 */}
-          <div className="relative w-full min-w-[140px] max-w-[300px] group transition-[max-width] duration-300 ease-entrance focus-within:max-w-[340px]">
+          {/* 浏览控制下沉后，搜索框可以吃下腾出的宽度：默认 380，聚焦时 460 */}
+          <div className="relative w-full min-w-[140px] max-w-[380px] group transition-[max-width] duration-300 ease-entrance focus-within:max-w-[460px]">
             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-quaternary)] group-focus-within:text-[var(--accent-cyan)] transition-[color,transform] duration-200 group-focus-within:scale-110">
               <SearchIcon className="w-[15px] h-[15px]" />
             </span>
@@ -534,69 +470,10 @@ const Toolbar: React.FC<ToolbarProps> = ({
           </div>
         </div>
 
-        {/* ===== 右：浏览设置与视图控制 ===== */}
-        <div className="flex items-center gap-1 shrink-0">
-          {/* 排序：紧凑下拉（当前字段 + 方向），不再用 5 个横排按钮 */}
-          <SortControl sortConfig={sortConfig} onSort={onSort} />
-
-          {/* 网格大小：滑杆 + 百分比常驻顶栏，和「显示 → 网格大小」共用同一份状态。
-              百分比本身是复位按钮（点一下回到 100%）；列表视图下也允许调整，
-              切回网格时立即生效，因此没有任何宽度断点会把它藏起来。 */}
-          <div
-            className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] pl-2 pr-1.5"
-            title="网格大小（⌘+ / ⌘− / ⌘0）"
-          >
-            <ResizeIcon className="h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
-            <input
-              type="range"
-              min="0.5"
-              max="2"
-              step="0.1"
-              value={scale}
-              onChange={(e) => onScaleChange(parseFloat(e.target.value))}
-              className="w-12 xl:w-16 cursor-pointer appearance-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
-              aria-label="网格大小"
-            />
-            <button
-              type="button"
-              onClick={() => onScaleChange(1)}
-              title="恢复 100% 网格大小"
-              aria-label={`网格大小 ${Math.round(scale * 100)}%，点击恢复 100%`}
-              className="w-9 shrink-0 text-right font-numeric text-xs tabular-nums text-[var(--text-tertiary)] transition-colors hover:text-[var(--accent-blue)]"
-            >
-              {Math.round(scale * 100)}%
-            </button>
-          </div>
-
-          <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-[var(--border-subtle)]" />
-
-          <div className="relative flex items-center gap-0.5 h-8 p-0.5 rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)]">
-            {/* 分段滑轨：选中态是一块会滑过去的琥珀底，而不是两个各自淡入的背景。
-                几何与按钮同档（28×28 / 圆角 8 / 间距 2），切换时只有一块色在移动。 */}
-            <span
-              aria-hidden="true"
-              className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-7 rounded-lg bg-[var(--select-bg)] ring-1 ring-inset ring-[var(--select-border)] shadow-[0_1px_4px_-2px_rgba(var(--accent-blue-rgb),0.35)] transition-transform duration-300 ease-spring ${
-                viewMode === 'list' ? 'translate-x-[30px]' : 'translate-x-0'
-              }`}
-            />
-            <ToolButton
-              onClick={() => setViewMode('grid')}
-              icon={<GridIcon />}
-              title="网格视图"
-              active={viewMode === 'grid'}
-              size="sm"
-              flatActive
-            />
-            <ToolButton
-              onClick={() => setViewMode('list')}
-              icon={<ListIcon />}
-              title="列表视图"
-              active={viewMode === 'list'}
-              size="sm"
-              flatActive
-            />
-          </div>
-
+        {/* ===== 右：详情面板开关 =====
+            排序 / 缩放 / 网格与列表切换已下沉到情境条（视图条），
+            顶栏只保留「作用于整个应用」的动作：搜索、筛选与详情面板。 */}
+        <div className="flex shrink-0 items-center gap-1">
           {hasPhotos && (
             <ToolButton
               onClick={() => layoutActions.setDetailsPaneOpen(!isDetailsPaneOpen)}

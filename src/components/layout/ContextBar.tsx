@@ -1,8 +1,9 @@
 import React from 'react';
-import type { PhotoFilters } from '@/types';
+import type { PhotoFilters, SortConfig, SortKey, ViewMode } from '@/types';
 import { buildViewContext, type ViewContextChip } from '@/lib/filter/viewContext';
 import { FunnelIcon } from '@/components/icons';
 import Glyph from '@/components/common/Glyph';
+import ViewControls from '@/components/layout/ViewControls';
 
 interface ContextBarProps {
   /**
@@ -12,6 +13,16 @@ interface ContextBarProps {
   viewTitle: string;
   visibleCount: number;
   totalCount: number;
+
+  /* ---- 浏览控制：排序 / 缩放 / 网格与列表 ----
+   * 「怎么看」与「在看什么」是同一条任务线上的两半：视图条左侧回答范围，
+   * 右侧回答呈现方式。因此它们不留在顶栏，也不做成悬浮在照片上的胶囊。 */
+  sortConfig: SortConfig;
+  onSort: (key: SortKey) => void;
+  scale: number;
+  onScaleChange: (scale: number) => void;
+  viewMode: ViewMode;
+  setViewMode: (mode: ViewMode) => void;
 
   /* ---- 位置：来源 › 文件夹，独立于条件 ---- */
   /** 当前面包屑；未按位置收窄时为 null */
@@ -280,10 +291,13 @@ const BarAction: React.FC<{
  * 选中后批量操作条再插一行，网格右上角还压着排序缩放浮层 —— 一屏顶部最多四层，
  * 而其中三层都在回答同一件事：「现在看到的是什么、能对它做什么」。
  *
- * 现在收成一条 36px 的 rail，按上下文整体切换：
- *   - 默认：分类名 + 数量（最小信息量，不打扰照片）；
- *   - 筛选：条件 chips + 命中数 + 存为相簿 / 清除全部；
+ * 现在收成一条 40px 的 rail，按上下文整体切换：
+ *   - 默认：分类名 + 数量 + 「接着上次」提示，右端是排序 / 缩放 / 视图切换；
+ *   - 筛选：条件 chips + 命中数 + 存为相簿 / 清除全部（≥1200 时右端仍保留浏览控制）；
  *   - 选中：已选数量 + 批量操作（筛选仍在时以「筛选 N」提示，不丢上下文）。
+ *
+ * 浏览控制（排序 / 缩放 / 网格与列表）从顶栏下沉到这里：它们回答「怎么看」，
+ * 和左侧的「在看什么」是同一条阅读线；顶栏因此只剩搜索、筛选与详情开关。
  *
  * 三态共用同一高度与左右边距，切换时照片区不位移，视觉上只是一行内容被替换。
  *
@@ -294,6 +308,12 @@ const ContextBar: React.FC<ContextBarProps> = ({
   viewTitle,
   visibleCount,
   totalCount,
+  sortConfig,
+  onSort,
+  scale,
+  onScaleChange,
+  viewMode,
+  setViewMode,
   locationLabel,
   locationCanGoUp,
   onGoUpLocation,
@@ -348,7 +368,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
     <div
       role="region"
       aria-label={inSelectMode ? '批量操作' : context.active ? '当前视图与筛选条件' : '当前视图'}
-      className="mx-5 mt-2 mb-2.5 flex h-10 shrink-0 items-center gap-2 overflow-hidden"
+      className="mx-5 mt-2 mb-2.5 flex h-10 shrink-0 items-center gap-2 overflow-x-clip"
     >
       {/* ===== 左：我是谁 / 我在筛选什么 / 我选了什么 ===== */}
       {inSelectMode ? (
@@ -449,16 +469,61 @@ const ContextBar: React.FC<ContextBarProps> = ({
           )}
         </div>
       ) : (
-        <div className="flex min-w-0 items-baseline gap-2">
-          <span
-            className="truncate text-subhead font-semibold tracking-[-0.01em] text-[var(--text-primary)]"
-            title={viewTitle}
-          >
-            {viewTitle}
-          </span>
-          <span className="whitespace-nowrap font-numeric text-caption tabular-nums text-[var(--text-tertiary)]">
-            {visibleCount} 项
-          </span>
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-baseline gap-2">
+            <span
+              className="truncate text-subhead font-semibold tracking-[-0.01em] text-[var(--text-primary)]"
+              title={viewTitle}
+            >
+              {viewTitle}
+            </span>
+            <span className="whitespace-nowrap font-numeric text-caption tabular-nums text-[var(--text-tertiary)]">
+              {visibleCount} 项
+            </span>
+          </div>
+
+          {/* 「接着上次干活」属于上下文，不属于浏览控制：放在标题之后，
+              右侧整块留给排序 / 缩放 / 视图切换，窄窗也不会互相挤掉。 */}
+          {(importHint || resumeHint) && (
+            <>
+              <span
+                aria-hidden="true"
+                className="mx-0.5 hidden h-4 w-px shrink-0 bg-[var(--border-subtle)] lg:block"
+              />
+              <div className="hidden min-w-0 items-center gap-1.5 lg:flex">
+                {importHint && (
+                  <button
+                    type="button"
+                    onClick={importHint.onShow}
+                    title="把范围收窄到刚刚导入的这批，方便先过一遍"
+                    className="group flex h-7 items-center gap-1.5 rounded-md border border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.1)] pl-2 pr-1.5 text-caption font-medium text-[var(--accent-blue)] transition-colors duration-150 hover:bg-[rgba(var(--accent-blue-rgb),0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+                  >
+                    <ImportBatchGlyph />
+                    <span className="whitespace-nowrap">刚导入 {importHint.count} 项</span>
+                    <span className="text-[var(--accent-blue)] opacity-70 group-hover:opacity-100">
+                      <ContinueGlyph />
+                    </span>
+                  </button>
+                )}
+                {resumeHint && (
+                  <button
+                    type="button"
+                    onClick={resumeHint.onResume}
+                    title={`回到上次整理的位置：${resumeHint.label}`}
+                    className="group flex h-7 items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] pl-2 pr-1.5 text-caption text-[var(--text-secondary)] transition-colors duration-150 hover:border-[rgba(var(--accent-blue-rgb),0.4)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+                  >
+                    <span className="text-[var(--accent-cyan)]">
+                      <FolderGlyph />
+                    </span>
+                    <span className="max-w-[180px] truncate">继续上次：{resumeHint.label}</span>
+                    <span className="text-[var(--text-quaternary)] group-hover:text-[var(--text-tertiary)]">
+                      <ContinueGlyph />
+                    </span>
+                  </button>
+                )}
+              </div>
+            </>
+          )}
         </div>
       )}
 
@@ -610,42 +675,31 @@ const ContextBar: React.FC<ContextBarProps> = ({
           >
             清除全部
           </button>
+
+          <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-[var(--border-subtle)]" />
+          {/* 收窄态的条件与命中数优先；窗口不足 1200 时先收起浏览控制，
+              避免把它们或左边的条件胶囊裁掉一半。默认 1240 窗口仍然可用。 */}
+          <div className="hidden min-[1200px]:flex">
+            <ViewControls
+              sortConfig={sortConfig}
+              onSort={onSort}
+              scale={scale}
+              onScaleChange={onScaleChange}
+              viewMode={viewMode}
+              setViewMode={setViewMode}
+            />
+          </div>
         </div>
-      ) : importHint || resumeHint ? (
-        /* 默认态右侧只放「接着上次干活」的两个入口：刚刚导入的这批优先于上次的位置 */
-        <div className="flex shrink-0 items-center gap-1.5">
-          {importHint && (
-            <button
-              type="button"
-              onClick={importHint.onShow}
-              title="把范围收窄到刚刚导入的这批，方便先过一遍"
-              className="group flex h-7 items-center gap-1.5 rounded-md border border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.1)] pl-2 pr-1.5 text-xs font-medium text-[var(--accent-blue)] transition-colors duration-150 hover:bg-[rgba(var(--accent-blue-rgb),0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
-            >
-              <ImportBatchGlyph />
-              <span className="whitespace-nowrap">刚导入 {importHint.count} 项</span>
-              <span className="text-[var(--accent-blue)] opacity-70 group-hover:opacity-100">
-                <ContinueGlyph />
-              </span>
-            </button>
-          )}
-          {resumeHint && (
-            <button
-              type="button"
-              onClick={resumeHint.onResume}
-              title={`回到上次整理的位置：${resumeHint.label}`}
-              className="group flex h-7 items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] pl-2 pr-1.5 text-xs text-[var(--text-secondary)] transition-colors duration-150 hover:border-[rgba(var(--accent-blue-rgb),0.4)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
-            >
-              <span className="text-[var(--accent-cyan)]">
-                <FolderGlyph />
-              </span>
-              <span className="max-w-[180px] truncate">继续上次：{resumeHint.label}</span>
-              <span className="text-[var(--text-quaternary)] group-hover:text-[var(--text-tertiary)]">
-                <ContinueGlyph />
-              </span>
-            </button>
-          )}
-        </div>
-      ) : null}
+      ) : (
+        <ViewControls
+          sortConfig={sortConfig}
+          onSort={onSort}
+          scale={scale}
+          onScaleChange={onScaleChange}
+          viewMode={viewMode}
+          setViewMode={setViewMode}
+        />
+      )}
     </div>
   );
 };

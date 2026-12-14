@@ -59,6 +59,10 @@
      手写 animation 的类共用同一份关键帧，不会出现「两处同名 keyframes 值不同」的漂移。 */
   --animate-fadeIn: fadeIn 200ms var(--ease-entrance) both;
   --animate-fadeInUp: fadeInUp 260ms var(--ease-entrance) both;
+  /* 视图切换（图库 ↔ 整页视图）：只淡入 + 4px 落位。
+     刻意不带 fill-mode —— 动画结束后 transform 必须回到 none，
+     否则外层容器会一直保留 containing block，里面用 fixed 定位的浮层会改按它对齐。 */
+  --animate-viewIn: viewIn 240ms var(--ease-entrance);
   /* 弹层落位：从 0.97 起跳，比原来的 0.96 更收敛，回弹也只在最后 1~2px 内发生 */
   --animate-scaleIn: popIn 220ms var(--ease-spring) both;
   --animate-popIn: popIn 160ms var(--ease-spring) both;
@@ -671,6 +675,19 @@ html[data-reduce-transparency] .sidebar-aura {
   from {
     opacity: 0;
     transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 图库 ↔ 整页视图换的是同一块画布：入场只做一层淡入 + 4px 落位，
+   由 App 的视图容器统一承担，内部各视图不再各自加一遍，避免双重位移。 */
+@keyframes viewIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
   }
   to {
     opacity: 1;

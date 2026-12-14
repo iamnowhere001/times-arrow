@@ -136,6 +136,32 @@ test('⌘Z 撤销最近一次改名：磁盘与网格一起回到原名', async 
   await expect(page.locator(`[data-photo-name="${originalName}"]`)).toHaveCount(1);
 });
 
+test('详情面板：预览固定，分区导航能跳转并同步高亮', async () => {
+  await page.getByTestId('photo-card').first().click();
+  const pane = page.getByTestId('details-pane');
+  await expect(pane).toHaveAttribute('data-details-state', 'photo');
+
+  const nav = pane.getByRole('navigation', { name: '详情分区' });
+  await expect(nav.getByRole('button')).toHaveText(['信息', '标签', 'AI 分析']);
+  await expect(nav.getByRole('button', { name: '信息' })).toHaveAttribute('aria-current', 'true');
+
+  // 预览不参与正文滚动：滚到底之后它的纵向位置必须一动不动
+  const preview = pane.locator('img').first();
+  await expect(preview).toBeVisible();
+  const previewTop = (await preview.boundingBox())?.y;
+  const body = pane.getByTestId('details-body');
+  await body.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect((await preview.boundingBox())?.y).toBe(previewTop);
+
+  // 点「标签」：正文滚回对应段落，高亮也跟着走（滚动联动的反向同步）
+  await nav.getByRole('button', { name: '标签' }).click();
+  await expect(nav.getByRole('button', { name: '标签' })).toHaveAttribute('aria-current', 'true');
+  await expect(pane.getByPlaceholder(/输入标签/)).toBeVisible();
+});
+
 test('重复检测能找出那对完全相同的照片', async () => {
   // 进入整页视图即自动开扫（不需要再点「开始检测」）
   await page.getByRole('button', { name: '重复照片' }).click();

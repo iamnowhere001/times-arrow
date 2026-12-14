@@ -54,6 +54,27 @@ async function settle(page, ms = 1200) {
   await page.waitForTimeout(ms);
 }
 
+/**
+ * 等排序落定。
+ *
+ * 首屏会先把扫描到的文件铺出来，拍摄时间 / 元数据回填后再重排；
+ * 如果截图卡在这两步之间，基线就会锁在「尚未排序」的顺序上。
+ * 样张里 dup-a / dup-b 的拍摄时间最晚且像素完全相同，所以只要首张是它们之一，
+ * 就说明默认的「拍摄时间 → 降序」已经生效，网格也不会因为两者并列而抖动。
+ */
+async function waitForSortedGrid(page) {
+  await page.waitForFunction(
+    () => {
+      const first = document.querySelector('[data-testid="photo-card"]');
+      const name = first?.getAttribute('data-photo-name');
+      return name === 'dup-a.png' || name === 'dup-b.png';
+    },
+    undefined,
+    { timeout: 10_000 }
+  );
+  await page.waitForTimeout(300);
+}
+
 for (const theme of ['dark', 'light']) {
   test(`三个视图的截图基线（${theme}）`, async () => {
     const appDataDir = createAppDataDir();
@@ -66,14 +87,15 @@ for (const theme of ['dark', 'light']) {
       await waitForThumbnails(page);
       await setWindowContentSize(electronApp, VIEWPORT.width, VIEWPORT.height);
       await waitForTheme(page, theme);
+      await waitForSortedGrid(page);
       // 鼠标停在标题栏区域：卡片 hover 会放大，位置必须确定
       await page.mouse.move(2, 2);
       await settle(page);
 
       await expect(page).toHaveScreenshot(`grid-${theme}.png`);
 
-      // 详情：选中第一张，等预览图解码完成
-      await page.getByTestId('photo-card').first().click();
+      // 详情：选中固定的一张，避免首张在 dup-a / dup-b 并列时随机；等预览图解码完成
+      await page.locator('[data-testid="photo-card"][data-photo-name="city-001.png"]').click();
       await expect(page.getByTestId('details-pane')).toHaveAttribute('data-details-state', 'photo');
       await settle(page);
       await page.mouse.move(2, 2);
