@@ -17,7 +17,7 @@
 | 名称口径 | 中文显示名「**显影**」，英文名「**Proof**」；`productName` / `appId` / 数据目录 / DMG 文件名 / 导出格式标识保留 `PhotoMinder` |
 | 定位 | **可公开下载**的 macOS 本地照片整理工作台；纯本地、无账号、无遥测。当前按公开测试分发（ad-hoc 签名 + SHA256 + 首次放行说明），签名 / 公证等 Apple 账号到位后由 [`ROADMAP.md`](./ROADMAP.md) §4.8 的 F36 接管；当前不排期 |
 | 隐私与联网 | 全部本地处理。仅三条显式联网通道：AI 分析、可关闭的更新检查、人像模型首次下载；均不上报使用数据 · 完整口径见 [`docs/privacy.md`](./docs/privacy.md) |
-| 技术栈 | Electron 44 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4 |
+| 技术栈 | Electron 45 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4 |
 | 当前版本 | **v0.7.7**（2026-12-13 发布，tag `v0.7.7`）· 兑现版：连拍挑片、外置盘提示、原样复制导出、搜索语法提示、一次手势一条提示、导入读盘减半 · 已交付事实见 [`CHANGELOG.md`](./CHANGELOG.md) |
 | 产品路线 | 三条主线（可信 / 找得到 / 搬得走）与批次退出标准见 [`ROADMAP.md`](./ROADMAP.md) §0.2 / §4（当前批次为 §4.11）；需求清单见同文件 §10；版本号在发布时确定 |
 | 质量护栏 | `npm run verify` 全绿（typecheck / lint / format / test）；agent 可用 `npm run check` 得到一行摘要；测试数量以命令输出为准 · 基线见 [`docs/quality.md`](./docs/quality.md) |

@@ -66,6 +66,8 @@
 
 - **可播放性从「容器白名单」升级为三档预期**（`native` / `uncertain` / `unsupported`），数据源收敛到 `VIDEO_PLAYBACK_OUTLOOK` 一处；新增视频扩展名若忘了登记，`tests/unit/mediaTypes.test.ts` 会直接失败。
 - **两张扩展名表有测试守着了**：新增 `tests/unit/mediaExtensionsParity.test.ts`，渲染层 `mediaTypes.ts` 与主进程 `media-pipeline.cjs` 的图片 / 视频扩展名与视频 MIME 键必须逐项相等。此前只靠注释约定，改一边就会出现「渲染层能导入、主进程扫描时过滤掉」。
+- **桌面壳升到 Electron 45**（Chromium 152 → 156，内置 Node 24）：媒体可播放性用同一批真实样本复测，结论逐条不变（HEVC `.mov` / `.mp4`、MKV 能播；ProRes 仍是「无错误、无画面」的黑屏；AVI / WMV 仍 `NotSupportedError`；AAC 的 `.m4a` 正常播放）。沙箱 preload 只用到 `contextBridge` / `ipcRenderer` / `webUtils`，不碰 45 移除的那批 Node shim（`events` / `timers` / `url` 与 `Buffer`），因此无需改 preload。
+  - 已知项：`safeStorage` 的同步方法（`isEncryptionAvailable` / `encryptString` / `decryptString`）在 45 标记弃用、计划 46 移除；本版仍走同步 API，迁移留给升 46 时一并做。
 
 ### Changed
 

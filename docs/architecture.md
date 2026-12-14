@@ -107,7 +107,7 @@ electron/main.cjs ──→ electron/main/*.cjs ──→ electron/lib/*.cjs
 
 | 分类 | 选型 | 落点 |
 | --- | --- | --- |
-| 桌面壳 | Electron 44 | `electron/main.cjs` 组合根 + `electron/main/` 领域模块 + `electron/preload.cjs` |
+| 桌面壳 | Electron 45 | `electron/main.cjs` 组合根 + `electron/main/` 领域模块 + `electron/preload.cjs` |
 | 前端 | React 19 · TypeScript 7 | `src/` |
 | 构建 | Vite 8（`@vitejs/plugin-react`） | `vite.config.mts` |
 | 样式 | Tailwind CSS 4（CSS-first `@theme`）+ CSS 变量 | `src/styles/styles.css` |

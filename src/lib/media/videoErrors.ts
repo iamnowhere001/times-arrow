@@ -15,7 +15,7 @@ export function describeMediaError(code?: number): string {
     case 3:
       return '视频解码失败，文件可能已损坏';
     case 4:
-      // 实测口径（Electron 44 / Chromium 152）：HEVC 的 mov / mp4 能播，
+      // 实测口径（Electron 45 / Chromium 156）：HEVC 的 mov / mp4 能播，
       // 播不了的是 ProRes、DV、MPEG-2 这一层编码 —— 文案不要再用 HEVC 举例。
       return '编码格式不受支持（例如 ProRes / DV / MPEG-2 等）';
     default:

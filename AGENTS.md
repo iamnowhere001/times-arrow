@@ -30,7 +30,7 @@
 | 产品 | 界面显示名「显影」，英文名 `Proof`（本地照片整理工作台）；仓库 / `productName` / `appId` / 数据目录 / DMG 文件名 / 导出格式标识保留 `PhotoMinder` |
 | 定位 | **可公开下载**的 macOS arm64 **本地**照片整理工作台；公开测试分发（ad-hoc 签名 + SHA256 + 首次放行说明）；不做云同步、账号、遥测、静默自动更新 |
 | 核心承诺 | 文件操作直接作用于磁盘；除显式触发的 AI 分析、可关闭的更新检查、人像模型首次下载外不发起网络请求 |
-| 技术栈 | Electron 44 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4；主进程 CommonJS（`electron/**/*.cjs`），渲染进程 TS ESM（`src/`） |
+| 技术栈 | Electron 45 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4；主进程 CommonJS（`electron/**/*.cjs`），渲染进程 TS ESM（`src/`） |
 | 数据目录 | macOS：`~/Library/Application Support/PhotoMinder/` |
 | 当前版本 | `0.7.7`（2026-12-13 发布，tag `v0.7.7`） |
 | 当前批次 | 批次 A「收口」已收口（v0.7.6 / v0.7.7）；**当前为「尾款」**（`ROADMAP.md` §4.11：补 F81 / F82 / F84 / F44 的验收、迁旧档位预览缓存），其后依次是搬得走、礼节与减债、赌注；产品优先级以 §4 为准，任务状态以 §10 为准；发布按用户价值排期，Agent 等级只做自评（ADR-031）；`[x]` 是验收结论不是实现结论（ADR-035） |

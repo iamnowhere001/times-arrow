@@ -33,7 +33,7 @@ describe('mediaTypes · .livp 实况照片包', () => {
 /**
  * 可播放性预期。
  *
- * 口径不是「这个格式流不流行」，而是**实测**（Electron 44 / Chromium 152 / macOS arm64，
+ * 口径不是「这个格式流不流行」，而是**实测**（Electron 45 / Chromium 156 / macOS arm64，
  * 真实样本 + `requestVideoFrameCallback` 数帧）：
  * - HEVC 的 `.mov` / `.mp4` 能播（走 VideoToolbox 平台解码）；
  * - MKV（H.264）能播 —— 早先判成「不确定」是误报；

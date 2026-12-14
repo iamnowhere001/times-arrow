@@ -211,8 +211,8 @@ export const isImagePhoto = (photo: Photo): boolean =>
  * | `uncertain` | 能解封装，但能否出画面取决于内部编码 | 一次性轻提示 |
  * | `unsupported` | 连解封装都没有 | 直接给外部播放器入口 |
  *
- * **口径来自实测**（Electron 44 / Chromium 152 / macOS arm64：真实样本 + 数帧验证，
- * 不是按「常见程度」猜的）：
+ * **口径来自实测**（Electron 45 / Chromium 156 / macOS arm64：同一批真实样本 + 数帧验证，
+ * 升级 Electron 时复测结论一致；不是按「常见程度」猜的）：
  * - HEVC 的 `.mov` / `.mp4` **能播**（走 VideoToolbox 平台解码）；
  * - MKV（H.264）**能播** —— 早先把它判为「不确定」是误报；
  * - AVI / WMV / ASF 直接 `NotSupportedError`；
