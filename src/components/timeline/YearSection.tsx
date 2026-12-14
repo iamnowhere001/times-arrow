@@ -110,7 +110,7 @@ const YearSectionBase: React.FC<YearSectionProps> = ({
           <span className="truncate text-caption font-medium text-[var(--text-secondary)]">
             {monthSpan}
           </span>
-          <span className="font-numeric text-xs tabular-nums text-[var(--text-quaternary)]">
+          <span className="font-numeric text-caption tabular-nums text-[var(--text-quaternary)]">
             {group.total} 项{group.videos > 0 ? ` · 视频 ${group.videos}` : ''}
           </span>
         </div>

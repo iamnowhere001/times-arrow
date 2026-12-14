@@ -311,22 +311,24 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
             isDetailsPaneOpen ? 'opacity-100 translate-x-0 delay-75' : 'opacity-0 translate-x-3'
           }`}
         >
-          <div className="w-16 h-16 rounded-xl bg-[var(--bg-glass)] flex items-center justify-center mb-4">
+          <div className="relative mb-4 h-16 w-16" aria-hidden="true">
+            <span className="absolute inset-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-glass)]" />
+            <span className="absolute inset-[7px] rounded-sm border border-dashed border-[var(--border-default)]" />
             <svg
-              className="w-8 h-8 text-[var(--text-quaternary)] animate-float"
+              className="absolute inset-0 m-auto h-6 w-6 text-[var(--text-quaternary)]"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="1.5"
-                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-              ></path>
+              <rect x="3" y="4" width="18" height="16" rx="2" strokeWidth="1.5" />
+              <circle cx="9" cy="10" r="1.6" strokeWidth="1.5" />
+              <polyline points="21 15.5 16 10.5 5 19" strokeWidth="1.5" />
             </svg>
           </div>
-          <p className="text-[var(--text-tertiary)] font-medium">选择一张照片查看详情</p>
+          <p className="text-body font-medium text-[var(--text-secondary)]">选择一张照片查看详情</p>
+          <p className="mt-1.5 text-caption text-[var(--text-tertiary)]">
+            按空格快速预览，双击进入全屏
+          </p>
         </div>
         {resizeHandle}
       </div>
@@ -348,8 +350,8 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
           isDetailsPaneOpen ? 'opacity-100 translate-x-0 delay-75' : 'opacity-0 translate-x-3'
         }`}
       >
-        <div className="p-5 border-b border-[var(--border-subtle)]">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)] uppercase tracking-wide">
+        <div className="px-5 py-3.5 border-b border-[var(--border-subtle)]">
+          <h2 className="text-subhead font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
             {/* 与情境条的「已选 N 项」同一口径：两处同时可见，不能一个「已选」一个「已选择」 */}
             {isMulti ? `已选 ${selectedPhotos.length} 项` : '详情'}
           </h2>
@@ -415,13 +417,13 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                   </div>
 
                   {isExportMode && (
-                    <div className="mt-3 bg-[var(--bg-glass)] rounded-xl p-3 border border-[var(--border-subtle)] space-y-4 animate-fadeIn">
+                    <div className="mt-3 bg-[var(--bg-glass)] rounded-md p-3 border border-[var(--border-subtle)] space-y-4 animate-fadeIn">
                       <div>
-                        <label className="text-xs font-medium text-[var(--text-secondary)] mb-1 block">
+                        <label className="text-caption font-medium text-[var(--text-secondary)] mb-1 block">
                           格式
                         </label>
                         <div
-                          className="flex bg-[var(--bg-input)] rounded-xl p-1 border border-[var(--border-subtle)] shadow-xs"
+                          className="flex bg-[var(--bg-input)] rounded-sm p-1 border border-[var(--border-subtle)] shadow-xs"
                           role="radiogroup"
                           aria-label="导出格式"
                         >
@@ -432,9 +434,9 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                               role="radio"
                               aria-checked={exportSettings.format === fmt}
                               onClick={() => setExportSettings((s) => ({ ...s, format: fmt }))}
-                              className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-all ${
+                              className={`flex-1 py-1.5 text-caption font-medium rounded-sm transition-all ${
                                 exportSettings.format === fmt
-                                  ? 'bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] text-[var(--accent-contrast)] shadow-xs'
+                                  ? 'bg-[var(--accent-blue)] text-[var(--accent-contrast)] shadow-xs'
                                   : 'text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)]'
                               }`}
                             >
@@ -483,7 +485,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                             : handleDownload
                         }
                         disabled={isGeneratingPreview || (!previewData && !previewError)}
-                        className="w-full py-2 bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] hover:bg-[linear-gradient(135deg,var(--accent-blue-hover),var(--accent-blue))] text-[var(--accent-contrast)] text-xs font-medium rounded-xl shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.3)] transition-all active:scale-95 flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100"
+                        className="w-full py-2 bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-[var(--accent-contrast)] text-body font-medium rounded-md shadow-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100"
                       >
                         <svg
                           className="w-4 h-4"
@@ -558,16 +560,14 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
         {isMulti && (
           <div className="p-5 space-y-3">
             {batchTags && <BatchTagsPanel selectedPhotos={selectedPhotos} {...batchTags} />}
-            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+            <p className="text-body text-[var(--text-secondary)] leading-relaxed">
               其它批量操作用图库上方的操作条完成：收藏、重命名、移动到文件夹、导出或移入回收站。
             </p>
-            <div className="mt-4 p-4 bg-[var(--bg-glass)] rounded-lg border border-[var(--border-subtle)]">
-              <div className="flex justify-between mb-2">
-                <span className="text-[var(--text-secondary)] text-sm">总大小</span>
-                <span className="text-[var(--text-primary)] font-medium text-sm">
-                  {formatBytes(selectedPhotos.reduce((acc, p) => acc + p.size, 0))}
-                </span>
-              </div>
+            <div className="mt-4 flex items-baseline justify-between border-t border-[var(--border-subtle)] pt-4">
+              <span className="section-label">总大小</span>
+              <span className="text-body font-medium tabular-nums text-[var(--text-primary)]">
+                {formatBytes(selectedPhotos.reduce((acc, p) => acc + p.size, 0))}
+              </span>
             </div>
           </div>
         )}

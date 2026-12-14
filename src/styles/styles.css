@@ -68,17 +68,31 @@
   /* 空状态插画的呼吸：位移只有 3px、周期 6s，用来证明界面「醒着」而不是在催促 */
   --animate-float: float 6s ease-in-out infinite;
 
-  /* 排版阶梯（P2-1）：6 级，主界面只用这些档位。
+  /* 排版阶梯（P2-1）：主界面只用这些档位。
      此前 18 种显式字号由每个组件独立判断，累积成「说不清哪里不对」的漂移；
-     这里把「标题 / 大数字 / 正文 / 说明 / 辅助 / 微标」固定成可数的六档，
+     这里把「标题 / 大数字 / 正文 / 说明 / 辅助 / 微标」固定成可数的档位，
      新增代码用 text-micro / text-caption / … 工具类，不再写 text-[11px]。
      取值保持与现有最常用字号一致，迁移时不改变视觉重量。 */
   --text-micro: 11px;
   --text-caption: 12px;
   --text-body: 13px;
+  /* 15px：面板标题、批量操作条这类「比正文重、比页面标题轻」的一档。
+     原先 13 直接跳到 17，中间只能借 text-sm（14）或用大写字母假装层级，
+     标题因此总比内容小一号。补上这一档，层级由字号承担，不再靠加粗硬撑。 */
+  --text-subhead: 15px;
+  /* 20px：整页视图 / 设置页的主标题，位于 title 与 display-sm 之间 */
+  --text-heading: 20px;
   --text-title: 17px;
   --text-display-sm: 22px;
   --text-display: 26px;
+  /* 大字号需要更紧的行高与字距，否则多行标题会显得松散 */
+  --text-subhead--line-height: 1.4;
+  --text-heading--line-height: 1.3;
+  --text-title--line-height: 1.35;
+  --text-display-sm--line-height: 1.25;
+  --text-display--line-height: 1.2;
+  /* 中文分组标题不能靠大写拉开节奏，只给一点字距让「分组」与「行」分开 */
+  --tracking-caps: 0.04em;
 
   /* 圆角阶梯（P2-2）：4 / 8 / 12 / 16 四档 + 胶囊。
      收敛后 rounded-sm / md / lg 与四档一一对应，rounded-xl / 2xl 退到 16，
@@ -162,6 +176,17 @@
   --text-quaternary: rgba(250, 247, 242, 0.36);
   --text-group-heading: rgba(248, 240, 226, 0.58);
   --text-accent: var(--color-safelight);
+
+  /* 选中态（导航行 / 分段控件 / 当前项）：琥珀薄底 + 一道内描边。
+     旧版是「琥珀 → 深琥珀」的实心渐变 + 投影，像网页按钮而不是侧栏源列表；
+     高饱和块面还会把旁边的照片压下去。现在只留一层可读的色温，
+     选中与否由「底色 + 内描边 + 图标变琥珀」三件事共同回答，
+     不再靠一整块渐变抢走视觉重心。 */
+  --select-bg: rgba(232, 163, 61, 0.14);
+  --select-bg-strong: rgba(232, 163, 61, 0.2);
+  --select-border: rgba(232, 163, 61, 0.3);
+  --select-text: var(--text-primary);
+  --select-icon: var(--accent-blue);
 
   /* 浮层 / 输入 / 表格等承载面 */
   --bg-overlay: rgba(6, 6, 5, 0.62);
@@ -321,6 +346,14 @@
   --text-quaternary: rgba(26, 22, 17, 0.4);
   --text-group-heading: rgba(66, 51, 34, 0.64);
   --text-accent: #9a5c14;
+
+  /* 浅色相纸上的选中态：琥珀需要压深，否则薄底会变成一块脏橘。
+     与暗色共用同一组变量名，组件不需要写两套。 */
+  --select-bg: rgba(166, 99, 21, 0.11);
+  --select-bg-strong: rgba(166, 99, 21, 0.16);
+  --select-border: rgba(166, 99, 21, 0.26);
+  --select-text: var(--text-primary);
+  --select-icon: var(--accent-blue-deep);
 
   /* 浅色下主色必须压深，才能在相纸上留住对比度（白字压深琥珀 ≈ 4.7:1） */
   --accent-blue: #a66315;
@@ -587,6 +620,17 @@ html:not([data-electron]) .sidebar-glass {
   .glass-surface--strong {
     background-color: var(--glass-tint-strong);
     box-shadow: var(--glass-highlight), var(--glass-shadow-strong);
+  }
+
+  /* 区块小标题：详情面板 / 设置 / 侧栏分组共用同一档。
+     12px 半粗 + 微字距，比正文小但比注释重 —— 层级由结构与字重承担，
+     不靠全大写或高饱和色。中文没有大小写，字距是它唯一可靠的「标题感」。 */
+  .section-label {
+    font-size: var(--text-caption);
+    font-weight: 600;
+    letter-spacing: var(--tracking-caps);
+    line-height: 1.4;
+    color: var(--text-group-heading);
   }
 }
 

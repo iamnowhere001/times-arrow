@@ -72,7 +72,7 @@ interface ImageCardProps {
  * 视觉不变，静态时不再为看不见的按钮付出代价。
  */
 const OVERLAY_BTN =
-  'flex items-center justify-center w-7 h-7 rounded-full border border-[rgba(255,255,255,0.3)] bg-[rgba(0,0,0,0.45)] text-white transition-all duration-200 hover:scale-110 active:scale-90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.6)]';
+  'flex items-center justify-center w-7 h-7 rounded-full border border-[rgba(255,255,255,0.24)] bg-[rgba(0,0,0,0.42)] text-white transition-all duration-200 hover:scale-[1.06] active:scale-[0.94] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.6)]';
 
 /** 图标盒子统一 16px：几何上对齐，视觉重量再靠 strokeWidth 微调 */
 const OVERLAY_ICON = 'w-4 h-4';
@@ -237,7 +237,7 @@ const ImageCard = React.memo(
           isExiting
             ? 'opacity-0 scale-[0.92] pointer-events-none'
             : isSelected
-              ? 'shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.2)]'
+              ? 'shadow-[0_4px_18px_-8px_rgba(var(--accent-blue-rgb),0.4)]'
               : 'hover:bg-[var(--bg-glass)]'
         }`}
       >
@@ -268,7 +268,7 @@ const ImageCard = React.memo(
               }}
               className={`${OVERLAY_BTN} cursor-pointer ${
                 isSelected
-                  ? 'backdrop-blur-md border-[var(--accent-blue)] bg-[var(--accent-blue)] text-[var(--accent-contrast)] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.45)]'
+                  ? 'backdrop-blur-md border-[rgba(255,246,232,0.55)] bg-[var(--accent-blue)] text-[var(--accent-contrast)] shadow-[0_2px_8px_-2px_rgba(0,0,0,0.5)]'
                   : 'text-transparent group-hover:backdrop-blur-md hover:border-white hover:bg-[rgba(0,0,0,0.65)]'
               }`}
             >
@@ -279,7 +279,7 @@ const ImageCard = React.memo(
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
-                strokeWidth="3"
+                strokeWidth="2.6"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
@@ -422,7 +422,7 @@ const ImageCard = React.memo(
               选中 / 取消选中都看得见它来去；内层再压一道极淡琥珀光，让选中的照片「亮起来」 */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 z-[4] rounded-[inherit] ring-2 ring-inset ring-[var(--accent-blue)] shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.3),inset_0_0_20px_-6px_rgba(var(--accent-blue-rgb),0.55)] transition-opacity duration-200 ease-entrance ${
+            className={`pointer-events-none absolute inset-0 z-[4] rounded-[inherit] ring-2 ring-inset ring-[var(--accent-blue)] shadow-[inset_0_0_0_1px_rgba(255,246,232,0.24),inset_0_0_24px_-12px_rgba(var(--accent-blue-rgb),0.55)] transition-opacity duration-200 ease-entrance ${
               isSelected ? 'opacity-100' : 'opacity-0'
             }`}
           />
@@ -440,7 +440,7 @@ const ImageCard = React.memo(
 
           {/* 时长角标：贴在左下角，位于文件名浮层之上 */}
           {isVideo && durationLabel && !loadError && (
-            <div className="absolute bottom-1.5 left-1.5 z-[7] px-1.5 py-0.5 rounded-md bg-[rgba(0,0,0,0.6)] text-white text-xs font-medium tabular-nums backdrop-blur-md shadow-xs">
+            <div className="absolute bottom-1.5 left-1.5 z-[7] px-1.5 py-0.5 rounded-sm bg-[rgba(0,0,0,0.55)] text-white font-numeric text-caption font-medium tabular-nums backdrop-blur-md shadow-xs">
               {durationLabel}
             </div>
           )}
@@ -454,7 +454,7 @@ const ImageCard = React.memo(
             <div
               className={`pointer-events-none absolute inset-x-0 bottom-0 z-[6] ${
                 durationLabel ? 'pl-14' : 'pl-2.5'
-              } pr-2.5 pt-6 pb-1.5 bg-[linear-gradient(to_top,rgba(0,0,0,0.82),rgba(0,0,0,0.48)_58%,transparent)] transition-[opacity,transform] duration-300 ease-entrance ${
+              } pr-2.5 pt-7 pb-2 bg-[linear-gradient(to_top,rgba(0,0,0,0.78),rgba(0,0,0,0.42)_58%,transparent)] transition-[opacity,transform] duration-300 ease-entrance ${
                 isSelected
                   ? 'opacity-100 translate-y-0'
                   : 'opacity-0 translate-y-1.5 group-hover:translate-y-0 group-hover:opacity-100'
@@ -462,14 +462,14 @@ const ImageCard = React.memo(
             >
               <p
                 title={photo.name}
-                className="text-xs leading-tight font-medium truncate text-white"
+                className="text-caption leading-tight font-medium tracking-[0.01em] truncate text-white"
               >
                 {photo.name}
               </p>
               {cameraLabel && (
                 <p
                   title={cameraLabel}
-                  className="mt-0.5 flex items-center gap-1 text-xs leading-tight text-[rgba(255,255,255,0.78)] truncate"
+                  className="mt-0.5 flex items-center gap-1 text-caption leading-tight text-[rgba(255,255,255,0.75)] truncate"
                 >
                   <CameraGlyph className="w-3 h-3 shrink-0 opacity-85" />
                   <span className="truncate">{cameraLabel}</span>

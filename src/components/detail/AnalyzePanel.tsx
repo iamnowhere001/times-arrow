@@ -20,24 +20,25 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
   onOpenAiSettings,
 }) => {
   return (
-    <div className="rounded-xl p-4 border border-[var(--border-subtle)] bg-[var(--bg-glass)]">
+    <div className="border-t border-[var(--border-subtle)] pt-4">
       <div className="flex items-center justify-between mb-3">
-        <label className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1">
-          ✨ DeepSeek AI 分析
+        <label className="section-label flex items-center gap-1.5">
+          <span aria-hidden="true" className="h-1 w-1 rounded-full bg-[var(--accent-blue)]" />
+          DeepSeek AI 分析
         </label>
         <button
           type="button"
           onClick={() => onOpenAiSettings?.()}
           title="AI 设置（配置 API Key / 接口地址 / 模型）"
           aria-label="打开 AI 设置"
-          className="flex items-center justify-center w-6 h-6 rounded-lg text-[var(--text-quaternary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200"
+          className="flex items-center justify-center w-6 h-6 rounded-md text-[var(--text-quaternary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200"
         >
           <svg
             className="w-3.5 h-3.5"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
-            strokeWidth="1.9"
+            strokeWidth="1.7"
             strokeLinecap="round"
             strokeLinejoin="round"
           >
@@ -51,7 +52,7 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
         <button
           onClick={onAnalyze}
           disabled={isAnalyzing}
-          className="w-full py-2.5 bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] hover:brightness-110 text-[var(--accent-contrast)] text-sm font-medium rounded-xl shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.25)] transition-all duration-200 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed flex justify-center items-center gap-2"
+          className="w-full py-2 bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-[var(--accent-contrast)] text-body font-medium rounded-md shadow-sm transition-all duration-200 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed flex justify-center items-center gap-2"
         >
           {isAnalyzing ? (
             <>
@@ -65,9 +66,9 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
       )}
 
       {(photo.aiDescription || photo.aiTags) && (
-        <div className="bg-[var(--bg-input)] rounded-xl p-4 border border-[var(--border-subtle)] animate-fadeInUp">
+        <div className="bg-[var(--bg-input)] rounded-md p-3.5 border border-[var(--border-subtle)] animate-fadeInUp">
           {photo.aiDescription && (
-            <p className="text-sm text-[var(--text-primary)] italic mb-3 leading-relaxed">
+            <p className="text-body text-[var(--text-primary)] italic mb-3 leading-relaxed">
               “{photo.aiDescription}”
             </p>
           )}
@@ -76,7 +77,7 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
               {photo.aiTags.map((tag) => (
                 <span
                   key={tag}
-                  className="px-2.5 py-0.5 bg-[rgba(var(--accent-cyan-rgb),0.15)] text-[var(--accent-cyan)] border border-[rgba(var(--accent-cyan-rgb),0.25)] rounded-full text-xs font-medium"
+                  className="px-2.5 py-0.5 bg-[rgba(var(--accent-cyan-rgb),0.12)] text-[var(--accent-cyan)] border border-[rgba(var(--accent-cyan-rgb),0.22)] rounded-full text-caption font-medium"
                 >
                   #{tag}
                 </span>

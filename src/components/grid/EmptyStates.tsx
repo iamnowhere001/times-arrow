@@ -220,7 +220,7 @@ export const WelcomeEmptyState: React.FC<WelcomeEmptyStateProps> = ({
               setIsDragOver(false);
             }}
             onDrop={() => setIsDragOver(false)}
-            className={`flex w-full flex-col items-center rounded-lg border border-dashed px-6 py-5 transition-colors duration-200 ${
+            className={`flex w-full flex-col items-center rounded-md border border-dashed px-6 py-5 transition-colors duration-200 ${
               isDragOver
                 ? 'border-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.1)]'
                 : 'border-[var(--border-default)] bg-[var(--bg-glass)]'
@@ -232,7 +232,7 @@ export const WelcomeEmptyState: React.FC<WelcomeEmptyStateProps> = ({
             <button
               type="button"
               onClick={onImport}
-              className="mt-3 rounded-md bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] px-6 py-2.5 text-body font-semibold text-[var(--accent-contrast)] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.25)] transition-all duration-200 hover:brightness-110 active:scale-[0.98]"
+              className="mt-3 rounded-md bg-[var(--accent-blue)] px-6 py-2.5 text-body font-semibold text-[var(--accent-contrast)] shadow-sm transition-all duration-200 hover:bg-[var(--accent-blue-hover)] active:scale-[0.98]"
             >
               导入照片或文件夹
             </button>

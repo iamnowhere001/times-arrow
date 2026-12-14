@@ -42,7 +42,7 @@ export default function DuplicateDetectorHeader({
           </button>
 
           <div className="min-w-0">
-            <h1 className="truncate text-title font-semibold leading-tight text-[var(--text-primary)]">
+            <h1 className="truncate text-heading font-semibold leading-tight tracking-[-0.02em] text-[var(--text-primary)]">
               重复照片
             </h1>
           </div>

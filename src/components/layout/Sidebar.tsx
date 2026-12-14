@@ -210,7 +210,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           高度仍与右邻 Toolbar 对齐（40px），红绿灯才不会错位。
         */}
         <div
-          className={`app-drag flex h-10 shrink-0 items-center justify-end gap-2 pr-3 ${
+          className={`app-drag flex h-11 shrink-0 items-center justify-end gap-2 pr-3 ${
             hasMacTrafficLights ? 'pl-[var(--sidebar-safe-left)]' : ''
           }`}
         >
@@ -231,7 +231,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         <div className="relative min-h-0 flex-1">
           <nav
             ref={navRef}
-            className="h-full overflow-y-auto px-2.5 py-2 space-y-2 custom-scrollbar"
+            className="h-full overflow-y-auto px-2.5 py-2 space-y-2.5 custom-scrollbar"
           >
             {/*
             品牌标题：从顶带下移到这里，成为内容区的第一行。
@@ -239,7 +239,14 @@ const Sidebar: React.FC<SidebarProps> = ({
             在 244px 宽的栏里每天重复一次定位说明，只是噪音。
           */}
             <div className="app-drag px-1.5">
-              <h1 className="w-fit truncate text-title font-semibold tracking-tight bg-gradient-to-r from-[var(--accent-yellow)] via-[var(--accent-blue)] to-[var(--accent-purple)] bg-clip-text text-transparent">
+              {/* 品牌字：暖纸白 + 一道安全灯竖线，不再用三色渐变文字。
+                  渐变字是网页 hero 的语言；暗房里只有一盏灯，名字应当安静地立着，
+                  琥珀只做左侧那一道「灯亮着」的暗示。 */}
+              <h1 className="flex w-fit items-center gap-2 truncate text-title font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                <span
+                  aria-hidden="true"
+                  className="h-3.5 w-[3px] shrink-0 rounded-full bg-[var(--accent-blue)]"
+                />
                 显影
               </h1>
             </div>

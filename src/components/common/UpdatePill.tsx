@@ -45,7 +45,7 @@ const UpdatePill: React.FC<UpdatePillProps> = ({
     aria-busy={busy}
     className={`app-no-drag relative overflow-hidden inline-flex h-[26px] shrink-0 items-center justify-center gap-1.5 rounded-full border px-3.5 text-micro font-semibold transition-[opacity,transform,box-shadow,background-color,border-color] duration-150 outline-hidden active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-elevated)] ${
       ready
-        ? 'border-transparent bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-deep))] text-[var(--accent-contrast)] shadow-[0_3px_10px_-5px_rgba(var(--accent-blue-rgb),0.85)] hover:shadow-[0_5px_14px_-5px_rgba(var(--accent-blue-rgb),0.95)]'
+        ? 'border-transparent bg-[var(--accent-blue)] text-[var(--accent-contrast)] shadow-[0_2px_8px_-4px_rgba(var(--accent-blue-rgb),0.6)] hover:bg-[var(--accent-blue-hover)]'
         : 'border-[rgba(var(--accent-blue-rgb),0.45)] bg-[rgba(var(--accent-blue-rgb),0.08)] text-[var(--accent-blue)] hover:bg-[rgba(var(--accent-blue-rgb),0.14)]'
     } ${className}`}
   >

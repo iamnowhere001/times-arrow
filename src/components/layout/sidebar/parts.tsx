@@ -17,14 +17,14 @@ import Glyph from '@/components/common/Glyph';
  */
 
 /** 一行只有一套走法。全栏共用这三个片段拼行，只调密度不做新控件。 */
-export const GROUP_CARD = 'rounded-lg bg-[var(--bg-sidebar-group)] p-1';
+export const GROUP_CARD = 'rounded-md bg-[var(--bg-sidebar-group)] p-1';
 export const GROUP_DIVIDER = 'my-1.5 mx-1 border-t border-[var(--border-sidebar-divider)]';
 
 export const ROW_BASE =
   'group w-full flex items-center rounded-sm font-medium transition-all duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
 export const ROW_STATE = (active: boolean, disabled?: boolean) =>
   active
-    ? 'bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-deep))] text-[var(--accent-contrast)] shadow-[0_4px_14px_-4px_rgba(var(--accent-blue-rgb),0.45)] ring-1 ring-inset ring-[rgba(255,255,255,0.14)]'
+    ? 'bg-[var(--select-bg)] text-[var(--select-text)] shadow-[inset_0_0_0_1px_var(--select-border)]'
     : disabled
       ? 'text-[var(--text-quaternary)] cursor-not-allowed'
       : 'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] hover:text-[var(--text-primary)] active:bg-[var(--bg-glass-active)]';
@@ -32,7 +32,7 @@ export const ROW_STATE = (active: boolean, disabled?: boolean) =>
 export const ROW_ICON = (active: boolean, dim?: boolean) =>
   `shrink-0 transition-colors duration-150 ${
     active
-      ? 'text-[var(--accent-contrast)]'
+      ? 'text-[var(--select-icon)]'
       : dim
         ? 'text-[var(--text-quaternary)]'
         : 'text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]'
@@ -89,7 +89,7 @@ export const NavRow: React.FC<NavRowProps> = ({
         <span
           className={`ml-auto shrink-0 transition-colors duration-150 ${
             active
-              ? 'text-[var(--accent-contrast)] opacity-70'
+              ? 'text-[var(--select-icon)] opacity-80'
               : 'text-[var(--text-quaternary)] group-hover:text-[var(--text-tertiary)]'
           }`}
         >
@@ -131,7 +131,7 @@ export const IconMini: React.FC<{
       disabled
         ? 'text-[var(--text-quaternary)] opacity-30 cursor-not-allowed'
         : active
-          ? 'text-[var(--accent-contrast)] opacity-80 hover:opacity-100 hover:bg-[var(--accent-contrast-soft)]'
+          ? 'text-[var(--select-icon)] opacity-80 hover:opacity-100 hover:bg-[var(--select-bg-strong)]'
           : danger
             ? 'text-[var(--accent-pink)] hover:bg-[rgba(var(--accent-pink-rgb),0.14)]'
             : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)]'
@@ -148,10 +148,7 @@ export const SectionLabel: React.FC<{
   title?: string;
 }> = ({ children, action, title }) => (
   <div className="flex items-center justify-between h-5 px-2 mb-0.5">
-    <h2
-      title={title}
-      className="text-micro font-semibold tracking-[0.06em] text-[var(--text-group-heading)] transition-colors"
-    >
+    <h2 title={title} className="section-label transition-colors">
       {children}
     </h2>
     {action}
@@ -184,11 +181,11 @@ export const DisclosureLabel: React.FC<{
         aria-hidden="true"
         className={`shrink-0 text-[var(--text-quaternary)] transition-transform duration-150 ${open ? 'rotate-90' : ''}`}
       >
-        <Glyph size={10} strokeWidth={2.4}>
+        <Glyph size={10} strokeWidth={2.2}>
           <polyline points="9 5 16 12 9 19" />
         </Glyph>
       </span>
-      <span className="truncate text-micro font-semibold tracking-[0.06em] text-[var(--text-group-heading)] transition-colors group-hover:text-[var(--text-secondary)]">
+      <span className="truncate section-label transition-colors group-hover:text-[var(--text-secondary)]">
         {children}
       </span>
       {active && (
@@ -324,7 +321,7 @@ export const AlbumRow: React.FC<{
         onClick={onSelect}
         aria-current={active ? 'page' : undefined}
         title={title}
-        className={`${ROW_BASE} h-8 gap-2.5 px-2 ${ACTION_PADDING[actionsWidth]} text-caption ${ROW_STATE(active)}`}
+        className={`${ROW_BASE} h-8 gap-2.5 px-2 ${ACTION_PADDING[actionsWidth]} text-body ${ROW_STATE(active)}`}
       >
         <span className={ROW_ICON(active)}>{icon}</span>
         <span className="truncate">{name}</span>
@@ -356,7 +353,7 @@ export const EmptyAlbumButton: React.FC<{
     type="button"
     onClick={onClick}
     title={title}
-    className="group/empty mt-0.5 w-full flex items-center gap-2.5 h-8 px-2 rounded-sm border border-dashed border-[var(--border-default)] text-caption text-[var(--text-tertiary)] hover:border-[rgba(var(--accent-blue-rgb),0.3)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-150"
+    className="group/empty mt-0.5 w-full flex items-center gap-2.5 h-8 px-2 rounded-sm border border-dashed border-[var(--border-default)] text-body text-[var(--text-tertiary)] hover:border-[rgba(var(--accent-blue-rgb),0.3)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-150"
   >
     <span className="shrink-0 flex items-center justify-center w-[18px] transition-colors duration-150 group-hover/empty:text-[var(--accent-cyan)]">
       <PlusIcon />

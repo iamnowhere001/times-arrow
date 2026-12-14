@@ -44,7 +44,7 @@ interface FolderTreeProps {
 }
 
 const activeRowClass =
-  'bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-deep))] text-[var(--accent-contrast)] shadow-[0_4px_14px_-4px_rgba(var(--accent-blue-rgb),0.45)] ring-1 ring-inset ring-[rgba(255,255,255,0.14)]';
+  'bg-[var(--select-bg)] text-[var(--select-text)] shadow-[inset_0_0_0_1px_var(--select-border)]';
 
 const idleRowClass =
   'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] hover:text-[var(--text-primary)] active:bg-[var(--bg-glass-active)]';

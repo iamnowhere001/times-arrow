@@ -210,7 +210,7 @@ describe('导入入口归位（静态断言）', () => {
 
   it('导入图标在侧栏顶带的更新槽位右边，导航区不再放大按钮', () => {
     const topStrip = sidebar.slice(
-      sidebar.indexOf('app-drag flex h-10'),
+      sidebar.indexOf('app-drag flex h-11'),
       sidebar.indexOf('<div className="relative min-h-0 flex-1">')
     );
     expect(topStrip).toContain('onClick={onImport}');

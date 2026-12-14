@@ -39,7 +39,7 @@ export default function LocationMapHeader({
         </button>
 
         <div className="flex min-w-0 items-center gap-2.5">
-          <h1 className="truncate text-title font-semibold text-[var(--text-primary)]">
+          <h1 className="truncate text-heading font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
             按地点浏览
           </h1>
           {!isEmpty && (

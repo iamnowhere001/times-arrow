@@ -97,12 +97,14 @@ describe('字号下限（D14）', () => {
 });
 
 describe('排版与圆角阶梯（P2-1 / P2-2）', () => {
-  it('@theme 定义了 6 级字号与 4 档圆角', () => {
+  it('@theme 定义了完整字号阶梯与 4 档圆角', () => {
     const expected: Record<string, string> = {
       '--text-micro': '11px',
       '--text-caption': '12px',
       '--text-body': '13px',
+      '--text-subhead': '15px',
       '--text-title': '17px',
+      '--text-heading': '20px',
       '--text-display-sm': '22px',
       '--text-display': '26px',
       '--radius-xs': '4px',

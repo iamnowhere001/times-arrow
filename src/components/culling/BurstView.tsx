@@ -219,7 +219,7 @@ const BurstView: React.FC<BurstViewProps> = ({
               <ChevronLeftIcon size={16} strokeWidth={2.2} />
             </button>
             <div className="min-w-0">
-              <h1 className="truncate text-title font-semibold leading-tight text-[var(--text-primary)]">
+              <h1 className="truncate text-heading font-semibold leading-tight tracking-[-0.02em] text-[var(--text-primary)]">
                 连拍挑选
               </h1>
               <p className="truncate text-micro text-[var(--text-quaternary)]">

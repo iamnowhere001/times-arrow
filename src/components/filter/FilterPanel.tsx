@@ -275,14 +275,14 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
         <button
           type="button"
           onClick={onReset}
-          className="px-3 py-1.5 text-xs font-medium rounded-lg text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200"
+          className="px-3 py-1.5 text-caption font-medium rounded-md text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200"
         >
           重置
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-1.5 text-xs font-semibold rounded-lg text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.25)] hover:brightness-110 transition-all duration-200 active:scale-[0.98]"
+          className="px-4 py-1.5 text-caption font-semibold rounded-md text-[var(--accent-contrast)] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] transition-all duration-200 active:scale-[0.98]"
         >
           完成
         </button>

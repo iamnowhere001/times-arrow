@@ -24,9 +24,9 @@ export const VideoInfoPanel: React.FC<VideoInfoPanelProps> = ({
   onRevealInFinder,
 }) => {
   return (
-    <div className="bg-[var(--bg-glass)] rounded-xl p-4 border border-[var(--border-subtle)] animate-fadeIn">
-      <label className="text-xs font-semibold text-[var(--text-secondary)]">视频信息</label>
-      <div className="mt-3 space-y-2.5 text-sm">
+    <div className="border-t border-[var(--border-subtle)] pt-4 animate-fadeIn">
+      <label className="section-label">视频信息</label>
+      <div className="mt-3 space-y-2.5 text-body">
         <div className="flex justify-between">
           <span className="text-[var(--text-secondary)]">时长</span>
           <span
@@ -73,7 +73,7 @@ export const VideoInfoPanel: React.FC<VideoInfoPanelProps> = ({
             <button
               type="button"
               onClick={onRevealInFinder}
-              className="mt-2 w-full py-1.5 text-xs font-medium rounded-lg text-[var(--text-secondary)] border border-[var(--border-default)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200 active:scale-[0.98]"
+              className="mt-2 w-full py-1.5 text-caption font-medium rounded-md text-[var(--text-secondary)] border border-[var(--border-default)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200 active:scale-[0.98]"
             >
               在访达中显示
             </button>

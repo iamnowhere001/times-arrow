@@ -77,7 +77,7 @@ const ListIcon = () => (
 /** macOS 标准「侧边栏」图标：圆角矩形 + 实心左侧面板（SF Symbol sidebar.left），
     收起 / 展开共用同一图标，状态由侧栏本身表达 */
 const SidebarIcon = () => (
-  <Glyph size={17} strokeWidth={1.8}>
+  <Glyph size={17} strokeWidth={1.7}>
     <path d="M5 4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4V4H5Z" fill="currentColor" stroke="none"></path>
     <rect x="3" y="4" width="18" height="16" rx="2"></rect>
   </Glyph>
@@ -97,7 +97,7 @@ const ResizeIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
     fill="none"
     stroke="currentColor"
     viewBox="0 0 24 24"
-    strokeWidth="2"
+    strokeWidth="1.7"
     strokeLinecap="round"
     strokeLinejoin="round"
   >
@@ -114,7 +114,7 @@ const SearchIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
     fill="none"
     stroke="currentColor"
     viewBox="0 0 24 24"
-    strokeWidth="2"
+    strokeWidth="1.7"
     strokeLinecap="round"
     strokeLinejoin="round"
   >
@@ -155,8 +155,7 @@ interface ToolButtonProps {
  * 边框放在 SOFT_ACTIVE 里、由各处的基类预置 `border-transparent`：
  * 这样选中与未选中共用同一套盒模型，切换时不会有 1px 的跳动。
  */
-const SOFT_ACTIVE =
-  'border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.15)] text-[var(--accent-blue)]';
+const SOFT_ACTIVE = 'border-[var(--select-border)] bg-[var(--select-bg)] text-[var(--select-icon)]';
 
 const ToolButton: React.FC<ToolButtonProps> = ({
   onClick,
@@ -299,7 +298,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
   return (
     <header
-      className={`app-drag h-10 shrink-0 bg-transparent border-b border-[var(--border-subtle)] shadow-[var(--shadow-toolbar)] z-20 sticky top-0 ${
+      className={`app-drag h-11 shrink-0 bg-transparent border-b border-[var(--border-subtle)] shadow-[var(--shadow-toolbar)] z-20 sticky top-0 ${
         !isLeftPaneOpen && hasMacTrafficLights ? 'pl-[var(--sidebar-safe-left)] pr-3' : 'px-3'
       }`}
     >
@@ -513,7 +512,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
             >
               <FunnelIcon size={17} />
               {advancedFilterCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-[var(--accent-blue)] text-[var(--accent-contrast)] text-xs font-semibold leading-[15px] text-center border border-[var(--bg-elevated)]">
+                <span className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-[var(--accent-blue)] text-[var(--accent-contrast)] font-numeric text-caption font-semibold leading-[15px] text-center border border-[var(--bg-elevated)]">
                   {advancedFilterCount}
                 </span>
               )}
@@ -576,7 +575,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
                 几何与按钮同档（28×28 / 圆角 8 / 间距 2），切换时只有一块色在移动。 */}
             <span
               aria-hidden="true"
-              className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-7 rounded-lg bg-[linear-gradient(135deg,rgba(var(--accent-blue-rgb),0.22),rgba(var(--accent-blue-rgb),0.12))] ring-1 ring-inset ring-[rgba(var(--accent-blue-rgb),0.32)] shadow-[0_1px_6px_-2px_rgba(var(--accent-blue-rgb),0.5)] transition-transform duration-300 ease-spring ${
+              className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-7 rounded-lg bg-[var(--select-bg)] ring-1 ring-inset ring-[var(--select-border)] shadow-[0_1px_4px_-2px_rgba(var(--accent-blue-rgb),0.35)] transition-transform duration-300 ease-spring ${
                 viewMode === 'list' ? 'translate-x-[30px]' : 'translate-x-0'
               }`}
             />

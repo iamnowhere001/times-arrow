@@ -348,13 +348,13 @@ const ContextBar: React.FC<ContextBarProps> = ({
     <div
       role="region"
       aria-label={inSelectMode ? '批量操作' : context.active ? '当前视图与筛选条件' : '当前视图'}
-      className="mx-4 mt-1.5 mb-2 flex h-9 shrink-0 items-center gap-2 overflow-hidden"
+      className="mx-5 mt-2 mb-2.5 flex h-10 shrink-0 items-center gap-2 overflow-hidden"
     >
       {/* ===== 左：我是谁 / 我在筛选什么 / 我选了什么 ===== */}
       {inSelectMode ? (
         <div className="flex shrink-0 items-center gap-2">
           <span className="flex h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-blue)] shadow-[0_0_0_3px_rgba(var(--accent-blue-rgb),0.2)]" />
-          <span className="whitespace-nowrap text-body font-semibold text-[var(--text-primary)]">
+          <span className="whitespace-nowrap text-subhead font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
             已选 {selectedCount} 项
           </span>
           {/* 选中后仍要说清「这些是在哪个范围里选的」，否则用户只看到数量 */}
@@ -451,12 +451,12 @@ const ContextBar: React.FC<ContextBarProps> = ({
       ) : (
         <div className="flex min-w-0 items-baseline gap-2">
           <span
-            className="truncate text-body font-semibold text-[var(--text-primary)]"
+            className="truncate text-subhead font-semibold tracking-[-0.01em] text-[var(--text-primary)]"
             title={viewTitle}
           >
             {viewTitle}
           </span>
-          <span className="whitespace-nowrap font-numeric text-xs tabular-nums text-[var(--text-tertiary)]">
+          <span className="whitespace-nowrap font-numeric text-caption tabular-nums text-[var(--text-tertiary)]">
             {visibleCount} 项
           </span>
         </div>
@@ -567,7 +567,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
       ) : isNarrowed ? (
         <div className="flex shrink-0 items-center gap-1">
           <span
-            className={`rounded-md px-2 py-1 font-numeric text-xs tabular-nums ${
+            className={`rounded-md px-2 py-1 font-numeric text-caption tabular-nums ${
               noResults
                 ? 'bg-[rgba(var(--accent-pink-rgb),0.12)] text-[var(--accent-pink)]'
                 : 'bg-[var(--bg-input)] text-[var(--text-secondary)]'

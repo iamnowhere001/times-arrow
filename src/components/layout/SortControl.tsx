@@ -12,7 +12,7 @@ export const SORT_OPTIONS: Array<{ key: SortKey; label: string }> = [
 ];
 
 const SortIcon = ({ size = 15 }: { size?: number }) => (
-  <Glyph size={size} strokeWidth={1.9}>
+  <Glyph size={size} strokeWidth={1.7}>
     <path d="M7 4v16m0 0l-3-3m3 3l3-3" />
     <path d="M17 20V4m0 0l-3 3m3-3l3 3" />
   </Glyph>

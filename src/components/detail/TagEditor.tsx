@@ -20,13 +20,13 @@ export const TagEditor: React.FC<TagEditorProps> = ({
   onRemoveTag,
 }) => {
   return (
-    <div className="bg-[var(--bg-glass)] rounded-xl p-4 border border-[var(--border-subtle)] animate-fadeIn">
-      <label className="text-xs font-semibold text-[var(--text-secondary)]">标签</label>
+    <div className="border-t border-[var(--border-subtle)] pt-4 animate-fadeIn">
+      <label className="section-label">标签</label>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {tags.map((tag) => (
           <span
             key={tag}
-            className="group flex items-center gap-0.5 pl-2.5 pr-1 py-0.5 rounded-full text-xs font-medium bg-[rgba(var(--accent-cyan-rgb),0.15)] text-[var(--accent-cyan)] border border-[rgba(var(--accent-cyan-rgb),0.25)]"
+            className="group flex items-center gap-0.5 pl-2.5 pr-1 py-0.5 rounded-full text-caption font-medium bg-[rgba(var(--accent-cyan-rgb),0.12)] text-[var(--accent-cyan)] border border-[rgba(var(--accent-cyan-rgb),0.22)]"
           >
             #{tag}
             <button
@@ -49,7 +49,7 @@ export const TagEditor: React.FC<TagEditorProps> = ({
           </span>
         ))}
         {tags.length === 0 && (
-          <span className="text-xs text-[var(--text-quaternary)]">还没有标签</span>
+          <span className="text-caption text-[var(--text-quaternary)]">还没有标签</span>
         )}
       </div>
 
@@ -65,13 +65,13 @@ export const TagEditor: React.FC<TagEditorProps> = ({
             }
           }}
           placeholder="输入标签后回车"
-          className="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
+          className="flex-1 min-w-0 px-3 py-2 text-body rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
         />
         <button
           type="button"
           onClick={() => onAddTag(tagInput)}
           disabled={!tagInput.trim()}
-          className="shrink-0 px-3 py-2 text-xs font-medium rounded-lg text-[var(--text-secondary)] border border-[var(--border-default)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+          className="shrink-0 px-3 py-2 text-caption font-medium rounded-md text-[var(--text-secondary)] border border-[var(--border-default)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
         >
           添加
         </button>

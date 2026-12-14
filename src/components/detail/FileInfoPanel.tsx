@@ -13,9 +13,9 @@ export interface FileInfoPanelProps {
  */
 export const FileInfoPanel: React.FC<FileInfoPanelProps> = ({ photo, isVideo }) => {
   return (
-    <div className="bg-[var(--bg-glass)] rounded-xl p-4 border border-[var(--border-subtle)] animate-fadeIn">
-      <label className="text-xs font-semibold text-[var(--text-secondary)]">文件信息</label>
-      <div className="mt-3 space-y-3 text-sm">
+    <div className="border-t border-[var(--border-subtle)] pt-4 animate-fadeIn">
+      <label className="section-label">文件信息</label>
+      <div className="mt-3 space-y-2.5 text-body">
         {!isVideo && photo.dimensions && (
           <div className="flex justify-between">
             <span className="text-[var(--text-secondary)]">尺寸</span>
@@ -29,7 +29,7 @@ export const FileInfoPanel: React.FC<FileInfoPanelProps> = ({ photo, isVideo }) 
             内容创建时间
             {photo.dateAdjusted && (
               <span
-                className="ml-1.5 text-xs font-medium text-[var(--accent-cyan)]"
+                className="ml-1.5 text-caption font-medium text-[var(--accent-cyan)]"
                 title="该时间已被手动调整（原文件未改动）"
               >
                 已修正
@@ -69,7 +69,7 @@ export const FileInfoPanel: React.FC<FileInfoPanelProps> = ({ photo, isVideo }) 
             photo.exif.orientation ||
             photo.exif.colorSpace ||
             photo.exif.gps) && (
-            <div className="pt-3 mt-3 border-t border-dashed border-[var(--border-subtle)] space-y-2">
+            <div className="pt-3 mt-3 border-t border-[var(--border-subtle)] space-y-2">
               {photo.exif.model && (
                 <div className="flex justify-between gap-2">
                   <span className="text-[var(--text-secondary)] shrink-0">相机</span>
@@ -92,7 +92,7 @@ export const FileInfoPanel: React.FC<FileInfoPanelProps> = ({ photo, isVideo }) 
                   </span>
                 </div>
               )}
-              <div className="flex justify-between text-xs text-[var(--text-tertiary)] font-mono pt-1">
+              <div className="flex justify-between font-numeric text-caption tabular-nums text-[var(--text-tertiary)] pt-1">
                 <span>{photo.exif.focalLength ? `${photo.exif.focalLength}` : ''}</span>
                 <div className="flex gap-2">
                   <span>{photo.exif.fNumber ? `${photo.exif.fNumber}` : ''}</span>
@@ -120,7 +120,7 @@ export const FileInfoPanel: React.FC<FileInfoPanelProps> = ({ photo, isVideo }) 
                 <div className="flex justify-between gap-2">
                   <span className="text-[var(--text-secondary)] shrink-0">位置</span>
                   <span
-                    className="min-w-0 text-right text-[var(--text-primary)] font-medium font-mono text-xs truncate"
+                    className="min-w-0 text-right text-[var(--text-primary)] font-medium font-numeric text-caption tabular-nums truncate"
                     title={`${photo.exif.gps.latitude}, ${photo.exif.gps.longitude}`}
                   >
                     {photo.exif.gps.latitude.toFixed(4)}, {photo.exif.gps.longitude.toFixed(4)}

@@ -560,7 +560,9 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
           <ChevronLeftIcon />
         </button>
         <div className="flex min-w-0 items-baseline gap-3">
-          <h1 className="truncate text-title font-semibold text-[var(--text-primary)]">人像</h1>
+          <h1 className="truncate text-heading font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+            人像
+          </h1>
           {people.length > 0 && (
             <span className="hidden text-micro text-[var(--text-tertiary)] sm:inline">
               {people.length} 位人物 · {totalFaces} 张人脸

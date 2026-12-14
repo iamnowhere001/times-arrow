@@ -992,7 +992,7 @@ export default function SettingsView({
         aria-label="设置导航"
       >
         <div className={`shrink-0 px-5 pb-3 pt-6 ${isSheet ? '' : 'app-drag'}`}>
-          <h1 className="text-title font-semibold tracking-tight text-[var(--text-primary)]">
+          <h1 className="text-heading font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
             设置
           </h1>
         </div>

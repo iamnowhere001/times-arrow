@@ -48,10 +48,10 @@ export const BatchTagsPanel = ({
     progress && progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return (
-    <div className="bg-[var(--bg-glass)] rounded-xl p-4 border border-[var(--border-subtle)]">
+    <div className="border-t border-[var(--border-subtle)] pt-4">
       <div className="flex items-baseline justify-between gap-2">
-        <label className="text-xs font-semibold text-[var(--text-secondary)]">批量标签</label>
-        <span className="text-xs text-[var(--text-quaternary)] tabular-nums">
+        <label className="section-label">批量标签</label>
+        <span className="font-numeric text-caption tabular-nums text-[var(--text-quaternary)]">
           已选 {selectedPhotos.length} 张
         </span>
       </div>
@@ -65,7 +65,7 @@ export const BatchTagsPanel = ({
               onClick={() => onApply({ kind: 'remove', tag: item.name })}
               disabled={isApplying}
               title={`从所选照片移除标签「${item.name}」`}
-              className="px-2 py-0.5 rounded-full text-xs bg-[rgba(var(--accent-cyan-rgb),0.15)] text-[var(--accent-cyan)] border border-[rgba(var(--accent-cyan-rgb),0.25)] hover:opacity-80 disabled:opacity-50"
+              className="px-2 py-0.5 rounded-full text-caption bg-[rgba(var(--accent-cyan-rgb),0.12)] text-[var(--accent-cyan)] border border-[rgba(var(--accent-cyan-rgb),0.22)] hover:opacity-80 disabled:opacity-50"
             >
               #{item.name} ×{item.count}
             </button>
@@ -86,13 +86,13 @@ export const BatchTagsPanel = ({
           }}
           placeholder="输入标签名，回车添加"
           disabled={isApplying}
-          className="min-w-0 flex-1 px-3 py-1.5 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-lg text-xs text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] disabled:opacity-50"
+          className="min-w-0 flex-1 px-3 py-1.5 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-md text-body text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] disabled:opacity-50"
         />
         <button
           type="button"
           onClick={() => submit('add')}
           disabled={!tag || isApplying}
-          className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--accent-contrast)] bg-[var(--accent-blue)] hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="shrink-0 px-3 py-1.5 rounded-md text-caption font-medium text-[var(--accent-contrast)] bg-[var(--accent-blue)] hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           添加
         </button>
@@ -101,7 +101,7 @@ export const BatchTagsPanel = ({
           onClick={() => submit('remove')}
           disabled={!tag || isApplying}
           title="从所选照片移除这个标签"
-          className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--text-secondary)] border border-[var(--border-default)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed"
+          className="shrink-0 px-3 py-1.5 rounded-md text-caption font-medium text-[var(--text-secondary)] border border-[var(--border-default)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed"
         >
           移除
         </button>
