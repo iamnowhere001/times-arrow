@@ -438,7 +438,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`预览 ${photo.name}`}
-      className="immersive-surface fixed inset-0 z-[100] bg-[rgba(12,11,10,0.96)] flex flex-col animate-overlayIn overflow-hidden select-none"
+      className="darkroom-surface fixed inset-0 z-[100] bg-[rgba(12,11,10,0.96)] flex flex-col animate-overlayIn overflow-hidden select-none"
       onClick={handleBackdropClick}
       onFocusCapture={resetControlsTimeout}
     >

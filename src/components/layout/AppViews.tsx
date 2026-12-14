@@ -56,6 +56,8 @@ export interface AppViewsProps {
   onBackToLibrary: () => void;
   /** 左栏是否可见：整页视图据此给内容区让出宽度（左侧浮动返回按钮的位置依赖它） */
   isLeftPaneOpen: boolean;
+  /** 解析后的主题是否为浅色：只传给需要自己画像素的视图（地图 canvas） */
+  isLight: boolean;
 
   duplicates: Omit<DuplicatesProps, 'isLeftPaneOpen'>;
   /** 连拍挑选：分组与画质建议（照片来自当前图库，不按筛选收窄） */
@@ -72,14 +74,15 @@ export interface AppViewsProps {
  * 按需加载的等待态。
  *
  * 本地文件读取通常在一两帧内完成，所以这里刻意不加进度文案、不加遮罩 ——
- * 只需要让「正在换页」看起来是同一块暗底在准备，而不是白屏或图库残影。
+ * 只需要让「正在换页」看起来是同一块底色在准备，而不是白屏或图库残影。
+ * 底色跟随主题（与整页视图一致），过渡时才不会先暗一下再变亮。
  */
 const ViewLoading = () => (
   <div className="immersive-surface flex min-h-0 flex-1 items-center justify-center bg-[var(--bg-primary)]">
     <div
       role="status"
       aria-label="正在载入视图"
-      className="h-8 w-8 animate-spin rounded-full border-2 border-[rgba(255,255,255,0.16)] border-t-[rgba(255,255,255,0.85)]"
+      className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--border-default)] border-t-[var(--accent-blue)]"
     />
   </div>
 );
@@ -88,6 +91,7 @@ export default function AppViews({
   view,
   onBackToLibrary,
   isLeftPaneOpen,
+  isLight,
   duplicates,
   bursts,
   timelinePhotos,
@@ -176,6 +180,7 @@ export default function AppViews({
             onQuickLook={onMapQuickLook}
             onBack={onBackToLibrary}
             isLeftPaneOpen={isLeftPaneOpen}
+            isLight={isLight}
           />
         </Suspense>
       </ErrorBoundary>

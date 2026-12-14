@@ -266,7 +266,7 @@ const BurstView: React.FC<BurstViewProps> = ({
             <div
               role="status"
               aria-label="正在识别连拍"
-              className="h-8 w-8 animate-spin rounded-full border-2 border-[rgba(255,255,255,0.16)] border-t-[rgba(255,255,255,0.85)]"
+              className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--border-default)] border-t-[var(--accent-blue)]"
             />
           </div>
         ) : groups.length === 0 ? (

@@ -1678,6 +1678,7 @@ const App: React.FC = () => {
             view={mainView}
             onBackToLibrary={backToLibrary}
             isLeftPaneOpen={isLeftPaneVisible}
+            isLight={isLight}
             bursts={{
               photos: displayPhotos,
               onBack: backToLibrary,

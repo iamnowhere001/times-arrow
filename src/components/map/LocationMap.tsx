@@ -47,6 +47,15 @@ interface LocationMapProps {
   onBack: () => void;
   /** 侧栏是否展开：标题栏据此为红绿灯让位 */
   isLeftPaneOpen: boolean;
+  /**
+   * 是否浅色主题。
+   *
+   * 点阵底图与地名光晕由 canvas 绘制，读不到 CSS 变量，因此配色只能以布尔值
+   * 传进来（`mapModel.ts` 的 `PALETTE.light` / `PALETTE.dark`）。此前这里写死
+   * `false`，等于地图永远是暗底；整页浏览视图改回跟随主题后，浅色下画布与外壳
+   * 必须取同一套值，否则深色点阵会落在相纸上。
+   */
+  isLight: boolean;
 }
 
 /**
@@ -64,13 +73,8 @@ const LocationMap: React.FC<LocationMapProps> = ({
   onQuickLook,
   onBack,
   isLeftPaneOpen,
+  isLight,
 }) => {
-  /**
-   * 沉浸态强制暗房色板：地图外壳走 `.immersive-surface` 后，
-   * 浅色主题下画布仍是暖黑底，若继续用浅色主题的深色点阵会看不见。
-   * 这里不在两套色板间切换，三处整页视图共享同一种「暗房」。
-   */
-  const isLight = false;
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -562,7 +566,7 @@ const LocationMap: React.FC<LocationMapProps> = ({
         onClick={handleClick}
         onDoubleClick={handleDoubleClick}
       >
-        {/* 暗房灯：中心一层极淡的暖光，让空海面不是死黑 */}
+        {/* 暗房灯：中心一层极淡的暖光，让空海面不是死黑（浅色下则是相纸上的一点暖调） */}
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0"

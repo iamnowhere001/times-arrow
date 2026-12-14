@@ -6,11 +6,16 @@ interface LocationMapEmptyProps {
   onBack: () => void;
 }
 
-/** 空状态：没有任何带 GPS 的照片时铺满地图区域 */
+/**
+ * 空状态：没有任何带 GPS 的照片时铺满地图区域。
+ *
+ * 内容放在一块浮起的面板上，而不是直接压在地图上：底图的地名与点阵在两套主题下
+ * 都有自己的灰度，正文直接叠上去会被它们穿过（浅色下尤其明显）。
+ */
 export default function LocationMapEmpty({ photoCount, onBack }: LocationMapEmptyProps) {
   return (
     <div className="absolute inset-0 flex items-center justify-center px-8">
-      <div className="max-w-sm text-center animate-fadeInUp">
+      <div className="glass-surface glass-surface--strong max-w-sm rounded-2xl p-8 text-center animate-fadeInUp">
         <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-3xl bg-[rgba(var(--accent-blue-rgb),0.1)] border border-[rgba(var(--accent-blue-rgb),0.22)] text-[var(--accent-blue)]">
           <MapPinIcon size={30} />
         </div>

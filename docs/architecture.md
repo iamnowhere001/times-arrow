@@ -311,7 +311,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | IPC 返回 | `IpcResult<T>`（`src/types/global.d.ts`，类型面由 `electron/ipc-manifest.cjs` 生成） | `ipc-contract.test.cjs` | 注册走 `handle()`；「用户取消」是 `ok:true` + `data:null`，不是失败 |
 | CSP | `electron/lib/csp.cjs` | `ipc-security.test.cjs`（静态）+ `tests/smoke/electron-smoke.cjs`（真启动，不在 `verify` 内） | 响应头与构建期 `<meta>` 共用同一份字符串 |
 | 布局几何 | `src/lib/grid/justifiedLayout.ts` | `tests/unit/gridLayout.test.ts` + 静态断言 | 铺行宽度是滚动容器**扣除横向 padding 后**的内容区宽度，不是 `clientWidth`；`CARD_PADDING` 与 `ImageCard` 内边距必须成对修改 |
-| 主题令牌 | `src/styles/styles.css` 的 `@theme` + `:root` / `.light-theme` | `tests/unit/designTokens.test.ts` | 两处声明必须同步；组件里不写十六进制色值 |
+| 主题令牌 | `src/styles/styles.css` 的 `@theme` + `:root` / `.light-theme`（`.darkroom-surface` 与 `:root` 共用同一组语义映射） | `tests/unit/designTokens.test.ts` | 取值只在 `@theme` 定义一次，其余做语义映射；组件里不写十六进制色值 |
 | 通用图标 | `src/components/icons/index.tsx` | 代码审查 | 只收「图形相同且被两处以上使用」的图标；尺寸 / 线宽由调用点传参，不在图标库里写死 |
 | 日期胶囊文案 | `formatDayCapsule`（`src/components/grid/VirtualGrid.tsx`） | 代码审查 | 调用方与胶囊内部共用，避免「今天 / 昨天」出现两套判定 |
 | `@/utils` | 纯再导出 barrel | `tests/unit/utilsBarrel.test.ts` | 不得加实现；新代码直接 import 具体模块 |
@@ -384,11 +384,12 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 
 ### 6.8 改主题 / 视觉
 
-1. 令牌只在 `styles.css` 的 `@theme` + `:root` / `.light-theme` 两处声明，同步修改。
+1. 令牌只在 `styles.css` 的 `@theme` 定义取值；`:root` / `.light-theme` 做语义映射，`.darkroom-surface` 复用 `:root` 那一份（只给逐张查看用），同步修改。
 2. 组件里不写十六进制色值，优先用语义变量。
-3. Tailwind v4 基础规则放 `@layer base`。
-4. 不要把 `--blur-*` 命名成 `--blur-sm`（与 Tailwind 命名空间冲突）。
-5. 跑 `designTokens.test.ts`。
+3. 整页浏览视图跟随主题，不要用 `.darkroom-surface` 把整窗钉成深色；只有 QuickLook / 幻灯片固定深底。
+4. Tailwind v4 基础规则放 `@layer base`。
+5. 不要把 `--blur-*` 命名成 `--blur-sm`（与 Tailwind 命名空间冲突）。
+6. 跑 `designTokens.test.ts`；改了整页视图外观还要 `npm run test:e2e:update` 重写截图基线。
 
 ### 6.9 新增端到端用例
 
@@ -466,6 +467,6 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | --- | --- |
 | IPC 通道 | 见 [`ipc.md`](./ipc.md) §5 的「清单 → 生成 → 注册」步骤 |
 | 持久化结构 | `migrations.cjs` + 迁移守卫测试 |
-| 主题令牌 | `styles.css` 两处 + `designTokens.test.ts` |
+| 主题令牌 | `styles.css` 的 `@theme` / 语义映射 + `designTokens.test.ts` |
 | 品牌口径 | `branding.test.ts` 守住的三处标识 |
 | dev server 监听面 / 端口 | `vite.config.mts` + `electron:dev` + `devServerConfig.test.ts` |
