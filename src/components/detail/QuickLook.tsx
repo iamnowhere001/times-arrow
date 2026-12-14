@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Photo } from '@/types';
-import { formatVideoDuration, isVideoPhoto, isVideoPlaybackUncertain } from '@/utils';
+import { formatVideoDuration, isAudioPhoto, isVideoPhoto } from '@/utils';
+import { videoPlaybackOutlook } from '@/lib/media/mediaTypes';
 import VideoPlayer, { VideoPlayerHandle } from '@/components/detail/VideoPlayer';
+import AudioPlayer, { AudioPlayerHandle } from '@/components/detail/AudioPlayer';
 import QuickLookCrossfade from '@/components/detail/QuickLookCrossfade';
 import QuickLookImageLayer from '@/components/detail/QuickLookImageLayer';
 import QuickLookStatusOverlay from '@/components/detail/QuickLookStatusOverlay';
@@ -95,8 +97,12 @@ const QuickLook: React.FC<QuickLookProps> = ({
   const dialogRef = useRef<HTMLDivElement>(null);
   useModalA11y({ isOpen: true, onClose, containerRef: dialogRef, initialFocus: 'container' });
   const videoControlRef = useRef<VideoPlayerHandle | null>(null);
+  const audioControlRef = useRef<AudioPlayerHandle | null>(null);
 
   const isVideo = isVideoPhoto(photo);
+  const isAudio = isAudioPhoto(photo);
+  /** 「只对图片有意义」的动作（缩放 / 旋转 / 幻灯片）统一用它判断 */
+  const isImage = !isVideo && !isAudio;
   /** 实况播放：把配对视频就地放到媒体区，翻页 / 换图时自动退回图片 */
   const [isLivePlaying, setIsLivePlaying] = useState(false);
   useEffect(() => {
@@ -106,17 +112,17 @@ const QuickLook: React.FC<QuickLookProps> = ({
   // HEIC 由渲染层 WebCodecs 硬解成 blob: 地址（失败自动回退 pm:// 主进程转码）；
   // 其余格式就是 pm:// 原图地址，行为与之前一致。
   const fullSrc = usePhotoFullSrc(photo);
-  /** 容器可能不被内置解码器支持：给出一次性的提示（而非长期占据画面） */
-  const playbackUncertain = isVideo ? isVideoPlaybackUncertain(photo.name) : false;
-  const [showCodecHint, setShowCodecHint] = useState(playbackUncertain);
+  /** 容器层面的可播性预期：非 native 时给一次性提示（而非长期占据画面） */
+  const playbackOutlook = isVideo ? videoPlaybackOutlook(photo.name) : 'native';
+  const [showCodecHint, setShowCodecHint] = useState(playbackOutlook !== 'native');
 
   // 兼容性提示只出现一次，8 秒后自动退场，不干扰观看
   useEffect(() => {
-    if (!playbackUncertain) return;
+    if (playbackOutlook === 'native') return;
     setShowCodecHint(true);
     const timer = window.setTimeout(() => setShowCodecHint(false), 8000);
     return () => window.clearTimeout(timer);
-  }, [photo.id, playbackUncertain]);
+  }, [photo.id, playbackOutlook]);
 
   const imageReady = mediaStatus?.id === photo.id && mediaStatus.state === 'ready';
   const imageFailed = mediaStatus?.id === photo.id && mediaStatus.state === 'error';
@@ -159,7 +165,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
     isIntervalMenuOpen,
     setIsIntervalMenuOpen,
     intervalMenuRef,
-  } = useSlideshow({ isVideo, hasNext, onNext, onFirst });
+  } = useSlideshow({ isPlayback: isVideo || isAudio, hasNext, onNext, onFirst });
 
   const { outgoing, outgoingSrc, outgoingBoxed, outgoingRatio } = usePhotoCrossfade({
     photo,
@@ -244,7 +250,9 @@ const QuickLook: React.FC<QuickLookProps> = ({
         e.preventDefault();
       }
 
-      const videoHandle = videoControlRef.current;
+      // 视频与音频共用同一套键盘语义（K 播放 / J L 快进快退 / M 静音 / ↑↓ 音量），
+      // 只是背后的元素不同：句柄在这里先合并，下面的分支就不必各自判断媒体类型。
+      const playback = isVideo ? videoControlRef.current : isAudio ? audioControlRef.current : null;
 
       switch (e.key) {
         // 翻页：视频模式下 H 仍可上一张，L 让位给「快进」
@@ -253,7 +261,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
           if (hasNext) onNext();
           break;
         case 'l':
-          if (isVideo) videoHandle?.seekBy(10);
+          if (playback) playback.seekBy(10);
           else if (hasNext) onNext();
           break;
         case 'ArrowLeft':
@@ -266,26 +274,26 @@ const QuickLook: React.FC<QuickLookProps> = ({
           break;
         case 'j':
         case 'J':
-          if (isVideo) videoHandle?.seekBy(-10);
+          if (playback) playback.seekBy(-10);
           break;
         case 'k':
         case 'K':
-          if (isVideo) videoHandle?.togglePlay();
+          if (playback) playback.togglePlay();
           break;
         case 'm':
         case 'M':
-          if (isVideo) videoHandle?.toggleMute();
+          if (playback) playback.toggleMute();
           break;
         case 'ArrowUp':
-          if (isVideo) {
+          if (playback) {
             e.preventDefault();
-            videoHandle?.nudgeVolume(0.05);
+            playback.nudgeVolume(0.05);
           }
           break;
         case 'ArrowDown':
-          if (isVideo) {
+          if (playback) {
             e.preventDefault();
-            videoHandle?.nudgeVolume(-0.05);
+            playback.nudgeVolume(-0.05);
           }
           break;
         case 'Escape':
@@ -295,18 +303,18 @@ const QuickLook: React.FC<QuickLookProps> = ({
           break;
         case '+':
         case '=':
-          if (!isVideo) handleZoom(0.25);
+          if (isImage) handleZoom(0.25);
           break;
         case '-':
         case '_':
-          if (!isVideo) handleZoom(-0.25);
+          if (isImage) handleZoom(-0.25);
           break;
         case '0':
           resetViewAll();
           break;
         case 'r':
         case 'R':
-          if (!isVideo) handleRotate(e.shiftKey ? -90 : 90);
+          if (isImage) handleRotate(e.shiftKey ? -90 : 90);
           break;
         case 'f':
         case 'F':
@@ -323,7 +331,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
           break;
         case ' ':
           e.preventDefault();
-          if (isVideo) videoHandle?.togglePlay();
+          if (playback) playback.togglePlay();
           else toggleSlideshow();
           break;
         default:
@@ -340,6 +348,8 @@ const QuickLook: React.FC<QuickLookProps> = ({
       handleRotate,
       toggleFavorite,
       isVideo,
+      isAudio,
+      isImage,
       resetViewAll,
       toggleSlideshow,
       culling,
@@ -576,6 +586,12 @@ const QuickLook: React.FC<QuickLookProps> = ({
             controlRef={videoControlRef}
             onRevealInFinder={revealInFinder}
           />
+        ) : isAudio ? (
+          <AudioPlayer
+            photo={photo}
+            controlRef={audioControlRef}
+            onRevealInFinder={revealInFinder}
+          />
         ) : (
           <>
             {/* 交叉淡入：上一张的定格快照垫底；新图就绪时两层一起换位。
@@ -736,7 +752,9 @@ const QuickLook: React.FC<QuickLookProps> = ({
       {isVideo && showCodecHint && (
         <div className="absolute bottom-32 left-0 right-0 flex justify-center z-20 pointer-events-none px-4">
           <span className="glass-surface glass-surface--strong max-w-[min(80vw,520px)] px-3 py-1.5 rounded-full text-micro text-center font-medium text-[rgba(255,255,255,0.82)] animate-fadeInUp">
-            该容器格式可能无法在应用内播放，若没有画面可用「在访达中打开」
+            {playbackOutlook === 'unsupported'
+              ? '内置播放器不支持此容器格式，可在访达中用系统播放器打开'
+              : '该容器格式可能无法在应用内播放，若没有画面可用系统播放器打开'}
           </span>
         </div>
       )}

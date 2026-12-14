@@ -44,6 +44,25 @@ const MAX_RESOLVED_CACHE = 6000;
 /** data: URL 体积远大于 pm:// 地址，单独设一个很小的上限 */
 const MAX_DATA_URL_CACHE = 96;
 
+/**
+ * 「这个文件确定没有缩略图」的会话内记号。
+ *
+ * 音频是最常见的一类：标签里没有内嵌封面时，主进程每次都只能回 null。
+ * 没有这个记号，卡片每被虚拟化回收一次就要再走一遍 IPC 与一次文件头解析 ——
+ * 一个几百首的曲库来回滚动就是几百次白读。
+ *
+ * 只由调用方显式标记（当前只有音频），图片的解码失败仍走 `invalidateThumbUrl` 那条重试链路。
+ */
+const noThumbPaths = new Set<string>();
+const MAX_NO_THUMB = 4000;
+
+export function markNoThumbnail(filePath: string): void {
+  if (noThumbPaths.size >= MAX_NO_THUMB) noThumbPaths.clear();
+  noThumbPaths.add(filePath);
+}
+
+export const hasNoThumbnail = (filePath: string): boolean => noThumbPaths.has(filePath);
+
 const resolvedCache = createLruCache<string, string>('thumbUrl', MAX_RESOLVED_CACHE, 'volatile');
 const dataUrlCache = createLruCache<string, string>('thumbDataUrl', MAX_DATA_URL_CACHE, 'volatile');
 

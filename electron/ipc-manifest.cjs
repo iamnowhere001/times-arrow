@@ -221,6 +221,13 @@ const INVOKE = [
     doc: '批量只查磁盘缩略图缓存：返回与入参等长的 pm:// 地址或 null（去重页用它判断能否用缩略图代原图算哈希）',
   },
   {
+    method: 'audioTags',
+    channel: 'audio-tags',
+    params: [{ name: 'filePath', type: 'string' }],
+    ret: '{ duration: number | null; title: string | null; artist: string | null; album: string | null }',
+    doc: '读取音频标签：时长 / 曲名 / 艺术家 / 专辑；封面走 get-thumbnail，不在 IPC 里回传 base64',
+  },
+  {
     method: 'cacheThumbnail',
     channel: 'cache-thumbnail',
     params: [

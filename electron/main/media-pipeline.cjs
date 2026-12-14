@@ -26,6 +26,8 @@ const {
 } = require('./media/full-preview.cjs');
 // .livp 实况照片包：主图与实况视频按条目偏移从原包里读，不解压落盘
 const livp = require('./livp.cjs');
+// 音频标签与封面：手写零依赖解析，只取曲名 / 艺术家 / 专辑 / 封面 / 时长
+const { readAudioTags } = require('./media/audio-tags.cjs');
 
 const readFile = promisify(fs.readFile);
 const writeFile = promisify(fs.writeFile);
@@ -118,6 +120,24 @@ function createMediaPipeline({
 
   // 兜底转码器：正常显示走渲染层 WebCodecs 硬解，只有它不可用时才会落到这里
   const heicConverter = createHeicConverter({ logger });
+
+  const AUDIO_EXTENSIONS = new Set([
+    '.mp3',
+    '.m4a',
+    '.m4b',
+    '.aac',
+    '.wav',
+    '.flac',
+    '.aiff',
+    '.aif',
+    '.ogg',
+    '.oga',
+    '.opus',
+    '.wma',
+    '.ape',
+    '.amr',
+    '.mka',
+  ]);
 
   const IMAGE_EXTENSIONS = new Set([
     '.jpg',
@@ -242,9 +262,11 @@ function createMediaPipeline({
   };
 
   const isVideoFile = (filePath) => VIDEO_EXTENSIONS.has(path.extname(filePath).toLowerCase());
-  const isMediaFile = (filePath) =>
-    IMAGE_EXTENSIONS.has(path.extname(filePath).toLowerCase()) ||
-    VIDEO_EXTENSIONS.has(path.extname(filePath).toLowerCase());
+  const isAudioFile = (filePath) => AUDIO_EXTENSIONS.has(path.extname(filePath).toLowerCase());
+  const isMediaFile = (filePath) => {
+    const ext = path.extname(filePath).toLowerCase();
+    return IMAGE_EXTENSIONS.has(ext) || VIDEO_EXTENSIONS.has(ext) || AUDIO_EXTENSIONS.has(ext);
+  };
 
   const VIDEO_MIME_TYPES = {
     '.mp4': 'video/mp4',
@@ -270,9 +292,28 @@ function createMediaPipeline({
     '.mxf': 'application/mxf',
   };
 
+  const AUDIO_MIME_TYPES = {
+    '.mp3': 'audio/mpeg',
+    '.m4a': 'audio/mp4',
+    '.m4b': 'audio/mp4',
+    '.aac': 'audio/aac',
+    '.wav': 'audio/wav',
+    '.flac': 'audio/flac',
+    '.aiff': 'audio/aiff',
+    '.aif': 'audio/aiff',
+    '.ogg': 'audio/ogg',
+    '.oga': 'audio/ogg',
+    '.opus': 'audio/ogg',
+    '.wma': 'audio/x-ms-wma',
+    '.ape': 'audio/x-ape',
+    '.amr': 'audio/amr',
+    '.mka': 'audio/x-matroska',
+  };
+
   const mimeTypeFor = (filePath) => {
     const ext = path.extname(filePath).toLowerCase();
     if (VIDEO_MIME_TYPES[ext]) return VIDEO_MIME_TYPES[ext];
+    if (AUDIO_MIME_TYPES[ext]) return AUDIO_MIME_TYPES[ext];
     switch (ext) {
       case '.jpg':
       case '.jpeg':
@@ -729,6 +770,33 @@ function createMediaPipeline({
    * 重复检测随后就能直接命中，不必把同一张图重新解码。
    * 哈希基于**方向校正后**的像素，与渲染层解码缩略图得到的哈希同一口径。
    */
+  /**
+   * 音频内嵌封面 → 缩略图 JPEG。
+   *
+   * 标签里的封面常见是 1000px 以上的 PNG / JPEG，原样落盘会迅速吃掉缩略图预算
+   * （实测一张 1400×1400 的 PNG 封面就有 2 MB，比图片缩略图大两个数量级）。
+   * 因此与图片缩略图同一口径：先缩到目标档位，再统一编码成 JPEG。
+   */
+  async function buildAudioCoverBuffer(filePath, maxSize) {
+    const tags = await readAudioTags(filePath);
+    const data = tags.cover && tags.cover.data;
+    if (!data || data.length === 0) return null;
+    const image = nativeImage.createFromBuffer(data);
+    if (image.isEmpty()) return null;
+    const { width, height } = image.getSize();
+    if (!width || !height) return null;
+    const scale = Math.min(1, maxSize / Math.max(width, height));
+    const resized =
+      scale < 1
+        ? image.resize({
+            width: Math.max(1, Math.round(width * scale)),
+            height: Math.max(1, Math.round(height * scale)),
+            quality: 'good',
+          })
+        : image;
+    return resized.toJPEG(82);
+  }
+
   async function buildThumbBuffer(filePath, maxSize, stats) {
     let image = nativeImage.createFromPath(filePath);
     // 记录是否由 nativeImage 原生解码：只有这条路径才需要自行套用 EXIF 方向
@@ -841,6 +909,24 @@ function createMediaPipeline({
     // 视频无法用 nativeImage 解码：由渲染进程用 <video> 抓首帧后调用 cache-thumbnail 回写。
     // 这里返回 null 表示「尚未缓存，请渲染进程生成」。
     if (isVideoFile(filePath)) return null;
+
+    // 音频没有画面可抓：封面来自标签里的嵌图。取不到就返回 null，
+    // 由卡片回退成音频图标 —— 不要为没有封面的歌生成一张空白 JPEG 占缓存。
+    if (isAudioFile(filePath)) {
+      return thumbLimiter(async () => {
+        if (await exists()) {
+          rememberThumbKey(key);
+          return thumbUrlForKey(key);
+        }
+        const cover = await buildAudioCoverBuffer(filePath, maxSize);
+        if (!cover) return null;
+        await writeFile(outPath, cover);
+        thumbBytesTotal += cover.length;
+        rememberThumbKey(key);
+        noteThumbWrite();
+        return thumbUrlForKey(key);
+      });
+    }
 
     return thumbLimiter(async () => {
       // 排队期间可能已被其它任务生成
@@ -1186,8 +1272,9 @@ function createMediaPipeline({
       };
     }
 
-    // 视频不做图片式元数据解析：nativeImage 解不了，还要白读一大块文件头
-    if (isVideoFile(filePath)) {
+    // 视频 / 音频都不做图片式元数据解析：nativeImage 解不了，还要白读一大块文件头。
+    // 音频的时长由标签解析（audio-tags）与播放器分别提供，不走这条链路。
+    if (isVideoFile(filePath) || isAudioFile(filePath)) {
       return { dimensions: undefined, dateTaken: undefined, exif: undefined };
     }
 
@@ -1317,7 +1404,7 @@ function createMediaPipeline({
     if (!sample) return null;
 
     const entry = { fileId: sample.id, metadataComplete: true };
-    if (isVideoFile(filePath)) return entry;
+    if (isVideoFile(filePath) || isAudioFile(filePath)) return entry;
 
     const ext = path.extname(filePath).toLowerCase();
     const useHeader = SIMPLE_HEADER_EXTENSIONS.has(ext);
@@ -1418,8 +1505,8 @@ function createMediaPipeline({
   }
 
   async function computeImageHash(filePath) {
-    // 重复检测只针对图片：视频逐帧比对既慢又无意义
-    if (isVideoFile(filePath)) return null;
+    // 重复检测只针对图片：视频逐帧比对既慢又无意义，音频没有可比对的画面
+    if (isVideoFile(filePath) || isAudioFile(filePath)) return null;
 
     let stats;
     try {
@@ -1585,6 +1672,26 @@ function createMediaPipeline({
       return ok({ url });
     });
 
+    /**
+     * 音频标签：曲名 / 艺术家 / 专辑 / 时长。
+     *
+     * 封面**不在这里回传**：一张 1400×1400 的封面 base64 有近 1 MB，
+     * 走 IPC 只为显示 100px 的卡片不划算。封面统一走 get-thumbnail → 落盘缓存，
+     * 与图片缩略图共用同一条预算与淘汰链路。
+     */
+    handle('audio-tags', async (event, filePath) => {
+      if (typeof filePath !== 'string' || !filePath) return fail('无效的参数');
+      if (!isPathAuthorized(filePath)) return fail(UNAUTHORIZED_ERROR);
+      if (!isAudioFile(filePath)) return fail('不是音频文件');
+      const tags = await metaLimiter(() => readAudioTags(filePath));
+      return ok({
+        duration: Number.isFinite(tags.duration) ? tags.duration : null,
+        title: tags.title || null,
+        artist: tags.artist || null,
+        album: tags.album || null,
+      });
+    });
+
     // 一次读取同时返回尺寸 + EXIF + 拍摄时间
     handle('get-metadata', async (event, filePath) => {
       if (!isPathAuthorized(filePath)) {
@@ -1626,6 +1733,7 @@ function createMediaPipeline({
   return {
     IMAGE_EXTENSIONS,
     VIDEO_EXTENSIONS,
+    AUDIO_EXTENSIONS,
     /** 磁盘缓存的字节预算（普通缩略图 / 整图预览 / 合计），供健康检查展示与告警 */
     THUMB_CACHE_BUDGET: {
       thumb: THUMB_BUDGET_BYTES,
@@ -1634,6 +1742,7 @@ function createMediaPipeline({
     },
     isHeicFile,
     isVideoFile,
+    isAudioFile,
     isMediaFile,
     mimeTypeFor,
     readHeicAsJpeg,

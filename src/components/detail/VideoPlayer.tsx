@@ -7,7 +7,9 @@ import React, {
   useState,
 } from 'react';
 import { Photo } from '@/types';
-import { isVideoPlaybackUncertain } from '@/utils';
+import { videoPlaybackOutlook } from '@/lib/media/mediaTypes';
+import { isDecoderMissing, NO_DECODER_REASON } from '@/lib/media/videoErrors';
+import { openWithSystem } from '@/services/fileService';
 import { BASE_THUMB_SIZE } from '@/lib/cache/thumbCache';
 import { useVideoPoster } from '@/hooks/useVideoPoster';
 import { useVideoMediaEvents } from '@/hooks/useVideoMediaEvents';
@@ -69,6 +71,13 @@ const BUFFERING_HIDE_DELAY = 220;
 const CLICK_DELAY = 180;
 /** 操作反馈浮层（快进 / 快退 / 音量）的停留时长 */
 const HUD_DURATION = 700;
+/**
+ * 解码看门狗的判定延时。
+ *
+ * 必须「元数据已到（readyState ≥ HAVE_METADATA）却仍无画面尺寸」才算失败：
+ * 小于这个值会把「大文件还没读完文件头」误判成解码失败，那是最难解释的假报错。
+ */
+const DECODER_PROBE_DELAY = 1500;
 
 /** 视频表面可点击区域：单击播放/暂停，双击全屏 */
 const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, controlRef }) => {
@@ -118,7 +127,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
    *  尺寸对齐网格用的基础档位，直接复用已抓过的帧，不额外触发解码。 */
   const poster = useVideoPoster(photo, BASE_THUMB_SIZE);
   const dims = photo.dimensions;
-  const playbackUncertain = isVideoPlaybackUncertain(photo.name);
+  /** 容器层面的可播放性预期：只用于错误文案与外部播放器提示，不阻止播放尝试 */
+  const playbackOutlook = videoPlaybackOutlook(photo.name);
   /** 视频时长优先用已探测到的元数据，元数据未到时用播放器读到的值 */
   const effectiveDuration = duration || photo.duration || 0;
 
@@ -229,6 +239,30 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
     []
   );
 
+  /* ------------------------------ 解码看门狗 ------------------------------ */
+  /**
+   * 容器解析成功、却始终拿不到画面尺寸 —— 解封装器在、解码器缺席。
+   *
+   * ProRes 的 `.mov` 是最坏的一种：`loadedmetadata` 正常触发、时长也能读，
+   * 但既不抛 `error` 也不触发 `loadeddata`，界面就停在黑屏上，用户只会以为文件坏了。
+   * 这里用「readyState 已到元数据 + videoWidth 仍为 0」把这类静默失败转成明确说明，
+   * 并给出外部播放器入口（`VideoErrorOverlay` 里的按钮）。
+   */
+  useEffect(() => {
+    if (status === 'error') return;
+    const timer = window.setTimeout(() => {
+      const video = videoRef.current;
+      if (!video) return;
+      if (isDecoderMissing(video.readyState, video.videoWidth)) {
+        video.pause();
+        hideBuffering();
+        setStatus('error');
+        setErrorReason(NO_DECODER_REASON);
+      }
+    }, DECODER_PROBE_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [photo.id, status, hideBuffering]);
+
   /* ------------------------------ 播放控制 ------------------------------ */
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
@@ -338,6 +372,15 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
     setPan({ x: 0, y: 0 });
   }, []);
 
+  /**
+   * 交给系统默认播放器。
+   * 内置解码器覆盖不到 ProRes / DV / MPEG-2 这一层，此时外部播放器是唯一能看到画面的路
+   * —— 提示要落在「按一下就能走」的按钮上，而不是让用户自己去访达里找文件。
+   */
+  const handleOpenExternal = useCallback(() => {
+    if (photo.path) openWithSystem(photo.path);
+  }, [photo.path]);
+
   /* ------------------------------ 控制条回调 ------------------------------ */
   const toggleMenu = useCallback((menu: VideoMenu) => {
     setOpenMenu((prev) => (prev === menu ? null : menu));
@@ -386,7 +429,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
       muted,
       rate,
       isScrubbing,
-      playbackUncertain,
+      playbackOutlook,
       setStatus,
       setErrorReason,
       setDuration,
@@ -616,6 +659,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
           photo={photo}
           errorReason={errorReason}
           onRevealInFinder={onRevealInFinder}
+          onOpenExternal={photo.path ? handleOpenExternal : undefined}
         />
       )}
 

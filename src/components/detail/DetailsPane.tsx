@@ -6,19 +6,16 @@ import { FileInfoPanel } from './FileInfoPanel';
 import { PreviewSection, type ExportPreviewData } from './PreviewSection';
 import { TagEditor } from './TagEditor';
 import { VideoInfoPanel } from './VideoInfoPanel';
+import { AudioInfoPanel } from './AudioInfoPanel';
 import { Photo } from '@/types';
-import {
-  extOfName,
-  formatBytes,
-  formatVideoDuration,
-  isVideoPhoto,
-  isVideoPlaybackUncertain,
-} from '@/utils';
+import { extOfName, formatBytes, formatVideoDuration, isAudioPhoto, isVideoPhoto } from '@/utils';
+import { audioPlaybackOutlook, videoPlaybackOutlook } from '@/lib/media/mediaTypes';
 import { reportVideoMetaFromElement, videoMetaKeyOf } from '@/lib/media/videoMeta';
 import { logger } from '@/lib/logger';
 import { revealInFolder } from '@/services/fileService';
 import { usePhotoAnalysis } from '@/hooks/usePhotoAnalysis';
 import { usePhotoRename } from '@/hooks/usePhotoRename';
+import { useAudioTags } from '@/hooks/useAudioTags';
 import { useLayout } from '@/hooks/useLayout';
 import { layoutActions } from '@/lib/state/layout';
 
@@ -53,6 +50,9 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
   const isMulti = selectedPhotos.length > 1;
   const photo = selectedPhotos[0];
   const isVideo = photo ? isVideoPhoto(photo) : false;
+  const isAudio = photo ? isAudioPhoto(photo) : false;
+  /** 「只对图片有意义」的分支（导出压缩 / AI 分析 / 分辨率）统一用它 */
+  const isImage = Boolean(photo) && !isVideo && !isAudio;
 
   const [isExportMode, setIsExportMode] = useState(false);
   const [exportSettings, setExportSettings] = useState<ExportSettings>({
@@ -164,7 +164,8 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
 
   const videoDuration = isVideo ? formatVideoDuration(photo.duration) : '';
   const videoExt = isVideo ? extOfName(photo.name) : '';
-  const playbackUncertain = isVideo ? isVideoPlaybackUncertain(photo.name) : false;
+  const playbackOutlook = isVideo ? videoPlaybackOutlook(photo.name) : 'native';
+  const { tags: audioTags, status: audioTagsStatus } = useAudioTags(photo, isAudio);
 
   /** 正文滚动容器：分区导航按它测量，切图 / 进入多选后也要把它滚回顶部 */
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -417,7 +418,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                 {/* 导出与压缩基于 canvas 重编码，仅对图片有意义。
                     这里是「操作」，和下方「文件信息」那类「数据」分开表达：
                     一行标题 + 副标题 + 一个真正的开关（点击区覆盖整行右侧，语义清晰）。 */}
-                {!isVideo && (
+                {isImage && (
                   <div>
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
@@ -574,7 +575,19 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                     videoStatus={videoStatus}
                     videoDuration={videoDuration}
                     videoExt={videoExt}
-                    playbackUncertain={playbackUncertain}
+                    playbackOutlook={playbackOutlook}
+                    onRevealInFinder={handleRevealInFinder}
+                  />
+                )}
+
+                {isAudio && (
+                  <AudioInfoPanel
+                    key={`audio-${photo.id}`}
+                    photo={photo}
+                    tags={audioTags}
+                    status={audioTagsStatus}
+                    ext={extOfName(photo.name)}
+                    playbackOutlook={audioPlaybackOutlook(photo.name)}
                     onRevealInFinder={handleRevealInFinder}
                   />
                 )}
@@ -594,8 +607,8 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                 />
               </section>
 
-              {/* AI 分析需要把整段内容读成 base64，视频体积过大，暂不提供 */}
-              {!isVideo && (
+              {/* AI 分析需要把整段内容读成 base64：视频与音频体积大且不在视觉模型的能力内 */}
+              {isImage && (
                 <section data-details-section="ai" aria-label="AI 分析">
                   <AnalyzePanel
                     photo={photo}

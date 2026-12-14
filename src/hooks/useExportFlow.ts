@@ -12,7 +12,7 @@
 import { useCallback, useState } from 'react';
 import type { ExportSummary, Photo } from '@/types';
 import type { ToastAction, ToastType } from '@/types/toast';
-import { isVideoPhoto } from '@/utils';
+import { isImagePhoto } from '@/utils';
 import type { ModalHandle } from '@/hooks/useAppModals';
 
 export interface UseExportFlowParams {
@@ -49,11 +49,11 @@ export function useExportFlow({
       showToast('请先选择要导出的项目', 'info');
       return;
     }
-    const targets = selectedPhotos.filter((p) => !isVideoPhoto(p));
-    // 视频不参与导出的原因要说成「不转码」，而不是含糊的「不支持」——
+    const targets = selectedPhotos.filter((p) => isImagePhoto(p));
+    // 视频 / 音频不参与导出的原因要说成「不转码」，而不是含糊的「不支持」——
     // 用户的真实目的是备份，那就告诉他备份该怎么做。
     if (targets.length === 0) {
-      showToast('视频不做转码导出；备份视频请在访达中直接复制原文件', 'info');
+      showToast('视频与音频不做转码导出；备份请在访达中直接复制原文件', 'info');
       return;
     }
     // 混合选择时不再单独报「跳过了几个视频」：弹层里列的就是真正要导出的那批，

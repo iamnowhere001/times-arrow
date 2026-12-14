@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Photo } from '@/types';
-import { isVideoPhoto } from '@/utils';
+import { isAudioPhoto, isVideoPhoto } from '@/utils';
 import {
   BASE_THUMB_SIZE,
+  hasNoThumbnail,
+  markNoThumbnail,
   peekAnyThumbUrl,
   peekThumbUrl,
   quantizeThumbSize,
@@ -48,6 +50,8 @@ export function useThumbnailSrc(
 ): string | null {
   const { priority = 'high', defer = false } = options;
   const isVideo = isVideoPhoto(photo);
+  /** 音频没有封面是常态：记住一次，别让卡片每次重挂载都再问一遍 */
+  const isAudio = isAudioPhoto(photo);
   const want = quantizeThumbSize(targetSize);
   /**
    * 首帧同步命中内存里的解析结果。
@@ -90,6 +94,12 @@ export function useThumbnailSrc(
     const filePath = photo.path;
     if (!filePath) return;
 
+    // 音频已确认没有内嵌封面：不再重复请求（结果只会是 null）
+    if (isAudio && hasNoThumbnail(filePath)) {
+      setSrc(null);
+      return;
+    }
+
     // 同步命中内存缓存：直接落定，不占用队列，也不再走一次 Image 预解码
     const cached = peekThumbUrl(`${filePath}|${want}`);
     if (cached) {
@@ -119,6 +129,14 @@ export function useThumbnailSrc(
       const url = await request.promise;
       if (cancelled) return;
       if (!url) {
+        // 音频没有封面是常态：记下来并保持空，由卡片的音轨底板兜住。
+        // 绝不能像图片那样回退到源文件地址 —— `<img src="song.mp3">` 只会报错，
+        // 然后把「没有封面」显示成「图片加载失败」。
+        if (isAudio) {
+          markNoThumbnail(filePath);
+          setSrc(null);
+          return;
+        }
         // 无法生成缩略图（如 SVG）时回退原图，避免卡片一直空着
         setSrc((prev) => prev ?? photo.url);
         return;
@@ -180,6 +198,7 @@ export function useThumbnailSrc(
     targetSize,
     want,
     isVideo,
+    isAudio,
     priority,
     defer,
   ]);

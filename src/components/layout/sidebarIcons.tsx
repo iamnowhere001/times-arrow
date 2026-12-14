@@ -23,6 +23,15 @@ export const VideoIcon = () => (
   </Glyph>
 );
 
+/** 音频：一个音符（与「视频」那条胶片同尺寸、同线宽） */
+export const AudioIcon = () => (
+  <Glyph size={18} strokeWidth={1.7}>
+    <path d="M9 18V5l9-2v13"></path>
+    <circle cx="6.5" cy="18" r="2.5"></circle>
+    <circle cx="15.5" cy="16" r="2.5"></circle>
+  </Glyph>
+);
+
 /** 自拍：人像轮廓 */
 export const SelfieIcon = () => (
   <Glyph size={18} strokeWidth={1.7}>

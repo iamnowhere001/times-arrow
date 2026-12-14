@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Photo } from '@/types';
-import { formatVideoDuration, isVideoPhoto } from '@/utils';
+import { extOfName, formatVideoDuration, isAudioPhoto, isVideoPhoto } from '@/utils';
 import { cameraKeyOf } from '@/lib/filter/filters';
 import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
 import { useVideoPoster } from '@/hooks/useVideoPoster';
@@ -114,6 +114,7 @@ const ImageCard = React.memo(
     const imgRef = useRef<HTMLImageElement>(null);
 
     const isVideo = isVideoPhoto(photo);
+    const isAudio = isAudioPhoto(photo);
 
     // 磁盘缩略图按需解析：进入视口才请求，并按「渲染宽度 × 屏幕像素比」自动提升清晰度
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
@@ -204,7 +205,8 @@ const ImageCard = React.memo(
       const timer = window.setTimeout(() => setLoadError(true), 8000);
       return () => window.clearTimeout(timer);
     }, [useVideoElement, loaded, loadError]);
-    const mediaPending = isVideo ? !poster.src && !poster.failed : !src;
+    // 音频不等 src：没有封面是常态，底板本身就是终态，空白相纸只会显得「一直在加载」
+    const mediaPending = isVideo ? !poster.src && !poster.failed : !src && !isAudio;
 
     // 视频时长角标：元数据只能由播放器加载后上报，未就绪时不显示（而不是显示 0:00）
     const durationLabel = isVideo ? formatVideoDuration(photo.duration) : '';
@@ -427,6 +429,25 @@ const ImageCard = React.memo(
             }`}
           />
 
+          {/* 音频底板：有封面时被封面完全盖住，没有封面时它就是这张卡片的样子。
+              不做「先查有没有封面再决定画什么」——那要多一次状态与一帧闪烁。 */}
+          {isAudio && !loadError && (
+            <div className="absolute inset-0 z-[3] flex items-center justify-center bg-[linear-gradient(135deg,rgba(var(--accent-blue-rgb),0.12),rgba(0,0,0,0.05))]">
+              <svg
+                className="w-10 h-10 text-[var(--text-quaternary)]"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              >
+                <path d="M9 18V5l10-2v13" />
+                <circle cx="6.5" cy="18" r="2.5" />
+                <circle cx="16.5" cy="16" r="2.5" />
+              </svg>
+            </div>
+          )}
+
           {/* 视频播放标识：让静态首帧一眼可辨 */}
           {isVideo && !loadError && (
             <div className="absolute inset-0 z-[5] flex items-center justify-center pointer-events-none">
@@ -435,6 +456,14 @@ const ImageCard = React.memo(
                   <path d="M8 5v14l11-7z" />
                 </svg>
               </span>
+            </div>
+          )}
+
+          {/* 音频格式角标：音频没有时长可显示（时长只在播放后由播放器读到），
+              用格式代替，比一个空的 0:00 诚实 */}
+          {isAudio && !loadError && (
+            <div className="absolute bottom-1.5 left-1.5 z-[7] px-1.5 py-0.5 rounded-sm bg-[rgba(0,0,0,0.55)] text-white font-numeric text-caption font-medium uppercase backdrop-blur-md shadow-xs">
+              {extOfName(photo.name)}
             </div>
           )}
 
@@ -453,7 +482,7 @@ const ImageCard = React.memo(
           {!loadError && (
             <div
               className={`pointer-events-none absolute inset-x-0 bottom-0 z-[6] ${
-                durationLabel ? 'pl-14' : 'pl-2.5'
+                durationLabel || isAudio ? 'pl-14' : 'pl-2.5'
               } pr-2.5 pt-7 pb-2 bg-[linear-gradient(to_top,rgba(0,0,0,0.78),rgba(0,0,0,0.42)_58%,transparent)] transition-[opacity,transform] duration-300 ease-entrance ${
                 isSelected
                   ? 'opacity-100 translate-y-0'

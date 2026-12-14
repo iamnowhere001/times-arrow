@@ -11,7 +11,8 @@ import { persistSlideshowInterval, readSlideshowInterval } from '@/lib/media/sli
 
 export interface UseSlideshowParams {
   /** 视频由播放器接管，不参与幻灯片自动翻页 */
-  isVideo: boolean;
+  /** 当前条目是视频 / 音频（需要自己计时，幻灯片不推进） */
+  isPlayback: boolean;
   hasNext: boolean;
   onNext: () => void;
   /** 跳回第一张（幻灯片循环播放） */
@@ -32,7 +33,7 @@ export interface UseSlideshowResult {
 }
 
 export function useSlideshow({
-  isVideo,
+  isPlayback,
   hasNext,
   onNext,
   onFirst,
@@ -46,7 +47,7 @@ export function useSlideshow({
   }, []);
 
   useEffect(() => {
-    if (!isSlideshow || isVideo) return;
+    if (!isSlideshow || isPlayback) return;
     const timer = window.setInterval(() => {
       if (hasNext) {
         onNext();
@@ -57,17 +58,18 @@ export function useSlideshow({
       }
     }, slideshowInterval * 1000);
     return () => window.clearInterval(timer);
-  }, [isSlideshow, isVideo, hasNext, onNext, onFirst, slideshowInterval]);
+  }, [isSlideshow, isPlayback, hasNext, onNext, onFirst, slideshowInterval]);
 
   // 间隔选择即记忆，下次打开预览沿用
   useEffect(() => {
     persistSlideshowInterval(slideshowInterval);
   }, [slideshowInterval]);
 
-  // 切到视频时自动退出幻灯片模式
+  // 切到视频 / 音频时自动退出幻灯片模式：这两类自己管节奏，
+  // 让幻灯片去推进它们只会变成「每 5 秒自动切一首并开始外放」
   useEffect(() => {
-    if (isVideo && isSlideshow) setIsSlideshow(false);
-  }, [isVideo, isSlideshow]);
+    if (isPlayback && isSlideshow) setIsSlideshow(false);
+  }, [isPlayback, isSlideshow]);
 
   // 间隔菜单：点到外面即收起
   const intervalMenuRef = useRef<HTMLDivElement>(null);

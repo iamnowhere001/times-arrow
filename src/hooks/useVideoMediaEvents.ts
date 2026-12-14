@@ -3,6 +3,7 @@ import { Photo } from '@/types';
 import { reportVideoMetaFromElement, videoMetaKeyOf } from '@/lib/media/videoMeta';
 import { bufferedEndAt } from '@/lib/media/videoBuffered';
 import { describeMediaError } from '@/lib/media/videoErrors';
+import type { PlaybackOutlook } from '@/lib/media/mediaTypes';
 
 /**
  * `<video>` 事件的适配器：把 DOM 事件翻译成播放器状态。
@@ -18,8 +19,8 @@ interface VideoMediaEventsOptions {
   muted: boolean;
   rate: number;
   isScrubbing: boolean;
-  /** 文件名暗示可能无法解码（如 HEVC）：错误原因里追加「可尝试用系统播放器」 */
-  playbackUncertain: boolean;
+  /** 容器层面的可播放性预期：非 native 时错误原因里追加「可用其他应用打开」 */
+  playbackOutlook: PlaybackOutlook;
   setStatus: React.Dispatch<React.SetStateAction<'loading' | 'ready' | 'error'>>;
   setErrorReason: React.Dispatch<React.SetStateAction<string>>;
   setDuration: React.Dispatch<React.SetStateAction<number>>;
@@ -36,7 +37,7 @@ export function useVideoMediaEvents({
   muted,
   rate,
   isScrubbing,
-  playbackUncertain,
+  playbackOutlook,
   setStatus,
   setErrorReason,
   setDuration,
@@ -82,13 +83,14 @@ export function useVideoMediaEvents({
       hideBuffering();
       setStatus('error');
       const code = e.currentTarget.error?.code;
+      const base = describeMediaError(code);
+      // 只有「容器本来就可能播不了」时才引导用户换播放器；
+      // 一个确定能播的 mp4 报 code 4，更可能是文件坏了，指向外部播放器只会白跑一趟。
       setErrorReason(
-        code === 4 && playbackUncertain
-          ? `${describeMediaError(code)}，可尝试用系统播放器打开`
-          : describeMediaError(code)
+        code === 4 && playbackOutlook !== 'native' ? `${base}，可用其他应用打开` : base
       );
     },
-    [hideBuffering, playbackUncertain, setStatus, setErrorReason]
+    [hideBuffering, playbackOutlook, setStatus, setErrorReason]
   );
 
   return { handleLoadedMetadata, handleProgress, handleTimeUpdate, handleError };

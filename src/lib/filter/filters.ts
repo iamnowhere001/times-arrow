@@ -8,7 +8,13 @@
 
 import { DurationFilter, MediaFilter, Photo, PhotoFilters, SizeFilter } from '@/types';
 import { extOfName } from '@/lib/fs/pathUtils';
-import { isSelfiePhoto, isScreenshotPhoto, isVideoPhoto } from '@/lib/media/mediaTypes';
+import {
+  isAudioPhoto,
+  isImagePhoto,
+  isScreenshotPhoto,
+  isSelfiePhoto,
+  isVideoPhoto,
+} from '@/lib/media/mediaTypes';
 // 时间语义统一入口：本文件原先内联了 `dateTaken || lastModified`
 import { photoTakenTime } from '@/lib/media/photoTime';
 
@@ -408,6 +414,7 @@ export const MEDIA_FILTER_LABELS: Record<MediaFilter, string> = {
   all: '全部',
   image: '图片',
   video: '视频',
+  audio: '音频',
   selfie: '自拍',
   live: '实况照片',
   screenshot: '截屏',
@@ -418,6 +425,7 @@ export const MEDIA_FILTER_OPTIONS: MediaFilter[] = [
   'all',
   'image',
   'video',
+  'audio',
   'selfie',
   'live',
   'screenshot',
@@ -449,13 +457,14 @@ export const matchesFilters = (
 
   if (filters.mediaFilter !== 'all') {
     const media = filters.mediaFilter;
-    const isVideo = isVideoPhoto(photo);
     if (media === 'image') {
-      if (isVideo) return false;
+      if (!isImagePhoto(photo)) return false;
     } else if (media === 'video') {
-      if (!isVideo) return false;
-    } else if (isVideo) {
-      // 自拍 / 实况照片 / 截屏都属于图片类型
+      if (!isVideoPhoto(photo)) return false;
+    } else if (media === 'audio') {
+      if (!isAudioPhoto(photo)) return false;
+    } else if (!isImagePhoto(photo)) {
+      // 自拍 / 实况照片 / 截屏都属于图片类型；视频与音频都不参与
       return false;
     } else if (media === 'selfie') {
       if (!isSelfiePhoto(photo)) return false;

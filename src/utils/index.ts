@@ -32,12 +32,20 @@ export { folderOfPath, extOfName, pmFileUrl } from '@/lib/fs/pathUtils';
 export {
   IMAGE_EXTENSIONS,
   VIDEO_EXTENSIONS,
+  AUDIO_EXTENSIONS,
   isVideoName,
   isImageName,
+  isAudioName,
   mediaKindOf,
   mediaMimeType,
   isVideoPhoto,
+  isAudioPhoto,
+  isImagePhoto,
   isVideoPlaybackUncertain,
+  isVideoPlaybackUnsupported,
+  videoPlaybackOutlook,
+  audioPlaybackOutlook,
+  isAudioPlaybackUnsupported,
 } from '@/lib/media/mediaTypes';
 
 // 展示格式化

@@ -49,21 +49,26 @@ export interface Photo {
   /** 拍摄时间已被手动修正（详情面板据此提示，避免误解为相机原始信息） */
   dateAdjusted?: boolean;
   hash?: string; // Image hash for duplicate detection
-  /** 媒体类型：图片 / 视频（旧数据缺省时按扩展名推断） */
+  /** 媒体类型：图片 / 视频 / 音频（旧数据缺省时按扩展名推断） */
   kind?: MediaKind;
   /** 视频时长（秒），仅在播放器加载元数据后可得 */
   duration?: number;
 }
 
-/** 条目类型：图片或视频 */
-export type MediaKind = 'image' | 'video';
+/**
+ * 条目类型：图片 / 视频 / 音频。
+ *
+ * 音频是 v0.7.8 新增的第三态。旧数据（`kind` 缺省）仍按扩展名推断，
+ * 因此加这一态不会让已有库里的条目错位。
+ */
+export type MediaKind = 'image' | 'video' | 'audio';
 
 /**
  * 媒体类型筛选。
  * `image` / `video` 是基础类型；`selfie` / `live` / `screenshot` 为
  * 仿 macOS「照片」媒体类型的智能分类（识别规则见 `mediaTypes.ts`）。
  */
-export type MediaFilter = 'all' | 'image' | 'video' | 'selfie' | 'live' | 'screenshot';
+export type MediaFilter = 'all' | 'image' | 'video' | 'audio' | 'selfie' | 'live' | 'screenshot';
 
 export type SortKey = 'name' | 'size' | 'dateModified' | 'dateCreated' | 'dateTaken';
 export type SortDirection = 'asc' | 'desc';

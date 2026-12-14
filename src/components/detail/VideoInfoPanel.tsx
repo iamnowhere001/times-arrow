@@ -1,5 +1,7 @@
 import React from 'react';
 import type { Photo } from '@/types';
+import type { PlaybackOutlook } from '@/lib/media/mediaTypes';
+import { openWithSystem } from '@/services/fileService';
 
 export interface VideoInfoPanelProps {
   photo: Photo;
@@ -7,7 +9,8 @@ export interface VideoInfoPanelProps {
   videoStatus: 'idle' | 'ready' | 'error';
   videoDuration: string;
   videoExt: string;
-  playbackUncertain: boolean;
+  /** 容器层面的可播性预期：uncertain / unsupported 都要给外部播放器出口 */
+  playbackOutlook: PlaybackOutlook;
   onRevealInFinder: () => void;
 }
 
@@ -20,7 +23,7 @@ export const VideoInfoPanel: React.FC<VideoInfoPanelProps> = ({
   videoStatus,
   videoDuration,
   videoExt,
-  playbackUncertain,
+  playbackOutlook,
   onRevealInFinder,
 }) => {
   return (
@@ -57,10 +60,12 @@ export const VideoInfoPanel: React.FC<VideoInfoPanelProps> = ({
         </p>
       )}
 
-      {playbackUncertain && videoStatus !== 'error' && (
+      {playbackOutlook !== 'native' && videoStatus !== 'error' && (
         <p className="mt-3 text-micro leading-relaxed text-[var(--text-quaternary)]">
-          该容器（{videoExt.toUpperCase()}
-          ）能否播放取决于封装内的编码，可能需要在系统播放器中打开。
+          {playbackOutlook === 'unsupported'
+            ? `内置播放器不支持 ${videoExt.toUpperCase()} 这类容器，可用系统播放器打开。`
+            : `该容器（${videoExt.toUpperCase()}
+          ）能否播放取决于封装内的编码，可能需要在系统播放器中打开。`}
         </p>
       )}
 
@@ -70,13 +75,22 @@ export const VideoInfoPanel: React.FC<VideoInfoPanelProps> = ({
             无法在应用内解码此视频（编码格式不受支持）。文件本身完好，可用系统播放器打开。
           </p>
           {photo.path && (
-            <button
-              type="button"
-              onClick={onRevealInFinder}
-              className="mt-2 w-full py-1.5 text-caption font-medium rounded-md text-[var(--text-secondary)] border border-[var(--border-default)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200 active:scale-[0.98]"
-            >
-              在访达中显示
-            </button>
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                onClick={() => openWithSystem(photo.path!)}
+                className="flex-1 py-1.5 text-caption font-medium rounded-md text-[var(--text-primary)] bg-[var(--bg-glass-hover)] border border-[var(--border-default)] hover:bg-[var(--bg-glass-active)] transition-all duration-200 active:scale-[0.98]"
+              >
+                用其他应用打开
+              </button>
+              <button
+                type="button"
+                onClick={onRevealInFinder}
+                className="px-2.5 py-1.5 text-caption font-medium rounded-md text-[var(--text-secondary)] border border-[var(--border-default)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200 active:scale-[0.98]"
+              >
+                在访达中显示
+              </button>
+            </div>
           )}
         </div>
       )}

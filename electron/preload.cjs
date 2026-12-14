@@ -76,6 +76,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   peekThumbnail: (filePath, maxSize) => ipcRenderer.invoke('peek-thumbnail', filePath, maxSize),
   /** 批量只查磁盘缩略图缓存：返回与入参等长的 pm:// 地址或 null（去重页用它判断能否用缩略图代原图算哈希） */
   peekThumbnails: (filePaths) => ipcRenderer.invoke('peek-thumbnails', filePaths),
+  /** 读取音频标签：时长 / 曲名 / 艺术家 / 专辑；封面走 get-thumbnail，不在 IPC 里回传 base64 */
+  audioTags: (filePath) => ipcRenderer.invoke('audio-tags', filePath),
   /** 回写渲染进程抓取的视频首帧，返回 pm:// 地址 */
   cacheThumbnail: (filePath, maxSize, base64) => ipcRenderer.invoke('cache-thumbnail', filePath, maxSize, base64),
   /** 一次读取返回尺寸 + EXIF + 拍摄时间 */

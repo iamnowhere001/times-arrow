@@ -9,7 +9,7 @@
 
 import { useCallback } from 'react';
 import { Photo } from '@/types';
-import { isVideoPhoto } from '@/utils';
+import { isImagePhoto } from '@/utils';
 import { logger } from '@/lib/logger';
 import type { ToastType } from '@/types/toast';
 
@@ -26,8 +26,8 @@ export function usePhotoActions(showToast: ShowToast): PhotoActions {
   const copyImage = useCallback(
     async (photo: Photo) => {
       if (!window.electronAPI) return;
-      if (isVideoPhoto(photo)) {
-        showToast('视频无法复制到剪贴板，可改用「复制路径」', 'warning');
+      if (!isImagePhoto(photo)) {
+        showToast('视频与音频无法复制到剪贴板，可改用「复制路径」', 'warning');
         return;
       }
       if (!photo.path) {

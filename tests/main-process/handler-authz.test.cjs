@@ -104,6 +104,7 @@ function channelParams() {
 
 /** 接收渲染层路径、必须查白名单 */
 const MUST_CHECK = [
+  'audio-tags',
   'cache-thumbnail',
   'compute-file-ids',
   'copy-file-unique',

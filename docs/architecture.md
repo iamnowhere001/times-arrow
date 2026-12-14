@@ -160,6 +160,7 @@ electron/
 │   ├── media/identity-cache.cjs  内容指纹备忘录（启动免重算；不是身份，见 ADR-032）
 │   ├── media/full-preview.cjs  整图预览编码口径（最长边 2560 / q0.82）
 │   ├── media/hash-index.cjs  dHash 跨会话索引（`fileId → 哈希`）的校验与裁剪（派生数据，不进配置）
+│   ├── media/audio-tags.cjs  音频标签与封面解析（零依赖：ID3v2 / MP4 ilst / FLAC 块；时长可估）
 │   ├── face/                 model-store.cjs（下载+校验）· scrfd.cjs（检测）·
 │   │                         arcface.cjs（对齐+特征）· cluster.cjs（聚类）·
 │   │                         service.cjs（索引 / 扫描 / 封面 / IPC）

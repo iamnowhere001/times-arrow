@@ -102,6 +102,7 @@
 - **`userData` 必须显式钉死**：`electron/main.cjs` 里 `app.setPath('userData', path.join(app.getPath('appData'), 'PhotoMinder'))`，且必须在第一次 `getPath('userData')` 之前执行；`CFBundleDisplayName` 变中文时 `app.name` 会跟着变，不钉死等于丢数据。**不要删除或后移这一行。**
 - **图标单一源**：`build/icon-source.svg` → `npm run icon:build` → `build/icon.icns`。不要手改 icns，也不要在别处复制 SVG。
   以上四条由 `tests/unit/branding.test.ts` 静态断言守住。
+- **媒体类型是三态**：`kind` 只能是 `image` / `video` / `audio`。凡「只处理图片」的路径（AI 分析、人脸、dHash 去重、导出重编码、幻灯片、缩略图预取）必须用 `isImagePhoto()`，**不要**写 `!isVideoPhoto()` —— 那只对「图片 / 视频」一分为二的世界成立，加进音频后会把音频当成图片送去解码。
 - `Photo.fileId` = **内容指纹**（`sha256(size + 头尾各 64KB)` 截 128 bit），跨会话、跨重命名 / 移动稳定；`Photo.id` 只是会话内 id，**不要**用来持久化。算法唯一实现在 `electron/lib/fingerprint.cjs`。
 - 启动索引缓存（`userData/file-ids.json` / `metadata-exif.json`）是按 `路径 + 体积 + mtime` 的派生备忘录，命中可跳过读盘；**它不是身份**，标注仍只认内容指纹，文件一改就失效（ADR-032）。
 - 收藏 / 标签 / 时间修正 / 手动相簿成员 / AI 结果都按 `fileId` 记录；智能相簿只存筛选条件（ADR-022）。不要重新引入按路径记录、`rekeyPathData` / `dropPathData` 那条补丁链。

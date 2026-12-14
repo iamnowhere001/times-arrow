@@ -2,6 +2,7 @@ import React from 'react';
 import { MediaFilter } from '@/types';
 import { navItemActive } from '@/lib/filter/viewContext';
 import {
+  AudioIcon,
   HeartIcon,
   LivePhotoIcon,
   PhotosIcon,
@@ -22,6 +23,7 @@ interface PhotoSectionProps {
     all: number;
     images: number;
     videos: number;
+    audios: number;
     favorites: number;
     /** 本地媒体分类计数（启发式规则，见 mediaTypes.ts） */
     selfies: number;
@@ -69,6 +71,14 @@ const PhotoSection: React.FC<PhotoSectionProps> = ({
       filter: 'video',
       count: counts.videos,
       icon: <VideoIcon />,
+    },
+    {
+      id: 'audios',
+      label: '音频',
+      category: 'all',
+      filter: 'audio',
+      count: counts.audios,
+      icon: <AudioIcon />,
     },
     {
       id: 'selfies',

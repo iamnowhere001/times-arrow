@@ -28,7 +28,7 @@ import {
   findDuplicatePhotos,
   refineGroup,
   isDuplicateScanAbort,
-  isVideoPhoto,
+  isImagePhoto,
   type DuplicateSkipStats,
   type DuplicateScanProgress,
 } from '@/utils';
@@ -295,8 +295,8 @@ export function useDuplicateDetection(
       // 不足 2 张时明确说明，不切页、也不把空结果说成「没有相似项」。
       const scopePhotos =
         runScope === 'selected' ? photos.filter((p) => selectedIdsRef.current.has(p.id)) : photos;
-      // 视频逐帧比对既慢又无意义
-      const imagePhotos = scopePhotos.filter((p) => !isVideoPhoto(p));
+      // 视频逐帧比对既慢又无意义；音频没有可比对的画面，同样排除
+      const imagePhotos = scopePhotos.filter((p) => isImagePhoto(p));
       if (imagePhotos.length < 2) {
         showToast(
           runScope === 'selected'

@@ -24,7 +24,7 @@ import {
 } from '@/lib/grid/listColumns';
 import { CARD_PADDING, photoAspect } from '@/lib/grid/justifiedLayout';
 import { prefetchThumbnails } from '@/lib/cache/thumbCache';
-import { isVideoPhoto } from '@/utils';
+import { isImagePhoto } from '@/utils';
 // 空状态：首屏单独设计，其余五种共用模板但区分语气
 import { EmptyKind, QuietEmptyState, WelcomeEmptyState } from '@/components/grid/EmptyStates';
 // 虚拟化与卡片各自独立成文件，本文件只做工具栏与两者的组合。
@@ -555,7 +555,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
       // 每张按自己的宽高比估算卡片宽度（= 行高 × 宽高比 + 内边距）：
       // 预取的尺寸必须和卡片真正请求的档位一致，否则生成出来的图永远不会被用到。
       const requests = [...ahead, ...behind]
-        .filter((photo) => !isVideoPhoto(photo) && typeof photo.path === 'string')
+        .filter((photo) => isImagePhoto(photo) && typeof photo.path === 'string')
         .map((photo) => ({
           path: photo.path as string,
           size: (targetRowHeight * photoAspect(photo) + CARD_PADDING * 2) * dpr,

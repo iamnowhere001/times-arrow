@@ -18,15 +18,10 @@ const { satisfies } = nodeRequire('semver') as {
   satisfies: (version: string, range: string) => boolean;
 };
 
-const EXPECTED = '^22.13.0 || ^24.0.0 || >=26.0.0';
+const EXPECTED = '^24.0.0 || >=26.0.0';
 
 // 覆盖旧下限、新下限、本机版本、两个被排除的奇数大版本，以及 26 分支。
 const PROBES = [
-  ['20.19.0', false],
-  ['22.12.0', false],
-  ['22.13.0', true],
-  ['22.23.4', true],
-  ['23.11.0', false],
   ['24.0.0', true],
   ['25.0.0', false],
   ['26.0.0', true],

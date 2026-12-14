@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Photo, type DuplicateGroup } from '@/types';
-import { isVideoPhoto } from '@/utils';
+import { isImagePhoto } from '@/utils';
 import { isHeicPath } from '@/lib/heic/heicContainer';
 
 export interface UseQuickLookParams {
@@ -106,8 +106,7 @@ export function useQuickLook({
     const neighbors = [quickLookList[quickLookIndex - 1], quickLookList[quickLookIndex + 1]];
     return neighbors
       .filter(
-        (item): item is Photo =>
-          Boolean(item) && !isVideoPhoto(item) && !isHeicPath(item.path ?? '')
+        (item): item is Photo => Boolean(item) && isImagePhoto(item) && !isHeicPath(item.path ?? '')
       )
       .map((item) => item.url);
   }, [quickLookIndex, quickLookList]);

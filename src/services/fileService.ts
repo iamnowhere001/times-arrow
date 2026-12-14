@@ -27,3 +27,16 @@ export const revealInFolder = (path: string): void => {
   if (!api?.showInFolder) return;
   void api.showInFolder(path);
 };
+
+/**
+ * 用系统默认应用打开文件（视频/音频播不了时的兜底出口）。
+ *
+ * 与 `revealInFolder` 同为「发后不理」：这里只负责把意图交给主进程，
+ * 是否成功由主进程 `shell.openPath` 的返回值决定，界面不再多一层错误状态
+ * —— 用户在预览里点这一下，期望的是「把它交给 QuickTime / IINA」，不是看另一个弹窗。
+ */
+export const openWithSystem = (path: string): void => {
+  const api = window.electronAPI;
+  if (!api?.openPath) return;
+  void api.openPath(path);
+};

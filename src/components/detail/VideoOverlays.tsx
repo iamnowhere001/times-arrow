@@ -50,7 +50,9 @@ export const VideoErrorOverlay: React.FC<{
   photo: Photo;
   errorReason: string;
   onRevealInFinder?: () => void;
-}> = ({ photo, errorReason, onRevealInFinder }) => (
+  /** 交还给系统播放器 —— 编码不在内置解码器覆盖范围内时，这是唯一能真正看到画面的路 */
+  onOpenExternal?: () => void;
+}> = ({ photo, errorReason, onRevealInFinder, onOpenExternal }) => (
   <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 px-8 text-center bg-black/70">
     <svg
       className="w-10 h-10 text-[rgba(255,255,255,0.4)]"
@@ -66,17 +68,33 @@ export const VideoErrorOverlay: React.FC<{
     <p className="text-sm font-medium text-[rgba(255,255,255,0.88)]">无法播放这段视频</p>
     <p className="text-xs text-[rgba(255,255,255,0.5)] truncate max-w-full">{photo.name}</p>
     {errorReason && <p className="text-xs text-[rgba(255,255,255,0.42)]">{errorReason}</p>}
-    {onRevealInFinder && photo.path && (
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onRevealInFinder();
-        }}
-        className="mt-2 px-3.5 py-1.5 text-xs font-medium rounded-lg text-[rgba(255,255,255,0.9)] bg-[rgba(255,255,255,0.12)] border border-[rgba(255,255,255,0.22)] hover:bg-[rgba(255,255,255,0.2)] transition-all duration-200 active:scale-[0.98]"
-      >
-        在访达中打开
-      </button>
+    {(onOpenExternal || onRevealInFinder) && photo.path && (
+      <div className="mt-2 flex items-center gap-2">
+        {onOpenExternal && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenExternal();
+            }}
+            className="px-3.5 py-1.5 text-xs font-medium rounded-lg text-[rgba(255,255,255,0.95)] bg-[rgba(255,255,255,0.2)] border border-[rgba(255,255,255,0.28)] hover:bg-[rgba(255,255,255,0.3)] transition-all duration-200 active:scale-[0.98]"
+          >
+            用其他应用打开
+          </button>
+        )}
+        {onRevealInFinder && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onRevealInFinder();
+            }}
+            className="px-3.5 py-1.5 text-xs font-medium rounded-lg text-[rgba(255,255,255,0.82)] bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.18)] hover:bg-[rgba(255,255,255,0.16)] transition-all duration-200 active:scale-[0.98]"
+          >
+            在访达中显示
+          </button>
+        )}
+      </div>
     )}
   </div>
 );

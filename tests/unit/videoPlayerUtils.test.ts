@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatClock } from '@/lib/format/videoClock';
 import { bufferedEndAt } from '@/lib/media/videoBuffered';
-import { describeMediaError } from '@/lib/media/videoErrors';
+import { describeMediaError, isDecoderMissing, NO_DECODER_REASON } from '@/lib/media/videoErrors';
 import {
   DEFAULT_SLIDESHOW_INTERVAL,
   persistSlideshowInterval,
@@ -99,12 +99,37 @@ describe('媒体错误码文案', () => {
     expect(describeMediaError(1)).toBe('播放被中断');
     expect(describeMediaError(2)).toContain('文件可能已被移动或删除');
     expect(describeMediaError(3)).toContain('视频解码失败');
-    expect(describeMediaError(4)).toContain('HEVC');
+    expect(describeMediaError(4)).toContain('ProRes');
+  });
+
+  it('code 4 的举例不含 HEVC —— 实测 HEVC 的 mov / mp4 能播，拿它当反例会误导用户', () => {
+    expect(describeMediaError(4)).not.toContain('HEVC');
   });
 
   it('未知或缺失错误码也有兜底文案', () => {
     expect(describeMediaError(undefined)).toBe('编码格式可能不受支持');
     expect(describeMediaError(99)).toBe('编码格式可能不受支持');
+  });
+});
+
+describe('解码看门狗的判据', () => {
+  it('元数据已到但宽高仍为 0：判定解码器缺席（ProRes / DV 的静默失败）', () => {
+    expect(isDecoderMissing(1, 0)).toBe(true);
+    expect(isDecoderMissing(4, 0)).toBe(true);
+  });
+
+  it('文件头还没读完时不判定（大文件慢加载不能被当成解码失败）', () => {
+    expect(isDecoderMissing(0, 0)).toBe(false);
+  });
+
+  it('拿到画面尺寸就说明解码正常', () => {
+    expect(isDecoderMissing(1, 1920)).toBe(false);
+    expect(isDecoderMissing(4, 3840)).toBe(false);
+  });
+
+  it('文案给出可执行的下一步，而不是只说「无法播放」', () => {
+    expect(NO_DECODER_REASON).toContain('其他应用');
+    expect(NO_DECODER_REASON).toContain('ProRes');
   });
 });
 

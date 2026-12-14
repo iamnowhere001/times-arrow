@@ -9,7 +9,7 @@ import {
   Photo,
 } from '@/types';
 import { photoTakenTime } from '@/lib/media/photoTime';
-import { isVideoPhoto } from '@/utils';
+import { isImagePhoto } from '@/utils';
 
 const IDLE_SCAN: FaceScanState = {
   isScanning: false,
@@ -153,7 +153,7 @@ export function useFaceRecognition(photos: Photo[]) {
     // flatMap 而不是 filter+map：`path` / `fileId` 都是可选字段，
     // 这样写能让编译器确认传下去的都是 string，不必在调用点加断言。
     const candidates = photosRef.current.flatMap((photo) =>
-      photo.path && photo.fileId && !isVideoPhoto(photo)
+      photo.path && photo.fileId && isImagePhoto(photo)
         ? [{ path: photo.path, fileId: photo.fileId }]
         : []
     );

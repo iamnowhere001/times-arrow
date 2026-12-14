@@ -2,8 +2,9 @@
  * 媒体类型：判定与智能分类。
  *
  * ## 判定（扩展名表）
- * `IMAGE_EXTENSIONS` / `VIDEO_EXTENSIONS` 与主进程 `main.cjs` 里的同名表必须保持一致，
- * 否则会出现「渲染层认为可导入、主进程扫描时却过滤掉」这类割裂。
+ * `IMAGE_EXTENSIONS` / `VIDEO_EXTENSIONS` 必须与主进程 `electron/main/media-pipeline.cjs`
+ * 里的同名表逐项相等，否则会出现「渲染层认为可导入、主进程扫描时却过滤掉」这类割裂。
+ * 这条不再是注释里的君子协定：`tests/unit/mediaExtensionsParity.test.ts` 会直接比对两份源码。
  * 由 `isVideoName` / `isImageName` / `mediaKindOf` / `mediaMimeType` / `isVideoPhoto` 提供。
  *
  * ## 智能分类（仿 macOS「照片」：视频 / 自拍 / 实况照片 / 截屏）
@@ -96,8 +97,55 @@ const VIDEO_MIME_BY_EXT: Record<string, string> = {
   mxf: 'application/mxf',
 };
 
+/**
+ * 音频扩展名（不含点）。
+ *
+ * 与视频同理，与主进程 `media-pipeline.cjs` 的 `AUDIO_EXTENSIONS` 逐项相等
+ * （`tests/unit/mediaExtensionsParity.test.ts` 守）。
+ * 其中 `aiff` / `aif` 是 macOS 录音与 GarageBand 的默认格式，**能进库但不能播**
+ * —— 内置 ffmpeg 没有 AIFF 解封装器（实测 `DEMUXER_ERROR_COULD_NOT_OPEN`），
+ * 因此界面要负责把它说明白，而不是给一个黑着的播放器。
+ */
+export const AUDIO_EXTENSIONS = new Set([
+  'mp3',
+  'm4a',
+  'm4b',
+  'aac',
+  'wav',
+  'flac',
+  'aiff',
+  'aif',
+  'ogg',
+  'oga',
+  'opus',
+  'wma',
+  'ape',
+  'amr',
+  'mka',
+]);
+
+/** 音频扩展名 → MIME */
+const AUDIO_MIME_BY_EXT: Record<string, string> = {
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  m4b: 'audio/mp4',
+  aac: 'audio/aac',
+  wav: 'audio/wav',
+  flac: 'audio/flac',
+  aiff: 'audio/aiff',
+  aif: 'audio/aiff',
+  ogg: 'audio/ogg',
+  oga: 'audio/ogg',
+  opus: 'audio/ogg',
+  wma: 'audio/x-ms-wma',
+  ape: 'audio/x-ape',
+  amr: 'audio/amr',
+  mka: 'audio/x-matroska',
+};
+
 export const isVideoName = (name: string): boolean => VIDEO_EXTENSIONS.has(extOfName(name));
 export const isImageName = (name: string): boolean => IMAGE_EXTENSIONS.has(extOfName(name));
+export const isAudioName = (name: string): boolean => AUDIO_EXTENSIONS.has(extOfName(name));
 
 /**
  * HEIC / HEIF 判定。
@@ -119,12 +167,17 @@ export const isHeicName = (name: string): boolean => {
 export const isLivpName = (name: string): boolean => extOfName(name) === 'livp';
 
 /** 文件名 / 路径 → 媒体类型 */
-export const mediaKindOf = (name: string): MediaKind => (isVideoName(name) ? 'video' : 'image');
+export const mediaKindOf = (name: string): MediaKind => {
+  if (isVideoName(name)) return 'video';
+  if (isAudioName(name)) return 'audio';
+  return 'image';
+};
 
 /** 文件名 → MIME（HEIC 统一按 JPEG 处理，因为主进程会转码后提供） */
 export const mediaMimeType = (name: string): string => {
   const ext = extOfName(name);
   if (VIDEO_EXTENSIONS.has(ext)) return VIDEO_MIME_BY_EXT[ext] || 'video/mp4';
+  if (AUDIO_EXTENSIONS.has(ext)) return AUDIO_MIME_BY_EXT[ext] || 'audio/mpeg';
   // .livp 由主进程取出包内主图并转成 JPEG，因此对外按 JPEG 提供
   if (ext === 'livp') return 'image/jpeg';
   if (ext === 'heic' || ext === 'heif') return 'image/jpeg';
@@ -135,16 +188,138 @@ export const mediaMimeType = (name: string): string => {
 export const isVideoPhoto = (photo: Photo): boolean =>
   photo.kind ? photo.kind === 'video' : isVideoName(photo.name);
 
+/** 是否为音频条目（兼容旧数据：未写入 kind 时按扩展名推断） */
+export const isAudioPhoto = (photo: Photo): boolean =>
+  photo.kind ? photo.kind === 'audio' : isAudioName(photo.name);
+
 /**
- * Chromium 内置解码器大多能直接播放的容器。
- * 其余容器（mkv / avi / wmv / rmvb …）仍可导入与整理，但能否播放取决于封装内的编码，
- * 因此只在界面上给出「可能无法播放」的提示，而不是直接禁用。
+ * 是否为图片条目。
+ *
+ * 加音频之前，很多地方用 `!isVideoPhoto(p)` 表达「这是图片」—— 那只对一分为二的世界成立。
+ * 凡是要「只处理图片」的路径（AI 分析、人脸、重复检测的感知哈希、导出重编码、幻灯片），
+ * 必须改用这个判定，否则音频会被当成图片送去解码。
  */
-const COMMONLY_PLAYABLE_VIDEO_EXTS = new Set(['mp4', 'm4v', 'mov', 'webm']);
+export const isImagePhoto = (photo: Photo): boolean =>
+  photo.kind ? photo.kind === 'image' : isImageName(photo.name);
+
+/**
+ * 内置播放器对某个容器的**预期**能力。
+ *
+ * | 取值 | 含义 | 界面动作 |
+ * | --- | --- | --- |
+ * | `native` | 容器能解封装，常见编码能出画面 | 静默播放 |
+ * | `uncertain` | 能解封装，但能否出画面取决于内部编码 | 一次性轻提示 |
+ * | `unsupported` | 连解封装都没有 | 直接给外部播放器入口 |
+ *
+ * **口径来自实测**（Electron 44 / Chromium 152 / macOS arm64：真实样本 + 数帧验证，
+ * 不是按「常见程度」猜的）：
+ * - HEVC 的 `.mov` / `.mp4` **能播**（走 VideoToolbox 平台解码）；
+ * - MKV（H.264）**能播** —— 早先把它判为「不确定」是误报；
+ * - AVI / WMV / ASF 直接 `NotSupportedError`；
+ * - mp4 家族 4K 与 HDR 未逐一实测，仍按 `native` 处理。
+ *
+ * 容器级判断**看不穿编码**：ProRes 的 `.mov` 属于 `native`，实际解码会失败
+ * —— 这类「元数据到了但没有画面尺寸」由播放器的解码看门狗兜底
+ * （`VideoPlayer` 的 `DECODER_PROBE_DELAY` 那一段），不靠扩展名猜。
+ */
+/** 播放预期的三档取值（视频与音频共用） */
+export type PlaybackOutlook = 'native' | 'uncertain' | 'unsupported';
+
+/**
+ * 扩展名 → 可播放性预期。**单一数据源**：新增视频扩展名必须在这里登记，
+ * `tests/unit/mediaTypes.test.ts` 会检查 `VIDEO_EXTENSIONS` 是否被完全覆盖。
+ *
+ * - `native`：解封装 + 常见编码都吃得住（mp4 / m4v / mov / mkv / webm / ogv / ogg）
+ * - `uncertain`：能解封装，出不出画面看内部编码（3gp 家族、MPEG-1/2、TS 家族、f4v）
+ * - `unsupported`：连解封装器都没有（avi / wmv / asf / flv / rm 家族 / vob / divx / dv / mxf）
+ */
+export const VIDEO_PLAYBACK_OUTLOOK: Record<string, PlaybackOutlook> = {
+  // 解封装 + 常见编码
+  mp4: 'native',
+  m4v: 'native',
+  mov: 'native',
+  mkv: 'native',
+  webm: 'native',
+  ogv: 'native',
+  ogg: 'native',
+  // 能解封装，编码不一定
+  '3gp': 'uncertain',
+  '3g2': 'uncertain',
+  mpeg: 'uncertain',
+  mpg: 'uncertain',
+  ts: 'uncertain',
+  m2ts: 'uncertain',
+  mts: 'uncertain',
+  f4v: 'uncertain',
+  // 没有解封装器
+  avi: 'unsupported',
+  wmv: 'unsupported',
+  asf: 'unsupported',
+  flv: 'unsupported',
+  rm: 'unsupported',
+  rmvb: 'unsupported',
+  vob: 'unsupported',
+  divx: 'unsupported',
+  dv: 'unsupported',
+  mxf: 'unsupported',
+};
+
+/**
+ * 该视频在其容器层面的可播放性预期。
+ *
+ * 非视频一律返回 `native`（调用点不必先判类型）；**未登记**的视频容器返回 `uncertain`
+ * —— 宁可给一次轻提示，也不要假装一个没实测过的容器一定能播。
+ */
+export const videoPlaybackOutlook = (name: string): PlaybackOutlook => {
+  const known = VIDEO_PLAYBACK_OUTLOOK[extOfName(name)];
+  if (known) return known;
+  return isVideoName(name) ? 'uncertain' : 'native';
+};
 
 /** 该视频的容器是否「可播放性不确定」，用于提示用户可能需要外部播放器 */
 export const isVideoPlaybackUncertain = (name: string): boolean =>
-  isVideoName(name) && !COMMONLY_PLAYABLE_VIDEO_EXTS.has(extOfName(name));
+  isVideoName(name) && videoPlaybackOutlook(name) === 'uncertain';
+
+/** 该视频的容器是否**确定**播不了（解封装器缺失），用于直接给外部播放器入口 */
+export const isVideoPlaybackUnsupported = (name: string): boolean =>
+  isVideoName(name) && videoPlaybackOutlook(name) === 'unsupported';
+
+/**
+ * 音频扩展名 → 可播放性预期。口径同样来自实测：
+ *
+ * - `native`：m4a(AAC) / mp3 / flac(24bit) / wav 都能播；
+ * - `uncertain`：裸 AAC 流与 matroska 音频，取决于内部编码；
+ * - `unsupported`：**aiff / aif**（内置 ffmpeg 没有 AIFF 解封装器，实测直接打不开）、
+ *   wma / ape / amr —— 这类只做整理，播放交给系统播放器。
+ */
+export const AUDIO_PLAYBACK_OUTLOOK: Record<string, PlaybackOutlook> = {
+  mp3: 'native',
+  m4a: 'native',
+  m4b: 'native',
+  wav: 'native',
+  flac: 'native',
+  ogg: 'native',
+  oga: 'native',
+  opus: 'native',
+  aac: 'uncertain',
+  mka: 'uncertain',
+  aiff: 'unsupported',
+  aif: 'unsupported',
+  wma: 'unsupported',
+  ape: 'unsupported',
+  amr: 'unsupported',
+};
+
+/** 该音频在其容器层面的可播放性预期（非音频返回 `native`，调用点不必先判类型） */
+export const audioPlaybackOutlook = (name: string): PlaybackOutlook => {
+  const known = AUDIO_PLAYBACK_OUTLOOK[extOfName(name)];
+  if (known) return known;
+  return isAudioName(name) ? 'uncertain' : 'native';
+};
+
+/** 该音频是否**确定**播不了（如 AIFF / WMA），界面要直接给外部播放器入口 */
+export const isAudioPlaybackUnsupported = (name: string): boolean =>
+  isAudioName(name) && audioPlaybackOutlook(name) === 'unsupported';
 
 // ---------------------------------------------------------------------------
 // 智能分类：视频 / 自拍 / 实况照片 / 截屏

@@ -15,7 +15,7 @@ import { computeAlbumCounts, type AlbumCountCache } from '@/lib/album/albumCount
 import { photosInAlbum } from '@/lib/album/manualAlbums';
 import { groupPhotos, sortPhotosByTimeline } from '@/lib/media/photoGrouping';
 import { buildLivePairs, isSelfiePhoto, isScreenshotPhoto } from '@/lib/media/mediaTypes';
-import { isVideoPhoto } from '@/utils';
+import { isAudioPhoto, isVideoPhoto } from '@/utils';
 import {
   applyPhotoFilters,
   buildFilterFacets,
@@ -83,6 +83,7 @@ export interface LibraryDerivedResult {
     all: number;
     favorites: number;
     videos: number;
+    audios: number;
     images: number;
     selfies: number;
     screenshots: number;
@@ -213,6 +214,7 @@ export function useLibraryDerived({
 
   const counts = useMemo(() => {
     let videos = 0;
+    let audios = 0;
     let favorites = 0;
     let selfies = 0;
     let screenshots = 0;
@@ -222,6 +224,10 @@ export function useLibraryDerived({
       if (p.isFavorite) favorites += 1;
       if (isVideoPhoto(p)) {
         videos += 1;
+        continue;
+      }
+      if (isAudioPhoto(p)) {
+        audios += 1;
         continue;
       }
       // 智能分类（自拍 / 截屏 / 实况照片）只针对图片
@@ -234,7 +240,8 @@ export function useLibraryDerived({
       all: displayPhotos.length,
       favorites,
       videos,
-      images: displayPhotos.length - videos,
+      audios,
+      images: displayPhotos.length - videos - audios,
       selfies,
       screenshots,
       livePhotos,
