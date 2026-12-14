@@ -390,6 +390,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 4. Tailwind v4 基础规则放 `@layer base`。
 5. 不要把 `--blur-*` 命名成 `--blur-sm`（与 Tailwind 命名空间冲突）。
 6. 跑 `designTokens.test.ts`；改了整页视图外观还要 `npm run test:e2e:update` 重写截图基线。
+7. 动效与过渡的编排规则（谁先动、谁后动、怎么降级）见 [`motion.md`](./motion.md)；新增前先复用手里的令牌与关键帧。
 
 ### 6.9 新增端到端用例
 

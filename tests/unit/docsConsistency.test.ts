@@ -177,6 +177,7 @@ describe('文档一致性', () => {
       'docs/external.md',
       'docs/quality.md',
       'docs/decisions.md',
+      'docs/motion.md',
     ];
     const missing = layered.filter((doc) => {
       const head = read(doc).slice(0, 600);

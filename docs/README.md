@@ -21,6 +21,7 @@
 | 搜索 / 筛选 / 位置 | `AGENTS.md` §4.3 → `src/lib/filter/` | ipc、external |
 | 缩略图 / 媒体 / 性能 | `AGENTS.md` §4.6 → `src/lib/cache/` → `electron/main/media-pipeline.cjs` | decisions |
 | 主题 / 视觉 | `AGENTS.md` §4.7 → `src/styles/styles.css` → `src/components/common/` | 其余全部 |
+| 动效 / 交互反馈 | [`motion.md`](./motion.md) → `src/styles/styles.css` → `AGENTS.md` §4.7 | decisions、ROADMAP |
 | 人脸 / 重复检测 / 连拍挑片 | [`architecture.md`](./architecture.md) 对应节 → `electron/main/face/`、`src/lib/duplicate/` 或 `src/lib/culling/` | external |
 | 打包 / 发布 / 版本 | [`quality.md`](./quality.md) §1 → `build/` → `scripts/release.sh` | data-model、ipc |
 | 产品方向 / 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §4 / §10（当前批次看 §4.11） | 其余全部 |
@@ -87,6 +88,7 @@
 | `privacy.md` | 面向用户：碰哪些数据、三条联网通道、哪些事不做、密钥与诊断包边界 | 功能用法（→ README）、字段（→ types） | 联网通道、密钥存储、诊断包范围变化 |
 | `quality.md` | 怎么证明没改坏 | 具体测试用例（→ `tests/`） | 命令、测试分层、DoD、棘轮规则变化 |
 | `decisions.md` | 为什么是现在这样 | 实现细节 | 关键取舍变化 |
+| `motion.md` | 动效怎么编排、为什么这么走、哪些地方刻意不动 | 令牌取值（→ `styles.css`）、排期（→ `ROADMAP.md` §4） | 交互节奏、开合顺序、固定预览与分区导航的规则变化 |
 | `design-review-2026-12.md` | 展示与交互的审查结论、优化方案、验收口径 | 实现细节（→ 组件代码）、排期（→ `ROADMAP.md` §4） | 复审时另起新文件，不改旧快照 |
 | `critical-review-2026-12.md` | 第一轮工程与架构的对抗性审查：会伤到用户的缺陷、架构内聚、过度工程、修复优先级 | 展示与交互（→ `design-review-2026-12.md`）、排期（→ `ROADMAP.md` §4） | 复审时另起新文件，不改旧快照 |
 | `critical-review-2026-12-11.md` | 第二轮审查：修复核验、启动与预览成本、可以突破的约束、下一批优先级 | 第一轮完整论证（→ `critical-review-2026-12.md`）、排期（→ `ROADMAP.md` §4） | 复审时另起新文件，不改旧快照 |
@@ -133,6 +135,7 @@
 | 外部能力 / 依赖边界 | `external.md` |
 | 命令 / 测试分层 / DoD | `quality.md` |
 | 关键取舍 | `decisions.md` |
+| 动效 / 交互节奏 | `motion.md` |
 | 文档本身增删 | 本文 + 检查 `AGENTS.md` §6 的链接是否仍成立 |
 
 ---
@@ -149,6 +152,7 @@ docs/
 ├── privacy.md           # 面向用户：数据、联网通道、密钥与诊断包边界
 ├── quality.md           # 验证基线、测试分层、DoD、棘轮
 ├── decisions.md         # ADR：关键决策与守卫
+├── motion.md            # 交互与动效编排：节奏、开合顺序、固定预览与分区导航、降级
 ├── design-review-2026-12.md  # 设计与交互审查：发现、方案、验收（快照）
 ├── critical-review-2026-12.md # 工程与架构批判性审查：缺陷、架构、优先级（快照）
 ├── critical-review-2026-12-11.md # 第二轮：修复核验、启动与预览成本、可突破的约束（快照）
