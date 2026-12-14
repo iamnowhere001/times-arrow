@@ -13,19 +13,20 @@ import SettingsView from '@/components/settings/SettingsView';
  *
  * **为什么是 sheet 而不是独立窗口**：独立 `BrowserWindow` 要额外处理跨窗口状态
  * 同步（主题一改两个窗口都得跟着变）、窗口位置记忆、关闭时机，收益却只是
- * 「能同时看照片和设置」。840×600 的居中面板已经够放下四页签，代价小得多。
+ * 「能同时看照片和设置」。860×640 的居中面板已经够放下五页签，代价小得多。
  *
- * 尺寸按内容定：左侧 248px 导航 + 右侧 592px 内容。宽度给足让「外观」页的
- * 三张主题卡片不再挤，高度 600 让「通用」页四组设置一屏看完，不出现滚动条
- * —— 设置页一旦要滚，用户就开始找不到东西。
+ * 尺寸按内容定（2026-12-14 上调）：左侧 236px 导航 + 右侧 624px 内容。
+ * 600 高是 v0.7.0 的估算，那时「通用」只有三行入口；现在每行多了本机事实、
+ * 「外观」多了第三组（减少透明度），600 会让外观页最后一组压在面板边缘上。
+ * 640 是「五页签里最长的一页也能整屏读完」的最小值 —— 再加就只是把空白放大。
  */
 type SettingsProps = ComponentProps<typeof SettingsView>;
 
-interface SettingsSheetProps extends Omit<SettingsProps, 'onBack' | 'variant'> {
+interface SettingsSheetProps extends Omit<SettingsProps, 'onBack' | 'variant' | 'suspended'> {
   isOpen: boolean;
   onClose: () => void;
   /**
-   * 面板之上又开了别的弹层（AI 设置 / 数据与备份）时暂停自己的 Esc 与焦点陷阱。
+   * 面板之上又开了别的弹层（AI 设置 / 数据与备份）时暂停自己的 Esc、焦点陷阱与 ⌘F。
    * 两个 ModalShell 同时监听捕获阶段的 Esc，先打开的那个会先执行 ——
    * 不暂停的话，在 AI 设置里按一次 Esc 会把设置面板一起关掉。
    */
@@ -45,7 +46,7 @@ const SettingsSheet: React.FC<SettingsSheetProps> = ({
     zIndex={80}
     a11yDisabled={suspended}
     ariaLabel="设置"
-    panelClassName="glass-surface glass-surface--strong rounded-2xl w-[840px] max-w-[92vw] h-[600px] max-h-[86vh] overflow-hidden animate-scaleIn flex flex-col"
+    panelClassName="glass-surface glass-surface--strong rounded-2xl w-[860px] max-w-[92vw] h-[640px] max-h-[88vh] overflow-hidden animate-scaleIn flex flex-col"
   >
     <ErrorBoundary
       label="设置"
@@ -57,7 +58,7 @@ const SettingsSheet: React.FC<SettingsSheetProps> = ({
         />
       }
     >
-      <SettingsView {...settings} onBack={onClose} variant="sheet" />
+      <SettingsView {...settings} onBack={onClose} variant="sheet" suspended={suspended} />
     </ErrorBoundary>
   </ModalShell>
 );

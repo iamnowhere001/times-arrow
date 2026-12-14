@@ -11,6 +11,10 @@ export interface TagEditorProps {
 /**
  * 用户标签：可编辑、参与搜索，也可作为筛选 / 智能相簿条件。
  * 输入框内容仍由父组件持有，切图时的清空逻辑因此保持原样。
+ *
+ * 两个细节：标签名允许截断（`#一本很长的标签名` 不该把整行顶出面板，
+ * 完整的名字留在 title 里）；输入框与「添加」按同一个 32px 高度对齐，
+ * 不再各靠 padding 凑出一个差 1px 的按钮。
  */
 export const TagEditor: React.FC<TagEditorProps> = ({
   tags,
@@ -22,26 +26,30 @@ export const TagEditor: React.FC<TagEditorProps> = ({
   return (
     <div className="border-t border-[var(--border-subtle)] pt-4 animate-fadeIn">
       <label className="section-label">标签</label>
-      <div className="mt-3 flex flex-wrap gap-1.5">
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
         {tags.map((tag) => (
           <span
             key={tag}
-            className="group flex items-center gap-0.5 pl-2.5 pr-1 py-0.5 rounded-full text-caption font-medium bg-[rgba(var(--accent-cyan-rgb),0.12)] text-[var(--accent-cyan)] border border-[rgba(var(--accent-cyan-rgb),0.22)]"
+            className="group flex max-w-full items-center gap-0.5 rounded-full border border-[rgba(var(--accent-cyan-rgb),0.22)] bg-[rgba(var(--accent-cyan-rgb),0.12)] py-0.5 pr-1 pl-2.5 text-caption font-medium text-[var(--accent-cyan)]"
           >
-            #{tag}
+            <span className="truncate" title={`#${tag}`}>
+              #{tag}
+            </span>
             <button
               type="button"
               onClick={() => onRemoveTag(tag)}
               title={`移除标签「${tag}」`}
-              className="flex items-center justify-center w-4 h-4 rounded-full text-[var(--accent-cyan)] hover:bg-[rgba(var(--accent-cyan-rgb),0.25)] transition-colors"
+              aria-label={`移除标签「${tag}」`}
+              className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[rgba(var(--accent-cyan-rgb),0.25)]"
             >
               <svg
-                className="w-2.5 h-2.5"
+                className="h-2.5 w-2.5"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
                 strokeWidth="3"
                 strokeLinecap="round"
+                aria-hidden="true"
               >
                 <path d="M6 18L18 6M6 6l12 12" />
               </svg>
@@ -49,11 +57,11 @@ export const TagEditor: React.FC<TagEditorProps> = ({
           </span>
         ))}
         {tags.length === 0 && (
-          <span className="text-caption text-[var(--text-quaternary)]">还没有标签</span>
+          <span className="text-caption text-[var(--text-tertiary)]">还没有标签</span>
         )}
       </div>
 
-      <div className="mt-3 flex gap-2">
+      <div className="mt-2.5 flex items-stretch gap-2">
         <input
           type="text"
           value={tagInput}
@@ -65,18 +73,18 @@ export const TagEditor: React.FC<TagEditorProps> = ({
             }
           }}
           placeholder="输入标签后回车"
-          className="flex-1 min-w-0 px-3 py-2 text-body rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
+          className="h-8 min-w-0 flex-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2.5 text-body text-[var(--text-primary)] transition-colors outline-hidden placeholder-[var(--text-quaternary)] focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)]"
         />
         <button
           type="button"
           onClick={() => onAddTag(tagInput)}
           disabled={!tagInput.trim()}
-          className="shrink-0 px-3 py-2 text-caption font-medium rounded-md text-[var(--text-secondary)] border border-[var(--border-default)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+          className="h-8 shrink-0 rounded-md border border-[var(--border-default)] px-3 text-caption font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
         >
           添加
         </button>
       </div>
-      <p className="mt-2 text-micro text-[var(--text-quaternary)]">
+      <p className="mt-2 text-micro text-[var(--text-tertiary)]">
         标签会参与搜索，也可在筛选面板中按标签过滤。
       </p>
     </div>

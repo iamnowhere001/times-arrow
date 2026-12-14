@@ -1,135 +1,154 @@
 import React from 'react';
 import type { Photo } from '@/types';
-import { formatDate } from '@/utils';
+import { extOfName, formatBytes, formatDate } from '@/utils';
 
 export interface FileInfoPanelProps {
   photo: Photo;
   isVideo: boolean;
+  /** 图片才有「格式」这一行：视频 / 音频的容器格式由各自的信息面板给出 */
+  showFormat?: boolean;
 }
 
 /**
- * 文件信息（尺寸 / 时间 / EXIF）。纯展示，不持有状态。
+ * 文件信息（格式 / 体积 / 尺寸 / 时间 / 拍摄参数）。纯展示，不持有状态。
  * 调用点用 key 绑定 photo.id，切图时重播一次入场动画。
+ *
+ * 两条排版规则：
+ *   1. **读数是右对齐的一列**：用 `dl` + 两端对齐的行，不用定宽截断 ——
+ *      定宽 160px 在 320px 的窄面板里会把「2020年9月18日 19:12」截成半句。
+ *   2. **一条发丝线只代表一次语境切换**：从「文件的属性」切到「图像的属性」。
+ *      线后面必须有组标，否则那道线看起来只是随手的留白。
  */
-export const FileInfoPanel: React.FC<FileInfoPanelProps> = ({ photo, isVideo }) => {
+const Row: React.FC<{
+  label: React.ReactNode;
+  value: React.ReactNode;
+  title?: string;
+  /** 缺失值用低一档颜色，并且不要让它看起来像真值 */
+  muted?: boolean;
+  /** 长文本（镜头型号）允许截断 */
+  truncate?: boolean;
+}> = ({ label, value, title, muted = false, truncate = false }) => (
+  <div className="flex items-baseline justify-between gap-3 py-1">
+    <dt className="shrink-0 text-[var(--text-secondary)]">{label}</dt>
+    <dd
+      title={title}
+      className={`min-w-0 text-right font-medium tabular-nums ${
+        truncate ? 'truncate' : 'whitespace-nowrap'
+      } ${muted ? 'text-[var(--text-tertiary)]' : 'text-[var(--text-primary)]'}`}
+    >
+      {value}
+    </dd>
+  </div>
+);
+
+const GroupLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <label className="section-label">{children}</label>
+);
+
+export const FileInfoPanel: React.FC<FileInfoPanelProps> = ({
+  photo,
+  isVideo,
+  showFormat = false,
+}) => {
+  const exif = photo.exif;
+  const format = extOfName(photo.name).toUpperCase();
+
+  const takenText = photo.dateTaken ? formatDate(photo.dateTaken) : null;
+  const modifiedText = formatDate(photo.lastModified);
+  const createdText = photo.dateCreated ? formatDate(photo.dateCreated) : null;
+  /** 同一分钟内创建与修改相同，就是「拷进来之后没再动过」：
+      两行一模一样的值只会让人以为自己看错了，合成一行「文件时间」 */
+  const sameFileTime = createdText !== null && createdText === modifiedText;
+
+  const hasGear = Boolean(exif && (exif.make || exif.model || exif.lensModel));
+  const hasShotMeta = Boolean(
+    exif && (exif.focalLength || exif.fNumber || exif.exposureTime || exif.iso)
+  );
+  const hasImageMeta = Boolean(exif && (exif.orientation || exif.colorSpace || exif.gps));
+
   return (
     <div className="border-t border-[var(--border-subtle)] pt-4 animate-fadeIn">
-      <label className="section-label">文件信息</label>
-      <div className="mt-3 space-y-2.5 text-body">
+      <GroupLabel>文件信息</GroupLabel>
+      <dl className="mt-2.5 text-body">
+        {showFormat && format && <Row label="格式" value={format} />}
+        <Row label="体积" value={formatBytes(photo.size)} />
         {!isVideo && photo.dimensions && (
-          <div className="flex justify-between">
-            <span className="text-[var(--text-secondary)]">尺寸</span>
-            <span className="text-[var(--text-primary)] font-medium tabular-nums">
-              {photo.dimensions.width} × {photo.dimensions.height}
-            </span>
-          </div>
+          <Row label="尺寸" value={`${photo.dimensions.width} × ${photo.dimensions.height}`} />
         )}
-        <div className="flex justify-between items-start">
-          <span className="text-[var(--text-secondary)]">
-            内容创建时间
-            {photo.dateAdjusted && (
-              <span
-                className="ml-1.5 text-caption font-medium text-[var(--accent-cyan)]"
-                title="该时间已被手动调整（原文件未改动）"
-              >
-                已修正
-              </span>
-            )}
-          </span>
-          <span
-            title={photo.dateTaken ? undefined : '该照片未包含拍摄时间（EXIF）信息'}
-            className={`font-medium text-right w-40 truncate ${photo.dateTaken ? 'text-[var(--text-primary)]' : 'text-[var(--text-tertiary)]'}`}
-          >
-            {/* 缺失值统一用长破折号：与视频信息里的「分辨率 / 容器格式」保持同一套占位符号 */}
-            {photo.dateTaken ? formatDate(photo.dateTaken) : '—'}
-          </span>
-        </div>
-        <div className="flex justify-between items-start">
-          <span className="text-[var(--text-secondary)]">修改时间</span>
-          <span className="text-[var(--text-primary)] font-medium text-right w-40 truncate">
-            {formatDate(photo.lastModified)}
-          </span>
-        </div>
-        <div className="flex justify-between items-start">
-          <span className="text-[var(--text-secondary)]">创建时间</span>
-          {/* 文件系统没给出 birthtime 时不再拿「修改时间」顶替：
-                      两者一旦长得一样，就分不清这是真值还是兜底值 */}
-          <span
-            title={photo.dateCreated ? undefined : '文件系统未提供该文件创建时间（birthtime）'}
-            className={`font-medium text-right w-40 truncate ${photo.dateCreated ? 'text-[var(--text-primary)]' : 'text-[var(--text-tertiary)]'}`}
-          >
-            {photo.dateCreated ? formatDate(photo.dateCreated) : '—'}
-          </span>
-        </div>
+        <Row
+          label={
+            <>
+              拍摄时间
+              {photo.dateAdjusted && (
+                <span
+                  className="ml-1.5 text-micro font-medium text-[var(--accent-cyan)]"
+                  title="该时间已被手动调整（原文件未改动）"
+                >
+                  已修正
+                </span>
+              )}
+            </>
+          }
+          value={takenText ?? '—'}
+          muted={!takenText}
+          title={takenText ? undefined : '该照片未包含拍摄时间（EXIF）信息'}
+        />
+        {sameFileTime ? (
+          <Row
+            label="文件时间"
+            value={modifiedText}
+            title={`文件系统记录的创建与修改时间相同（${modifiedText}）`}
+          />
+        ) : (
+          <>
+            <Row label="修改时间" value={modifiedText} />
+            <Row
+              label="创建时间"
+              // 文件系统没给出 birthtime 时不再拿「修改时间」顶替：
+              // 两者一旦长得一样，就分不清这是真值还是兜底值
+              value={createdText ?? '—'}
+              muted={!createdText}
+              title={createdText ? undefined : '文件系统未提供该文件创建时间（birthtime）'}
+            />
+          </>
+        )}
+      </dl>
 
-        {photo.exif &&
-          (photo.exif.make ||
-            photo.exif.model ||
-            photo.exif.fNumber ||
-            photo.exif.orientation ||
-            photo.exif.colorSpace ||
-            photo.exif.gps) && (
-            <div className="pt-3 mt-3 border-t border-[var(--border-subtle)] space-y-2">
-              {photo.exif.model && (
-                <div className="flex justify-between gap-2">
-                  <span className="text-[var(--text-secondary)] shrink-0">相机</span>
-                  <span
-                    className="min-w-0 text-right text-[var(--text-primary)] font-medium truncate"
-                    title={photo.exif.model}
-                  >
-                    {photo.exif.make} {photo.exif.model}
-                  </span>
-                </div>
-              )}
-              {photo.exif.lensModel && (
-                <div className="flex justify-between gap-2">
-                  <span className="text-[var(--text-secondary)] shrink-0">镜头</span>
-                  <span
-                    className="min-w-0 text-right text-[var(--text-primary)] font-medium truncate"
-                    title={photo.exif.lensModel}
-                  >
-                    {photo.exif.lensModel}
-                  </span>
-                </div>
-              )}
-              <div className="flex justify-between font-numeric text-caption tabular-nums text-[var(--text-tertiary)] pt-1">
-                <span>{photo.exif.focalLength ? `${photo.exif.focalLength}` : ''}</span>
-                <div className="flex gap-2">
-                  <span>{photo.exif.fNumber ? `${photo.exif.fNumber}` : ''}</span>
-                  <span>{photo.exif.exposureTime ? `${photo.exif.exposureTime}s` : ''}</span>
-                  <span>{photo.exif.iso ? `ISO ${photo.exif.iso}` : ''}</span>
-                </div>
+      {(hasGear || hasShotMeta || hasImageMeta) && (
+        <div className="mt-3 border-t border-[var(--border-subtle)] pt-3">
+          <GroupLabel>图像属性</GroupLabel>
+          <dl className="mt-2 text-body">
+            {exif?.model && (
+              <Row
+                label="相机"
+                value={`${exif.make ?? ''} ${exif.model}`.trim()}
+                title={`${exif.make ?? ''} ${exif.model}`.trim()}
+                truncate
+              />
+            )}
+            {exif?.lensModel && (
+              <Row label="镜头" value={exif.lensModel} title={exif.lensModel} truncate />
+            )}
+            {hasShotMeta && (
+              <div className="flex flex-wrap justify-end gap-x-2.5 gap-y-1 py-1 text-caption tabular-nums text-[var(--text-tertiary)]">
+                {exif?.focalLength && <span>{exif.focalLength}</span>}
+                {exif?.fNumber && <span>{exif.fNumber}</span>}
+                {exif?.exposureTime && <span>{exif.exposureTime}s</span>}
+                {exif?.iso && <span>ISO {exif.iso}</span>}
               </div>
-              {photo.exif.orientation && (
-                <div className="flex justify-between gap-2">
-                  <span className="text-[var(--text-secondary)] shrink-0">方向</span>
-                  <span className="min-w-0 text-right text-[var(--text-primary)] font-medium truncate">
-                    {photo.exif.orientation}
-                  </span>
-                </div>
-              )}
-              {photo.exif.colorSpace && (
-                <div className="flex justify-between gap-2">
-                  <span className="text-[var(--text-secondary)] shrink-0">色彩空间</span>
-                  <span className="min-w-0 text-right text-[var(--text-primary)] font-medium truncate">
-                    {photo.exif.colorSpace}
-                  </span>
-                </div>
-              )}
-              {photo.exif.gps && (
-                <div className="flex justify-between gap-2">
-                  <span className="text-[var(--text-secondary)] shrink-0">位置</span>
-                  <span
-                    className="min-w-0 text-right text-[var(--text-primary)] font-medium font-numeric text-caption tabular-nums truncate"
-                    title={`${photo.exif.gps.latitude}, ${photo.exif.gps.longitude}`}
-                  >
-                    {photo.exif.gps.latitude.toFixed(4)}, {photo.exif.gps.longitude.toFixed(4)}
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-      </div>
+            )}
+            {exif?.orientation && <Row label="方向" value={exif.orientation} />}
+            {exif?.colorSpace && <Row label="色彩空间" value={exif.colorSpace} />}
+            {exif?.gps && (
+              <Row
+                label="位置"
+                value={`${exif.gps.latitude.toFixed(4)}, ${exif.gps.longitude.toFixed(4)}`}
+                title={`${exif.gps.latitude}, ${exif.gps.longitude}`}
+              />
+            )}
+          </dl>
+        </div>
+      )}
     </div>
   );
 };

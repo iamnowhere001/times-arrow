@@ -108,10 +108,12 @@ export const DetailsSectionNav: React.FC<DetailsSectionNavProps> = ({
             }`}
           >
             {section.label}
-            {/* 指示线贴在与导航同一条发丝线上，切换只做透明度过渡，不做滑动 */}
+            {/* 指示线贴在与导航同一条发丝线上，切换只做透明度过渡，不做滑动。
+                左右各让 10px，正好等于按钮的 px-2.5 —— 线宽因此严格等于文字宽度，
+                否则两字分区会拖着一条比字宽出去一圈的下划线，看着像没对齐 */}
             <span
               aria-hidden="true"
-              className={`absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-[var(--accent-blue)] transition-opacity duration-200 ${
+              className={`absolute inset-x-2.5 bottom-0 h-[2px] rounded-full bg-[var(--accent-blue)] transition-opacity duration-200 ${
                 isActive ? 'opacity-100' : 'opacity-0'
               }`}
             />

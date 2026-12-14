@@ -7,6 +7,7 @@ import { PreviewSection, type ExportPreviewData } from './PreviewSection';
 import { TagEditor } from './TagEditor';
 import { VideoInfoPanel } from './VideoInfoPanel';
 import { AudioInfoPanel } from './AudioInfoPanel';
+import Glyph from '@/components/common/Glyph';
 import { Photo } from '@/types';
 import { extOfName, formatBytes, formatVideoDuration, isAudioPhoto, isVideoPhoto } from '@/utils';
 import { audioPlaybackOutlook, videoPlaybackOutlook } from '@/lib/media/mediaTypes';
@@ -164,6 +165,17 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
 
   const videoDuration = isVideo ? formatVideoDuration(photo.duration) : '';
   const videoExt = isVideo ? extOfName(photo.name) : '';
+
+  /** 导出格式的显示名：内部值是 MIME，界面上只出现扩展名口径 */
+  const exportFormatLabel =
+    exportSettings.format === 'image/jpeg'
+      ? 'JPEG'
+      : exportSettings.format === 'image/png'
+        ? 'PNG'
+        : 'WebP';
+  /** 重编码相对原文件的体积变化（正数=变小）；预览未就绪时为 null */
+  const exportSavingPercent =
+    previewData && photo.size > 0 ? Math.round((1 - previewData.size / photo.size) * 100) : null;
   const playbackOutlook = isVideo ? videoPlaybackOutlook(photo.name) : 'native';
   const { tags: audioTags, status: audioTagsStatus } = useAudioTags(photo, isAudio);
 
@@ -383,11 +395,24 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
         style={{ width }}
         className={`h-full bg-[var(--bg-elevated)] border-l border-[var(--border-subtle)] select-text flex flex-col overflow-hidden ${drawerContentClass}`}
       >
-        <div className="flex h-11 shrink-0 items-center border-b border-[var(--border-subtle)] px-5">
+        <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] pr-2 pl-5">
           <h2 className="text-subhead font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
             {/* 与情境条的「已选 N 项」同一口径：两处同时可见，不能一个「已选」一个「已选择」 */}
             {isMulti ? `已选 ${selectedPhotos.length} 项` : '详情'}
           </h2>
+          {/* 面板自己带一个关闭入口：此前只能回到工具栏找同一个开关，
+              抽屉类面板的右上角缺一个「退出去」的把手 */}
+          <button
+            type="button"
+            onClick={() => layoutActions.setDetailsPaneOpen(false)}
+            title="关闭详情面板"
+            aria-label="关闭详情面板"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--text-tertiary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)] focus-visible:outline-hidden"
+          >
+            <Glyph size={14} strokeWidth={2}>
+              <path d="M6 18L18 6M6 6l12 12" />
+            </Glyph>
+          </button>
         </div>
 
         {/* 预览固定在顶部：翻看标签与 EXIF 时，照片始终留在视线里 */}
@@ -401,6 +426,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
             rename={rename}
             onVideoMetadata={handleVideoMetadata}
             onVideoError={() => setVideoStatus('error')}
+            onReveal={handleRevealInFinder}
           />
         )}
         {!isMulti && (
@@ -416,60 +442,81 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
             <div className="p-5 space-y-6">
               <section data-details-section="info" aria-label="信息" className="space-y-6">
                 {/* 导出与压缩基于 canvas 重编码，仅对图片有意义。
-                    这里是「操作」，和下方「文件信息」那类「数据」分开表达：
-                    一行标题 + 副标题 + 一个真正的开关（点击区覆盖整行右侧，语义清晰）。 */}
+                    这里是「操作」，下方「文件信息」是「数据」—— 用一张卡片把两类内容分开，
+                    卡片内的三行沿用「标签在左、取值在右」的同一套节奏。
+                    整行就是开关（role="switch"）：点击区从标题铺到轨道，副标题随状态换口，
+                    关着时说「会做什么」，开着时说「现在是什么」—— 不再用一个 11px 的
+                    低对比「启用 / 已启用」去重复轨道已经表达过的信息。 */}
                 {isImage && (
-                  <div>
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <label className="text-xs font-semibold text-[var(--text-secondary)] block">
+                  <div
+                    className={`rounded-md border bg-[var(--bg-glass)] transition-colors duration-200 ${
+                      isExportMode
+                        ? 'border-[rgba(var(--accent-blue-rgb),0.3)]'
+                        : 'border-[var(--border-subtle)]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isExportMode}
+                      aria-label="导出与压缩"
+                      onClick={() => setIsExportMode(!isExportMode)}
+                      title={isExportMode ? '关闭导出与压缩' : '开启导出与压缩'}
+                      className={`flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-glass-hover)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.5)] focus-visible:outline-hidden ${
+                        isExportMode ? 'rounded-t-md' : 'rounded-md'
+                      }`}
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-body font-medium text-[var(--text-primary)]">
                           导出与压缩
-                        </label>
-                        <p className="text-micro text-[var(--text-quaternary)] mt-0.5">
-                          转换格式或降低体积后另存
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={isExportMode}
-                        onClick={() => setIsExportMode(!isExportMode)}
-                        title={isExportMode ? '关闭导出与压缩' : '开启导出与压缩'}
-                        className="shrink-0 group flex items-center gap-2"
-                      >
+                        </span>
                         <span
-                          className={`text-micro font-medium transition-colors ${
+                          className={`mt-0.5 block text-caption leading-relaxed transition-colors ${
                             isExportMode
                               ? 'text-[var(--accent-cyan)]'
-                              : 'text-[var(--text-quaternary)] group-hover:text-[var(--text-tertiary)]'
+                              : 'text-[var(--text-tertiary)]'
                           }`}
                         >
-                          {isExportMode ? '已启用' : '启用'}
+                          {isExportMode
+                            ? `${exportFormatLabel} · ${
+                                exportSettings.format === 'image/png'
+                                  ? '无损'
+                                  : `质量 ${Math.round(exportSettings.quality * 100)}%`
+                              }${previewData ? ` · ${formatBytes(previewData.size)}` : ''}`
+                            : '转换格式或降低体积后另存'}
                         </span>
+                      </span>
+                      {/* 轨道：关闭态必须看得出「这是个开关」。只靠 9.5% 的灰底，
+                          在浅色相纸上会被读成禁用，所以补一道描边（与关于页同款） */}
+                      <span
+                        aria-hidden="true"
+                        className={`flex h-5 w-9 shrink-0 items-center rounded-full border px-[3px] transition-colors duration-200 ${
+                          isExportMode
+                            ? 'border-transparent bg-[var(--accent-blue)]'
+                            : 'border-[var(--border-default)] bg-[var(--bg-glass-active)]'
+                        }`}
+                      >
                         <span
-                          className={`relative w-9 h-5 rounded-full transition-colors duration-200 ${
-                            isExportMode ? 'bg-[var(--accent-blue)]' : 'bg-[var(--bg-glass-active)]'
+                          className={`h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-entrance ${
+                            isExportMode ? 'translate-x-[14px]' : 'translate-x-0'
                           }`}
-                        >
-                          <span
-                            className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-entrance ${
-                              isExportMode ? 'translate-x-4' : 'translate-x-0'
-                            }`}
-                          />
-                        </span>
-                      </button>
-                    </div>
+                        />
+                      </span>
+                    </button>
 
                     {isExportMode && (
-                      <div className="mt-3 bg-[var(--bg-glass)] rounded-md p-3 border border-[var(--border-subtle)] space-y-4 animate-fadeIn">
-                        <div>
-                          <label className="text-caption font-medium text-[var(--text-secondary)] mb-1 block">
+                      <div className="animate-fadeIn space-y-3 border-t border-[var(--border-subtle)] px-3.5 py-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <span
+                            id="export-format-label"
+                            className="shrink-0 text-caption text-[var(--text-secondary)]"
+                          >
                             格式
-                          </label>
+                          </span>
                           <div
-                            className="flex bg-[var(--bg-input)] rounded-sm p-1 border border-[var(--border-subtle)] shadow-xs"
+                            className="flex w-40 items-center gap-0.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] p-0.5"
                             role="radiogroup"
-                            aria-label="导出格式"
+                            aria-labelledby="export-format-label"
                           >
                             {['image/jpeg', 'image/png', 'image/webp'].map((fmt) => (
                               <button
@@ -478,17 +525,17 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                                 role="radio"
                                 aria-checked={exportSettings.format === fmt}
                                 onClick={() => setExportSettings((s) => ({ ...s, format: fmt }))}
-                                className={`flex-1 py-1.5 text-caption font-medium rounded-sm transition-all ${
+                                className={`flex-1 rounded-sm py-1 text-caption font-medium transition-colors duration-150 ${
                                   exportSettings.format === fmt
-                                    ? 'bg-[var(--accent-blue)] text-[var(--accent-contrast)] shadow-xs'
-                                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)]'
+                                    ? 'bg-[var(--bg-glass-active)] text-[var(--text-primary)]'
+                                    : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]'
                                 }`}
                               >
                                 {fmt === 'image/jpeg'
                                   ? 'JPEG'
                                   : fmt === 'image/png'
                                     ? 'PNG'
-                                    : 'WEBP'}
+                                    : 'WebP'}
                               </button>
                             ))}
                           </div>
@@ -496,14 +543,14 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
 
                         {exportSettings.format !== 'image/png' && (
                           <div>
-                            <div className="flex justify-between mb-1">
+                            <div className="flex items-baseline justify-between gap-3">
                               <label
                                 htmlFor="export-quality"
-                                className="text-xs font-medium text-[var(--text-secondary)]"
+                                className="text-caption text-[var(--text-secondary)]"
                               >
                                 质量
                               </label>
-                              <span className="text-xs font-medium text-[var(--accent-cyan)]">
+                              <span className="text-caption font-medium tabular-nums text-[var(--accent-cyan)]">
                                 {Math.round(exportSettings.quality * 100)}%
                               </span>
                             </div>
@@ -520,10 +567,48 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                                   quality: parseFloat(e.target.value),
                                 }))
                               }
-                              className="w-full h-1.5 rounded-full appearance-none cursor-pointer accent-[var(--accent-blue)]"
+                              className="mt-1.5 w-full h-1.5 rounded-full appearance-none cursor-pointer accent-[var(--accent-blue)]"
                             />
                           </div>
                         )}
+
+                        {/* 体积对比放在「导出」这张卡里，而不是文件名下面：
+                            它回答的是「这次另存换来什么」，属于操作的结果，不是文件的身份 */}
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="shrink-0 text-caption text-[var(--text-secondary)]">
+                            预计体积
+                          </span>
+                          {previewData ? (
+                            <span className="flex items-baseline gap-1.5 text-caption tabular-nums">
+                              <span className="text-[var(--text-tertiary)] line-through">
+                                {formatBytes(photo.size)}
+                              </span>
+                              <span className="text-[var(--text-quaternary)]" aria-hidden="true">
+                                →
+                              </span>
+                              <span
+                                className={`font-medium ${
+                                  exportSavingPercent !== null && exportSavingPercent < 0
+                                    ? 'text-[var(--accent-pink)]'
+                                    : 'text-[var(--accent-green)]'
+                                }`}
+                              >
+                                {formatBytes(previewData.size)}
+                              </span>
+                              {exportSavingPercent !== null && exportSavingPercent !== 0 && (
+                                <span className="text-[var(--text-tertiary)]">
+                                  {exportSavingPercent > 0
+                                    ? `−${exportSavingPercent}%`
+                                    : `+${Math.abs(exportSavingPercent)}%`}
+                                </span>
+                              )}
+                            </span>
+                          ) : (
+                            <span className="text-caption text-[var(--text-tertiary)]">
+                              {isGeneratingPreview ? '正在计算…' : '—'}
+                            </span>
+                          )}
+                        </div>
 
                         <button
                           type="button"
@@ -540,6 +625,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                             fill="none"
                             stroke="currentColor"
                             viewBox="0 0 24 24"
+                            aria-hidden="true"
                           >
                             <path
                               strokeLinecap="round"
@@ -592,7 +678,12 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                   />
                 )}
 
-                <FileInfoPanel key={`info-${photo.id}`} photo={photo} isVideo={isVideo} />
+                <FileInfoPanel
+                  key={`info-${photo.id}`}
+                  photo={photo}
+                  isVideo={isVideo}
+                  showFormat={isImage}
+                />
               </section>
 
               <section data-details-section="tags" aria-label="标签">

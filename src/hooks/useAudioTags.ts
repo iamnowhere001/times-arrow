@@ -30,25 +30,32 @@ export type AudioTagsStatus = 'loading' | 'ready' | 'error';
 const cache = createLruCache<string, AudioTags>('audioTags', 600, 'volatile');
 
 export function useAudioTags(
-  photo: Photo,
+  photo: Photo | undefined,
   enabled = true
 ): { tags: AudioTags | null; status: AudioTagsStatus } {
-  const key = assetKeyOf(photo);
-  const [tags, setTags] = useState<AudioTags | null>(() => cache.get(key) ?? null);
+  // DetailsPane 在空选中态也会跑到这里（hook 之后才早退），此时不能解引用 photo。
+  const key = photo ? assetKeyOf(photo) : '';
+  const path = photo?.path;
+  const hasPhoto = Boolean(photo);
+  const [tags, setTags] = useState<AudioTags | null>(() => (key ? (cache.get(key) ?? null) : null));
   const [status, setStatus] = useState<AudioTagsStatus>(() =>
-    cache.has(key) ? 'ready' : enabled ? 'loading' : 'error'
+    key ? (cache.has(key) ? 'ready' : enabled ? 'loading' : 'error') : 'error'
   );
 
   useEffect(() => {
-    // 非音频条目不该发这次 IPC（主进程会直接回「不是音频文件」）
-    if (!enabled) return;
+    // 非音频条目不该发这次 IPC（主进程会直接回「不是音频文件」）；
+    // 空选中态同样不读标签，并清掉上一条照片留下的状态。
+    if (!enabled || !hasPhoto) {
+      setTags(null);
+      setStatus('error');
+      return;
+    }
     const cached = cache.get(key);
     if (cached) {
       setTags(cached);
       setStatus('ready');
       return;
     }
-    const path = photo.path;
     if (!path || !window.electronAPI?.audioTags) {
       setStatus('error');
       return;
@@ -75,7 +82,7 @@ export function useAudioTags(
     return () => {
       cancelled = true;
     };
-  }, [enabled, key, photo.path]);
+  }, [enabled, hasPhoto, key, path]);
 
   return { tags, status };
 }
