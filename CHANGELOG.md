@@ -75,6 +75,15 @@
 - **详情面板与设置页重排**：详情面板加关闭按钮与「在 Finder 中显示」入口，文件信息按格式 / 尺寸 / 时间 / 图像属性分组；导出与压缩改用格式切换 + 质量调节。设置页拆出独立的「外观」面板，主题与网格间距各自归位。
 - **排版与选中态统一**：全站文本层级收敛到 `subhead` / `heading` 等字号变量，选中态从渐变背景改为简洁的琥珀色变量，圆角 / 边距 / 图标线宽一并拉齐——减少视觉噪声，看照片时界面不抢戏。
 
+### 发布验证（2026-12-14）
+
+- 环境：macOS arm64，Node v26.15.0；`npm run check` 两轮全绿（版本提升前后，测试数量以命令输出为准），`npm run release:checklist` 机器项全绿，真启动冒烟以 `test:smoke:no-sandbox` 变体通过（0 CSP 违规 / 0 控制台错误）——本机 Chromium sandbox 无法初始化，正式分发前建议在普通终端补跑 `npm run verify:release`。
+- 出包：本版 electron-builder 26.18.1 经宿主代理下载 electron / dmgbuild 工具包触发 600s 超时，改用本地 `node_modules/electron/dist` + npmmirror 镜像预置的 dmgbuild bundle（SHA256 与工具内建校验和一致）完成打包；冒烟、清单、校验和与产物验证均真实通过。
+- 资产：DMG `PhotoMinder-0.7.8-arm64.dmg` **90.3MB**（94,695,773 字节），SHA256 `4bd153e6…94d6a3`；ZIP `PhotoMinder-0.7.8-arm64.zip` 115.7MB（121,335,512 字节），SHA256 `82ddc0d6…6ef6c5`；`shasum -a 256 -c` 本地复核两件均 OK，`codesign --verify --deep --strict` 通过（ad-hoc）。zip 顶层即 `PhotoMinder.app`（更新 helper 依赖此结构）。
+- 产物 `Info.plist`：`CFBundleDisplayName`「显影」、`CFBundleName` `PhotoMinder`、版本 `0.7.8`、`CFBundleIdentifier` `com.photominder.app`。
+- 体积较 v0.7.7：dist +3.3%、DMG +1.0%、ZIP +0.1%（音频标签解析与播放器、并排对比、设置页外观面板）；无异常增长，基线条目已写入 `docs/release-baseline.json`。
+- 待人工确认：⚠ 可用性脚本与 v0.7.3 回归基线六项、首启放行；tag `v0.7.8` / push / Release 上传由发布流程执行（脚本不代做对外动作）。
+
 ## [0.7.7] — 2026-12-13（已发布，tag `v0.7.7`）
 
 主题：**兑现**。把出包后积压的批次 A 与连拍挑片真正发出去：找得到（连拍归组与推荐、结构化搜索与语法提示）、拿得回（外置盘提示、原样复制导出、继续上次）、更安静（一次手势一条提示、成功不再回执）、更快（导入只读一遍文件头、指纹与哈希缓存复用）。
