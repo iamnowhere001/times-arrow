@@ -30,7 +30,11 @@ const { Menu, app } = require('electron');
  */
 function createMenu({ win, openImportDialog }) {
   const isMac = process.platform === 'darwin';
-  const appName = app.name || '显影';
+  // 界面里显示的应用名只认品牌名「显影」：Electron 的 app 名称在开发环境是 Electron、
+  // 打包后是 PhotoMinder（技术标识，与 .app 文件名 / Helper 进程名 / 数据目录绑定），
+  // 两者都不是用户看到的名称。`CFBundleName` 也不能改成中文（会找不到 Helper），
+  // 所以菜单里所有带应用名的条目（关于 / 隐藏 / 退出）必须在这里写死显示名。
+  const appName = '显影';
 
   /** 侧栏开关：macOS 沿用系统照片的 ⌃⌘S，其他平台退到 Ctrl+Shift+S */
   const sidebarAccel = isMac ? 'Control+Command+S' : 'Ctrl+Shift+S';

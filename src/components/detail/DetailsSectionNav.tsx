@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { pickActiveSection, type SectionAnchor } from '@/lib/ui/sectionScroll';
+import { isScrolledToBottom, pickActiveSection, type SectionAnchor } from '@/lib/ui/sectionScroll';
 
 /** 详情正文里的一个分区：`key` 必须与正文节点的 `data-details-section` 一致 */
 export interface DetailSection {
@@ -54,7 +54,11 @@ export const DetailsSectionNav: React.FC<DetailsSectionNavProps> = ({
         key: node.dataset.detailsSection ?? '',
         top: node.getBoundingClientRect().top,
       }));
-      const atBottom = container.scrollTop + container.clientHeight >= container.scrollHeight - 2;
+      const atBottom = isScrolledToBottom(
+        container.scrollTop,
+        container.clientHeight,
+        container.scrollHeight
+      );
       setActiveKey(pickActiveSection(anchors, line, atBottom));
     };
     const onScroll = () => {

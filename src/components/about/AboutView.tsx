@@ -294,7 +294,9 @@ const AboutView: React.FC<AboutViewProps> = ({
               </button>
             </div>
 
-            <p className="px-1 text-micro leading-relaxed text-[var(--text-quaternary)]">
+            {/* 放行说明与「最近检查」都是要读的正文，不是占位符：不能用 quaternary（仅限禁用态 / 占位符，
+                浅色下对比度只有 2.5:1）。secondary 在浅 / 深两套主题都过 AA 4.5:1 */}
+            <p className="px-1 text-micro leading-relaxed text-pretty text-[var(--text-secondary)]">
               {checkedHint ? `${checkedHint} · ` : ''}
               更新包未签名、未公证：zip 下载后校验 SHA256 再自动替换，首次启动如被 Gatekeeper
               拦截，请在应用上右键选择「打开」。

@@ -96,6 +96,14 @@ describe('品牌口径（P0-4）', () => {
     expect(info.CFBundleName).toBeUndefined();
   });
 
+  it('应用菜单里的应用名写死为显示名，不读 app.name', () => {
+    // 开发环境 app.name 是 Electron、打包后是 PhotoMinder —— 两者都不是界面名，
+    // 菜单若跟着 app.name 走，会出现「关于 Electron」「退出 PhotoMinder」。
+    const menu = read('electron/main/menu.cjs');
+    expect(menu).toContain("const appName = '显影'");
+    expect(menu).not.toContain('app.name');
+  });
+
   it('userData 在主进程里显式钉死为英文路径，与显示名解耦', () => {
     const main = read('electron/main.cjs');
     expect(main).toContain(

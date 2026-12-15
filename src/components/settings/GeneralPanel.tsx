@@ -497,7 +497,9 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({
         <span aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--accent-cyan)]">
           <ShieldIcon />
         </span>
-        <p className="text-micro leading-relaxed text-[var(--text-tertiary)]">
+        {/* 这是定位声明而不是辅助标签：用 secondary（AA 4.5:1）而不是 tertiary；
+            text-pretty 避免最后一行只剩「求。」这样的孤字 */}
+        <p className="text-micro leading-relaxed text-pretty text-[var(--text-secondary)]">
           照片、标签与人脸特征只留在本机。除你主动触发的 AI
           分析和可关闭的更新检查外，应用不发起任何网络请求。
         </p>

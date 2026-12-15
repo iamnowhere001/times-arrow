@@ -428,13 +428,10 @@ export default function SettingsView({
         className="flex w-[236px] shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar-group)]"
         aria-label="设置导航"
       >
-        <div className={`shrink-0 px-4 pb-2.5 pt-5 ${isSheet ? '' : 'app-drag'}`}>
-          <h1 className="text-subhead font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-            设置
-          </h1>
-        </div>
-
-        <div className="shrink-0 px-3 pb-3">
+        {/* 左栏顶部不放「设置」标题：右侧顶栏已经有一个同高相邻的「设置」（容器名），
+            两个相同大字并排读起来是重复。搜索框直接贴顶，与 macOS 系统的设置左栏同构；
+            page 形态没有窗口标题栏，所以拖拽区挂在搜索框容器上 */}
+        <div className={`shrink-0 px-3 pb-3 pt-4 ${isSheet ? '' : 'app-drag'}`}>
           <SearchField
             inputRef={searchRef}
             value={query}

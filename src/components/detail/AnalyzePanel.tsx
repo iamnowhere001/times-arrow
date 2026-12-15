@@ -57,7 +57,7 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
           {isAnalyzing ? (
             <>
               <div className="w-4 h-4 rounded-full border-2 border-[color-mix(in_srgb,var(--accent-contrast)_30%,transparent)] border-t-[var(--accent-contrast)] animate-spin"></div>
-              分析中...
+              分析中…
             </>
           ) : (
             '分析图片'

@@ -823,7 +823,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                     ? 'border-[rgba(var(--accent-pink-rgb),0.5)]'
                     : 'border-[var(--border-default)] focus:border-[var(--accent-blue)]'
                 }`}
-                placeholder={useRegex ? '正则表达式...' : '要查找的文本...'}
+                placeholder={useRegex ? '正则表达式…' : '要查找的文本…'}
               />
             </div>
 
@@ -834,7 +834,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                 value={replaceText}
                 onChange={(e) => setReplaceText(e.target.value)}
                 className={INPUT_CLASS}
-                placeholder={useRegex ? '替换内容（支持 $1, $2...）' : '留空以移除'}
+                placeholder={useRegex ? '替换内容（支持 $1、$2…）' : '留空以移除'}
               />
             </div>
 
