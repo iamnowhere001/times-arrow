@@ -60,6 +60,8 @@ interface ImageGridProps {
   sortConfig: SortConfig;
   onSort: (key: SortKey) => void;
   onToggleFavorite: (id: string) => void;
+  /** 复制单张图片到剪贴板（卡片浮层的复制按钮；与右键「复制图片」同一链路） */
+  onCopyImage?: (photo: Photo) => void;
   onQuickLook: (photo: Photo) => void;
   /**
    * 拖出到系统（访达 / 邮件 / 聊天窗口）。
@@ -296,6 +298,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
       sortConfig,
       onSort,
       onToggleFavorite,
+      onCopyImage,
       onQuickLook,
       onDragOut,
       onContextMenu,
@@ -422,6 +425,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
       onQuickLook,
       onContextMenu,
       onToggleFavorite,
+      onCopyImage,
       onShowDeleteConfirm,
       onClearSelection,
     });
@@ -431,6 +435,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
       onQuickLook,
       onContextMenu,
       onToggleFavorite,
+      onCopyImage,
       onShowDeleteConfirm,
       onClearSelection,
     };
@@ -455,6 +460,10 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
 
     const handleFavorite = useCallback((id: string) => {
       handlersRef.current.onToggleFavorite(id);
+    }, []);
+
+    const handleCopyImage = useCallback((photo: Photo) => {
+      handlersRef.current.onCopyImage?.(photo);
     }, []);
 
     const handleDeleteConfirm = useCallback(() => {
@@ -592,6 +601,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
           onOpen={handleOpen}
           onMenu={handleMenu}
           onToggleFavorite={handleFavorite}
+          onCopyImage={handleCopyImage}
           onShowDeleteConfirm={handleDeleteConfirm}
           onDragOut={handleDragOut}
           cardWidth={itemWidth}
@@ -612,6 +622,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
         handleOpen,
         handleMenu,
         handleFavorite,
+        handleCopyImage,
         handleDeleteConfirm,
         handleDragOut,
       ]

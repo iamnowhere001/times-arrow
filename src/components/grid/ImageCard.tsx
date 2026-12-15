@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Photo } from '@/types';
-import { extOfName, formatVideoDuration, isAudioPhoto, isVideoPhoto } from '@/utils';
+import { extOfName, formatVideoDuration, isAudioPhoto, isImagePhoto, isVideoPhoto } from '@/utils';
 import { cameraKeyOf } from '@/lib/filter/filters';
 import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
 import { useVideoPoster } from '@/hooks/useVideoPoster';
@@ -37,6 +37,8 @@ interface ImageCardProps {
   onOpen: (photo: Photo) => void;
   onMenu: (e: React.MouseEvent, photo: Photo) => void;
   onToggleFavorite: (id: string) => void;
+  /** 复制这张图片到系统剪贴板（仅图片可用；与右键「复制图片」同一条链路） */
+  onCopyImage: (photo: Photo) => void;
   onShowDeleteConfirm: () => void;
   /**
    * 拖出到系统（访达 / 邮件 / 聊天窗口）。
@@ -103,6 +105,7 @@ const ImageCard = React.memo(
     onOpen,
     onMenu,
     onToggleFavorite,
+    onCopyImage,
     onShowDeleteConfirm,
     onDragOut,
     cardWidth,
@@ -115,6 +118,7 @@ const ImageCard = React.memo(
 
     const isVideo = isVideoPhoto(photo);
     const isAudio = isAudioPhoto(photo);
+    const isImage = isImagePhoto(photo);
 
     // 磁盘缩略图按需解析：进入视口才请求，并按「渲染宽度 × 屏幕像素比」自动提升清晰度
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
@@ -290,9 +294,39 @@ const ImageCard = React.memo(
             </button>
           </div>
 
-          {/* 删除 + 收藏：放在同一个右对齐的 flex 行里，
-            删除按钮出现/消失时只向左扩展，收藏按钮的位置始终不变 */}
+          {/* 复制 + 删除 + 收藏：放在同一个右对齐的 flex 行里，
+            左侧按钮出现/消失时只向左扩展，收藏按钮的位置始终不变 */}
           <div className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1.5">
+            {/* 复制：只对图片出现（视频 / 音频写不进图片剪贴板，不渲染会落空的按钮）；
+                选中后与删除并排出现，语义是「复制这一张」——多选时也只看这一张 */}
+            {isSelected && isImage && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onCopyImage(photo);
+                }}
+                className={`${OVERLAY_BTN} cursor-pointer backdrop-blur-md hover:border-[rgba(var(--accent-blue-rgb),0.75)] hover:bg-[rgba(var(--accent-blue-rgb),0.35)] hover:shadow-[0_2px_10px_-2px_rgba(var(--accent-blue-rgb),0.55)]`}
+                title="复制图片"
+                aria-label="复制图片"
+              >
+                {/* 两张错位叠放的圆角方片：标准「复制」语义，线宽与右侧删除 / 收藏一致 */}
+                <svg
+                  className={OVERLAY_ICON}
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="9" y="9" width="11" height="11" rx="2" />
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+              </button>
+            )}
+
             {isSelected && (
               <button
                 onClick={(e) => {

@@ -1852,6 +1852,7 @@ const App: React.FC = () => {
                   sortConfig={sortConfig}
                   onSort={handleSortChange}
                   onToggleFavorite={toggleFavorite}
+                  onCopyImage={copyImage}
                   onQuickLook={setQuickLookPhoto}
                   onDragOut={startDragOut}
                   onContextMenu={handleGridContextMenu}
