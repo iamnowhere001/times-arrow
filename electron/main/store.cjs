@@ -9,6 +9,7 @@ const readFile = promisify(fs.readFile);
 const rename = promisify(fs.rename);
 const unlink = promisify(fs.unlink);
 const copyFile = promisify(fs.copyFile);
+const link = promisify(fs.link);
 // 原子写必须配 fsync：临时文件写完就 rename，断电后可能得到「名字在、内容空」
 const { writeFileDurable, fsyncDirectory } = require('./fs-ops.cjs');
 const { sanitizeHashIndex } = require('./media/hash-index.cjs');
@@ -175,10 +176,22 @@ function createStore({ userDataDir, logger }) {
     return next;
   }
 
+  /** 临时文件名必须唯一：固定 .tmp 会让两次并发写入互相截断 */
+  function nextTempPath(target) {
+    storeTmpSeq += 1;
+    return `${target}.${process.pid}.${storeTmpSeq}.tmp`;
+  }
+
   /**
    * 写盘前滚动保留上一版 config.json。
    * 迁移 / 误写把配置改坏时，.bak 与 .bak.1 是最后一道可回退的副本。
    * 备份失败只告警，绝不阻断主写入：写不进配置比少一份备份严重得多。
+   *
+   * 旧实现用 copyFile 复制一整份（270 KB+）；改成硬链接：
+   * writeStore 永远写新临时文件再 rename，target 的旧 inode 不会再被改写，
+   * 把旧 inode 链到 .bak 就是一份冻结快照，O(1) 且不复制数据。
+   * 先链到唯一临时名再 rename，避免 .bak 停在「半份」状态；
+   * 不支持硬链接的文件系统（EXDEV / EPERM / ENOTSUP）退回 copyFile。
    */
   async function rotateConfigBackup(target) {
     try {
@@ -195,7 +208,15 @@ function createStore({ userDataDir, logger }) {
       } catch {
         /* 还没有上一版 .bak */
       }
-      await copyFile(target, bak);
+      const bakTmp = nextTempPath(bak);
+      try {
+        await link(target, bakTmp);
+        await rename(bakTmp, bak);
+      } catch {
+        // 硬链接不可用时退回整份复制（先清掉可能留下的临时链接）
+        await unlink(bakTmp).catch(() => {});
+        await copyFile(target, bak);
+      }
     } catch (error) {
       logger.warn('[store] config 备份轮转失败:', error.message);
     }
@@ -212,9 +233,7 @@ function createStore({ userDataDir, logger }) {
 
     const target = storePath(fileName);
     if (fileName === STORE_CONFIG) await rotateConfigBackup(target);
-    // 临时文件名必须唯一：固定 .tmp 会让两次并发写入互相截断
-    //（后一次以 w 模式打开即清空前一次尚未落盘的内容）
-    const tmp = `${target}.${process.pid}.${(storeTmpSeq += 1)}.tmp`;
+    const tmp = nextTempPath(target);
     const payload = JSON.stringify(storeCache.get(fileName) ?? {}, null, 2);
     try {
       // 先 fsync 临时文件，再 rename：否则 rename 之后可能指向一个还没落盘的空文件
@@ -233,19 +252,53 @@ function createStore({ userDataDir, logger }) {
     }
   }
 
-  async function mergeStore(fileName, patch) {
-    if (!patch || typeof patch !== 'object') return false;
-    return withStoreLock(fileName, async () => {
-      let store;
+  /**
+   * 组提交队列：每个 store 一个待合并补丁列表。
+   *
+   * 写盘（序列化 + fsync + rename + 目录 fsync）是串行的重活；上一次写盘还没结束时
+   * 到达的多次保存（收藏 / 标签 / 偏好 / 相簿）没必要各写一遍整份文件。
+   * 这里把它们攒成同一批，一次落盘覆盖整批补丁，所有等待者在那次写盘成功后一起
+   * resolve —— 语义不变：调用方的 Promise 返回时，它的修改已经在磁盘上。
+   */
+  const mergeQueues = new Map();
+
+  async function drainMergeQueue(fileName, state) {
+    while (state.items.length > 0) {
+      const batch = state.items.splice(0, state.items.length);
       try {
-        store = await readStore(fileName);
+        let store;
+        try {
+          store = await readStore(fileName);
+        } catch (error) {
+          // 「读-改-写」的第一步就失败：内存里没有可信的基线，继续写等于拿空对象覆盖
+          throw new Error(overwriteBlockedMessage(error), { cause: error });
+        }
+        for (const item of batch) Object.assign(store, item.patch);
+        await writeStore(fileName);
+        for (const item of batch) item.resolve(true);
       } catch (error) {
-        // 「读-改-写」的第一步就失败：内存里没有可信的基线，继续写等于拿空对象覆盖
-        throw new Error(overwriteBlockedMessage(error), { cause: error });
+        for (const item of batch) item.reject(error);
       }
-      Object.assign(store, patch);
-      await writeStore(fileName);
-      return true;
+    }
+    // 与下一次入队的「检查 scheduled」之间没有 await，不会漏掉到达的请求
+    state.scheduled = false;
+  }
+
+  function mergeStore(fileName, patch) {
+    if (!patch || typeof patch !== 'object') return Promise.resolve(false);
+    return new Promise((resolve, reject) => {
+      let state = mergeQueues.get(fileName);
+      if (!state) {
+        state = { items: [], scheduled: false };
+        mergeQueues.set(fileName, state);
+      }
+      state.items.push({ patch, resolve, reject });
+      if (state.scheduled) return;
+      state.scheduled = true;
+      // 排进同一把写锁：与 writeStore 直调（窗口尺寸）、迁移等任务保持先后顺序
+      withStoreLock(fileName, () => drainMergeQueue(fileName, state)).catch(() => {
+        /* drain 自己处理每个请求的 resolve / reject，这里只防止未捕获拒绝 */
+      });
     });
   }
 
