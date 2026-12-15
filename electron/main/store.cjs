@@ -65,6 +65,22 @@ function createStore({ userDataDir, logger }) {
    */
   const STORE_HASH_INDEX = 'hash-index.json';
 
+  /**
+   * 视图 / 窗口偏好（主题 / 排序 / 缩放 / 面板宽度 / lastLocation / 窗口几何）。
+   *
+   * 从 config.json 拆出来的理由：这些字段变化频繁（窗口缩放每次都会触发），
+   * 而 config.json 里装着可达数百 KB 的标注资产 —— 每次偏好落盘都整份序列化
+   * 并轮转 `.bak` 属于纯写放大。偏好的读写入口集中在 `save-config` 的顶层键路由
+   * 与 `saveWindowState`，对渲染层的契约不变（`load-config` 拼回去、`save-config` 拆出来）。
+   *
+   * 它有自己的结构版本（与标注迁移的 CONFIG_VERSION 无关），不轮转 `.bak`，
+   * 也不进 `backups/` 自动快照：丢了只是回到默认布局，不是整理成果丢失。
+   */
+  const STORE_PREFERENCES = 'preferences.json';
+  const PREFERENCES_VERSION = 1;
+  /** 路由到 preferences.json 的顶层键（渲染层看到的是同一个 PersistedConfig） */
+  const PREFERENCE_KEYS = ['preferences', 'windowBounds', 'windowMaximized'];
+
   /** fileName → 解析后的对象（内存缓存，避免每次读盘） */
   const storeCache = new Map();
 
@@ -305,9 +321,22 @@ function createStore({ userDataDir, logger }) {
     });
   }
 
-  /** 同步读取已加载的配置（窗口尺寸等主进程内部数据用） */
+  /**
+   * 同步读取已加载的配置（窗口尺寸 / 主题等主进程内部数据用）。
+   *
+   * 返回 config.json + preferences.json 的合并只读视图：窗口启动时读
+   * `preferences.theme` / `windowBounds` / `windowMaximized` 与以前完全一致。
+   * 只用于读 —— 写偏好必须走 `save-config` 或 `saveWindowState`，不要改返回值。
+   */
   function currentConfig() {
-    return storeCache.get(STORE_CONFIG) ?? {};
+    const config = storeCache.get(STORE_CONFIG) ?? {};
+    const prefs = storeCache.get(STORE_PREFERENCES);
+    if (!prefs || typeof prefs !== 'object') return config;
+    const merged = { ...config };
+    for (const key of PREFERENCE_KEYS) {
+      if (prefs[key] !== undefined) merged[key] = prefs[key];
+    }
+    return merged;
   }
 
   /**
@@ -346,6 +375,57 @@ function createStore({ userDataDir, logger }) {
   }
 
   /**
+   * 把视图 / 窗口偏好从 config.json 搬到 preferences.json（一次性迁移）。
+   *
+   * 与 `splitVideoMetaOut` 同型：先写新文件、再清旧字段，中途失败时旧数据仍在
+   * config.json 里，下次启动会重试；已经是新布局时是 no-op（不写盘）。
+   * 新旧两处都有值时以 preferences.json 为准（那边才是迁移后写入的目标），
+   * 只把 config.json 里缺的键补过去。
+   *
+   * @returns {Promise<boolean>} 是否真的搬了
+   */
+  async function splitPreferencesOut() {
+    let config;
+    try {
+      config = await readStore(STORE_CONFIG);
+    } catch (error) {
+      logger.warn('[store] 读取配置失败，跳过视图偏好拆分:', error.message);
+      return false;
+    }
+
+    const legacyKeys = PREFERENCE_KEYS.filter((key) => config?.[key] !== undefined);
+    if (legacyKeys.length === 0) return false;
+
+    const existing = await readStore(STORE_PREFERENCES).catch(() => ({}));
+    const patch = {};
+    for (const key of legacyKeys) {
+      if (existing?.[key] === undefined) patch[key] = config[key];
+    }
+    if (Object.keys(patch).length > 0) {
+      await mergeStore(STORE_PREFERENCES, { ...patch, version: PREFERENCES_VERSION });
+    }
+    // 旧字段用 undefined 覆盖，JSON 序列化会删掉键
+    const clear = {};
+    for (const key of legacyKeys) clear[key] = undefined;
+    await mergeStore(STORE_CONFIG, clear);
+    logger.info?.(`[store] 已把 ${legacyKeys.join(' / ')} 迁到 ${STORE_PREFERENCES}`);
+    return true;
+  }
+
+  /**
+   * 写入窗口几何 / 最大化状态（只落 preferences.json，不碰 config.json）。
+   * 走 `mergeStore` 的组提交队列：拖拽窗口产生的连续保存会合并成一次写盘。
+   */
+  function saveWindowState(patch) {
+    if (!patch || typeof patch !== 'object') return Promise.resolve(false);
+    const clean = {};
+    if (patch.windowBounds !== undefined) clean.windowBounds = patch.windowBounds;
+    if (patch.windowMaximized !== undefined) clean.windowMaximized = patch.windowMaximized;
+    if (Object.keys(clean).length === 0) return Promise.resolve(false);
+    return mergeStore(STORE_PREFERENCES, { ...clean, version: PREFERENCES_VERSION });
+  }
+
+  /**
    * 清理写盘中遗留的临时文件。
    *
    * `writeStore` 的 catch 会 unlink 自己的临时文件，但**进程在 write 与 rename 之间
@@ -354,7 +434,8 @@ function createStore({ userDataDir, logger }) {
    * 一天之内可能是另一个实例正在写，宁可留着。
    */
   async function cleanupStaleTemps(maxAgeMs = 24 * 60 * 60 * 1000) {
-    const ownStore = /^(?:config|ai-cache|ai-config|video-meta|hash-index)\.json\.\d+\.\d+\.tmp$/;
+    const ownStore =
+      /^(?:config|ai-cache|ai-config|video-meta|hash-index|preferences)\.json\.\d+\.\d+\.tmp$/;
     // 派生缓存（尺寸 / EXIF / 指纹）走 `<name>.json.tmp` 的临时名，同样可能在 rename 前被杀
     const derivedCache = /^(?:metadata-size-cache|metadata-exif|file-ids)\.json\.tmp$/;
     let removed = 0;
@@ -418,13 +499,23 @@ function createStore({ userDataDir, logger }) {
       try {
         const config = await readStore(STORE_CONFIG);
         /**
+         * 视图 / 窗口偏好从 preferences.json 拼回来，渲染层看到的是同一个
+         * PersistedConfig；读不到就当没有（回到默认布局）。
+         * `version` 始终取 config.json 的标注版本，不把偏好文件自己的版本号混进来。
+         */
+        const prefStore = await readStore(STORE_PREFERENCES).catch(() => ({}));
+        const merged = { ...config };
+        for (const key of PREFERENCE_KEYS) {
+          if (prefStore?.[key] !== undefined) merged[key] = prefStore[key];
+        }
+        /**
          * 视频元数据从独立文件拼回去，渲染层看到的仍是 `config.videoMeta`。
          * 读不到（首次运行 / 损坏）就当没有：它是可再生数据，重看一遍视频即可重建。
          */
         const videoMeta = await readStore(STORE_VIDEO_META)
           .then((store) => store?.entries)
           .catch(() => undefined);
-        return ok(videoMeta ? { ...config, videoMeta } : config);
+        return ok(videoMeta ? { ...merged, videoMeta } : merged);
       } catch (error) {
         // 读不出来 ≠ 配置为空。返回 fail 而不是 ok({})：
         // 后者会让渲染层以为「用户没有任何收藏」，随后的一次写入就把真配置覆盖掉。
@@ -451,17 +542,44 @@ function createStore({ userDataDir, logger }) {
         });
         if (!savedMeta) return fail('视频元数据保存失败');
       }
-      if (Object.keys(rest).length === 0) return ok(true);
-      // 只带 version（渲染层每次保存都会附上它）时不必重写整份配置
-      if (Object.keys(rest).every((key) => key === 'version')) return ok(true);
 
-      const saved = await mergeStore(STORE_CONFIG, rest);
-      if (!saved) {
-        return fail('配置保存失败');
+      /**
+       * 视图 / 窗口偏好拆到 preferences.json：偏好保存不序列化标注资产，
+       * 标注保存也不携带偏好；只带 version 的提交不写任何文件。
+       */
+      const prefPatch = {};
+      for (const key of PREFERENCE_KEYS) {
+        if (rest[key] !== undefined) {
+          prefPatch[key] = rest[key];
+          delete rest[key];
+        }
       }
+
+      let wrotePrefs = false;
+      if (Object.keys(prefPatch).length > 0) {
+        const savedPrefs = await mergeStore(STORE_PREFERENCES, {
+          ...prefPatch,
+          version: PREFERENCES_VERSION,
+        });
+        if (!savedPrefs) return fail('偏好设置保存失败');
+        wrotePrefs = true;
+      }
+
+      // 只有 version（渲染层每次保存都会附上它）时不必重写整份配置
+      const wroteConfig = Object.keys(rest).some((key) => key !== 'version');
+      if (wroteConfig) {
+        const saved = await mergeStore(STORE_CONFIG, rest);
+        if (!saved) return fail('配置保存失败');
+      }
+      if (!wrotePrefs && !wroteConfig) return ok(true);
+
       // 主题与原生材质必须同步切换（见 applyNativeTheme 的注释）。
-      // 主题存在 preferences.theme 里；同时兼容将来可能出现的顶层写法。
-      applyNativeTheme(rest.theme ?? rest.preferences?.theme);
+      // 主题存在 preferences.theme 里；同时兼容顶层写法与旧布局。
+      const preferenceTheme =
+        prefPatch.preferences && typeof prefPatch.preferences === 'object'
+          ? prefPatch.preferences.theme
+          : undefined;
+      applyNativeTheme(preferenceTheme ?? rest.theme ?? rest.preferences?.theme);
       return ok(true);
     });
 
@@ -518,6 +636,7 @@ function createStore({ userDataDir, logger }) {
     STORE_AI_CONFIG,
     STORE_VIDEO_META,
     STORE_HASH_INDEX,
+    STORE_PREFERENCES,
     storeCache,
     readStore,
     mergeStore,
@@ -527,6 +646,8 @@ function createStore({ userDataDir, logger }) {
     withStoreLock,
     writeStore,
     splitVideoMetaOut,
+    splitPreferencesOut,
+    saveWindowState,
     cleanupStaleTemps,
     registerStoreIpc,
   };

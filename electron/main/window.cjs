@@ -32,19 +32,11 @@ const RENDERER_ENTRY = path.join(__dirname, '..', '..', 'dist', 'index.html');
  * @param {object} deps
  * @param {object} deps.logger
  * @param {boolean} deps.sandboxDisabled 与主进程命令行开关同源，保证两处口径一致
- * @param {() => object} deps.currentConfig 读取当前 config（含 windowBounds / windowMaximized）
- * @param {string} deps.configStoreKey 配置存储的 key
- * @param {(key: string) => Promise<void>} deps.withStoreLock
- * @param {(key: string) => Promise<unknown>} deps.writeStore
+ * @param {() => object} deps.currentConfig 合并只读视图（含 preferences / windowBounds / windowMaximized）
+ * @param {(patch: { windowBounds?: object, windowMaximized?: boolean }) => Promise<boolean>} deps.saveWindowState
+ *   窗口几何写入 preferences.json（不碰 config.json）
  */
-function createWindowManager({
-  logger,
-  sandboxDisabled,
-  currentConfig,
-  configStoreKey,
-  withStoreLock,
-  writeStore,
-}) {
+function createWindowManager({ logger, sandboxDisabled, currentConfig, saveWindowState }) {
   /** @type {import('electron').BrowserWindow | null} */
   let mainWindow = null;
   let boundsSaveTimer = null;
@@ -94,17 +86,13 @@ function createWindowManager({
   function persistBounds() {
     if (!mainWindow || mainWindow.isDestroyed()) return;
 
-    const config = currentConfig();
-    if (mainWindow.isMaximized() || mainWindow.isFullScreen()) {
-      config.windowMaximized = true;
-    } else {
-      config.windowBounds = mainWindow.getBounds();
-      config.windowMaximized = false;
-    }
-
-    // 走同一把写锁：直接 writeStore 会与 mergeStore 的「读-改-写」交错，
-    // 虽然唯一 tmp 名已保证文件不会写坏，但可能把同时落盘的收藏 / 标签覆盖掉
-    void withStoreLock(configStoreKey, () => writeStore(configStoreKey)).catch((error) => {
+    // 只写 preferences.json（经 store 的组提交队列），不碰装着标注资产的 config.json；
+    // 也不再直接改 currentConfig() 的返回值 —— 那会把窗口几何写回 config.json。
+    const patch =
+      mainWindow.isMaximized() || mainWindow.isFullScreen()
+        ? { windowMaximized: true }
+        : { windowBounds: mainWindow.getBounds(), windowMaximized: false };
+    void saveWindowState(patch).catch((error) => {
       logger.warn('Failed to persist window bounds:', error.message);
     });
   }

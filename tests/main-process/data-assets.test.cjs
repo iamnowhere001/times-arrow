@@ -82,7 +82,11 @@ const settleStartup = () => waitForStartup(userData);
     '不可达路径进 orphans，未静默丢弃',
     cfg.orphans.favorites.includes(missing) && Array.isArray(cfg.orphans.tags[missing])
   );
-  check('无关字段保持不变', cfg.preferences.theme === 'dark');
+  const prefsAfterSplit = JSON.parse(
+    fs.readFileSync(path.join(userData, 'preferences.json'), 'utf8')
+  );
+  check('视图偏好拆到 preferences.json 且值不变', prefsAfterSplit.preferences?.theme === 'dark');
+  check('config.json 不再携带视图偏好', cfg.preferences === undefined);
 
   const ai = JSON.parse(fs.readFileSync(path.join(userData, 'ai-cache.json'), 'utf8'));
   check('ai-cache version 升到 2', ai.version === 2);

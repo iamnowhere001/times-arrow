@@ -118,17 +118,18 @@ process.on('unhandledRejection', (reason, promise) => {
 const store = createStore({ userDataDir: app.getPath('userData'), logger });
 const {
   STORE_CONFIG,
+  STORE_PREFERENCES,
   STORE_AI_CONFIG,
   STORE_AI_CACHE,
   readStore,
   currentConfig,
   drainStorageNotices,
-  withStoreLock,
-  writeStore,
   registerStoreIpc,
   mergeStore,
   storeCache,
   splitVideoMetaOut,
+  splitPreferencesOut,
+  saveWindowState,
   cleanupStaleTemps,
   flush: flushStores,
 } = store;
@@ -217,9 +218,7 @@ const win = createWindowManager({
   logger,
   sandboxDisabled: SANDBOX_DISABLED,
   currentConfig,
-  configStoreKey: STORE_CONFIG,
-  withStoreLock,
-  writeStore,
+  saveWindowState,
 });
 
 /**
@@ -452,6 +451,8 @@ app.on('ready', () => {
     readStore(STORE_CONFIG).catch(() => ({})),
     readStore(STORE_AI_CONFIG).catch(() => ({})),
     readStore(STORE_AI_CACHE).catch(() => ({})),
+    // 窗口尺寸 / 主题在 preferences.json：先读进缓存，win.create() 里 currentConfig() 才能同步读到
+    readStore(STORE_PREFERENCES).catch(() => ({})),
   ])
     .then(async ([configStore, , aiCacheStore]) => {
       const versionOf = (value) =>
@@ -487,6 +488,22 @@ app.on('ready', () => {
       // 写在 app-state.json，不动 config.json —— 见 config-backup.cjs 的说明。
       if (!lastRunVersion || versionChanged) {
         await configBackup.writeLastRunVersion(appVersion);
+      }
+
+      /**
+       * 视图 / 窗口偏好从 config.json 搬到 preferences.json。
+       *
+       * 放在结构迁移**之前**、建窗之前：
+       * - 迁移只处理标注字段，不碰偏好，先后都能跑；
+       * - 先搬的话，迁移写盘时轮转进 `.bak` 的仍是「升级前那一刻」的配置
+       *   （若先迁移再搬，清字段那次写盘会把迁移前的 `.bak` 挤到 `.bak.1`）；
+       * - 建窗前必须搬完，窗口才能从 preferences.json 读到主题与尺寸。
+       * 失败不阻断启动，下次重试。
+       */
+      try {
+        await splitPreferencesOut();
+      } catch (error) {
+        logger.warn('[store] 视图偏好拆分失败，继续按旧布局启动:', error?.message || error);
       }
 
       // v1 → v2：标注资产从「路径」换成「内容指纹」。必须在建窗口前跑完，
