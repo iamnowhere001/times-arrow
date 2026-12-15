@@ -1101,6 +1101,44 @@ F82 的「误报率 < 5%」验收从未跑过。三者都不是判断错误，�
 
 ---
 
+## ADR-041 · 批 5 的边界：视图偏好独立落盘，App 视图装配保持就地（2026-12-15）
+
+**决策**：
+
+1. **把高频写入的视图 / 窗口偏好从 `config.json` 拆到 `preferences.json`**：
+   - `preferences.json` 只装 `preferences`（主题 / 视图模式 / 排序 / 缩放 / 面板开合与宽度 / `lastLocation`）、`windowBounds`、`windowMaximized`，带自己的 `version: 1`（偏好结构版本，与标注迁移的 `CONFIG_VERSION` 无关）。
+   - `config.json` 保留标注资产（收藏 / 标签 / 时间修正 / 智能与手动相簿 / 忽略的重复组 / 去重快照 / `orphans`）与低频用户配置（来源、去重参数、更新偏好、首启标记、降低透明度、重命名预设）；`video-meta.json` 的摘出方式不变。
+   - 渲染层契约不变：`load-config` 把两个文件拼回同一个 `PersistedConfig`，`save-config` 按顶层键路由到各自文件；只带 `version` 的提交仍不写盘。
+   - 写盘路由全部收在 `store.cjs`：窗口几何改走偏好写入入口（`saveWindowState`），`window.cjs` 不再直接改 `currentConfig()` 后 `writeStore(STORE_CONFIG)`；`currentConfig()` 返回两文件合并后的只读视图，供窗口启动读主题与尺寸。
+   - 一次性迁移 `splitPreferencesOut()` 与 `splitVideoMetaOut()` 同型：启动时在结构迁移之后、建窗之前执行；先写 `preferences.json` 再清掉 `config.json` 的旧字段（中途失败下次重试，不丢）。偏好文件同样走临时文件 + rename 原子写与组提交，但不轮转 `.bak`。
+   - 备份边界：`preferences.json` 不进 `backups/` 自动快照，恢复 `config.json` 等不覆盖它；`export-config` 仍把 `preferences` 拼进导出，`import-config` 把旧导出里的 `preferences` 路由到 `preferences.json`，旧导出文件可导入。
+2. **不做 App 视图装配的组件化（`LibraryWorkspace`）**：`App.tsx` 继续就地装配侧栏 / 主区 / 详情；减负只走「按域下沉 hook」一条路（批 4 的 `useAlbumDialogs` / `useAppSetup` 同款）。某块视图要拆组件，须同时满足 props ≤ 15、不再依赖 App 内部状态、有独立渲染边界与 e2e 覆盖三条，再单独立项。
+
+**理由**：
+
+- 写放大仍有一条漏网路径：主题 / 排序 / 面板宽度 / 「上次停在哪」与每次窗口缩放都会整份序列化 `config.json`（标注资产可达数百 KB）并轮转 `.bak`；这些偏好变化频繁，丢了只是回默认，标注资产才是必须保的整理成果。批 1 的组提交只能合并突发写入，不能把「缩放窗口」与「标注」的字节量解耦。
+- 为什么拆偏好而不是拆标注：标注键被迁移 / 路径重连 / 导入导出 / 诊断 / 健康检查广泛读取，搬走它们改动面大；偏好读写入口集中在 `useAppConfig`、`window.cjs` 与窗口几何三处，拆出后大部分代码零改动。
+- 为什么迁移放 `store.cjs`：渲染层与 preload 不需要知道文件布局；旧导出文件、旧备份恢复、直接读 config 的测试都能继续工作。
+- 为什么不做视图组件化：图库视图与 App 状态有六十余处直接耦合，抽出去只是同规模 props 转发、行数不减且维护点翻倍；状态不下沉时换一个文件放同样的接线，只是把复杂度搬家。
+
+**放弃的方案**：
+
+- **拆出 `annotations.json`、把偏好留在 `config.json`**：写放大的收益相同，但迁移 / 路径重连 / 导入导出 / 健康检查都要同时改两个标注来源，风险更大。
+- **只依赖组提交，不拆文件**：窗口缩放走的是 `withStoreLock + writeStore` 直写路径，不经过 `mergeStore` 队列；而且不同时段的偏好保存与标注保存仍会互相带着对方的体积写盘。
+- **拆 `LibraryWorkspace.tsx`**：见理由，属于搬家式重构。
+
+**后果**：
+
+- 用户数据目录新增 `preferences.json`；`cleanupStaleTemps` 的正则纳入它；`health` 文件清单与诊断包文件大小列表纳入它（内容仍只取规模，不导出正文）。
+- `store.cjs` 导出 `STORE_PREFERENCES`、`splitPreferencesOut` 与窗口状态写入入口；`main.cjs` 启动链在 `splitVideoMetaOut()` 后调用它，失败不阻断启动、下次重试。
+- `useAppConfig` 的偏好落盘改为写小文件；标注保存只序列化 `config.json`。渲染层 `PersistedConfig` 形状不变。
+- `data-assets` 的导入 / 导出与确认文案按实际落盘位置更新；`diagnostics` / `health` / `window.cjs` 改为读合并视图或偏好 store。
+- 文档同步：`docs/data-model.md` 文件表与写盘规则、`docs/architecture.md` 存储流程图、`docs/privacy.md` 落盘清单、`AGENTS.md` §4.3、`CHANGELOG.md` `[Unreleased]`。
+
+**守卫**：新增主进程测试 `preferences-split.test.cjs`（按顶层键路由 / 旧布局迁移先写后清且幂等 / 窗口几何只写 `preferences.json` / 仅带 `version` 不写盘 / 旧导出文件导入兼容 / 偏好变化不触发 `config.json` 写入）；既有 `data-assets` / `data-health` / `diagnostics` / `store-*` 测试按新布局调整断言；`docsConsistency.test.ts` 的模块覆盖与反引号路径检查保持通过。
+
+---
+
 ## 待决策
 
 | 事项 | 现状 | 需要什么才能拍板 |
