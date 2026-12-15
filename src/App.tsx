@@ -29,6 +29,8 @@ import AppViews from '@/components/layout/AppViews';
 import AppOverlays from '@/components/layout/AppOverlays';
 import { useAppMenuEvents } from '@/hooks/useAppMenuEvents';
 import { useAppModals } from '@/hooks/useAppModals';
+import { useAppSetup } from '@/hooks/useAppSetup';
+import { useAlbumDialogs } from '@/hooks/useAlbumDialogs';
 import { useClearLibrary } from '@/hooks/useClearLibrary';
 import { useExportFlow } from '@/hooks/useExportFlow';
 import { useLibraryFilters } from '@/hooks/useLibraryFilters';
@@ -49,7 +51,6 @@ import LoadingOverlay from '@/components/common/LoadingOverlay';
 import ContextBar from '@/components/layout/ContextBar';
 import type { DateAdjustment } from '@/components/modal/AdjustDateModal';
 import CullingSummaryModal from '@/components/modal/CullingSummaryModal';
-import { savePersistedConfig } from '@/lib/persistence/persistence';
 import { useAppConfig } from '@/hooks/useAppConfig';
 import { layoutActions } from '@/lib/state/layout';
 import { useCollapseAnimation } from '@/hooks/useCollapseAnimation';
@@ -74,7 +75,6 @@ import { useTagAdmin } from '@/hooks/useTagAdmin';
 import { useUpdateChecker } from '@/hooks/useUpdateChecker';
 import { useWatcherSync } from '@/hooks/useWatcherSync';
 import type { UpdatePillState } from '@/components/common/UpdatePill';
-import type { SettingsTab } from '@/components/settings/SettingsView';
 
 /** 设置面板与首启向导都只在用户真正打开时才需要，入口包不必带上它们 */
 const SettingsSheet = lazy(() => import('@/components/settings/SettingsSheet'));
@@ -135,15 +135,6 @@ const App: React.FC = () => {
    * 不要先闪一遍空图库欢迎页，等恢复结束后再决定显示内容还是空状态。
    */
   const [restoreSettled, setRestoreSettled] = useState(false);
-  /**
-   * 首启向导。
-   *
-   * 默认 `true`（不显示）：配置读出来之前先假设「已完成」，否则每次启动
-   * 都会先闪一下向导再消失。读取后若发现未完成且库是空的，才真正弹出。
-   */
-  const [onboardingDone, setOnboardingDone] = useState(true);
-  /** 本次会话内的关闭闸门：落盘是异步的，靠它避免关闭后又闪回来 */
-  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   /** 手动相簿：成员集合，与智能相簿的「条件」是两种东西 */
   const [manualAlbums, setManualAlbums] = useState<ManualAlbum[]>([]);
   /** 当前打开的手动相簿；null 表示没在相簿视图里 */
@@ -173,25 +164,20 @@ const App: React.FC = () => {
   /** 侧栏实际可见性：窄窗装不下「侧栏 + 详情 + 最小网格」时自动让位（不写回偏好） */
   const { sidebarVisible, toggleSidebar } = useEffectiveLayout(mainView === 'library');
 
-  /**
-   * 设置面板的落点与开合（2026-12-02）。
-   *
-   * 设置不再是 `mainView` 的一种 —— 它是盖在图库上的居中面板，打开时主内容区
-   * 保持不变，关掉就回到原来的照片与滚动位置。
-   * `seq` 让「已在设置里又点一次入口」也能重新落位：tab 值相同不会触发重渲染。
-   */
-  const [settingsEntry, setSettingsEntry] = useState<{
-    tab: SettingsTab;
-    seq: number;
-    open: boolean;
-  }>({ tab: 'general', seq: 0, open: false });
+  // 设置面板落点与首启向导状态（见 hooks/useAppSetup）
+  const {
+    onboardingDone,
+    onboardingDismissed,
+    setOnboardingDone,
+    completeOnboarding,
+    settingsEntry,
+    openUpdatePage,
+    handleOpenSettings,
+    handleCloseSettings,
+  } = useAppSetup();
 
   // 更新检查与应用内下载：启动后静默检查一次，入口是常驻胶囊 + 设置 · 关于卡片
   // （见 hooks/useUpdateChecker）。设置面板打开时结果就地可见，失败不再叠一条 Toast。
-  const openUpdatePage = useCallback(() => {
-    setSettingsEntry((current) => ({ tab: 'about', seq: current.seq + 1, open: true }));
-  }, []);
-
   const updateChecker = useUpdateChecker({
     showToast,
     isAboutActive: settingsEntry.open,
@@ -851,114 +837,33 @@ const App: React.FC = () => {
     [applyDateAdjustments, modals.adjustDate, showToast]
   );
 
-  /** 保存相簿：关闭弹层后交给 hooks/useSmartAlbums 的 handleSaveAlbum */
-  const handleSaveAlbumAndClose = useCallback(
-    (name: string) => {
-      // 重名 / 无效时 hook 返回 false，弹窗保持打开让用户改名字
-      if (!handleSaveAlbum(name)) return;
-      modals.saveAlbum.close();
-    },
-    [handleSaveAlbum, modals.saveAlbum]
-  );
-
-  // ---------------- 手动相簿 ----------------
-
-  /**
-   * 「从加入相簿弹窗里新建」的一次性意图。
-   *
-   * 不记这一位的话，用户在「加入相簿」里点「新建相簿」、建完还得再走一遍加入流程 ——
-   * 他刚才已经选过照片了，这个中间步骤是凭空多出来的。
-   */
-  const [pendingCreateForAdd, setPendingCreateForAdd] = useState(false);
-
-  /**
-   * 待加入相簿的照片快照。
-   * 在打开弹窗的那一刻取，而不是渲染时重算 —— 弹窗打开期间右键菜单已关闭，
-   * 现场的选中集可能已经变了，重算会悄悄换掉用户确认过的目标。
-   * 同步留一份 ref：新建相簿成功后要立刻用，而那时闭包里的 state 可能还没更新。
-   */
-  const [addToAlbumPhotos, setAddToAlbumPhotos] = useState<Photo[]>([]);
-  const addToAlbumPhotosRef = useRef<Photo[]>([]);
-
-  /** 打开「新建相簿」命名弹窗 */
-  const openAlbumNameCreate = useCallback(() => {
-    setPendingCreateForAdd(false);
-    modals.albumName.open();
-  }, [modals.albumName]);
-
-  /** 从「加入相簿」弹窗转到新建：建完自动把刚才选的照片放进去 */
-  const openAlbumNameCreateForAdd = useCallback(() => {
-    setPendingCreateForAdd(true);
-    modals.albumName.open();
-  }, [modals.albumName]);
-
-  /** 提交新相簿名；返回 false 让弹窗保持打开（重名 / 空名） */
-  const handleCreateManualAlbum = useCallback(
-    (name: string): boolean => {
-      const album = createManualAlbum(name);
-      if (!album) return false;
-      if (pendingCreateForAdd) {
-        setPendingCreateForAdd(false);
-        addToAlbum(album.id, addToAlbumPhotosRef.current);
-      }
-      return true;
-    },
-    [addToAlbum, createManualAlbum, pendingCreateForAdd]
-  );
-
-  const openAddToAlbum = useCallback(
-    (targets: Photo[]) => {
-      if (targets.length === 0) {
-        showToast('请先选择要加入相簿的照片', 'info');
-        return;
-      }
-      addToAlbumPhotosRef.current = targets;
-      setAddToAlbumPhotos(targets);
-      modals.addToAlbum.open();
-    },
-    [modals.addToAlbum, showToast]
-  );
-
-  /** 删除相簿的确认对象：手动与智能相簿共用同一个确认框，文案各自准确 */
-  const [albumPendingDelete, setAlbumPendingDelete] = useState<
-    | { kind: 'manual'; id: string; name: string; count: number }
-    | { kind: 'smart'; id: string; name: string }
-    | null
-  >(null);
-
-  const handleDeleteManualAlbum = useCallback(
-    (id: string) => {
-      const album = manualAlbums.find((item) => item.id === id);
-      if (!album) return;
-      setAlbumPendingDelete({
-        kind: 'manual',
-        id,
-        name: album.name,
-        count: manualAlbumCounts[id] ?? 0,
-      });
-    },
-    [manualAlbumCounts, manualAlbums]
-  );
-
-  /**
-   * 智能相簿删除也走确认。
-   * 删除会改写筛选上下文，且没有撤销 —— 与手动相簿的「先确认再删」保持一致。
-   */
-  const handleRequestDeleteSmartAlbum = useCallback(
-    (id: string) => {
-      const album = albums.find((item) => item.id === id);
-      if (!album) return;
-      setAlbumPendingDelete({ kind: 'smart', id, name: album.name });
-    },
-    [albums]
-  );
-
-  const handleConfirmDeleteAlbum = useCallback(() => {
-    if (!albumPendingDelete) return;
-    if (albumPendingDelete.kind === 'manual') deleteManualAlbum(albumPendingDelete.id);
-    else handleDeleteAlbum(albumPendingDelete.id);
-    setAlbumPendingDelete(null);
-  }, [albumPendingDelete, deleteManualAlbum, handleDeleteAlbum]);
+  // 相簿弹窗域：新建 / 加入 / 删除确认 / 拖入相簿（见 hooks/useAlbumDialogs）
+  const {
+    handleSaveAlbumAndClose,
+    openAlbumNameCreate,
+    openAlbumNameCreateForAdd,
+    handleCreateManualAlbum,
+    openAddToAlbum,
+    albumPendingDelete,
+    handleDeleteManualAlbum,
+    handleRequestDeleteSmartAlbum,
+    handleConfirmDeleteAlbum,
+    cancelDeleteAlbum,
+    handleDropPhotosToAlbum,
+    addToAlbumPhotos,
+  } = useAlbumDialogs({
+    modals,
+    manualAlbums,
+    manualAlbumCounts,
+    smartAlbums: albums,
+    handleSaveAlbum,
+    createManualAlbum,
+    addToAlbum,
+    deleteManualAlbum,
+    handleDeleteAlbum,
+    photosRef,
+    showToast,
+  });
 
   // clearLoading / showLoadingSoon / handleCancelLoading 等导入反馈已收口在 hooks/useIngestPipeline
 
@@ -1200,25 +1105,6 @@ const App: React.FC = () => {
     void handleMoveToFolder(targets, targetDir);
   };
 
-  /**
-   * 相簿行的落点：把拖过来的照片加入该手动相簿。
-   * 与侧栏树落点同一份路径 → 条目回连；标注仍按内容指纹记录，入簿只写成员表。
-   */
-  const handleDropPhotosToAlbum = useCallback(
-    (filePaths: string[], albumId: string) => {
-      const byPath = new Map(photosRef.current.map((p) => [p.path, p]));
-      const targets = filePaths
-        .map((path) => byPath.get(path))
-        .filter((p): p is Photo => Boolean(p));
-      if (targets.length === 0) {
-        showToast('拖过来的项目不在当前列表中，无法加入相簿', 'info');
-        return;
-      }
-      addToAlbum(albumId, targets);
-    },
-    [addToAlbum, showToast]
-  );
-
   // 重复检测的完整流程（检测 / 取消 / 退出 / 结果内删除）已迁至 hooks/useDuplicateDetection
 
   // Context Menu Actions（菜单项构造逻辑见 contextMenuActions.ts）
@@ -1296,44 +1182,13 @@ const App: React.FC = () => {
     },
     [modals.deleteConfirm, setSelectedIds]
   );
-  /**
-   * 打开设置。
-   *
-   * 同一个函数既是菜单事件（带页签字符串）的落点，也是侧栏按钮的 onClick ——
-   * 后者会把 MouseEvent 当第一个参数传进来，所以这里必须校验「是不是合法页签」，
-   * 不能直接把入参当 tab 用。
-   */
-  const handleOpenSettings = useCallback((tab?: unknown) => {
-    const valid =
-      tab === 'general' || tab === 'appearance' || tab === 'shortcuts' || tab === 'about';
-    setSettingsEntry((current) => ({
-      // `valid` 收窄之后 tab 已经是那四个字面量之一，不需要再断言一次
-      tab: valid ? tab : 'general',
-      seq: current.seq + 1,
-      open: true,
-    }));
-  }, []);
-
-  /** 关闭设置面板：只收起它，主内容区与滚动位置原样保留 */
-  const handleCloseSettings = useCallback(() => {
-    setSettingsEntry((current) => (current.open ? { ...current, open: false } : current));
-  }, []);
-
-  /**
-   * 结束首启向导。
-   *
-   * 标记写顶层 `onboardingDone` 而不是 `preferences`：后者是整体替换的，
-   * 只写一个字段会把主题 / 视图偏好一起清掉。落盘失败最多让向导下次再出现一次，
-   * 不会破坏任何已有设置。
-   */
+  /** 结束首启向导：持久化口径见 hooks/useAppSetup 的 completeOnboarding */
   const finishOnboarding = useCallback(
     (startImport: boolean) => {
-      setOnboardingDone(true);
-      setOnboardingDismissed(true);
-      void savePersistedConfig({ onboardingDone: true });
+      completeOnboarding();
       if (startImport) void handleImport();
     },
-    [handleImport]
+    [completeOnboarding, handleImport]
   );
 
   /**
@@ -2005,7 +1860,7 @@ const App: React.FC = () => {
         onApplyTagAdmin={applyTagAdmin}
         pendingDeleteAlbum={albumPendingDelete}
         onConfirmDeleteAlbum={handleConfirmDeleteAlbum}
-        onCancelDeleteAlbum={() => setAlbumPendingDelete(null)}
+        onCancelDeleteAlbum={cancelDeleteAlbum}
         onApplyDateAdjustment={handleApplyDateAdjustment}
         selectedPhotos={selectedPhotos}
         onCloseExport={handleCloseExport}
