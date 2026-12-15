@@ -148,7 +148,7 @@ electron/
 │   ├── secret-store.cjs      safeStorage 封装（可用性 / 加解密；不碰文件）
 │   ├── config-backup.cjs     升级前快照 / 列表 / 恢复 / 运行版本记录
 │   ├── diagnostics.cjs       诊断包：脱敏汇总环境 / 配置规模 / 健康 / 崩溃 / 下一步
-│   ├── media-pipeline.cjs    扫描 / 缩略图 / HEIC 兜底转码 / dHash 编排
+│   ├── media-pipeline.cjs    媒体管线组合根（缓存 / 限流器 / 两服务装配 + IPC 注册）
 │   ├── livp.cjs              .livp 实况照片包解析（主图 / 视频条目偏移，不解压落盘）
 │   ├── migrations.cjs        config / ai-cache 的版本迁移
 │   ├── store.cjs             JSON 存储、原子写、损坏备份
@@ -164,6 +164,9 @@ electron/
 │   ├── media/extensions.cjs  媒体扩展名三表与 MIME 映射（主进程唯一来源；与渲染层同名表对齐）
 │   ├── media/limiter.cjs     并发限流器（磁盘 / 解码密集任务共用）
 │   ├── media/thumb-cache.cjs 缩略图缓存字节预算、淘汰纯函数与缓存 URL
+│   ├── media/hash-cache.cjs  感知哈希共享缓存（内存 LRU + 派生缓存）
+│   ├── media/thumbnail-service.cjs  缩略图服务：磁盘缓存 / HEIC·livp 整图预览转码 / 方向校正 / 淘汰
+│   ├── media/index-service.cjs  索引服务：目录扫描 / 尺寸·EXIF 元数据 / 导入准备 / dHash
 │   ├── face/                 model-store.cjs（下载+校验）· scrfd.cjs（检测）·
 │   │                         arcface.cjs（对齐+特征）· cluster.cjs（聚类）·
 │   │                         service.cjs（索引 / 扫描 / 封面 / IPC）

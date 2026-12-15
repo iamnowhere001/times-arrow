@@ -18,7 +18,7 @@ import { join, resolve } from 'node:path';
  *   - `aiCache.ts` 的 Map 会被整体序列化落盘，迭代顺序是**持久化契约**的一部分
  *     （淘汰「最早写入」）。换成命中刷新的 LRU 会把语义改成「最久未用」，
  *     属于数据模型变更，不是重构。
- *   - `media-pipeline.cjs` 在主进程。分层守卫禁止 `electron → src`，
+ *   - `media/hash-cache.cjs` 在主进程。分层守卫禁止 `electron → src`，
  *     所以它**用不了**渲染层的 `createLruCache`，只能自己实现同语义的真 LRU。
  *   - `authorization.cjs` 同理在主进程；它的缓存是「已判定通过」的路径（不存负结果），
  *     淘汰按插入顺序近似使用顺序 —— 命中一次就重算 realpath，代价可接受，
@@ -29,7 +29,8 @@ const ROOT = resolve(import.meta.dirname, '../..');
 const EXEMPT: Record<string, string> = {
   'src/lib/cache/cacheManager.ts': '唯一实现本体',
   'src/lib/persistence/aiCache.ts': 'Map 整体落盘，迭代顺序是持久化契约（淘汰「最早写入」）',
-  'electron/main/media-pipeline.cjs': '主进程 CommonJS，分层禁止 electron → src，用不了渲染层实现',
+  'electron/main/media/hash-cache.cjs':
+    '主进程 CommonJS，分层禁止 electron → src，用不了渲染层实现',
   'electron/main/authorization.cjs':
     '主进程 CommonJS（同上）；缓存只存已授权的路径，近似 FIFO 足够',
 };

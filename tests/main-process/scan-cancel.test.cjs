@@ -25,7 +25,10 @@ const media = createMediaPipeline({
   UNAUTHORIZED_ERROR: 'unauthorized',
 });
 
-const source = fs.readFileSync(path.join(APP_ROOT, 'electron/main/media-pipeline.cjs'), 'utf8');
+const source = fs.readFileSync(
+  path.join(APP_ROOT, 'electron/main/media/index-service.cjs'),
+  'utf8'
+);
 
 (async () => {
   check.section('1. 静态：stat 是分批落地的');

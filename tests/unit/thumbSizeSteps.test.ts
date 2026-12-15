@@ -39,7 +39,10 @@ describe('缩略图档位', () => {
       'src/lib/cache/thumbCache.ts',
       /THUMB_SIZE_STEPS = \[([^\]]+)\] as const/
     );
-    const main = stepsIn('electron/main/media-pipeline.cjs', /THUMB_SIZE_STEPS = \[([^\]]+)\]/);
+    const main = stepsIn(
+      'electron/main/media/thumbnail-service.cjs',
+      /THUMB_SIZE_STEPS = \[([^\]]+)\]/
+    );
     expect(main).toEqual(renderer);
   });
 

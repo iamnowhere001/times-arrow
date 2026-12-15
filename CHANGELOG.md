@@ -68,6 +68,7 @@
 
 ### Changed
 
+- **媒体管线拆成组合根 + 两个服务**：`media-pipeline.cjs` 只负责实例化缓存 / 限流器并注册 IPC，缩略图与索引逻辑分别落在 `media/thumbnail-service.cjs`、`media/index-service.cjs`；两服务共享的感知哈希缓存抽成 `media/hash-cache.cjs`（内存 LRU + 派生缓存），服务之间不互相 require；对外的 `createMediaPipeline` 返回结构与 IPC 行为不变。
 - **媒体管线的纯逻辑拆成独立模块**：扩展名 / MIME 表、并发限流器与缩略图缓存的预算 / 淘汰纯函数从 `media-pipeline.cjs` 工厂闭包里移到 `electron/main/media/` 下各自的小模块，管线行为不变；扩展名一致性守卫改为读取新模块。
 - **连续保存配置时不再每次整份写盘与复制备份**：同一轮到写盘前的多次保存（收藏 / 标签 / 偏好 / 相簿）合并为一次落盘，调用方仍等自己的修改真正落盘后才返回「已保存」，退出前的队列排空同样覆盖排队中的批次；`config.json` 的 `.bak` / `.bak.1` 轮转改用硬链接冻结旧快照（文件系统不支持时退回复制），备份内容与旧版一致、不再复制整份数据。
 - **DMG 内附「打开前请读.txt」**（F92）：挂载后即可看到右键打开步骤、`xattr -cr` 放行命令与 `shasum -a 256` 校验方法，不用先翻 README；README「首次打开 DMG」与 DMG 内说明同口径，并加守卫测试。DMG 窗口相应加高以容纳说明文件。
