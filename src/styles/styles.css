@@ -72,14 +72,19 @@
   /* 空状态插画的呼吸：位移只有 3px、周期 6s，用来证明界面「醒着」而不是在催促 */
   --animate-float: float 6s ease-in-out infinite;
 
-  /* 排版阶梯（P2-1）：主界面只用这些档位。
+  /* 排版阶梯：主界面只用这些档位。
      此前 18 种显式字号由每个组件独立判断，累积成「说不清哪里不对」的漂移；
      这里把「标题 / 大数字 / 正文 / 说明 / 辅助 / 微标」固定成可数的档位，
      新增代码用 text-micro / text-caption / … 工具类，不再写 text-[11px]。
-     取值保持与现有最常用字号一致，迁移时不改变视觉重量。 */
+     取值保持与现有最常用字号一致，迁移时不改变视觉重量。
+     2026-12-15：补齐 14px 档（text-body-lg），并把正文 / 说明两档的口径对齐
+     实际渲染（text-caption 12 / text-body 13 / text-body-lg 14）——
+     此前未分层的旧 .text-caption 规则把它压成 13px，与 text-body 撞了档。 */
   --text-micro: 11px;
   --text-caption: 12px;
   --text-body: 13px;
+  /* 14px：原先只能借 Tailwind 默认的 text-sm；补成正式档位后不再与阶梯并行 */
+  --text-body-lg: 14px;
   /* 15px：面板标题、批量操作条这类「比正文重、比页面标题轻」的一档。
      原先 13 直接跳到 17，中间只能借 text-sm（14）或用大写字母假装层级，
      标题因此总比内容小一号。补上这一档，层级由字号承担，不再靠加粗硬撑。 */
@@ -89,7 +94,11 @@
   --text-title: 17px;
   --text-display-sm: 22px;
   --text-display: 26px;
-  /* 大字号需要更紧的行高与字距，否则多行标题会显得松散 */
+  /* 大字号需要更紧的行高与字距，否则多行标题会显得松散。
+     caption / body-lg 的行高与原先 text-xs（16px）/ text-sm（20px）对齐，
+     迁移时行距不变。 */
+  --text-caption--line-height: calc(4 / 3);
+  --text-body-lg--line-height: calc(10 / 7);
   --text-subhead--line-height: 1.4;
   --text-heading--line-height: 1.3;
   --text-title--line-height: 1.35;
@@ -798,21 +807,17 @@ html[data-reduce-transparency] .sidebar-aura {
   border: 1px solid rgba(var(--accent-cyan-rgb), 0.25);
 }
 
-/* 早期的手写排版类，只保留字号与字重。
-   它们与 @theme 里的 text-title / text-caption 工具类同名，而**未分层**样式
-   的优先级高于任何 @layer —— 一旦这里也声明 color，就会把调用点的
-   text-[var(...)] 语义色全部压成同一个灰：
-   - 品牌标题 `text-transparent` 被压成墨色，琥珀渐变整段失效；
-   - 「清空列表」的悬停红、标签的高亮琥珀、提示的橙，全变成同一档灰。
-   颜色只由调用点或工具类决定，这里不再代劳。 */
+/* 早期的手写排版类，只保留字重与字距。
+   它们与 @theme 里的 text-title 工具类同名，而**未分层**样式
+   的优先级高于任何 @layer：
+   - 一旦这里也声明 color，就会把调用点的 text-[var(...)] 语义色全部压成同一个灰
+     （品牌标题 `text-transparent` 被压成墨色，悬停红 / 高亮琥珀 / 提示橙也全变灰）；
+   - 一旦这里声明 font-size，就会压过 @theme 的令牌 —— 历史上 .text-caption
+     在这里写死 13px，把令牌里的 12px 整档盖掉，caption 与 body 撞成同一号字。
+   所以字号与行高只由 @theme 令牌提供，这里最多补字重与字距。 */
 .text-title {
-  font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.01em;
-}
-
-.text-caption {
-  font-size: 13px;
 }
 
 /* shadow-* / rounded-* 直接由 Tailwind v4 工具类产出（box-shadow: var(--shadow-*)），

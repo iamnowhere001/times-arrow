@@ -195,7 +195,7 @@ const ChoiceCard: React.FC<ChoiceCardProps> = ({
         {icon}
       </span>
       <span
-        className={`text-caption font-medium ${
+        className={`text-body font-medium ${
           active ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
         }`}
       >

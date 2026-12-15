@@ -118,7 +118,7 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
               type="button"
               onClick={onJumpToday}
               title="跳到今天所在的月份"
-              className="h-7 rounded-md border border-[var(--border-subtle)] px-2 text-caption font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
+              className="h-7 rounded-md border border-[var(--border-subtle)] px-2 text-body font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
             >
               这一天
             </button>
@@ -143,7 +143,7 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
                 aria-label={opt.label}
                 title={opt.hint}
                 onClick={() => onLayoutChange(opt.key)}
-                className={`flex h-7 items-center gap-1.5 rounded-md px-2 text-caption font-medium transition-colors duration-150 ${
+                className={`flex h-7 items-center gap-1.5 rounded-md px-2 text-body font-medium transition-colors duration-150 ${
                   active
                     ? 'bg-[var(--bg-glass-active)] text-[var(--text-primary)]'
                     : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]'
@@ -172,7 +172,7 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
                 aria-checked={active}
                 title={`${opt.label}显示 · ${opt.hint}`}
                 onClick={() => onDensityChange(opt.key)}
-                className={`h-7 rounded-md px-2.5 text-caption font-medium transition-colors duration-150 ${
+                className={`h-7 rounded-md px-2.5 text-body font-medium transition-colors duration-150 ${
                   active
                     ? 'bg-[var(--bg-glass-active)] text-[var(--text-primary)]'
                     : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]'

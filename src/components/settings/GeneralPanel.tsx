@@ -171,7 +171,7 @@ const CachePanel: React.FC<CachePanelProps> = ({
 
   if (loading) {
     return (
-      <div className="border-t border-[var(--border-subtle)] px-4 py-5 text-caption text-[var(--text-tertiary)]">
+      <div className="border-t border-[var(--border-subtle)] px-4 py-5 text-body text-[var(--text-tertiary)]">
         正在统计缓存占用…
       </div>
     );
@@ -180,7 +180,7 @@ const CachePanel: React.FC<CachePanelProps> = ({
   if (error || !health) {
     return (
       <div className="border-t border-[var(--border-subtle)] px-4 py-4">
-        <p role="alert" className="text-caption leading-relaxed text-[var(--accent-pink)]">
+        <p role="alert" className="text-body leading-relaxed text-[var(--accent-pink)]">
           {error ?? '缓存统计不可用'}
         </p>
         <button
@@ -204,7 +204,7 @@ const CachePanel: React.FC<CachePanelProps> = ({
       {/* 缩略图：唯一有预算上限的一类，用量条比数字更能说明「快满了」 */}
       <section className="px-4 py-3.5">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h3 className="text-caption font-semibold text-[var(--text-primary)]">缩略图缓存</h3>
+          <h3 className="text-body font-semibold text-[var(--text-primary)]">缩略图缓存</h3>
           <span className="font-numeric text-micro tabular-nums text-[var(--text-tertiary)]">
             {thumbCache.files} 个 · {formatBytes(thumbCache.bytes, 1)}
           </span>
@@ -245,7 +245,7 @@ const CachePanel: React.FC<CachePanelProps> = ({
       {/* AI 结果：删了不影响照片，但要重新花一次调用钱 —— 说明里必须讲清代价 */}
       <section className="px-4 py-3.5">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h3 className="text-caption font-semibold text-[var(--text-primary)]">AI 分析缓存</h3>
+          <h3 className="text-body font-semibold text-[var(--text-primary)]">AI 分析缓存</h3>
           <span className="font-numeric text-micro tabular-nums text-[var(--text-tertiary)]">
             {formatBytes(aiItem?.bytes ?? 0, 1)}
           </span>
@@ -266,7 +266,7 @@ const CachePanel: React.FC<CachePanelProps> = ({
       {/* 运行缓存：这一项原先只在「数据与备份 → 健康」里，设个置页找不到 */}
       <section className="px-4 py-3.5">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h3 className="text-caption font-semibold text-[var(--text-primary)]">运行缓存</h3>
+          <h3 className="text-body font-semibold text-[var(--text-primary)]">运行缓存</h3>
           <span className="text-micro text-[var(--text-tertiary)]">网页与脚本缓存</span>
           <button
             type="button"

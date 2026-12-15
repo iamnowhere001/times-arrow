@@ -33,7 +33,7 @@
 | 技术栈 | Electron 45 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4；主进程 CommonJS（`electron/**/*.cjs`），渲染进程 TS ESM（`src/`） |
 | 数据目录 | macOS：`~/Library/Application Support/PhotoMinder/` |
 | 当前版本 | `0.7.8`（2026-12-14 发布，tag `v0.7.8`） |
-| 当前批次 | 批次 A「收口」已收口（v0.7.6 / v0.7.7），尾款批的并排对比（F84）与旧档位缓存迁移（F88）已随 v0.7.8 发出，音频（F93）作为第三类媒体加入；**当前仍为「尾款」**（`ROADMAP.md` §4.11：F81 的「最近条件」与 p95 实测待补），其后依次是搬得走、礼节与减债、赌注；产品优先级以 §4 为准，任务状态以 §10 为准；发布按用户价值排期，Agent 等级只做自评（ADR-031）；`[x]` 是验收结论不是实现结论（ADR-035） |
+| 当前批次 | **尾款**（`ROADMAP.md` §4.11：F81 尾款、F82 / F84 / F44 验收、F88 / F89 实测待补）；之后依次是搬得走、礼节与减债、赌注。产品优先级以 §4 为准，任务状态以 §10 为准；发布按用户价值排期（ADR-031），`[x]` 是验收结论（ADR-035） |
 | 质量基线 | `npm run check` 全绿；测试数量以命令输出为准，不写死 |
 
 行为以 [`README.md`](./README.md) 为准；架构、数据模型与关键取舍分别以 [`docs/architecture.md`](./docs/architecture.md)、[`docs/data-model.md`](./docs/data-model.md)、[`docs/decisions.md`](./docs/decisions.md) 为准；能连哪些外部服务见 [`docs/external.md`](./docs/external.md)。
@@ -44,7 +44,7 @@
 
 | 命令 | 用途 |
 | --- | --- |
-| `npm install` | Node.js 22.13+ / 24.x / 26+（23、25 不支持） |
+| `npm install` | Node.js 24.x / 26+（23、25 不支持） |
 | `npm run dev` | 仅 Web（`http://127.0.0.1:3000`） |
 | `npm run electron:dev` | Electron 桌面应用（指向 `127.0.0.1:3000`） |
 | `npm run check` | **提交前只跑这个**：`verify` 的静默包装，全量日志落 `.logs/verify.log`，成功只回一行；agent 默认入口 |
@@ -150,6 +150,8 @@
 - 界面文案、注释、文档统一用**中文**；代码标识符用英文。
 - **注释里不写内部工单编号**（`K19`、`F38`、`R7-17`、`P2-4` 这类）。它们在 `ROADMAP.md` / `CHANGELOG.md` 之外没有定义，对任何新读者（包括 agent）都是不可解析的噪音。注释要写的是「为什么现在这样」，不是「这对应哪个历史任务」。历史背景确实重要时，写一句可独立成立的因果（「LRU 曾退化成 FIFO，因为…」），不要写编号。
 - **基础色只在 `src/styles/styles.css` 的 `@theme` 声明**；`:root` / `.light-theme` / `.darkroom-surface` 只做语义映射并引用 `var(--color-*)`，不要在组件里写十六进制色值。`tests/unit/designTokens.test.ts` 会守住 hex 与 rgb 通道值的一致性。
+- **字号只用令牌阶梯**：`text-micro` / `text-caption` / `text-body` / `text-body-lg` / `text-subhead` / `text-title` / `text-heading` / `text-display-*`；不要再用 Tailwind 默认的 `text-xs` / `text-sm`。未分层的旧排版类不得声明 `font-size`（会压过令牌，ADR-038）。
+- **布局偏好与可见性分离**：窄窗侧栏自动让位是按窗口宽派生的（`src/lib/state/effectiveLayout.ts`），**不要写回 `leftPaneOpen`**；侧栏开关统一走 `useEffectiveLayout()`（ADR-037）。
 - **沉浸态不等于深色**：浏览类整页视图（时光画廊 / 按地点 / 人像 / 连拍 / 重复检测）跟随主题，只有逐张查看（QuickLook / 幻灯片）用 `.darkroom-surface` 固定深底。不要为了「让照片更突出」把整窗钉成黑色——浅色主题下那不是界面退后，是一次整窗色相反转。
 - Tailwind v4：基础规则放 `@layer base`；不要把 `--blur-*` 令牌命名成 `--blur-sm`（会与 v4 的 blur 工具类冲突），模糊值用 `--blur-soft` 这类名字。
 - 通用图标只收「图形相同且被两处以上使用」的，尺寸 / 线宽由调用点传参。
@@ -212,6 +214,8 @@
 
 `docs/` 下每篇分层文档开头必须有「最后更新 / 适用版本」，本地链接与反引号里的仓库路径必须存在（`tests/unit/docsConsistency.test.ts` 会检查）。`AGENTS.md` 的章节号被 `docs/` 与测试按 `§4.x` 引用，改结构前先全仓搜一遍引用。
 
+**归档与数字**（ADR-036）：根 `CHANGELOG.md` 只保留当前主线系列（0.7.x 及以后），更早版本搬进 `docs/archive/`（只搬不改写，修相对链接）；分层文档不写死行数 / 调用点数等会漂移的数字，需要时写命令。
+
 ---
 
 ## 7. 提交规范
@@ -230,7 +234,9 @@
 | 为了消 lint 加 `eslint-disable` | 先修根因；确需禁用要写明原因 |
 | 改端口只改一处 | `package.json` 的 dev `--port`、`vite.config.mts` 的 `server.port` 与 `electron:dev` 的 `ELECTRON_START_URL` 三处同步 |
 | 关闭沙箱图省事 | 仅本地显式 `PHOTOMINDER_DISABLE_SANDBOX=1`；打包产物强制开启 |
-| 在文档里复制字段名 / 通道清单 / 测试数量 | 只写「为什么 + 去哪看」，清单归代码与守卫 |
+| 在文档里复制字段名 / 通道清单 / 测试数量 | 只写「为什么 + 去哪看」，清单归代码与守卫；旧版本 CHANGELOG 进 `docs/archive/`（ADR-036） |
+| 用 Tailwind 默认 `text-xs` / `text-sm` 或写死字号覆盖令牌 | 用字号令牌阶梯；未分层旧类只补字重与字距（ADR-038） |
+| 把窄窗自动收起写回 `leftPaneOpen` 偏好 | 可见性走 `useEffectiveLayout()` 派生，偏好只存用户意图（ADR-037） |
 | 用路径当持久化键 / 先 `existsSync` 再写 | 用 `fileId`；用 `reserveUniquePath()` 的 `wx` 占位 |
 | `Map` 满了 `clear()` / barrel 加实现 / 删设计组件 | 用 `createLruCache()`；barrel 只再导出；K27–K30 资产保留 |
 
@@ -269,6 +275,8 @@
 | 设置 / 关于 / 更新入口 | `src/components/settings/SettingsView.tsx`、`src/components/about/AboutView.tsx`、`src/hooks/useUpdateChecker.ts` |
 | 数据与备份 / 诊断包 | `src/components/modal/DataAssetsModal.tsx`、`electron/main/data-assets.cjs`、`electron/main/config-backup.cjs`、`electron/main/diagnostics.cjs` |
 | 主题 / 视觉 | `src/styles/styles.css`、`src/components/common/`、`src/components/icons/` |
+| 布局 / 窄窗侧栏让位 | `src/lib/state/effectiveLayout.ts`、`src/hooks/useEffectiveLayout.ts`、`src/lib/state/layout.ts` |
+| 设置页搜索与导航 | `src/components/settings/SettingsView.tsx`、`src/lib/ui/searchResultNav.ts` |
 | 打包 / 体积 | `package.json` 的 `build` 字段、`build/afterPack.js`、`build/recompressDmg.js`、`build/makeUpdateChecksums.js` |
 | 应用菜单能触发什么 | `electron/main/menu.cjs`（发送端）+ `src/hooks/useAppMenuEvents.ts`（订阅端），两处对照 |
 | 加一个弹窗 / 改整页视图 | 开关加在 `src/hooks/useAppModals.ts`；渲染加在 `src/components/layout/AppOverlays.tsx` 或 `AppViews.tsx` |

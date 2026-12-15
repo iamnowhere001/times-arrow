@@ -81,7 +81,7 @@ const SimilarPeopleModal: React.FC<SimilarPeopleModalProps> = ({
     >
       <div className="border-b border-[var(--border-subtle)] px-6 py-5">
         <h3 className="text-lg font-semibold text-[var(--text-primary)]">相似人物</h3>
-        <p className="mt-1 text-sm text-[var(--text-tertiary)]">
+        <p className="mt-1 text-body-lg text-[var(--text-tertiary)]">
           按面孔特征找出可能是同一个人的分组。合并只调整归属，不修改照片；之后可用「重新识别」重建分组。
         </p>
         {checked > 0 && (
@@ -97,13 +97,13 @@ const SimilarPeopleModal: React.FC<SimilarPeopleModalProps> = ({
           <div
             role="status"
             aria-live="polite"
-            className="flex items-center justify-center gap-2 px-3 py-12 text-caption text-[var(--text-tertiary)]"
+            className="flex items-center justify-center gap-2 px-3 py-12 text-body text-[var(--text-tertiary)]"
           >
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--border-default)] border-t-[var(--accent-blue)]" />
             正在比较人物特征…
           </div>
         ) : visible.length === 0 ? (
-          <p className="px-3 py-12 text-center text-caption text-[var(--text-tertiary)]">
+          <p className="px-3 py-12 text-center text-body text-[var(--text-tertiary)]">
             {pairs.length === 0 ? '没有发现明显相似的人物' : '建议已全部忽略，重新查找可恢复'}
           </p>
         ) : (
@@ -154,14 +154,14 @@ const SimilarPeopleModal: React.FC<SimilarPeopleModalProps> = ({
           type="button"
           onClick={onRefresh}
           disabled={loading || busy}
-          className="rounded-lg px-2.5 py-1.5 text-caption font-medium text-[var(--accent-blue)] transition-colors hover:bg-[rgba(var(--accent-blue-rgb),0.14)] disabled:opacity-40"
+          className="rounded-lg px-2.5 py-1.5 text-body font-medium text-[var(--accent-blue)] transition-colors hover:bg-[rgba(var(--accent-blue-rgb),0.14)] disabled:opacity-40"
         >
           重新查找
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg px-4 py-1.5 text-caption font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)]"
+          className="rounded-lg px-4 py-1.5 text-body font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)]"
         >
           完成
         </button>

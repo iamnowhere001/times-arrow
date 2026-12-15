@@ -42,14 +42,14 @@ const QuickLookTopBar: React.FC<QuickLookTopBarProps> = ({
       className={`absolute top-6 left-0 right-0 flex justify-center z-30 transition-opacity duration-500 ${chromeClass}`}
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="glass-surface glass-surface--strong max-w-[min(72vw,560px)] px-6 py-2 rounded-full flex items-center gap-4 text-sm font-medium text-[rgba(255,255,255,0.95)]">
+      <div className="glass-surface glass-surface--strong max-w-[min(72vw,560px)] px-6 py-2 rounded-full flex items-center gap-4 text-body-lg font-medium text-[rgba(255,255,255,0.95)]">
         <span className="truncate max-w-[280px]">{name}</span>
         {typeof currentIndex === 'number' &&
           currentIndex >= 0 &&
           typeof totalCount === 'number' && (
             <>
               <div className="w-px h-3 bg-[rgba(255,255,255,0.2)]" />
-              <span className="text-[rgba(255,255,255,0.6)] font-mono text-xs whitespace-nowrap">
+              <span className="text-[rgba(255,255,255,0.6)] font-mono text-caption whitespace-nowrap">
                 {currentIndex + 1} / {totalCount}
               </span>
             </>
@@ -57,7 +57,7 @@ const QuickLookTopBar: React.FC<QuickLookTopBarProps> = ({
         {!isVideo && (
           <>
             <div className="w-px h-3 bg-[rgba(255,255,255,0.2)]" />
-            <span className="text-[rgba(255,255,255,0.6)] font-mono text-xs whitespace-nowrap">
+            <span className="text-[rgba(255,255,255,0.6)] font-mono text-caption whitespace-nowrap">
               {Math.round(scale * 100)}%
             </span>
           </>
@@ -65,7 +65,7 @@ const QuickLookTopBar: React.FC<QuickLookTopBarProps> = ({
         {isVideo && (
           <>
             <div className="w-px h-3 bg-[rgba(255,255,255,0.2)]" />
-            <span className="flex items-center gap-1.5 text-[var(--accent-cyan)] text-xs whitespace-nowrap">
+            <span className="flex items-center gap-1.5 text-[var(--accent-cyan)] text-caption whitespace-nowrap">
               <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M8 5v14l11-7z" />
               </svg>
@@ -76,7 +76,7 @@ const QuickLookTopBar: React.FC<QuickLookTopBarProps> = ({
         {isSlideshow && (
           <>
             <div className="w-px h-3 bg-[rgba(255,255,255,0.2)]" />
-            <span className="flex items-center gap-1.5 text-[var(--accent-cyan)] text-xs whitespace-nowrap">
+            <span className="flex items-center gap-1.5 text-[var(--accent-cyan)] text-caption whitespace-nowrap">
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--accent-cyan)] opacity-60" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--accent-cyan)]" />

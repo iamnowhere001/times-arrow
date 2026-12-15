@@ -1,6 +1,6 @@
 # 质量基线
 
-> **最后更新**：2026-12-13 · **适用版本**：0.7.8
+> **最后更新**：2026-12-15 · **适用版本**：0.7.8
 > **事实源**：`package.json` 的 `scripts`、`tests/`、`vitest.config.mts`
 >
 > **一条命令证明没改坏：`npm run verify`。**
@@ -100,13 +100,14 @@ tsgolint 走 `require()` 的跨模块推断在 CJS 侧不可靠（实测 7 处�
 - 所有 Markdown 链接可解析；
 - 文档中反引号引用的仓库路径真实存在；
 - `docs/` 每篇分层文档都有「最后更新 / 适用版本」；
-- 架构文档覆盖 `electron/main`、`electron/lib` 的全部模块与 `src/lib` 的领域目录。
+- 架构文档覆盖 `electron/main`、`electron/lib` 的全部模块与 `src/lib` 的领域目录；
+- 根 `CHANGELOG.md` 只保留当前主线系列（0.7.x 及以后），更早版本在 `docs/archive/` 且不重复维护（ADR-036）。
 
 **不需要额外加 `verify:docs` 脚本**——多一条命令就多一个被遗忘的入口。
 
 ### 文档 / 约定守卫有预算（棘轮）
 
-单一事实源救了 agent coding，但「改一处代码要同步五处」的成本也开始反噬：`docs/` 约 3500 行、`AGENTS.md` 274 行，测试里已经有一批只守文档与约定的文件。它们能拦住真实漂移（版本号、链接、品牌口径），但**不是所有约定都值得写测试**——守卫太多，改代码前要先改五个文档，人就开始绕路。
+单一事实源救了 agent coding，但「改一处代码要同步五处」的成本也开始反噬：分层文档与 `AGENTS.md` 已经相当可观，测试里也有一批只守文档与约定的文件。它们能拦住真实漂移（版本号、链接、品牌口径），但**不是所有约定都值得写测试**——守卫太多，改代码前要先改五个文档，人就开始绕路。
 
 预算按**条数**卡，与测试总量无关（总量会涨，比例会骗人）：
 
@@ -190,7 +191,7 @@ tsgolint 走 `require()` 的跨模块推断在 CJS 侧不可靠（实测 7 处�
 
 | 事项 | 说明 |
 | --- | --- |
-| Node.js | 20.19+ 或 22.12+（`package.json` 的 `engines` 与 README 一致） |
+| Node.js | 24.x / 26+（23、25 不支持；`package.json` 的 `engines` 与 README 一致） |
 | 端口 | `vite.config.mts` 的 `server.port` 与 `electron:dev` 的 `ELECTRON_START_URL` 必须一致（当前 3000） |
 | 沙箱 | 本机可能无法初始化 Chromium 沙箱。开发用 `PHOTOMINDER_DISABLE_SANDBOX=1`；冒烟用 `test:smoke:no-sandbox`。**打包产物永远强制开启沙箱。** |
 | 网络 | 主进程测试全部打桩，不联网；更新测试用注入的 `fetchImpl` |

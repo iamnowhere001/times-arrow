@@ -323,7 +323,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
 
         {downloading ? (
           <div className="mt-6">
-            <div className="flex items-center justify-between text-caption text-[var(--text-secondary)]">
+            <div className="flex items-center justify-between text-body text-[var(--text-secondary)]">
               <span>正在联网下载模型…</span>
               <span className="font-numeric tabular-nums">{model?.percent ?? 0}%</span>
             </div>
@@ -336,7 +336,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
             <button
               type="button"
               onClick={cancelModelDownload}
-              className="mt-4 text-caption text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-secondary)]"
+              className="mt-4 text-body text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-secondary)]"
             >
               取消下载
             </button>
@@ -615,7 +615,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
       <div className="custom-scrollbar flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-[1280px] px-5 py-7 sm:px-7 md:px-10">
           {error && (
-            <div className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-[var(--color-signal-danger)]/40 bg-[var(--color-signal-danger)]/10 px-4 py-3 text-caption text-[var(--color-signal-danger)]">
+            <div className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-[var(--color-signal-danger)]/40 bg-[var(--color-signal-danger)]/10 px-4 py-3 text-body text-[var(--color-signal-danger)]">
               <span className="min-w-0">{error}</span>
               <button
                 type="button"
@@ -628,7 +628,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
             </div>
           )}
           {notice && (
-            <div className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-caption text-[var(--text-secondary)]">
+            <div className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-body text-[var(--text-secondary)]">
               <span className="min-w-0">{notice}</span>
               <button
                 type="button"
@@ -705,7 +705,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
                 {personPhotos.length > visiblePhotoCount && (
                   <div
                     ref={photoSentinelRef}
-                    className="flex items-center justify-center py-8 text-caption text-[var(--text-tertiary)]"
+                    className="flex items-center justify-center py-8 text-body text-[var(--text-tertiary)]"
                   >
                     下滑继续加载 · 共 {personPhotos.length} 张
                   </div>
@@ -713,7 +713,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
                 {photoSelectionMode && (
                   <div className="sticky bottom-4 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 shadow-[var(--shadow-lg)]">
                     <div className="flex items-center gap-3">
-                      <span className="text-caption text-[var(--text-secondary)]">
+                      <span className="text-body text-[var(--text-secondary)]">
                         已选 {selectedPhotoIds.length} 张照片
                       </span>
                       {!confirmRemovePhotos && selectablePhotoIds.length > 1 && (
@@ -729,21 +729,21 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
                     <div className="flex flex-wrap items-center gap-2">
                       {confirmRemovePhotos ? (
                         <>
-                          <span className="text-caption text-[var(--text-secondary)]">
+                          <span className="text-body text-[var(--text-secondary)]">
                             确认移除？照片不会被删除
                           </span>
                           <button
                             type="button"
                             disabled={busy}
                             onClick={() => void handleRemovePhotos()}
-                            className="rounded-lg border border-[var(--color-signal-danger)]/50 px-3 py-1.5 text-caption font-medium text-[var(--color-signal-danger)] transition-colors hover:bg-[var(--color-signal-danger)]/10 disabled:opacity-40"
+                            className="rounded-lg border border-[var(--color-signal-danger)]/50 px-3 py-1.5 text-body font-medium text-[var(--color-signal-danger)] transition-colors hover:bg-[var(--color-signal-danger)]/10 disabled:opacity-40"
                           >
                             移除
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmRemovePhotos(false)}
-                            className="rounded-lg px-2.5 py-1 text-caption text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-secondary)]"
+                            className="rounded-lg px-2.5 py-1 text-body text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-secondary)]"
                           >
                             取消
                           </button>
@@ -754,7 +754,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
                             type="button"
                             disabled={selectedPhotoIds.length === 0 || busy}
                             onClick={() => setMoveTargetOpen(true)}
-                            className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-caption font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
+                            className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-body font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
                           >
                             移动到…
                           </button>
@@ -762,14 +762,14 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
                             type="button"
                             disabled={selectedPhotoIds.length === 0 || busy}
                             onClick={() => setConfirmRemovePhotos(true)}
-                            className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-caption font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
+                            className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-body font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
                           >
                             从该人物移除
                           </button>
                           <button
                             type="button"
                             onClick={exitPhotoSelection}
-                            className="rounded-lg px-2.5 py-1 text-caption text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-secondary)]"
+                            className="rounded-lg px-2.5 py-1 text-body text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-secondary)]"
                           >
                             取消
                           </button>
@@ -818,14 +818,14 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
 
                   {selectionMode ? (
                     <div className="sticky bottom-4 mt-8 flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 shadow-[var(--shadow-lg)]">
-                      <span className="text-caption text-[var(--text-secondary)]">
+                      <span className="text-body text-[var(--text-secondary)]">
                         已选 {selectedIds.length} 位人物，合并到其中命名的那位
                       </span>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={exitSelection}
-                          className="rounded-lg px-2.5 py-1 text-caption text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-secondary)]"
+                          className="rounded-lg px-2.5 py-1 text-body text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-secondary)]"
                         >
                           取消
                         </button>
@@ -833,7 +833,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
                           type="button"
                           disabled={selectedIds.length < 2 || busy}
                           onClick={() => void handleMerge()}
-                          className="rounded-lg bg-[var(--accent-blue)] px-3 py-1.5 text-caption font-medium text-[var(--accent-contrast)] transition-opacity hover:opacity-90 disabled:opacity-40"
+                          className="rounded-lg bg-[var(--accent-blue)] px-3 py-1.5 text-body font-medium text-[var(--accent-contrast)] transition-opacity hover:opacity-90 disabled:opacity-40"
                         >
                           合并所选
                         </button>

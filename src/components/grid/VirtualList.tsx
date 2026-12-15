@@ -170,7 +170,7 @@ const ListRow = React.memo(
               className="w-10 h-10 object-cover border border-[var(--border-subtle)] shrink-0 bg-[var(--bg-card)]"
             />
             {isVideoPhoto(photo) && (
-              <span className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-xs font-medium text-[var(--accent-cyan)] bg-[rgba(var(--accent-blue-rgb),0.12)] border border-[rgba(var(--accent-blue-rgb),0.25)]">
+              <span className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-caption font-medium text-[var(--accent-cyan)] bg-[rgba(var(--accent-blue-rgb),0.12)] border border-[rgba(var(--accent-blue-rgb),0.25)]">
                 <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M8 5v14l11-7z" />
                 </svg>
@@ -200,7 +200,7 @@ const ListRow = React.memo(
             {photo.dateCreated ? formatDate(photo.dateCreated) : '—'}
           </td>
         )}
-        <td className="overflow-hidden text-ellipsis whitespace-nowrap px-3 py-3 text-[var(--text-tertiary)] font-mono text-xs">
+        <td className="overflow-hidden text-ellipsis whitespace-nowrap px-3 py-3 text-[var(--text-tertiary)] font-mono text-caption">
           {formatBytes(photo.size)}
         </td>
       </tr>

@@ -373,7 +373,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
             </svg>
           </div>
           <p className="text-body font-medium text-[var(--text-secondary)]">选择一张照片查看详情</p>
-          <p className="mt-1.5 text-caption text-[var(--text-tertiary)]">
+          <p className="mt-1.5 text-body text-[var(--text-tertiary)]">
             按空格快速预览，双击进入全屏
           </p>
         </div>
@@ -471,7 +471,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                           导出与压缩
                         </span>
                         <span
-                          className={`mt-0.5 block text-caption leading-relaxed transition-colors ${
+                          className={`mt-0.5 block text-body leading-relaxed transition-colors ${
                             isExportMode
                               ? 'text-[var(--accent-cyan)]'
                               : 'text-[var(--text-tertiary)]'
@@ -509,7 +509,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                         <div className="flex items-center justify-between gap-3">
                           <span
                             id="export-format-label"
-                            className="shrink-0 text-caption text-[var(--text-secondary)]"
+                            className="shrink-0 text-body text-[var(--text-secondary)]"
                           >
                             格式
                           </span>
@@ -525,7 +525,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                                 role="radio"
                                 aria-checked={exportSettings.format === fmt}
                                 onClick={() => setExportSettings((s) => ({ ...s, format: fmt }))}
-                                className={`flex-1 rounded-sm py-1 text-caption font-medium transition-colors duration-150 ${
+                                className={`flex-1 rounded-sm py-1 text-body font-medium transition-colors duration-150 ${
                                   exportSettings.format === fmt
                                     ? 'bg-[var(--bg-glass-active)] text-[var(--text-primary)]'
                                     : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]'
@@ -546,11 +546,11 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                             <div className="flex items-baseline justify-between gap-3">
                               <label
                                 htmlFor="export-quality"
-                                className="text-caption text-[var(--text-secondary)]"
+                                className="text-body text-[var(--text-secondary)]"
                               >
                                 质量
                               </label>
-                              <span className="text-caption font-medium tabular-nums text-[var(--accent-cyan)]">
+                              <span className="text-body font-medium tabular-nums text-[var(--accent-cyan)]">
                                 {Math.round(exportSettings.quality * 100)}%
                               </span>
                             </div>
@@ -575,11 +575,11 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                         {/* 体积对比放在「导出」这张卡里，而不是文件名下面：
                             它回答的是「这次另存换来什么」，属于操作的结果，不是文件的身份 */}
                         <div className="flex items-baseline justify-between gap-3">
-                          <span className="shrink-0 text-caption text-[var(--text-secondary)]">
+                          <span className="shrink-0 text-body text-[var(--text-secondary)]">
                             预计体积
                           </span>
                           {previewData ? (
-                            <span className="flex items-baseline gap-1.5 text-caption tabular-nums">
+                            <span className="flex items-baseline gap-1.5 text-body tabular-nums">
                               <span className="text-[var(--text-tertiary)] line-through">
                                 {formatBytes(photo.size)}
                               </span>
@@ -604,7 +604,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                               )}
                             </span>
                           ) : (
-                            <span className="text-caption text-[var(--text-tertiary)]">
+                            <span className="text-body text-[var(--text-tertiary)]">
                               {isGeneratingPreview ? '正在计算…' : '—'}
                             </span>
                           )}

@@ -124,7 +124,7 @@ const ShortcutsContent: React.FC<{ compact?: boolean; query?: string }> = ({
 
   if (groups.length === 0) {
     return (
-      <p className="py-10 text-center text-xs leading-relaxed text-[var(--text-quaternary)]">
+      <p className="py-10 text-center text-caption leading-relaxed text-[var(--text-quaternary)]">
         没有匹配「{query.trim()}」的快捷键
       </p>
     );

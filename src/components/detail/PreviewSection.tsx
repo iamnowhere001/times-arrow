@@ -107,7 +107,7 @@ export const PreviewSection: React.FC<PreviewSectionProps> = ({
               }`}
             />
             {nameError && (
-              <p className="mt-1 text-center text-caption text-[var(--accent-pink)]">{nameError}</p>
+              <p className="mt-1 text-center text-body text-[var(--accent-pink)]">{nameError}</p>
             )}
           </div>
         ) : (
@@ -146,7 +146,7 @@ export const PreviewSection: React.FC<PreviewSectionProps> = ({
           disabled={!onReveal}
           title={`在 Finder 中显示：${photo.path}`}
           aria-label={`在 Finder 中显示：${photo.path}`}
-          className="group/path mx-auto mt-0.5 flex max-w-[calc(100%-2rem)] items-center gap-1 rounded-md px-1.5 py-1 text-caption text-[var(--text-tertiary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.35)] focus-visible:outline-hidden disabled:cursor-default"
+          className="group/path mx-auto mt-0.5 flex max-w-[calc(100%-2rem)] items-center gap-1 rounded-md px-1.5 py-1 text-body text-[var(--text-tertiary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.35)] focus-visible:outline-hidden disabled:cursor-default"
         >
           <span className="truncate">{shownPath}</span>
           <svg

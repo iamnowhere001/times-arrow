@@ -47,17 +47,17 @@ export default function DuplicateScanProgressView({
         <div className="flex items-center gap-3 mb-6">
           <div className="w-5 h-5 rounded-full border-2 border-[var(--border-subtle)] border-t-[var(--accent-blue)] animate-spin shrink-0" />
           <div className="min-w-0">
-            <div className="text-sm font-medium text-[var(--text-primary)] truncate">
+            <div className="text-body-lg font-medium text-[var(--text-primary)] truncate">
               {stageLabel}
             </div>
-            <div className="text-xs text-[var(--text-tertiary)]">
+            <div className="text-caption text-[var(--text-tertiary)]">
               第 {stageIndex} 步 / 共 2 步 · 可以离开这一页，检测会在后台继续
             </div>
           </div>
         </div>
 
         <div className="flex items-end justify-between mb-2">
-          <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+          <span className="text-caption text-[var(--text-secondary)] tabular-nums">
             {scanCounterTextOf(progress)}
           </span>
           <span className="text-xl font-semibold text-[var(--accent-blue)] tabular-nums leading-none">
@@ -82,23 +82,23 @@ export default function DuplicateScanProgressView({
           />
         </div>
 
-        <div className="flex items-center justify-between mt-3 text-xs text-[var(--text-tertiary)]">
+        <div className="flex items-center justify-between mt-3 text-caption text-[var(--text-tertiary)]">
           <span className="tabular-nums">已用时 {formatDuration(progress?.elapsedMs ?? 0)}</span>
           <span className="tabular-nums">{etaText}</span>
         </div>
 
         {(progress?.identicalGroups ?? 0) > 0 && (
-          <p className="mt-4 text-xs text-[var(--text-quaternary)]">
+          <p className="mt-4 text-caption text-[var(--text-quaternary)]">
             已按内容指纹找到 {progress?.identicalGroups} 组指纹一致的照片
           </p>
         )}
         {(progress?.skipped ?? 0) > 0 && (
-          <p className="mt-1 text-xs text-[var(--text-quaternary)]">
+          <p className="mt-1 text-caption text-[var(--text-quaternary)]">
             已跳过 {progress?.skipped} 张：体积与宽高比都不具备可比对象
           </p>
         )}
         {(progress?.cached ?? 0) > 0 && (
-          <p className="mt-1 text-xs text-[var(--text-quaternary)]">
+          <p className="mt-1 text-caption text-[var(--text-quaternary)]">
             复用上次检测的指纹 {progress?.cached} 张
           </p>
         )}
@@ -106,7 +106,7 @@ export default function DuplicateScanProgressView({
         <div className="mt-5 flex justify-center">
           <button
             onClick={onCancel}
-            className="px-4 py-1.5 text-xs font-medium text-[var(--text-secondary)] border border-[var(--border-default)] rounded-lg hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] transition-all duration-200 active:scale-[0.98]"
+            className="px-4 py-1.5 text-caption font-medium text-[var(--text-secondary)] border border-[var(--border-default)] rounded-lg hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] transition-all duration-200 active:scale-[0.98]"
           >
             取消检测
           </button>

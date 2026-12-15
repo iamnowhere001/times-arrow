@@ -1,6 +1,6 @@
 # 文档地图
 
-> **最后更新**：2026-12-13 · **适用版本**：0.7.8
+> **最后更新**：2026-12-15 · **适用版本**：0.7.8
 > 这份索引回答三件事：**遇到问题该看哪份文档、哪份文档说了算、改完代码要同步哪里。**
 > 面向 AI 代理与新贡献者。先读 [`AGENTS.md`](../AGENTS.md)，再按本文的阅读顺序进入。
 
@@ -8,7 +8,7 @@
 
 ## 1. 按任务阅读（agent coding）
 
-> **不要开题就通读全部文档。** 七篇分层文档里大半与当前改动无关；
+> **不要开题就通读全部文档。** 分层文档里大半与当前改动无关；
 > 按任务取最小集，能省下每个任务数万 token 的上下文预算。
 
 **开工前必读**：[`AGENTS.md`](../AGENTS.md) §4（不变式）+ 对应的 [`docs/tasks/`](./tasks/README.md) 任务卡。
@@ -29,6 +29,7 @@
 | 用户可感知的行为 | [`README.md`](../README.md) | 其余全部 |
 | 外部依赖 / 网络边界 | [`external.md`](./external.md) | 其余全部 |
 | 跨领域 / 结构性改动 | [`architecture.md`](./architecture.md) → [`decisions.md`](./decisions.md) → [`quality.md`](./quality.md) | README |
+| 查历史版本 / 维护文档 | [`CHANGELOG.md`](../CHANGELOG.md) → [`archive/CHANGELOG-0.4-0.6.md`](./archive/CHANGELOG-0.4-0.6.md) → 本文 §4 / §5 | 其余全部 |
 
 **新贡献者第一次进入**：按 `AGENTS.md` → `architecture.md` → `data-model.md` → `ipc.md` → `quality.md` 顺序通读一遍，之后按上表取用。
 **写提交说明 / 复盘**：[`CHANGELOG.md`](../CHANGELOG.md)。
@@ -96,7 +97,8 @@
 | `tasks/` | 一个任务从开工到收尾：改动面、必读、验证命令、验收信号 | 任务状态（→ `ROADMAP.md` §10）、方向（→ §4） | 任务开工 / 收尾、验收口径变化 |
 | `README.md` | 用户能做什么、怎么用、边界在哪 | 技术实现（→ docs/） | 功能 / 快捷键 / 配置 / 已知限制变化 |
 | `ROADMAP.md` | 为什么做（§4）、具体任务与状态（§10） | 已交付事实（→ CHANGELOG） | 定位、优先级、批次主题、任务状态变化 |
-| `CHANGELOG.md` | 每个版本交付了什么 | 未交付计划（→ ROADMAP） | 每次发布 |
+| `CHANGELOG.md` | 当前主线系列（0.7.x 及以后）每个版本交付了什么 | 更早版本逐版细节（→ `archive/`）、未交付计划（→ ROADMAP） | 每次发布；开启新主线系列时把上一系列归档 |
+| `archive/` | 历史快照：旧版 CHANGELOG（v0.4.0–v0.6.9）等，不参与日常阅读路径 | 当前状态（→ 根文档与代码） | 归档时只搬不改写；相对链接同步调整 |
 
 ---
 
@@ -137,6 +139,7 @@
 | 命令 / 测试分层 / DoD | `quality.md` |
 | 关键取舍 | `decisions.md` |
 | 动效 / 交互节奏 | `motion.md` |
+| 开启新主线版本系列 | 把上一系列的 CHANGELOG 节移进 `docs/archive/`（只搬不改写，修相对链接），根文件保留总览与归档入口；`docsConsistency.test.ts` 会校验（ADR-036） |
 | 文档本身增删 | 本文 + 检查 `AGENTS.md` §6 的链接是否仍成立 |
 
 ---
@@ -161,5 +164,6 @@ docs/
 ├── release-baseline.json # 发布产物体积基线（`npm run baseline` 维护）
 ├── tasks/               # 任务卡：一页式的改动面 / 必读 / 验证（状态仍在 ROADMAP §10）
 │   └── README.md           #   模板与索引
-└── archive/             # 已归档内容，不参与阅读顺序与事实源
+└── archive/             # 历史快照，不参与阅读顺序与事实源
+    └── CHANGELOG-0.4-0.6.md  # v0.4.0–v0.6.9 逐版细节（ADR-036）
 ```

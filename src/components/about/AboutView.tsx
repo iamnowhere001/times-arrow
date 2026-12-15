@@ -177,10 +177,10 @@ const AboutView: React.FC<AboutViewProps> = ({
             <h2 className="mt-3 text-display-sm font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
               {ABOUT_CONTENT.appName}
             </h2>
-            <p className="mt-0.5 text-caption text-[var(--text-tertiary)]">
+            <p className="mt-0.5 text-body text-[var(--text-tertiary)]">
               {ABOUT_CONTENT.appNameEn} · 版本 {version}
             </p>
-            <p className="mt-3 max-w-[56ch] text-xs leading-relaxed text-[var(--text-secondary)]">
+            <p className="mt-3 max-w-[56ch] text-caption leading-relaxed text-[var(--text-secondary)]">
               {ABOUT_CONTENT.subtitle} · {ABOUT_CONTENT.tagline}
             </p>
           </section>
@@ -245,7 +245,7 @@ const AboutView: React.FC<AboutViewProps> = ({
                 </div>
               )}
               {isDownloaded && download.filePath && (
-                <p className="mt-2 break-all font-mono text-xs leading-relaxed text-[var(--text-quaternary)]">
+                <p className="mt-2 break-all font-mono text-caption leading-relaxed text-[var(--text-quaternary)]">
                   {download.filePath}
                 </p>
               )}
@@ -295,7 +295,7 @@ const AboutView: React.FC<AboutViewProps> = ({
                 key={item.title}
                 className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-3"
               >
-                <div className="flex items-center gap-1.5 text-caption font-semibold text-[var(--text-primary)]">
+                <div className="flex items-center gap-1.5 text-body font-semibold text-[var(--text-primary)]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-blue)]" />
                   {item.title}
                 </div>
@@ -311,10 +311,10 @@ const AboutView: React.FC<AboutViewProps> = ({
             <div className="grid gap-2.5 sm:grid-cols-2">
               {ABOUT_CONTENT.privacy.map((item) => (
                 <div key={item.title} className={CARD}>
-                  <div className="text-caption font-medium text-[var(--text-primary)]">
+                  <div className="text-body font-medium text-[var(--text-primary)]">
                     {item.title}
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-[var(--text-tertiary)]">
+                  <p className="mt-1 text-caption leading-relaxed text-[var(--text-tertiary)]">
                     {item.description}
                   </p>
                 </div>
@@ -328,14 +328,14 @@ const AboutView: React.FC<AboutViewProps> = ({
               {ABOUT_CONTENT.features.map((item, index) => (
                 <div key={item.title} className={CARD}>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-caption font-numeric tabular-nums text-[var(--text-quaternary)]">
+                    <span className="text-body font-numeric tabular-nums text-[var(--text-quaternary)]">
                       {String(index + 1).padStart(2, '0')}
                     </span>
                     <span className="text-body font-semibold text-[var(--text-primary)]">
                       {item.title}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-tertiary)]">
+                  <p className="mt-1.5 text-caption leading-relaxed text-[var(--text-tertiary)]">
                     {item.description}
                   </p>
                 </div>
@@ -353,7 +353,7 @@ const AboutView: React.FC<AboutViewProps> = ({
                     <div className="text-body font-semibold text-[var(--text-primary)]">
                       {item.title}
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-[var(--text-tertiary)]">
+                    <p className="mt-1 text-caption leading-relaxed text-[var(--text-tertiary)]">
                       {item.description}
                     </p>
                   </div>
@@ -367,10 +367,10 @@ const AboutView: React.FC<AboutViewProps> = ({
             <ul className="grid gap-2.5 sm:grid-cols-2">
               {ABOUT_CONTENT.tips.map((item) => (
                 <li key={item.title} className={CARD}>
-                  <div className="text-caption font-medium text-[var(--text-primary)]">
+                  <div className="text-body font-medium text-[var(--text-primary)]">
                     {item.title}
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-[var(--text-tertiary)]">
+                  <p className="mt-1 text-caption leading-relaxed text-[var(--text-tertiary)]">
                     {item.description}
                   </p>
                 </li>

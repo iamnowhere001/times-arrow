@@ -174,14 +174,14 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ photo, onRevealInFinder, cont
         <p className="text-body font-medium text-[rgba(255,255,255,0.94)] truncate" title={title}>
           {title}
         </p>
-        <p className="mt-1 text-caption text-[rgba(255,255,255,0.55)] truncate">
+        <p className="mt-1 text-body text-[rgba(255,255,255,0.55)] truncate">
           {subtitle || photo.name.toUpperCase().slice(-4)}
         </p>
       </div>
 
       {status === 'error' ? (
         <div className="w-[min(460px,80vw)] rounded-lg bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.12)] px-4 py-3 text-center">
-          <p className="text-caption text-[rgba(255,255,255,0.85)]">无法在应用内播放这段音频</p>
+          <p className="text-body text-[rgba(255,255,255,0.85)]">无法在应用内播放这段音频</p>
           <p className="mt-1 text-micro text-[rgba(255,255,255,0.5)]">
             {errorReason || '编码格式可能不受支持'}
           </p>
@@ -190,7 +190,7 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ photo, onRevealInFinder, cont
               <button
                 type="button"
                 onClick={() => openWithSystem(photo.path!)}
-                className="px-3.5 py-1.5 text-xs font-medium rounded-lg text-[rgba(255,255,255,0.95)] bg-[rgba(255,255,255,0.2)] border border-[rgba(255,255,255,0.28)] hover:bg-[rgba(255,255,255,0.3)] transition-all active:scale-[0.98]"
+                className="px-3.5 py-1.5 text-caption font-medium rounded-lg text-[rgba(255,255,255,0.95)] bg-[rgba(255,255,255,0.2)] border border-[rgba(255,255,255,0.28)] hover:bg-[rgba(255,255,255,0.3)] transition-all active:scale-[0.98]"
               >
                 用其他应用打开
               </button>
@@ -198,7 +198,7 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ photo, onRevealInFinder, cont
                 <button
                   type="button"
                   onClick={onRevealInFinder}
-                  className="px-3.5 py-1.5 text-xs font-medium rounded-lg text-[rgba(255,255,255,0.82)] bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.18)] hover:bg-[rgba(255,255,255,0.16)] transition-all active:scale-[0.98]"
+                  className="px-3.5 py-1.5 text-caption font-medium rounded-lg text-[rgba(255,255,255,0.82)] bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.18)] hover:bg-[rgba(255,255,255,0.16)] transition-all active:scale-[0.98]"
                 >
                   在访达中显示
                 </button>
@@ -221,7 +221,7 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ photo, onRevealInFinder, cont
             className="w-full h-1 cursor-pointer accent-[var(--accent-blue)]"
             style={{ backgroundSize: `${progress}% 100%` }}
           />
-          <div className="mt-2 flex items-center justify-between text-caption tabular-nums text-[rgba(255,255,255,0.6)]">
+          <div className="mt-2 flex items-center justify-between text-body tabular-nums text-[rgba(255,255,255,0.6)]">
             <span>{formatClock(currentTime)}</span>
             <span>{duration > 0 ? formatClock(duration) : '--:--'}</span>
           </div>

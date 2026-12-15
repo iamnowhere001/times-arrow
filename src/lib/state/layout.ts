@@ -24,10 +24,12 @@ export interface LayoutState {
   sidebarWidth: number;
   /** 详情面板宽度（320–480，左缘可拖拽） */
   detailsPaneWidth: number;
-  /** 左栏是否展开 */
+  /** 左栏是否展开（用户意图；窄窗下实际可见性由 effectiveLayout 派生） */
   leftPaneOpen: boolean;
   /** 详情面板是否展开 */
   detailsPaneOpen: boolean;
+  /** 当前窗口内容宽度（运行时快照，不落盘；由 useLayoutViewportSync 同步） */
+  viewportWidth: number;
 }
 
 /** 默认宽度与 `useSidebarResize` / `DetailsPane` 的 Home / 双击复位值保持一致 */
@@ -39,6 +41,7 @@ export const layoutStore = createDomainStore<LayoutState>({
   detailsPaneWidth: DEFAULT_DETAILS_PANE_WIDTH,
   leftPaneOpen: true,
   detailsPaneOpen: true,
+  viewportWidth: typeof window === 'undefined' ? 1440 : window.innerWidth,
 });
 
 /**
@@ -58,10 +61,14 @@ export const layoutActions = {
   setDetailsPaneOpen(open: boolean): void {
     layoutStore.setState({ detailsPaneOpen: open });
   },
-  /** 应用菜单的「显示 / 隐藏侧边栏」按当前值取反，不依赖调用点手里是否拿到了最新快照 */
-  toggleLeftPane(): void {
-    layoutStore.setState((previous) => ({ leftPaneOpen: !previous.leftPaneOpen }));
+  /** 窗口宽度变化：只更新运行时快照，不落盘、不碰用户的开合偏好 */
+  setViewportWidth(width: number): void {
+    layoutStore.setState({ viewportWidth: width });
   },
+  /**
+   * 应用菜单的「显示 / 隐藏详情面板」按当前值取反，不依赖调用点手里是否拿到了最新快照。
+   * 侧栏没有对应的裸取反动作：窄窗下必须先收起详情让位，统一走 `useEffectiveLayout().toggleSidebar`。
+   */
   toggleDetailsPane(): void {
     layoutStore.setState((previous) => ({ detailsPaneOpen: !previous.detailsPaneOpen }));
   },

@@ -4,7 +4,7 @@ import React from 'react';
  * 统计数字的排版规范。
  *
  * 「库里有 12,480 张照片」「可清理 3.2 GB」这类数字是全应用最有说服力的内容，
- * 此前它们散落在各处、各自写着 `text-xs text-[var(--text-tertiary)]`，
+ * 此前它们散落在各处、各自写着 `text-caption text-[var(--text-tertiary)]`，
  * 结果是：最有分量的信息长着最没有分量的样子。
  *
  * 规范只有三条：
@@ -27,7 +27,7 @@ const NUMBER_COLOR = 'text-[var(--text-primary)]';
 
 /** 单位比数字低一档：数字是主角，单位只是它的量纲 */
 const UNIT_SIZE: Record<StatEmphasis, string> = {
-  hero: 'text-caption font-medium',
+  hero: 'text-body font-medium',
   inline: 'text-micro font-medium',
   micro: 'text-micro font-medium',
 };
@@ -120,7 +120,7 @@ export const StatPill: React.FC<StatPillProps> = ({
 }) => (
   <span
     title={title}
-    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${PILL_TONE[tone]} ${className ?? ''}`}
+    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-caption font-medium ${PILL_TONE[tone]} ${className ?? ''}`}
   >
     {icon}
     <span className="inline-flex items-baseline gap-1 font-numeric tabular-nums">

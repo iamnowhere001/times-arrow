@@ -85,7 +85,7 @@ const BurstPhotoCard: React.FC<BurstPhotoCardProps> = ({
         )}
       </div>
       <div className="space-y-0.5 px-2 py-1.5">
-        <p className="truncate text-caption text-[var(--text-secondary)]">{photo.name}</p>
+        <p className="truncate text-body text-[var(--text-secondary)]">{photo.name}</p>
         <p className="text-micro text-[var(--text-quaternary)]">
           {qualityText}
           {score && score.sharpness < 0.25 ? ' · 偏糊' : ''}
@@ -134,7 +134,7 @@ const BurstGroupRow: React.FC<BurstGroupRowProps> = ({
             type="button"
             onClick={() => onCompare(group)}
             title="并排对比这一组，同步缩放查看细节"
-            className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-caption font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+            className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-body font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
           >
             并排对比
           </button>
@@ -142,7 +142,7 @@ const BurstGroupRow: React.FC<BurstGroupRowProps> = ({
             type="button"
             disabled={others.length === 0}
             onClick={() => onRequestDelete(others)}
-            className="shrink-0 rounded-xl border border-[rgba(var(--accent-orange-rgb),0.32)] bg-[rgba(var(--accent-orange-rgb),0.08)] px-3 py-1.5 text-caption font-medium text-[var(--text-primary)] transition-colors hover:bg-[rgba(var(--accent-orange-rgb),0.16)] disabled:opacity-40"
+            className="shrink-0 rounded-xl border border-[rgba(var(--accent-orange-rgb),0.32)] bg-[rgba(var(--accent-orange-rgb),0.08)] px-3 py-1.5 text-body font-medium text-[var(--text-primary)] transition-colors hover:bg-[rgba(var(--accent-orange-rgb),0.16)] disabled:opacity-40"
           >
             保留最佳，标记其余 {others.length} 张
           </button>
@@ -272,7 +272,7 @@ const BurstView: React.FC<BurstViewProps> = ({
         ) : groups.length === 0 ? (
           <div className="mx-auto mt-16 max-w-md text-center">
             <p className="text-body font-medium text-[var(--text-primary)]">没有发现连拍</p>
-            <p className="mt-2 text-caption leading-relaxed text-[var(--text-tertiary)]">
+            <p className="mt-2 text-body leading-relaxed text-[var(--text-tertiary)]">
               连拍识别需要照片带拍摄时间与相机信息，并且相邻两张的感知哈希足够接近。
               截图、扫描件与手动导入的图片通常不参与分组。
             </p>
@@ -298,7 +298,7 @@ const BurstView: React.FC<BurstViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setGroupLimit((value) => value + GROUP_PAGE_SIZE)}
-                  className="rounded-xl border border-[var(--border-default)] px-4 py-2 text-caption font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+                  className="rounded-xl border border-[var(--border-default)] px-4 py-2 text-body font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
                 >
                   显示更多（剩余 {groups.length - groupLimit} 组）
                 </button>

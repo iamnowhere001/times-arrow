@@ -644,7 +644,7 @@ const VirtualGrid = forwardRef<
               onClick={() => onFilterByDate?.(topCapsule.timestamp)}
               disabled={!onFilterByDate}
               title={onFilterByDate ? '只看这一天' : undefined}
-              className={`glass-surface animate-scaleIn inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold text-[var(--text-primary)] ${
+              className={`glass-surface animate-scaleIn inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-caption font-semibold text-[var(--text-primary)] ${
                 onFilterByDate
                   ? 'pointer-events-auto cursor-pointer hover:border-[var(--accent-cyan)] hover:text-[var(--accent-cyan)] transition-colors'
                   : ''

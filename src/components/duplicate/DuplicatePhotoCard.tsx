@@ -12,9 +12,9 @@ const TimeRow: FC<{ label: string; value: string; strong?: boolean }> = ({
   strong,
 }) => (
   <div className="flex items-center justify-between gap-1">
-    <span className="text-xs text-[var(--text-quaternary)] shrink-0">{label}</span>
+    <span className="text-caption text-[var(--text-quaternary)] shrink-0">{label}</span>
     <span
-      className={`text-xs tabular-nums truncate ${
+      className={`text-caption tabular-nums truncate ${
         strong ? 'text-[var(--text-primary)] font-medium' : 'text-[var(--text-secondary)]'
       }`}
       title={value}
@@ -133,7 +133,7 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
         {/* 保留徽标：绿色 = 按规则推荐；琥珀 = 推荐项可能有更好副本，删之前值得看一眼 */}
         {showKeepBadge && (
           <div
-            className={`absolute top-1.5 right-1.5 flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded-full shadow-xs ${
+            className={`absolute top-1.5 right-1.5 flex items-center gap-1 text-caption font-medium px-1.5 py-0.5 rounded-full shadow-xs ${
               showCaveat
                 ? 'bg-[var(--accent-orange)] text-[var(--accent-contrast)]'
                 : 'bg-[var(--accent-green)] text-[var(--accent-contrast)]'
@@ -158,7 +158,7 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
             逐字节相同要等删除前的全文校验，卡片上不做这个承诺 */}
         {!keep && !marked && similarity !== null && (
           <div
-            className="absolute top-1.5 right-1.5 bg-[rgba(0,0,0,0.55)] text-white text-xs font-medium px-1.5 py-0.5 rounded-full shadow-xs backdrop-blur-xs"
+            className="absolute top-1.5 right-1.5 bg-[rgba(0,0,0,0.55)] text-white text-caption font-medium px-1.5 py-0.5 rounded-full shadow-xs backdrop-blur-xs"
             title={
               similarity === 100
                 ? kind === 'identical'
@@ -184,7 +184,7 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
               onKeep(photo);
             }}
             onKeyDown={(e) => e.stopPropagation()}
-            className="absolute left-1.5 bottom-1.5 px-2 py-1 rounded-lg text-xs font-medium bg-[rgba(0,0,0,0.55)] text-white backdrop-blur-xs opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 hover:bg-[var(--accent-green)] hover:text-[var(--accent-contrast)]"
+            className="absolute left-1.5 bottom-1.5 px-2 py-1 rounded-lg text-caption font-medium bg-[rgba(0,0,0,0.55)] text-white backdrop-blur-xs opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 hover:bg-[var(--accent-green)] hover:text-[var(--accent-contrast)]"
             title="保留这张，其余标记为待删除"
           >
             保留这张
@@ -192,14 +192,17 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
         )}
 
         {marked && (
-          <div className="absolute inset-x-0 bottom-0 bg-[var(--accent-pink)] text-[var(--accent-contrast)] text-xs font-medium text-center py-0.5">
+          <div className="absolute inset-x-0 bottom-0 bg-[var(--accent-pink)] text-[var(--accent-contrast)] text-caption font-medium text-center py-0.5">
             移至回收站
           </div>
         )}
       </div>
 
       <div className="p-2 bg-[var(--bg-glass)]">
-        <p className="text-xs font-medium text-[var(--text-primary)] truncate" title={photo.name}>
+        <p
+          className="text-caption font-medium text-[var(--text-primary)] truncate"
+          title={photo.name}
+        >
           {photo.name}
         </p>
 
@@ -214,12 +217,12 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
 
         <div className="flex items-center justify-between gap-1 mt-1">
           <span
-            className="text-xs text-[var(--text-tertiary)] truncate"
+            className="text-caption text-[var(--text-tertiary)] truncate"
             title={photo.path || folderPath}
           >
             {folderPath}
           </span>
-          <span className="text-xs text-[var(--text-tertiary)] shrink-0">
+          <span className="text-caption text-[var(--text-tertiary)] shrink-0">
             {formatBytes(photo.size)}
           </span>
         </div>

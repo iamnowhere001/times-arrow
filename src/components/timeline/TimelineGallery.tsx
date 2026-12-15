@@ -74,13 +74,13 @@ const EmptyState: React.FC<{ onBack: () => void }> = ({ onBack }) => (
         <ClockIcon size={30} />
       </div>
       <h2 className="mb-2 text-xl font-semibold text-[var(--text-primary)]">还没有可回顾的时光</h2>
-      <p className="mb-6 text-sm leading-relaxed text-[var(--text-tertiary)]">
+      <p className="mb-6 text-body-lg leading-relaxed text-[var(--text-tertiary)]">
         导入一些照片或视频后，时光画廊会按拍摄时间把它们整理成一条可漫步的记忆长卷。
       </p>
       <button
         type="button"
         onClick={onBack}
-        className="rounded-xl border border-[var(--border-default)] px-4 py-2 text-sm font-medium text-[var(--text-secondary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
+        className="rounded-xl border border-[var(--border-default)] px-4 py-2 text-body-lg font-medium text-[var(--text-secondary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
       >
         返回图库去导入
       </button>
@@ -608,11 +608,11 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
                         未知时间
                       </span>
                       <span className="h-3 w-px bg-[var(--border-default)]" aria-hidden />
-                      <span className="font-numeric text-xs tabular-nums text-[var(--text-quaternary)]">
+                      <span className="font-numeric text-caption tabular-nums text-[var(--text-quaternary)]">
                         {unknown.length} 项
                       </span>
                       {unknownVideos > 0 && (
-                        <span className="font-numeric text-xs tabular-nums text-[var(--text-quaternary)]">
+                        <span className="font-numeric text-caption tabular-nums text-[var(--text-quaternary)]">
                           视频 {unknownVideos}
                         </span>
                       )}
@@ -658,7 +658,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
           }}
           aria-hidden={!showBackToTop}
           tabIndex={showBackToTop ? 0 : -1}
-          className={`glass-surface glass-surface--strong app-no-drag absolute bottom-6 left-1/2 z-20 flex h-8 -translate-x-1/2 items-center gap-1.5 rounded-full px-3.5 text-caption font-medium text-[var(--text-secondary)] transition-all duration-300 hover:text-[var(--text-primary)] active:scale-[0.98] ${
+          className={`glass-surface glass-surface--strong app-no-drag absolute bottom-6 left-1/2 z-20 flex h-8 -translate-x-1/2 items-center gap-1.5 rounded-full px-3.5 text-body font-medium text-[var(--text-secondary)] transition-all duration-300 hover:text-[var(--text-primary)] active:scale-[0.98] ${
             showBackToTop
               ? 'translate-y-0 opacity-100'
               : 'pointer-events-none translate-y-2 opacity-0'

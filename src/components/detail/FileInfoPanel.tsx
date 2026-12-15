@@ -130,7 +130,7 @@ export const FileInfoPanel: React.FC<FileInfoPanelProps> = ({
               <Row label="镜头" value={exif.lensModel} title={exif.lensModel} truncate />
             )}
             {hasShotMeta && (
-              <div className="flex flex-wrap justify-end gap-x-2.5 gap-y-1 py-1 text-caption tabular-nums text-[var(--text-tertiary)]">
+              <div className="flex flex-wrap justify-end gap-x-2.5 gap-y-1 py-1 text-body tabular-nums text-[var(--text-tertiary)]">
                 {exif?.focalLength && <span>{exif.focalLength}</span>}
                 {exif?.fNumber && <span>{exif.fNumber}</span>}
                 {exif?.exposureTime && <span>{exif.exposureTime}s</span>}

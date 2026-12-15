@@ -112,7 +112,7 @@ const TagManagerModal: React.FC<TagManagerModalProps> = ({ isOpen, tags, onClose
     >
       <div className="px-6 py-5 border-b border-[var(--border-subtle)]">
         <h3 className="text-lg font-semibold text-[var(--text-primary)]">标签管理</h3>
-        <p className="text-sm text-[var(--text-tertiary)] mt-1">
+        <p className="text-body-lg text-[var(--text-tertiary)] mt-1">
           重命名、合并或删除全库标签；每次操作都可以在提示条上撤销。
         </p>
       </div>
@@ -139,16 +139,16 @@ const TagManagerModal: React.FC<TagManagerModalProps> = ({ isOpen, tags, onClose
             onChange={(e) => setQuery(e.target.value)}
             placeholder={`在 ${tags.length} 个标签中查找`}
             aria-label="查找标签"
-            className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-input)] py-2 pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
+            className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-input)] py-2 pl-9 pr-3 text-body-lg text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
           />
         </div>
         {error && (
-          <p className="mt-2 text-xs text-[var(--accent-pink)]" role="alert">
+          <p className="mt-2 text-caption text-[var(--accent-pink)]" role="alert">
             {error}
           </p>
         )}
         {mode.kind === 'merge' && (
-          <div className="mt-2 flex items-center gap-2 rounded-lg bg-[rgba(var(--accent-blue-rgb),0.1)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+          <div className="mt-2 flex items-center gap-2 rounded-lg bg-[rgba(var(--accent-blue-rgb),0.1)] px-3 py-2 text-caption text-[var(--text-secondary)]">
             <span>已选 {mergeSources.length} 个标签，点某一行的「合并到此」把它作为目标</span>
             <button
               type="button"
@@ -164,13 +164,13 @@ const TagManagerModal: React.FC<TagManagerModalProps> = ({ isOpen, tags, onClose
       <div className="flex-1 overflow-y-auto px-3 py-3">
         {tags.length === 0 ? (
           <div className="px-3 py-10 text-center">
-            <p className="text-sm text-[var(--text-secondary)]">还没有任何标签</p>
-            <p className="mt-1 text-xs text-[var(--text-quaternary)]">
+            <p className="text-body-lg text-[var(--text-secondary)]">还没有任何标签</p>
+            <p className="mt-1 text-caption text-[var(--text-quaternary)]">
               在详情面板或批量标签里给照片打标签后，会出现在这里。
             </p>
           </div>
         ) : filtered.length === 0 ? (
-          <p className="px-3 py-8 text-center text-sm text-[var(--text-tertiary)]">
+          <p className="px-3 py-8 text-center text-body-lg text-[var(--text-tertiary)]">
             没有匹配「{query}」的标签
           </p>
         ) : (
@@ -204,7 +204,7 @@ const TagManagerModal: React.FC<TagManagerModalProps> = ({ isOpen, tags, onClose
                           }
                         }}
                         aria-label={`把标签「${item.name}」重命名为`}
-                        className="flex-1 rounded-lg border border-[var(--accent-blue)] bg-[var(--bg-input)] px-2.5 py-1.5 text-sm text-[var(--text-primary)] outline-hidden"
+                        className="flex-1 rounded-lg border border-[var(--accent-blue)] bg-[var(--bg-input)] px-2.5 py-1.5 text-body-lg text-[var(--text-primary)] outline-hidden"
                       />
                       <span className="shrink-0 text-micro text-[var(--text-quaternary)]">
                         {item.count} 张
@@ -212,7 +212,7 @@ const TagManagerModal: React.FC<TagManagerModalProps> = ({ isOpen, tags, onClose
                       <button
                         type="button"
                         onClick={() => submitRename(item.name)}
-                        className="shrink-0 rounded-md bg-[var(--accent-blue)] px-2.5 py-1 text-xs font-medium text-[var(--accent-contrast)]"
+                        className="shrink-0 rounded-md bg-[var(--accent-blue)] px-2.5 py-1 text-caption font-medium text-[var(--accent-contrast)]"
                       >
                         保存
                       </button>
@@ -222,28 +222,28 @@ const TagManagerModal: React.FC<TagManagerModalProps> = ({ isOpen, tags, onClose
                           setMode({ kind: 'idle' });
                           setError(null);
                         }}
-                        className="shrink-0 rounded-md px-2 py-1 text-xs text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+                        className="shrink-0 rounded-md px-2 py-1 text-caption text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
                       >
                         取消
                       </button>
                     </div>
                   ) : isDeleting ? (
                     <div className="flex items-center gap-2 rounded-lg bg-[rgba(var(--accent-pink-rgb),0.1)] px-3 py-2">
-                      <span className="min-w-0 flex-1 text-xs text-[var(--text-secondary)]">
+                      <span className="min-w-0 flex-1 text-caption text-[var(--text-secondary)]">
                         从 <strong className="text-[var(--text-primary)]">{item.count}</strong>{' '}
                         张照片上移除「{item.name}」？照片本身不受影响。
                       </span>
                       <button
                         type="button"
                         onClick={() => submitDelete(item.name)}
-                        className="shrink-0 rounded-md bg-[var(--accent-pink)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-contrast)]"
+                        className="shrink-0 rounded-md bg-[var(--accent-pink)] px-2.5 py-1 text-caption font-semibold text-[var(--accent-contrast)]"
                       >
                         删除标签
                       </button>
                       <button
                         type="button"
                         onClick={() => setMode({ kind: 'idle' })}
-                        className="shrink-0 rounded-md px-2 py-1 text-xs text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+                        className="shrink-0 rounded-md px-2 py-1 text-caption text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
                       >
                         取消
                       </button>
@@ -293,10 +293,10 @@ const TagManagerModal: React.FC<TagManagerModalProps> = ({ isOpen, tags, onClose
                         </button>
                       )}
 
-                      <span className="min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]">
+                      <span className="min-w-0 flex-1 truncate text-body-lg text-[var(--text-primary)]">
                         {item.name}
                       </span>
-                      <span className="shrink-0 font-numeric text-xs tabular-nums text-[var(--text-tertiary)]">
+                      <span className="shrink-0 font-numeric text-caption tabular-nums text-[var(--text-tertiary)]">
                         {item.count}
                       </span>
 
@@ -305,7 +305,7 @@ const TagManagerModal: React.FC<TagManagerModalProps> = ({ isOpen, tags, onClose
                           type="button"
                           disabled={mergeSources.length === 0 || isMergeSource}
                           onClick={() => submitMerge(item.name)}
-                          className={`shrink-0 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+                          className={`shrink-0 rounded-md px-2 py-1 text-caption font-medium transition-colors ${
                             mergeSources.length === 0 || isMergeSource
                               ? 'cursor-not-allowed text-[var(--text-quaternary)]'
                               : 'text-[var(--accent-blue)] hover:bg-[rgba(var(--accent-blue-rgb),0.14)]'
@@ -322,7 +322,7 @@ const TagManagerModal: React.FC<TagManagerModalProps> = ({ isOpen, tags, onClose
                               setError(null);
                             }}
                             title={`重命名标签「${item.name}」`}
-                            className="rounded-md px-2 py-1 text-xs text-[var(--text-tertiary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+                            className="rounded-md px-2 py-1 text-caption text-[var(--text-tertiary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
                           >
                             重命名
                           </button>
@@ -333,7 +333,7 @@ const TagManagerModal: React.FC<TagManagerModalProps> = ({ isOpen, tags, onClose
                               setError(null);
                             }}
                             title={`把标签「${item.name}」合并到另一个标签`}
-                            className="rounded-md px-2 py-1 text-xs text-[var(--text-tertiary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+                            className="rounded-md px-2 py-1 text-caption text-[var(--text-tertiary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
                           >
                             合并
                           </button>
@@ -344,7 +344,7 @@ const TagManagerModal: React.FC<TagManagerModalProps> = ({ isOpen, tags, onClose
                               setError(null);
                             }}
                             title={`删除标签「${item.name}」`}
-                            className="rounded-md px-2 py-1 text-xs text-[var(--text-tertiary)] hover:bg-[rgba(var(--accent-pink-rgb),0.12)] hover:text-[var(--accent-pink)]"
+                            className="rounded-md px-2 py-1 text-caption text-[var(--text-tertiary)] hover:bg-[rgba(var(--accent-pink-rgb),0.12)] hover:text-[var(--accent-pink)]"
                           >
                             删除
                           </button>
@@ -366,7 +366,7 @@ const TagManagerModal: React.FC<TagManagerModalProps> = ({ isOpen, tags, onClose
         <button
           type="button"
           onClick={onClose}
-          className="shrink-0 rounded-lg border border-[var(--border-default)] px-4 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] transition-colors"
+          className="shrink-0 rounded-lg border border-[var(--border-default)] px-4 py-1.5 text-caption font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] transition-colors"
         >
           关闭
         </button>

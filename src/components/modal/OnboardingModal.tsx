@@ -41,8 +41,8 @@ const Item = ({ title, desc }: { title: string; desc: string }) => (
   <div className="flex gap-3">
     <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-blue)]" />
     <div>
-      <p className="text-sm font-medium text-[var(--text-primary)]">{title}</p>
-      <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">{desc}</p>
+      <p className="text-body-lg font-medium text-[var(--text-primary)]">{title}</p>
+      <p className="mt-0.5 text-caption leading-relaxed text-[var(--text-secondary)]">{desc}</p>
     </div>
   </div>
 );
@@ -109,7 +109,7 @@ const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClose, onPi
 
         {step === 1 && (
           <div className="mt-4 space-y-3.5">
-            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+            <p className="text-caption leading-relaxed text-[var(--text-secondary)]">
               整个应用只有三条联网通道，全部可以在设置里核对或关闭：
             </p>
             <Item
@@ -132,12 +132,12 @@ const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClose, onPi
 
         {step === 2 && (
           <div className="mt-4 space-y-3.5">
-            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+            <p className="text-caption leading-relaxed text-[var(--text-secondary)]">
               选一个放照片的文件夹开始。之后可以在左侧栏随时加更多文件夹或单独的文件；
               几万张也能用，导入过程中可以取消。
             </p>
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-glass)] px-4 py-3">
-              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+              <p className="text-caption leading-relaxed text-[var(--text-secondary)]">
                 不确定选哪个？先选「图片」或「下载」里一个不太大的文件夹试试，
                 整理方式随时可以换，文件不会被移动。
               </p>
@@ -150,7 +150,7 @@ const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClose, onPi
             type="button"
             onClick={() => setStep((s) => Math.max(0, s - 1))}
             disabled={step === 0}
-            className="text-xs font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors disabled:opacity-0"
+            className="text-caption font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors disabled:opacity-0"
           >
             上一步
           </button>
@@ -160,7 +160,7 @@ const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClose, onPi
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] rounded-lg transition-colors"
+                className="px-3 py-2 text-caption font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] rounded-lg transition-colors"
               >
                 稍后再说
               </button>
@@ -172,7 +172,7 @@ const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClose, onPi
                 if (isLast) onPickFolder();
                 else setStep((s) => s + 1);
               }}
-              className="px-4 py-2 text-sm font-semibold rounded-lg text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] transition-all active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
+              className="px-4 py-2 text-body-lg font-semibold rounded-lg text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] transition-all active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
             >
               {isLast ? '选择照片文件夹' : '继续'}
             </button>

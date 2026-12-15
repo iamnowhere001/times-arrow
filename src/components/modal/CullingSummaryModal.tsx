@@ -31,7 +31,7 @@ const SummaryStat: React.FC<{ label: string; value: number; color: string }> = (
     <div className="text-title font-semibold tabular-nums" style={{ color }}>
       {value}
     </div>
-    <div className="mt-0.5 text-caption text-[var(--text-tertiary)]">{label}</div>
+    <div className="mt-0.5 text-body text-[var(--text-tertiary)]">{label}</div>
   </div>
 );
 
@@ -70,7 +70,7 @@ const CullingSummaryModal: React.FC<CullingSummaryModalProps> = ({
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h3 className="text-base font-semibold text-[var(--text-primary)]">本轮挑片完成</h3>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+          <p className="mt-1 text-body-lg text-[var(--text-secondary)]">
             已看 {seen} / {total} 张
           </p>
         </div>
@@ -102,7 +102,7 @@ const CullingSummaryModal: React.FC<CullingSummaryModalProps> = ({
       </div>
 
       {pendingMarks > 0 && (
-        <p className="mt-3 rounded-lg bg-[rgba(var(--accent-orange-rgb),0.1)] px-3 py-2 text-caption leading-relaxed text-[var(--accent-orange)]">
+        <p className="mt-3 rounded-lg bg-[rgba(var(--accent-orange-rgb),0.1)] px-3 py-2 text-body leading-relaxed text-[var(--accent-orange)]">
           还有 {pendingMarks} 张标记待删；直接完成会丢弃这些标记。
         </p>
       )}
@@ -112,7 +112,7 @@ const CullingSummaryModal: React.FC<CullingSummaryModalProps> = ({
           <button
             type="button"
             onClick={onContinue}
-            className="rounded-lg px-3 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)]"
+            className="rounded-lg px-3 py-2 text-body-lg font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)]"
           >
             继续挑片
           </button>
@@ -120,7 +120,7 @@ const CullingSummaryModal: React.FC<CullingSummaryModalProps> = ({
         <button
           type="button"
           onClick={onCleanDuplicates}
-          className="rounded-lg px-3 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)]"
+          className="rounded-lg px-3 py-2 text-body-lg font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)]"
         >
           去清理重复照片
         </button>
@@ -129,14 +129,14 @@ const CullingSummaryModal: React.FC<CullingSummaryModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-[var(--text-tertiary)] transition-colors hover:bg-[var(--bg-glass-hover)]"
+              className="rounded-lg px-3 py-2 text-body-lg font-medium text-[var(--text-tertiary)] transition-colors hover:bg-[var(--bg-glass-hover)]"
             >
               放弃标记
             </button>
             <button
               type="button"
               onClick={onDeleteMarks}
-              className="rounded-lg bg-[var(--accent-pink)] px-4 py-2 text-sm font-semibold text-[var(--accent-contrast)] transition-all duration-200 hover:opacity-90 active:scale-[0.98]"
+              className="rounded-lg bg-[var(--accent-pink)] px-4 py-2 text-body-lg font-semibold text-[var(--accent-contrast)] transition-all duration-200 hover:opacity-90 active:scale-[0.98]"
             >
               删除 {pendingMarks} 张
             </button>
@@ -145,7 +145,7 @@ const CullingSummaryModal: React.FC<CullingSummaryModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-[var(--accent-blue)] px-4 py-2 text-sm font-semibold text-[var(--accent-contrast)] transition-all duration-200 hover:opacity-90 active:scale-[0.98]"
+            className="rounded-lg bg-[var(--accent-blue)] px-4 py-2 text-body-lg font-semibold text-[var(--accent-contrast)] transition-all duration-200 hover:opacity-90 active:scale-[0.98]"
           >
             完成
           </button>

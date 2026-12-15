@@ -102,7 +102,7 @@ export const DuplicateReportPanel = ({
         </h2>
         {/* 「可释放」仍是本页唯一的 hero：它是最能推动「按下删除」的那个结论 */}
         <div className="flex items-baseline justify-between gap-3">
-          <span className="text-xs text-[var(--text-tertiary)]">可释放</span>
+          <span className="text-caption text-[var(--text-tertiary)]">可释放</span>
           <Stat value={formatBytes(report.releasableBytes)} emphasis="hero" />
         </div>
         <div className="mt-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
@@ -160,7 +160,7 @@ export const DuplicateReportPanel = ({
           <button
             onClick={() => setIsIgnoredListOpen((open) => !open)}
             aria-expanded={isIgnoredListOpen}
-            className="w-full text-left text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-2 py-1.5 rounded-lg hover:bg-[var(--bg-glass-hover)] transition-colors"
+            className="w-full text-left text-caption text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-2 py-1.5 rounded-lg hover:bg-[var(--bg-glass-hover)] transition-colors"
           >
             {isIgnoredListOpen ? '收起列表' : '管理已忽略的组'}
           </button>
@@ -183,18 +183,18 @@ export const DuplicateReportPanel = ({
                       {cover ? <IgnoredCover photo={cover} /> : <MissingCover />}
                       <div className="min-w-0 flex-1">
                         <p
-                          className="text-xs text-[var(--text-primary)] truncate"
+                          className="text-caption text-[var(--text-primary)] truncate"
                           title={namesHint}
                         >
                           {item.label}
                         </p>
-                        <p className="text-xs text-[var(--text-quaternary)] tabular-nums">
+                        <p className="text-caption text-[var(--text-quaternary)] tabular-nums">
                           {item.memberCount} 张 · {formatIgnoredDate(item.ignoredAt)}
                         </p>
                       </div>
                       <button
                         onClick={() => onRestoreIgnored(item.key)}
-                        className="shrink-0 text-xs text-[var(--accent-blue)] hover:opacity-80 px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)]"
+                        className="shrink-0 text-caption text-[var(--accent-blue)] hover:opacity-80 px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)]"
                         title="取消忽略，下次检测重新显示这一组"
                       >
                         恢复

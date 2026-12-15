@@ -277,7 +277,7 @@ const BarAction: React.FC<{
     type="button"
     onClick={onClick}
     title={title}
-    className={`flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-[var(--text-secondary)] transition-[color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.4)] ${TONE[tone]}`}
+    className={`flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-caption font-medium text-[var(--text-secondary)] transition-[color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.4)] ${TONE[tone]}`}
   >
     {icon}
     <span className="hidden md:inline">{label}</span>
@@ -391,7 +391,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
             type="button"
             onClick={onClearSelection}
             title="清除选择（Esc）"
-            className="flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+            className="flex items-center gap-1 rounded-md px-1.5 py-1 text-caption font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
           >
             <CloseIcon size={11} />
             清除
@@ -402,7 +402,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
           {/* 位置段：回答「我在哪」，带返回上级与清除两个动作。
               刻意不折成条件胶囊 —— 它不是筛选条件，是导航状态。 */}
           {context.location && (
-            <div className="flex shrink-0 items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1 pl-2 pr-1 text-xs text-[var(--text-secondary)]">
+            <div className="flex shrink-0 items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1 pl-2 pr-1 text-caption text-[var(--text-secondary)]">
               <span className="text-[var(--accent-cyan)]">
                 <FolderGlyph />
               </span>
@@ -434,7 +434,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
             </div>
           )}
           {importBatch && (
-            <div className="flex shrink-0 items-center gap-1 rounded-md border border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.1)] py-1 pl-2 pr-1 text-xs text-[var(--accent-blue)]">
+            <div className="flex shrink-0 items-center gap-1 rounded-md border border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.1)] py-1 pl-2 pr-1 text-caption text-[var(--accent-blue)]">
               <ImportBatchGlyph />
               <span className="whitespace-nowrap">这批 {importBatch.count} 项</span>
               <button
@@ -457,7 +457,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
                   onClick={() => clearChip(chip)}
                   title={`清除「${chip.label}」条件`}
                   aria-label={`清除「${chip.label}」条件`}
-                  className="group flex max-w-[180px] shrink-0 items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1 pl-2 pr-1 text-xs text-[var(--text-secondary)] transition-all duration-200 hover:border-[rgba(var(--accent-blue-rgb),0.4)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+                  className="group flex max-w-[180px] shrink-0 items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1 pl-2 pr-1 text-caption text-[var(--text-secondary)] transition-all duration-200 hover:border-[rgba(var(--accent-blue-rgb),0.4)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
                 >
                   <span className="truncate">{chip.label}</span>
                   <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[var(--text-tertiary)] transition-colors group-hover:bg-[rgba(var(--accent-blue-rgb),0.18)] group-hover:text-[var(--text-primary)]">
@@ -477,7 +477,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
             >
               {viewTitle}
             </span>
-            <span className="whitespace-nowrap font-numeric text-caption tabular-nums text-[var(--text-tertiary)]">
+            <span className="whitespace-nowrap font-numeric text-body tabular-nums text-[var(--text-tertiary)]">
               {visibleCount} 项
             </span>
           </div>
@@ -496,7 +496,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
                     type="button"
                     onClick={importHint.onShow}
                     title="把范围收窄到刚刚导入的这批，方便先过一遍"
-                    className="group flex h-7 items-center gap-1.5 rounded-md border border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.1)] pl-2 pr-1.5 text-caption font-medium text-[var(--accent-blue)] transition-colors duration-150 hover:bg-[rgba(var(--accent-blue-rgb),0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+                    className="group flex h-7 items-center gap-1.5 rounded-md border border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.1)] pl-2 pr-1.5 text-body font-medium text-[var(--accent-blue)] transition-colors duration-150 hover:bg-[rgba(var(--accent-blue-rgb),0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
                   >
                     <ImportBatchGlyph />
                     <span className="whitespace-nowrap">刚导入 {importHint.count} 项</span>
@@ -510,7 +510,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
                     type="button"
                     onClick={resumeHint.onResume}
                     title={`回到上次整理的位置：${resumeHint.label}`}
-                    className="group flex h-7 items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] pl-2 pr-1.5 text-caption text-[var(--text-secondary)] transition-colors duration-150 hover:border-[rgba(var(--accent-blue-rgb),0.4)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+                    className="group flex h-7 items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] pl-2 pr-1.5 text-body text-[var(--text-secondary)] transition-colors duration-150 hover:border-[rgba(var(--accent-blue-rgb),0.4)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
                   >
                     <span className="text-[var(--accent-cyan)]">
                       <FolderGlyph />
@@ -623,7 +623,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
             type="button"
             onClick={onShowDeleteConfirm}
             title="移至回收站（⌘⌫）"
-            className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-[var(--accent-pink)] transition-[color,background-color] duration-150 hover:bg-[rgba(var(--accent-pink-rgb),0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-pink-rgb),0.45)] active:bg-[rgba(var(--accent-pink-rgb),0.2)]"
+            className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-caption font-medium text-[var(--accent-pink)] transition-[color,background-color] duration-150 hover:bg-[rgba(var(--accent-pink-rgb),0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-pink-rgb),0.45)] active:bg-[rgba(var(--accent-pink-rgb),0.2)]"
           >
             <TrashIcon />
             <span className="hidden sm:inline">删除</span>
@@ -632,7 +632,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
       ) : isNarrowed ? (
         <div className="flex shrink-0 items-center gap-1">
           <span
-            className={`rounded-md px-2 py-1 font-numeric text-caption tabular-nums ${
+            className={`rounded-md px-2 py-1 font-numeric text-body tabular-nums ${
               noResults
                 ? 'bg-[rgba(var(--accent-pink-rgb),0.12)] text-[var(--accent-pink)]'
                 : 'bg-[var(--bg-input)] text-[var(--text-secondary)]'
@@ -652,7 +652,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
                   ? '把当前筛选条件保存为智能相簿（不含当前位置与「刚导入的这批」：相簿只存条件）'
                   : '把当前条件保存为智能相簿，内容会随图库自动更新'
               }
-              className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-[var(--accent-blue)] transition-colors duration-200 hover:bg-[rgba(var(--accent-blue-rgb),0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+              className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-caption font-medium text-[var(--accent-blue)] transition-colors duration-200 hover:bg-[rgba(var(--accent-blue-rgb),0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
             >
               <SaveIcon />
               存为智能相簿
@@ -671,7 +671,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
                 ? '退出「刚导入的这批」，并清除位置、筛选条件与搜索词'
                 : '清除位置、筛选条件与搜索词'
             }
-            className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-[var(--text-tertiary)] transition-colors duration-200 hover:bg-[rgba(var(--accent-pink-rgb),0.12)] hover:text-[var(--accent-pink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-pink-rgb),0.4)]"
+            className="shrink-0 rounded-md px-2 py-1 text-caption font-medium text-[var(--text-tertiary)] transition-colors duration-200 hover:bg-[rgba(var(--accent-pink-rgb),0.12)] hover:text-[var(--accent-pink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-pink-rgb),0.4)]"
           >
             清除全部
           </button>

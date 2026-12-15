@@ -47,7 +47,7 @@ export const VideoHud: React.FC<{ hud: VideoHudState }> = ({ hud }) => (
       className="glass-surface flex items-center gap-2 px-4 py-2.5 rounded-full text-[rgba(255,255,255,0.95)] animate-scaleIn"
     >
       <HudGlyph kind={hud.kind} />
-      <span className="text-sm font-semibold tabular-nums">{hud.text}</span>
+      <span className="text-body-lg font-semibold tabular-nums">{hud.text}</span>
     </div>
   </div>
 );

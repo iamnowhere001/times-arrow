@@ -17,6 +17,7 @@ import {
   disposeDir,
   launchApp,
   seedConfig,
+  setWindowContentSize,
   waitForFirstScreen,
   waitForLoadingGone,
 } from './helpers/workspace.mjs';
@@ -160,6 +161,30 @@ test('详情面板：预览固定，分区导航能跳转并同步高亮', async
   await nav.getByRole('button', { name: '标签' }).click();
   await expect(nav.getByRole('button', { name: '标签' })).toHaveAttribute('aria-current', 'true');
   await expect(pane.getByPlaceholder(/输入标签/)).toBeVisible();
+});
+
+test('960×640 窄窗：侧栏自动让位，点显示侧边栏先收起详情', async () => {
+  await setWindowContentSize(electronApp, 960, 640);
+  const sidebar = page.locator('aside.sidebar-glass');
+
+  // 装不下「侧栏 244 + 详情 380 + 最小网格 520」：侧栏自动收起（偏好不改）。
+  // 侧栏宽度有 300ms 过渡，主区宽度要等过渡落定再量。
+  await expect(sidebar).toHaveAttribute('aria-hidden', 'true');
+  await expect
+    .poll(() =>
+      page.locator('main.main-content').evaluate((el) => el.getBoundingClientRect().width)
+    )
+    .toBeGreaterThanOrEqual(560);
+
+  // 点「显示侧边栏」：先收起详情让位，侧栏回来，而不是点了没反应
+  await page.getByRole('button', { name: '显示侧边栏' }).click();
+  await expect(sidebar).toHaveAttribute('aria-hidden', 'false');
+  await expect(page.getByTestId('details-pane')).toHaveAttribute('aria-hidden', 'true');
+
+  // 窗口拉宽：偏好仍是「侧栏开」，侧栏继续可见；再把详情打开供后续用例使用
+  await setWindowContentSize(electronApp, 1440, 900);
+  await page.getByRole('button', { name: '展开详情面板' }).click();
+  await expect(page.getByTestId('details-pane')).toHaveAttribute('aria-hidden', 'false');
 });
 
 test('重复检测能找出那对完全相同的照片', async () => {

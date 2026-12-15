@@ -105,7 +105,7 @@ export const DetailsSectionNav: React.FC<DetailsSectionNavProps> = ({
             type="button"
             onClick={() => jumpTo(section.key)}
             aria-current={isActive ? 'true' : undefined}
-            className={`relative flex items-center px-2.5 text-caption font-medium transition-colors duration-150 ${
+            className={`relative flex items-center px-2.5 text-body font-medium transition-colors duration-150 ${
               isActive
                 ? 'text-[var(--text-primary)]'
                 : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]'

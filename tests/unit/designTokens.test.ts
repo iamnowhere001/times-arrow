@@ -102,6 +102,7 @@ describe('排版与圆角阶梯（P2-1 / P2-2）', () => {
       '--text-micro': '11px',
       '--text-caption': '12px',
       '--text-body': '13px',
+      '--text-body-lg': '14px',
       '--text-subhead': '15px',
       '--text-title': '17px',
       '--text-heading': '20px',
@@ -141,6 +142,38 @@ describe('排版与圆角阶梯（P2-1 / P2-2）', () => {
       /text-\[\d+(?:\.\d+)?px\]/.test(readFileSync(resolve(process.cwd(), file), 'utf8'))
     );
     expect(offenders).toEqual([]);
+  });
+
+  it('Tailwind 默认字号类不再与阶梯并行（text-xs / text-sm 棘轮归零）', () => {
+    const offenders: string[] = [];
+    const collect = (dir: string) => {
+      for (const entry of readdirSync(resolve(process.cwd(), dir), { withFileTypes: true })) {
+        const rel = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) collect(rel);
+        else if (entry.name.endsWith('.tsx')) {
+          const source = readFileSync(resolve(process.cwd(), rel), 'utf8');
+          for (const [index, line] of source.split('\n').entries()) {
+            if (/\btext-(?:xs|sm)\b/.test(line)) {
+              offenders.push(`${rel}:${index + 1}: ${line.trim().slice(0, 80)}`);
+            }
+          }
+        }
+      }
+    };
+    collect('src/components');
+    // 新增代码请用 text-caption / text-body-lg；Tailwind 默认的 12 / 14px 类不再并行使用
+    expect(offenders).toEqual([]);
+  });
+
+  it('未分层的旧排版类不再覆盖字号令牌（caption 不再被写死成 13px）', () => {
+    // @theme 里是 --text-caption 变量定义；这里拦的是 .text-caption { font-size: … } 这种
+    // 未分层规则——它优先级高于 @layer，会把整档字号悄悄改掉。
+    expect(css).not.toMatch(/\.text-caption\s*\{[^}]*font-size/);
+    expect(css).not.toMatch(/\.text-title\s*\{[^}]*font-size/);
+    // 令牌本身仍是 12 / 13 / 14 三档，不再有 caption 与 body 撞档
+    expect(tokenValue(themeBlock, '--text-caption')).toBe('12px');
+    expect(tokenValue(themeBlock, '--text-body')).toBe('13px');
+    expect(tokenValue(themeBlock, '--text-body-lg')).toBe('14px');
   });
 
   it('显式 px 字号总量棘轮：只减不增（当前基线 5）', () => {

@@ -45,13 +45,13 @@ export default function DuplicateSettingsPanel({
         <div className="mb-4">
           <div className="flex items-baseline justify-between mb-2">
             <span
-              className="text-xs font-medium text-[var(--text-secondary)]"
+              className="text-caption font-medium text-[var(--text-secondary)]"
               title="以 64 位感知哈希换算；调低会把构图相近但不同的照片也算成一组"
             >
               相似度阈值
             </span>
             <span
-              className={`text-xs tabular-nums ${exactOnly ? 'text-[var(--text-quaternary)]' : 'text-[var(--accent-cyan)]'}`}
+              className={`text-caption tabular-nums ${exactOnly ? 'text-[var(--text-quaternary)]' : 'text-[var(--accent-cyan)]'}`}
             >
               {exactOnly ? '不适用' : `≥ ${similarity}%`}
             </span>
@@ -68,7 +68,7 @@ export default function DuplicateSettingsPanel({
             aria-label="相似度阈值"
           />
           {/* 百分比本身就是刻度：右端越严越准，左端越松越多 */}
-          <div className="flex items-center justify-between mt-1 text-xs text-[var(--text-quaternary)]">
+          <div className="flex items-center justify-between mt-1 text-caption text-[var(--text-quaternary)]">
             <span>更宽松 · 找得多</span>
             <span>更严格 · 找得准</span>
           </div>
@@ -83,7 +83,7 @@ export default function DuplicateSettingsPanel({
             className="mt-0.5 accent-[var(--accent-blue)]"
           />
           <span className="min-w-0">
-            <span className="block text-xs font-medium text-[var(--text-secondary)]">
+            <span className="block text-caption font-medium text-[var(--text-secondary)]">
               只找完全重复
             </span>
             <span className="block mt-0.5 text-micro leading-relaxed text-[var(--text-quaternary)]">
@@ -93,7 +93,7 @@ export default function DuplicateSettingsPanel({
         </label>
 
         <div>
-          <span className="block text-xs font-medium text-[var(--text-secondary)] mb-2">
+          <span className="block text-caption font-medium text-[var(--text-secondary)] mb-2">
             比对范围
           </span>
           <div className="bg-[var(--bg-input)] p-0.5 rounded-xl flex items-center border border-[var(--border-subtle)]">
@@ -107,7 +107,7 @@ export default function DuplicateSettingsPanel({
               <button
                 key={value}
                 onClick={() => onScopeChange(value)}
-                className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-lg transition-all ${
+                className={`flex-1 px-3 py-1.5 text-caption font-medium rounded-lg transition-all ${
                   scope === value
                     ? 'bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] hover:bg-[var(--bg-glass)]'

@@ -47,9 +47,9 @@ const fmtTime = (ts: number): string => new Date(ts).toLocaleString('zh-CN', { h
 
 const card = 'rounded-xl border border-[var(--border-default)] bg-[var(--bg-input)] px-4 py-3';
 const smallBtn =
-  'px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all disabled:opacity-40 disabled:cursor-not-allowed';
+  'px-3 py-1.5 text-caption font-medium rounded-lg border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all disabled:opacity-40 disabled:cursor-not-allowed';
 const primaryBtn =
-  'px-4 py-2 text-sm font-medium rounded-xl text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] disabled:opacity-50 disabled:cursor-not-allowed';
+  'px-4 py-2 text-body-lg font-medium rounded-xl text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] disabled:opacity-50 disabled:cursor-not-allowed';
 
 /**
  * 「数据与备份」面板（菜单：文件 → 数据与备份…，⌘⇧D）。
@@ -386,7 +386,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
       <div className="px-6 py-5 border-b border-[var(--border-subtle)] flex items-start justify-between gap-4">
         <div>
           <h3 className="text-lg font-semibold text-[var(--text-primary)]">数据与备份</h3>
-          <p className="text-sm text-[var(--text-tertiary)] mt-1">
+          <p className="text-body-lg text-[var(--text-tertiary)] mt-1">
             配置、路径、操作记录与备份。所有处理都在本机完成。
           </p>
         </div>
@@ -405,7 +405,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`px-3 py-1.5 text-xs rounded-lg transition-all ${
+            className={`px-3 py-1.5 text-caption rounded-lg transition-all ${
               tab === t.key
                 ? 'bg-[var(--bg-glass-hover)] text-[var(--text-primary)] font-medium'
                 : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)]'
@@ -426,7 +426,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                   setFilter(e.target.value);
                   setOffset(0);
                 }}
-                className="px-3 py-1.5 text-xs rounded-lg border border-[var(--border-default)] bg-[var(--bg-input)] text-[var(--text-primary)]"
+                className="px-3 py-1.5 text-caption rounded-lg border border-[var(--border-default)] bg-[var(--bg-input)] text-[var(--text-primary)]"
               >
                 <option value="all">全部操作</option>
                 <option value="rename">重命名</option>
@@ -434,12 +434,12 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                 <option value="move">移动</option>
                 <option value="export">导出</option>
               </select>
-              <span className="text-xs text-[var(--text-tertiary)]">共 {total} 条</span>
+              <span className="text-caption text-[var(--text-tertiary)]">共 {total} 条</span>
             </div>
 
             {entries.length === 0 && (
               <div className={card}>
-                <p className="text-xs text-[var(--text-tertiary)]">还没有文件操作记录。</p>
+                <p className="text-caption text-[var(--text-tertiary)]">还没有文件操作记录。</p>
               </div>
             )}
 
@@ -467,7 +467,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                     </button>
                   )}
                 </div>
-                <p className="mt-2 text-xs font-mono text-[var(--text-secondary)] break-all">
+                <p className="mt-2 text-caption font-mono text-[var(--text-secondary)] break-all">
                   {e.from ?? '—'}
                   {e.to ? ` → ${e.to}` : ''}
                 </p>
@@ -500,7 +500,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
         {tab === 'relink' && (
           <>
             <div className={card}>
-              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+              <p className="text-caption leading-relaxed text-[var(--text-secondary)]">
                 配置已按内容指纹保存，文件改名、移动、删后重导入都会自动续上标注。
                 若整个目录被搬到别处，可在这里「重新定位」；待续接的旧记录还有 <b>{orphanCount}</b>{' '}
                 条。
@@ -508,14 +508,14 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
             </div>
             {candidates.length === 0 && (
               <div className={card}>
-                <p className="text-xs text-[var(--text-tertiary)]">尚无常驻来源。</p>
+                <p className="text-caption text-[var(--text-tertiary)]">尚无常驻来源。</p>
               </div>
             )}
             {candidates.map((s) => (
               <div key={s.path} className={card}>
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-mono text-[var(--text-secondary)] break-all">
+                    <p className="text-caption font-mono text-[var(--text-secondary)] break-all">
                       {s.path}
                     </p>
                     <p className="mt-1 text-micro text-[var(--text-quaternary)]">
@@ -538,7 +538,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
         {tab === 'health' && (
           <>
             <div className="flex items-center justify-between gap-3">
-              <p className="text-xs text-[var(--text-tertiary)]">
+              <p className="text-caption text-[var(--text-tertiary)]">
                 只读取本机统计：配置与备份、来源、缩略图缓存、存储分布、迁移与崩溃记录。不上传任何内容。
               </p>
               <button
@@ -552,7 +552,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
 
             {healthError && (
               <div className={card}>
-                <p className="text-xs text-[var(--accent-pink)]">{healthError}</p>
+                <p className="text-caption text-[var(--accent-pink)]">{healthError}</p>
               </div>
             )}
 
@@ -560,13 +560,13 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
               <>
                 {health.warnings.length === 0 ? (
                   <div className={card}>
-                    <p className="text-xs text-[var(--text-secondary)]">
+                    <p className="text-caption text-[var(--text-secondary)]">
                       未发现需要处理的问题。配置有备份，标注没有待续接的孤儿，崩溃日志为空。
                     </p>
                   </div>
                 ) : (
                   <div className="rounded-xl border border-[rgba(var(--accent-orange-rgb),0.35)] bg-[rgba(var(--accent-orange-rgb),0.1)] px-4 py-3">
-                    <p className="mb-1.5 text-xs font-medium text-[var(--accent-orange)]">
+                    <p className="mb-1.5 text-caption font-medium text-[var(--accent-orange)]">
                       需要注意 {health.warnings.length} 项
                     </p>
                     <ul className="space-y-1">
@@ -584,7 +584,9 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
 
                 <div className={card}>
                   <div className="flex items-center justify-between gap-3">
-                    <p className="text-xs font-medium text-[var(--text-secondary)]">配置与备份</p>
+                    <p className="text-caption font-medium text-[var(--text-secondary)]">
+                      配置与备份
+                    </p>
                     <p className="text-micro text-[var(--text-quaternary)]">
                       结构版本 v{health.config.version}
                     </p>
@@ -620,7 +622,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                 <div className={`${card} grid grid-cols-2 gap-x-4 gap-y-3 text-micro`}>
                   <div>
                     <p className="text-[var(--text-quaternary)]">待路径重连</p>
-                    <p className="mt-1 text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                    <p className="mt-1 text-body-lg font-semibold tabular-nums text-[var(--text-primary)]">
                       {health.orphans} 条
                     </p>
                     {health.orphans > 0 && (
@@ -635,7 +637,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                   </div>
                   <div>
                     <p className="text-[var(--text-quaternary)]">缩略图缓存</p>
-                    <p className="mt-1 text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                    <p className="mt-1 text-body-lg font-semibold tabular-nums text-[var(--text-primary)]">
                       {health.thumbCache.files} 个 · {formatBytes(health.thumbCache.bytes)}
                     </p>
                     <p className="mt-0.5 text-micro text-[var(--text-quaternary)]">
@@ -649,7 +651,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                   </div>
                   <div>
                     <p className="text-[var(--text-quaternary)]">操作日志</p>
-                    <p className="mt-1 text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                    <p className="mt-1 text-body-lg font-semibold tabular-nums text-[var(--text-primary)]">
                       {health.operationLog.entries} 条
                     </p>
                     <p className="mt-0.5 text-micro text-[var(--text-quaternary)]">
@@ -660,7 +662,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                   </div>
                   <div>
                     <p className="text-[var(--text-quaternary)]">崩溃日志</p>
-                    <p className="mt-1 text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                    <p className="mt-1 text-body-lg font-semibold tabular-nums text-[var(--text-primary)]">
                       {health.crashLog.entries} 条
                     </p>
                     <p className="mt-0.5 text-micro text-[var(--text-quaternary)]">
@@ -681,7 +683,9 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
 
                 <div className={card}>
                   <div className="flex items-center justify-between gap-3">
-                    <p className="text-xs font-medium text-[var(--text-secondary)]">常驻来源</p>
+                    <p className="text-caption font-medium text-[var(--text-secondary)]">
+                      常驻来源
+                    </p>
                     <p className="text-micro text-[var(--text-quaternary)] tabular-nums">
                       可用 {health.sources.available} / {health.sources.total}
                     </p>
@@ -714,7 +718,9 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
 
                 <div className={card}>
                   <div className="flex items-center justify-between gap-3">
-                    <p className="text-xs font-medium text-[var(--text-secondary)]">缩略图缓存</p>
+                    <p className="text-caption font-medium text-[var(--text-secondary)]">
+                      缩略图缓存
+                    </p>
                     <p className="text-micro text-[var(--text-quaternary)] tabular-nums">
                       {health.thumbCache.files} 个 · {formatBytes(health.thumbCache.bytes)}
                     </p>
@@ -745,7 +751,9 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
 
                 <div className={card}>
                   <div className="flex items-center justify-between gap-3">
-                    <p className="text-xs font-medium text-[var(--text-secondary)]">存储分布</p>
+                    <p className="text-caption font-medium text-[var(--text-secondary)]">
+                      存储分布
+                    </p>
                     <p className="text-micro text-[var(--text-quaternary)] tabular-nums">
                       合计 {formatBytes(health.storage.totalBytes)}
                     </p>
@@ -808,7 +816,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                 </div>
 
                 <div className={card}>
-                  <p className="text-xs font-medium text-[var(--text-secondary)]">
+                  <p className="text-caption font-medium text-[var(--text-secondary)]">
                     最近一次启动迁移
                   </p>
                   {health.migration ? (
@@ -832,7 +840,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
         {tab === 'config' && (
           <>
             <div className={card}>
-              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+              <p className="text-caption leading-relaxed text-[var(--text-secondary)]">
                 在配置结构升级或应用版本变更前，会自动把{' '}
                 <span className="text-[var(--text-primary)]">收藏 / 标签 / 相簿 / 来源</span>{' '}
                 打一份快照，保留最近 5 份。恢复前会先为当前状态再打一份 —— 恢复错了也能退回来。
@@ -871,13 +879,13 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
 
             {backupsLoading && backups.length === 0 && (
               <div className={card}>
-                <p className="text-xs text-[var(--text-tertiary)]">正在读取备份…</p>
+                <p className="text-caption text-[var(--text-tertiary)]">正在读取备份…</p>
               </div>
             )}
 
             {!backupsLoading && backups.length === 0 && (
               <div className={card}>
-                <p className="text-xs text-[var(--text-tertiary)]">
+                <p className="text-caption text-[var(--text-tertiary)]">
                   还没有配置快照。下次升级会自动创建，也可以现在手动打一份。
                 </p>
               </div>
@@ -888,7 +896,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-medium text-[var(--text-primary)]">
+                      <span className="text-caption font-medium text-[var(--text-primary)]">
                         {item.reasonLabel}
                       </span>
                       <span className="text-micro text-[var(--text-quaternary)] tabular-nums">
@@ -927,7 +935,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
         {tab === 'backup' && (
           <>
             <div className={card}>
-              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+              <p className="text-caption leading-relaxed text-[var(--text-secondary)]">
                 按原目录结构把来源里的文件增量复制到备份盘。体积与修改时间一致即跳过，
                 因此中断后重跑会接着上次继续，不会重复复制。区别于「导出」——这里不做格式转换。
               </p>
@@ -940,14 +948,14 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
               >
                 选择备份目录…
               </button>
-              <span className="text-xs font-mono text-[var(--text-tertiary)] break-all flex-1">
+              <span className="text-caption font-mono text-[var(--text-tertiary)] break-all flex-1">
                 {targetDir || '尚未选择'}
               </span>
             </div>
 
             {progress && (
               <div className={card}>
-                <div className="flex justify-between text-xs text-[var(--text-secondary)]">
+                <div className="flex justify-between text-caption text-[var(--text-secondary)]">
                   <span>
                     {progress.done} / {progress.total}
                   </span>
@@ -963,7 +971,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                     }}
                   />
                 </div>
-                <p className="mt-2 text-xs font-mono text-[var(--text-quaternary)] truncate">
+                <p className="mt-2 text-caption font-mono text-[var(--text-quaternary)] truncate">
                   {progress.current}
                 </p>
               </div>
@@ -971,7 +979,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
 
             {summary && (
               <div className={card}>
-                <p className="text-xs text-[var(--text-secondary)]">
+                <p className="text-caption text-[var(--text-secondary)]">
                   结果：共 {summary.total} 个，复制 {summary.copied}，跳过 {summary.skipped}，失败{' '}
                   {summary.failed}
                   {summary.cancelled ? '（已取消）' : ''}

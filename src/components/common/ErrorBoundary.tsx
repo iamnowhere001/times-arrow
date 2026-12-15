@@ -97,12 +97,12 @@ class ErrorBoundary extends React.Component {
           <h1 className="text-lg font-semibold text-[var(--text-primary)] mb-2">
             {area}出了点问题
           </h1>
-          <p className="text-sm text-[var(--text-secondary)] mb-1">
+          <p className="text-body-lg text-[var(--text-secondary)] mb-1">
             {repeated
               ? `已连续重试 ${retryCount} 次仍失败，同样的操作很可能再次出错。`
               : '应用的一部分意外崩溃，其余功能可能仍然可用。'}
           </p>
-          <p className="text-xs text-[var(--text-tertiary)] mb-3">
+          <p className="text-caption text-[var(--text-tertiary)] mb-3">
             {repeated
               ? '建议重新加载应用：收藏、标签与相簿已保存在本机，不会因此丢失。'
               : '可以先试着重试；若反复出现，重新加载应用通常能恢复。'}
@@ -111,16 +111,16 @@ class ErrorBoundary extends React.Component {
           <button
             onClick={this.toggleDetails}
             aria-expanded={showDetails}
-            className="text-xs text-[var(--accent-blue)] hover:opacity-80 mb-4"
+            className="text-caption text-[var(--accent-blue)] hover:opacity-80 mb-4"
           >
             {showDetails ? '收起错误详情' : '查看错误详情'}
           </button>
           {showDetails ? (
-            <pre className="text-left text-xs text-[var(--text-quaternary)] font-mono break-all whitespace-pre-wrap max-h-40 overflow-y-auto custom-scrollbar bg-[var(--bg-input)] rounded-xl p-3 mb-5">
+            <pre className="text-left text-caption text-[var(--text-quaternary)] font-mono break-all whitespace-pre-wrap max-h-40 overflow-y-auto custom-scrollbar bg-[var(--bg-input)] rounded-xl p-3 mb-5">
               {error.stack || `${error.name}: ${error.message}`}
             </pre>
           ) : (
-            <p className="text-xs text-[var(--text-quaternary)] font-mono break-all mb-5">
+            <p className="text-caption text-[var(--text-quaternary)] font-mono break-all mb-5">
               {error.message}
             </p>
           )}
@@ -128,7 +128,7 @@ class ErrorBoundary extends React.Component {
           <div className="flex justify-center gap-3">
             <button
               onClick={this.handleRetry}
-              className={`px-5 py-2 text-sm font-medium rounded-xl border border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] transition-colors ${
+              className={`px-5 py-2 text-body-lg font-medium rounded-xl border border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] transition-colors ${
                 repeated ? 'text-[var(--text-tertiary)]' : 'text-[var(--text-secondary)]'
               }`}
             >
@@ -136,7 +136,7 @@ class ErrorBoundary extends React.Component {
             </button>
             <button
               onClick={this.handleReload}
-              className={`px-5 py-2 text-sm font-semibold rounded-xl shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.3)] hover:opacity-90 transition-opacity ${
+              className={`px-5 py-2 text-body-lg font-semibold rounded-xl shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.3)] hover:opacity-90 transition-opacity ${
                 repeated
                   ? 'text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))]'
                   : 'text-[var(--text-secondary)] border border-[var(--border-default)] bg-[var(--bg-glass)]'

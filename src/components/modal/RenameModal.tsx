@@ -41,9 +41,9 @@ const MODE_TABS: Array<{ value: RenameOptions['mode']; label: string }> = [
 ];
 
 const INPUT_CLASS =
-  'w-full px-4 py-2.5 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-xl focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.5)] focus:border-[var(--accent-blue)] outline-hidden transition-all text-sm text-[var(--text-primary)] placeholder-[var(--text-quaternary)]';
+  'w-full px-4 py-2.5 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-xl focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.5)] focus:border-[var(--accent-blue)] outline-hidden transition-all text-body-lg text-[var(--text-primary)] placeholder-[var(--text-quaternary)]';
 
-const LABEL_CLASS = 'block text-sm font-medium text-[var(--text-tertiary)] mb-2';
+const LABEL_CLASS = 'block text-body-lg font-medium text-[var(--text-tertiary)] mb-2';
 
 /** 分段选择器：同一条规则在多个模式间复用，避免每个开关各写一套样式 */
 const Segmented: React.FC<{
@@ -57,7 +57,7 @@ const Segmented: React.FC<{
         key={option.value}
         type="button"
         onClick={() => onChange(option.value)}
-        className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-all ${
+        className={`flex-1 py-1.5 text-caption font-medium rounded-lg transition-all ${
           value === option.value
             ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-xs'
             : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]'
@@ -351,7 +351,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
     >
       <div className="px-6 py-5 border-b border-[var(--border-subtle)]">
         <h3 className="text-lg font-semibold text-[var(--text-primary)]">批量重命名</h3>
-        <p className="text-sm text-[var(--text-tertiary)] mt-1">
+        <p className="text-body-lg text-[var(--text-tertiary)] mt-1">
           将重命名 {count} 个项目（图片 / 视频），磁盘文件名会直接改写 ——
           绝不覆盖已有文件，可整批撤销。
         </p>
@@ -363,7 +363,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
             <button
               key={tab.value}
               onClick={() => setMode(tab.value)}
-              className={`py-2 text-sm font-medium rounded-lg transition-all ${
+              className={`py-2 text-body-lg font-medium rounded-lg transition-all ${
                 mode === tab.value
                   ? 'bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] text-[var(--accent-contrast)] shadow-xs'
                   : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] hover:bg-[var(--bg-glass)]'
@@ -374,7 +374,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
           ))}
         </div>
 
-        <p className="text-xs text-[var(--text-quaternary)] -mt-2">{modeDescription[mode]}</p>
+        <p className="text-caption text-[var(--text-quaternary)] -mt-2">{modeDescription[mode]}</p>
 
         {mode === 'template' ? (
           <div className="space-y-4 animate-fadeIn">
@@ -390,7 +390,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                         setPresetNameDraft(activeCustomPreset.name);
                         setPresetHint(null);
                       }}
-                      className="text-xs text-[var(--text-tertiary)] hover:text-[var(--accent-blue)] transition-colors"
+                      className="text-caption text-[var(--text-tertiary)] hover:text-[var(--accent-blue)] transition-colors"
                     >
                       {presetEditMode === 'rename' ? '取消改名' : '重命名预设'}
                     </button>
@@ -402,7 +402,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                       setPresetNameDraft('');
                       setPresetHint(null);
                     }}
-                    className="text-xs text-[var(--accent-blue)] hover:text-[var(--accent-blue-hover)] transition-colors"
+                    className="text-caption text-[var(--accent-blue)] hover:text-[var(--accent-blue-hover)] transition-colors"
                   >
                     {presetEditMode === 'save' ? '取消' : '保存为预设'}
                   </button>
@@ -414,7 +414,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                     <button
                       type="button"
                       onClick={() => applyPreset(preset.id)}
-                      className={`px-2.5 py-1 text-xs rounded-lg border transition-all ${
+                      className={`px-2.5 py-1 text-caption rounded-lg border transition-all ${
                         activePresetId === preset.id
                           ? 'border-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.15)] text-[var(--accent-blue)]'
                           : 'border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] hover:border-[var(--border-hover)]'
@@ -466,14 +466,14 @@ const RenameModal: React.FC<RenameModalProps> = ({
                     type="button"
                     onClick={handleSavePreset}
                     disabled={!presetNameDraft.trim()}
-                    className="shrink-0 px-4 text-sm font-medium rounded-xl bg-[var(--bg-input)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--accent-blue)] disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                    className="shrink-0 px-4 text-body-lg font-medium rounded-xl bg-[var(--bg-input)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--accent-blue)] disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                   >
                     {presetEditMode === 'rename' ? '改名' : '保存'}
                   </button>
                 </div>
               )}
               {presetHint && (
-                <p className="mt-1.5 text-xs text-[var(--text-quaternary)]">{presetHint}</p>
+                <p className="mt-1.5 text-caption text-[var(--text-quaternary)]">{presetHint}</p>
               )}
             </div>
 
@@ -488,7 +488,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                 className={`${INPUT_CLASS} font-mono`}
                 placeholder="{date}_{seq}"
               />
-              <p className="mt-1.5 text-xs text-[var(--text-quaternary)]">
+              <p className="mt-1.5 text-caption text-[var(--text-quaternary)]">
                 扩展名自动保留；用 <code className="font-mono">{'{{'}</code> 可以输入字面量花括号。
               </p>
             </div>
@@ -504,10 +504,10 @@ const RenameModal: React.FC<RenameModalProps> = ({
                     title={`${item.label}（如 ${item.sample}）`}
                     className="flex flex-col items-center px-1 py-1.5 bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-lg hover:border-[var(--accent-blue)] transition-all"
                   >
-                    <span className="text-xs font-mono text-[var(--accent-cyan)]">
+                    <span className="text-caption font-mono text-[var(--accent-cyan)]">
                       {`{${item.token}}`}
                     </span>
-                    <span className="text-xs text-[var(--text-quaternary)] truncate max-w-full">
+                    <span className="text-caption text-[var(--text-quaternary)] truncate max-w-full">
                       {item.label}
                     </span>
                   </button>
@@ -568,7 +568,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                     <button
                       key={digits}
                       onClick={() => patchTemplate({ seqPadding: digits })}
-                      className={`flex-1 py-2 text-sm font-medium rounded-xl border transition-all ${
+                      className={`flex-1 py-2 text-body-lg font-medium rounded-xl border transition-all ${
                         template.seqPadding === digits
                           ? 'bg-[rgba(var(--accent-blue-rgb),0.15)] border-[var(--accent-blue)] text-[var(--accent-blue)]'
                           : 'bg-[var(--bg-input)] border-[var(--border-default)] text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]'
@@ -582,7 +582,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <label className="flex items-center gap-2 text-sm text-[var(--text-secondary)] cursor-pointer select-none">
+              <label className="flex items-center gap-2 text-body-lg text-[var(--text-secondary)] cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={template.keepOriginalName}
@@ -591,7 +591,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                 />
                 保留原文件名
               </label>
-              <label className="flex items-center gap-2 text-sm text-[var(--text-secondary)] cursor-pointer select-none">
+              <label className="flex items-center gap-2 text-body-lg text-[var(--text-secondary)] cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={template.lowerExtension}
@@ -601,7 +601,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                 扩展名小写
               </label>
               <div className="flex items-center gap-2">
-                <span className="text-sm text-[var(--text-secondary)]">空格</span>
+                <span className="text-body-lg text-[var(--text-secondary)]">空格</span>
                 <Segmented
                   value={template.spaceReplacement}
                   onChange={(value) =>
@@ -654,7 +654,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                   <button
                     key={digits}
                     onClick={() => setNumberPadding(digits)}
-                    className={`flex-1 py-2 text-sm font-medium rounded-xl border transition-all ${
+                    className={`flex-1 py-2 text-body-lg font-medium rounded-xl border transition-all ${
                       numberPadding === digits
                         ? 'bg-[rgba(var(--accent-blue-rgb),0.15)] border-[var(--accent-blue)] text-[var(--accent-blue)]'
                         : 'bg-[var(--bg-input)] border-[var(--border-default)] text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] hover:border-[var(--border-hover)]'
@@ -714,10 +714,12 @@ const RenameModal: React.FC<RenameModalProps> = ({
                     className="flex items-center gap-1.5 px-2 py-1.5 bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-lg hover:border-[var(--accent-blue)] transition-all text-left"
                     title={`点击插入 ${token}`}
                   >
-                    <span className="px-1.5 py-0.5 bg-[rgba(var(--accent-blue-rgb),0.15)] text-[var(--accent-cyan)] rounded-md text-xs font-mono">
+                    <span className="px-1.5 py-0.5 bg-[rgba(var(--accent-blue-rgb),0.15)] text-[var(--accent-cyan)] rounded-md text-caption font-mono">
                       {token}
                     </span>
-                    <span className="text-xs text-[var(--text-tertiary)] truncate">{desc}</span>
+                    <span className="text-caption text-[var(--text-tertiary)] truncate">
+                      {desc}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -773,10 +775,10 @@ const RenameModal: React.FC<RenameModalProps> = ({
                       className="mt-0.5 rounded-sm border-[var(--border-input)] bg-[var(--bg-input)] text-[var(--accent-blue)] focus:ring-[rgba(var(--accent-blue-rgb),0.5)] cursor-pointer accent-[var(--accent-blue)]"
                     />
                     <span className="min-w-0">
-                      <span className="block text-sm text-[var(--text-secondary)]">
+                      <span className="block text-body-lg text-[var(--text-secondary)]">
                         {rule.title}
                       </span>
-                      <span className="block text-xs text-[var(--text-quaternary)] mt-0.5">
+                      <span className="block text-caption text-[var(--text-quaternary)] mt-0.5">
                         {rule.desc}
                       </span>
                     </span>
@@ -848,7 +850,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
               />
               <label
                 htmlFor="useRegex"
-                className="text-sm text-[var(--text-secondary)] select-none cursor-pointer"
+                className="text-body-lg text-[var(--text-secondary)] select-none cursor-pointer"
               >
                 使用正则表达式
               </label>
@@ -879,11 +881,11 @@ const RenameModal: React.FC<RenameModalProps> = ({
           }`}
         >
           {plan.error ? (
-            <p className="text-sm text-[var(--accent-pink)]">{plan.error}</p>
+            <p className="text-body-lg text-[var(--accent-pink)]">{plan.error}</p>
           ) : (
             <>
               <div className="flex items-center justify-between mb-2.5">
-                <p className="text-xs font-medium text-[var(--accent-cyan)]">
+                <p className="text-caption font-medium text-[var(--accent-cyan)]">
                   预览{summaryParts.length > 0 ? `（${summaryParts.join('，')}）` : ''}
                 </p>
                 <p className="text-micro text-[var(--text-quaternary)]">
@@ -894,7 +896,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
               <div className="space-y-2">
                 {plan.entries.slice(0, RENAME_PREVIEW_MAX_ROWS).map((entry) => (
                   <div key={entry.photoId} className="min-w-0">
-                    <div className="flex items-center gap-2 text-xs font-mono min-w-0">
+                    <div className="flex items-center gap-2 text-caption font-mono min-w-0">
                       <span
                         className="text-[var(--text-tertiary)] truncate max-w-[34%]"
                         title={entry.from}
@@ -917,21 +919,21 @@ const RenameModal: React.FC<RenameModalProps> = ({
                       <span className="shrink-0 text-micro">{statusBadge(entry)}</span>
                     </div>
                     {(entry.note || entry.reason) && (
-                      <p className="text-xs text-[var(--text-quaternary)] mt-0.5 truncate">
+                      <p className="text-caption text-[var(--text-quaternary)] mt-0.5 truncate">
                         · {entry.reason ?? entry.note}
                       </p>
                     )}
                   </div>
                 ))}
                 {plan.entries.length > RENAME_PREVIEW_MAX_ROWS && (
-                  <p className="text-xs text-[var(--text-quaternary)]">
+                  <p className="text-caption text-[var(--text-quaternary)]">
                     …等共 {plan.entries.length} 项
                   </p>
                 )}
               </div>
 
               {plan.blocked && (
-                <p className="mt-2.5 text-xs text-[var(--accent-pink)]">
+                <p className="mt-2.5 text-caption text-[var(--accent-pink)]">
                   存在 {plan.counts.conflicts} 个同名冲突，按「取消整批」不会改动任何文件。
                   切换为「自动加序号」或「跳过冲突项」后可继续。
                 </p>
@@ -949,14 +951,14 @@ const RenameModal: React.FC<RenameModalProps> = ({
           <button
             onClick={onClose}
             disabled={isBusy}
-            className="px-6 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] border border-[var(--border-default)] hover:border-[var(--border-hover)] rounded-xl transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-6 py-2.5 text-body-lg font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] border border-[var(--border-default)] hover:border-[var(--border-hover)] rounded-xl transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             取消
           </button>
           <button
             onClick={handleConfirm}
             disabled={!canConfirm}
-            className={`px-6 py-2.5 text-sm font-semibold rounded-xl transition-all duration-200 ${
+            className={`px-6 py-2.5 text-body-lg font-semibold rounded-xl transition-all duration-200 ${
               canConfirm
                 ? 'text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] hover:bg-[linear-gradient(135deg,var(--accent-blue-hover),var(--accent-blue))] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.3)] active:scale-[0.98]'
                 : 'text-[var(--text-quaternary)] bg-[var(--bg-input)] border border-[var(--border-subtle)] cursor-not-allowed'

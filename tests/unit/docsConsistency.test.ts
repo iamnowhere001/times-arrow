@@ -87,6 +87,34 @@ describe('文档一致性', () => {
     expect(changelogVersion, 'CHANGELOG 首个版本节与 package.json 不一致').toBe(currentVersion);
   });
 
+  /**
+   * CHANGELOG 归档策略（ADR-036）：
+   * 根文件只保留当前主线系列（0.7.x 及以后），更早版本进 docs/archive/。
+   * 没有这条守卫，历史只会越积越长，最后没人愿意读它；归档则保证
+   * 「当前版本看根文件、历史版本查归档」的入口稳定存在。
+   */
+  it('根 CHANGELOG 只保留当前主线系列，更早版本归档且不重复维护', () => {
+    const root = read('CHANGELOG.md');
+    const versions = [...root.matchAll(/^## \[(\d+\.\d+\.\d+)\]/gm)].map((match) => match[1]);
+    expect(versions.length, '根 CHANGELOG 没有版本节，守卫已空转').toBeGreaterThan(0);
+    for (const version of versions) {
+      const [major, minor] = version.split('.').map(Number);
+      expect(major > 0 || minor >= 7, `根 CHANGELOG 只应保留 0.7.x 及以后：${version}`).toBe(true);
+    }
+
+    const archivePath = 'docs/archive/CHANGELOG-0.4-0.6.md';
+    expect(existsSync(resolve(ROOT, archivePath)), '旧版本归档文件不存在').toBe(true);
+    const archive = read(archivePath);
+    expect(archive).toContain('## [0.6.9]');
+    expect(archive).toContain('## [0.4.0]');
+    for (const version of ['0.6.9', '0.4.0']) {
+      expect(root, `根 CHANGELOG 不应重复维护已归档版本 ${version}`).not.toContain(
+        `## [${version}]`
+      );
+    }
+    expect(root, '根 CHANGELOG 缺少归档入口').toContain('CHANGELOG-0.4-0.6.md');
+  });
+
   it('所有本地 Markdown 链接都指向存在的文件', () => {
     const docs = [...ROOT_DOCS, ...walkMarkdown(resolve(ROOT, 'docs'))];
     const broken: string[] = [];
@@ -213,8 +241,14 @@ describe('文档一致性', () => {
           // 裸文件名原先被 `if (!span.includes('/')) continue` 整条跳过，
           // 于是「引用一个已从仓库删除的根目录文档」永远不会失败。
           // 只对 .md 生效：`main.cjs` / `config.json` 在正文里指的是模块或落盘文件名，
-          // 不是仓库根文件，强行校验会满屏假失败。CHANGELOG 是历史快照，不参与。
-          if (!span.endsWith('.md') || relativeDoc === 'CHANGELOG.md') continue;
+          // 不是仓库根文件，强行校验会满屏假失败。CHANGELOG 与 archive/ 是历史快照，
+          // 可能提到已删除的根文档（TODO.md / CODE_REVIEW.md），保留当时措辞、不参与检查。
+          if (
+            !span.endsWith('.md') ||
+            relativeDoc === 'CHANGELOG.md' ||
+            relativeDoc.startsWith('docs/archive/')
+          )
+            continue;
           if (!ancestorDirs(dirname(doc)).some((dir) => existsSync(resolve(dir, span)))) {
             broken.push(`${relativeDoc} → ${span}`);
           }

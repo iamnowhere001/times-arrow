@@ -141,7 +141,7 @@ export const VideoProgressBar: React.FC<{
       {/* 时间提示：悬停预览位置，拖拽时跟随手指（拖拽中不能消失，否则看不到落到几点） */}
       {previewRatio !== null && duration > 0 && (
         <div
-          className="absolute -top-8 -translate-x-1/2 px-2 py-1 rounded-md text-xs font-medium tabular-nums text-[rgba(255,255,255,0.95)] bg-[rgba(20,18,16,0.92)] border border-[rgba(255,255,255,0.14)] pointer-events-none whitespace-nowrap"
+          className="absolute -top-8 -translate-x-1/2 px-2 py-1 rounded-md text-caption font-medium tabular-nums text-[rgba(255,255,255,0.95)] bg-[rgba(20,18,16,0.92)] border border-[rgba(255,255,255,0.14)] pointer-events-none whitespace-nowrap"
           style={{ left: `clamp(24px, ${previewRatio * 100}%, calc(100% - 24px))` }}
         >
           {formatClock(previewRatio * duration)}
@@ -198,7 +198,7 @@ export const PlaybackControls: React.FC<{
         onToggleShowRemaining();
       }}
       title={showRemaining ? '显示总时长' : '显示剩余时间'}
-      className="ml-1.5 mr-1 px-1 py-1 rounded-md font-mono text-xs tabular-nums whitespace-nowrap text-[rgba(255,255,255,0.82)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] transition-colors"
+      className="ml-1.5 mr-1 px-1 py-1 rounded-md font-mono text-caption tabular-nums whitespace-nowrap text-[rgba(255,255,255,0.82)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] transition-colors"
     >
       {formatClock(currentTime)}
       <span className="mx-1 text-[rgba(255,255,255,0.4)]">/</span>
@@ -263,7 +263,7 @@ export const ViewControls: React.FC<{
         onClick={() => onToggleMenu('speed')}
         title="播放速度"
         aria-label="播放速度"
-        className={`h-9 px-2.5 rounded-lg text-xs font-semibold tabular-nums transition-colors ${
+        className={`h-9 px-2.5 rounded-lg text-caption font-semibold tabular-nums transition-colors ${
           openMenu === 'speed' || rate !== 1
             ? 'text-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.15)]'
             : 'text-[rgba(255,255,255,0.85)] hover:text-white hover:bg-[rgba(255,255,255,0.12)]'
@@ -289,7 +289,7 @@ export const ViewControls: React.FC<{
         onClick={() => onToggleMenu('quality')}
         title="画质：适应窗口 / 原始尺寸 1:1"
         aria-label="画质"
-        className={`h-9 px-2.5 rounded-lg text-xs font-semibold transition-colors ${
+        className={`h-9 px-2.5 rounded-lg text-caption font-semibold transition-colors ${
           openMenu === 'quality' || quality === 'actual'
             ? 'text-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.15)]'
             : 'text-[rgba(255,255,255,0.85)] hover:text-white hover:bg-[rgba(255,255,255,0.12)]'
@@ -305,7 +305,7 @@ export const ViewControls: React.FC<{
           <PopoverItem active={quality === 'actual'} onClick={() => onSelectQuality('actual')}>
             原始尺寸 1:1
           </PopoverItem>
-          <p className="px-3 pt-1 pb-1.5 text-xs leading-snug text-[rgba(255,255,255,0.42)] w-40">
+          <p className="px-3 pt-1 pb-1.5 text-caption leading-snug text-[rgba(255,255,255,0.42)] w-40">
             {mediaSize.width > 0
               ? `源分辨率 ${mediaSize.width}×${mediaSize.height}，原始尺寸按 1:1 像素显示，可拖动查看细节`
               : '原始尺寸按 1:1 像素显示，可拖动查看细节'}
@@ -334,7 +334,7 @@ export const ViewControls: React.FC<{
               aria-valuetext={`${Math.round(effectiveVolume * 100)}%`}
               className="w-24 cursor-pointer accent-[var(--accent-blue)]"
             />
-            <span className="w-8 text-right text-xs font-medium tabular-nums text-[rgba(255,255,255,0.7)]">
+            <span className="w-8 text-right text-caption font-medium tabular-nums text-[rgba(255,255,255,0.7)]">
               {Math.round(effectiveVolume * 100)}%
             </span>
           </div>

@@ -329,7 +329,7 @@ export const QuietEmptyState: React.FC<QuietEmptyStateProps> = ({
             <button
               type="button"
               onClick={onShowAll}
-              className="rounded-md border border-[var(--border-default)] bg-[var(--bg-glass)] px-5 py-2.5 text-sm font-medium text-[var(--text-primary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] active:scale-[0.98]"
+              className="rounded-md border border-[var(--border-default)] bg-[var(--bg-glass)] px-5 py-2.5 text-body-lg font-medium text-[var(--text-primary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] active:scale-[0.98]"
             >
               {showAllLabel}
             </button>
@@ -338,7 +338,7 @@ export const QuietEmptyState: React.FC<QuietEmptyStateProps> = ({
             <button
               type="button"
               onClick={onClearSearch}
-              className="rounded-md border border-[var(--border-default)] bg-[var(--bg-glass)] px-5 py-2.5 text-sm font-medium text-[var(--text-primary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] active:scale-[0.98]"
+              className="rounded-md border border-[var(--border-default)] bg-[var(--bg-glass)] px-5 py-2.5 text-body-lg font-medium text-[var(--text-primary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] active:scale-[0.98]"
             >
               清除搜索
             </button>

@@ -28,7 +28,7 @@ export default function DuplicateCleanState({
           </svg>
         </div>
         <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-2">未检测到重复照片</h3>
-        <p className="text-sm text-[var(--text-secondary)] mb-6">
+        <p className="text-body-lg text-[var(--text-secondary)] mb-6">
           当前图库里既没有完全相同的副本，也没有足够相似的照片。放宽检测参数中的相似度阈值，可以找出更细微的重复。
         </p>
         {ignoredCount > 0 && (
@@ -39,7 +39,7 @@ export default function DuplicateCleanState({
         )}
         <button
           onClick={onRecheck}
-          className="px-5 py-2 text-sm font-medium text-[var(--text-secondary)] border border-[var(--border-default)] bg-[var(--bg-glass)] rounded-xl hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200 active:scale-[0.98]"
+          className="px-5 py-2 text-body-lg font-medium text-[var(--text-secondary)] border border-[var(--border-default)] bg-[var(--bg-glass)] rounded-xl hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200 active:scale-[0.98]"
         >
           重新检测
         </button>

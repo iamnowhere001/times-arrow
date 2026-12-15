@@ -131,6 +131,14 @@ text-sm（14px）：111 处 / 36 个文件
 `electron .` 与打包产物显示 `0.7.8`。不影响用户；只影响 e2e 截图里的版本字样（当前视觉基线不含设置页）。
 若以后把设置页加进视觉基线，需要在 `launch.cjs` 里或通过测试配置把版本号钉住。
 
+### 3.5 同日收口补记（2026-12-15 后续批次）
+
+上面 §3.1–§3.3 的三条已在同日后续批次落地，本文件保留原审查结论作为快照，状态以这里为准：
+
+- **§3.1 窄窗让位**：采用方案 A，偏好与可见性分离（ADR-037）。`resolveEffectiveLayout()` 按「侧栏 + 详情 + 最小网格 520px」派生；960×640 下主区回到 580px，点「显示侧边栏」先收起详情。守卫：`tests/unit/effectiveLayout.test.ts` + `main-flows.spec.mjs` 的 960×640 用例。
+- **§3.2 字号双轨**：新增 `--text-body-lg: 14px`，`text-xs` / `text-sm` 全量迁入令牌阶梯（ADR-038）；同时发现并修掉未分层旧 `.text-caption { font-size: 13px }` 把 12px 令牌压成 13px、与 `text-body` 撞档的问题。守卫：`designTokens.test.ts` 棘轮归零 + 视觉基线六张不变。
+- **§3.3 设置搜索键盘**：搜索态沿用同一处理函数，`↑/↓/Home/End` 在结果间循环、输入框 `Enter` 跳第一条；纯逻辑在 `src/lib/ui/searchResultNav.ts`，守卫：`tests/unit/searchResultNav.test.ts`。
+
 ---
 
 ## 4. 看过、确认健康，未动

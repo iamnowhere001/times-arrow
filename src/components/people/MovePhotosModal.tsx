@@ -46,7 +46,7 @@ const MovePhotosModal: React.FC<MovePhotosModalProps> = ({
     >
       <div className="border-b border-[var(--border-subtle)] px-6 py-5">
         <h3 className="text-lg font-semibold text-[var(--text-primary)]">把 {count} 张照片移到…</h3>
-        <p className="mt-1 text-sm text-[var(--text-tertiary)]">
+        <p className="mt-1 text-body-lg text-[var(--text-tertiary)]">
           只调整人物归属，不移动磁盘文件，也不影响其他人物。
         </p>
         <input
@@ -55,13 +55,13 @@ const MovePhotosModal: React.FC<MovePhotosModalProps> = ({
           onChange={(event) => setQuery(event.target.value)}
           placeholder="搜索姓名"
           aria-label="搜索目标人物"
-          className="mt-3 h-8 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2.5 text-caption text-[var(--text-primary)] outline-none placeholder:text-[var(--text-quaternary)] focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)]"
+          className="mt-3 h-8 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2.5 text-body text-[var(--text-primary)] outline-none placeholder:text-[var(--text-quaternary)] focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)]"
         />
       </div>
 
       <div className="flex-1 overflow-y-auto p-2">
         {filtered.length === 0 ? (
-          <p className="px-3 py-10 text-center text-caption text-[var(--text-tertiary)]">
+          <p className="px-3 py-10 text-center text-body text-[var(--text-tertiary)]">
             {people.length === 0 ? '还没有其他人物可以接收照片' : '没有匹配的人物'}
           </p>
         ) : (
@@ -108,7 +108,7 @@ const MovePhotosModal: React.FC<MovePhotosModalProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg px-4 py-1.5 text-caption font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)]"
+          className="rounded-lg px-4 py-1.5 text-body font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)]"
         >
           取消
         </button>

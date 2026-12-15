@@ -725,7 +725,7 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
               <span className="mt-0.5 shrink-0 text-[var(--accent-orange)]">
                 <WarningIcon size={13} />
               </span>
-              <p className="flex-1 min-w-0 text-xs leading-relaxed text-[var(--text-secondary)]">
+              <p className="flex-1 min-w-0 text-caption leading-relaxed text-[var(--text-secondary)]">
                 {bulkSkip.marked > 0 ? `已标记 ${bulkSkip.marked} 张；` : ''}
                 另有 {bulkSkip.groups} 组存在分辨率或体积更大的副本，未自动标记，留给你逐组确认。
               </p>
@@ -737,14 +737,14 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
                   const firstKeys = pendingGroups.slice(0, 3).map(groupKeyOf).filter(Boolean);
                   setExpandedGroups(new Set(firstKeys));
                 }}
-                className="shrink-0 text-xs font-medium text-[var(--accent-orange)] hover:opacity-80 px-2 py-1 rounded-lg hover:bg-[rgba(var(--accent-orange-rgb),0.12)] whitespace-nowrap"
+                className="shrink-0 text-caption font-medium text-[var(--accent-orange)] hover:opacity-80 px-2 py-1 rounded-lg hover:bg-[rgba(var(--accent-orange-rgb),0.12)] whitespace-nowrap"
               >
                 只看这 {bulkSkip.groups} 组
               </button>
               <button
                 onClick={() => setBulkSkip(null)}
                 aria-label="关闭提示"
-                className="shrink-0 text-xs text-[var(--text-tertiary)] hover:text-[var(--text-primary)] px-1.5 py-1 rounded-lg hover:bg-[var(--bg-glass-hover)]"
+                className="shrink-0 text-caption text-[var(--text-tertiary)] hover:text-[var(--text-primary)] px-1.5 py-1 rounded-lg hover:bg-[var(--bg-glass-hover)]"
               >
                 ✕
               </button>

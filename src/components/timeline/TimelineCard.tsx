@@ -19,7 +19,7 @@ const PlayOverlay = () => (
 );
 
 const DurationBadge = ({ text }: { text: string }) => (
-  <span className="absolute bottom-1.5 right-1.5 z-20 rounded-md bg-black/62 px-1.5 py-0.5 font-numeric text-xs leading-none tabular-nums text-white/92">
+  <span className="absolute bottom-1.5 right-1.5 z-20 rounded-md bg-black/62 px-1.5 py-0.5 font-numeric text-caption leading-none tabular-nums text-white/92">
     {text}
   </span>
 );
@@ -170,7 +170,7 @@ const TimelineCard = memo(function TimelineCard({
       {photo.isFavorite && <FavoriteBadge />}
 
       {dayLabel && (
-        <span className="pointer-events-none absolute left-1.5 top-1.5 z-20 rounded-md bg-black/55 px-1.5 py-0.5 font-numeric text-caption font-medium leading-none tabular-nums text-white/90 backdrop-blur-[1px]">
+        <span className="pointer-events-none absolute left-1.5 top-1.5 z-20 rounded-md bg-black/55 px-1.5 py-0.5 font-numeric text-body font-medium leading-none tabular-nums text-white/90 backdrop-blur-[1px]">
           {dayLabel}
         </span>
       )}
@@ -179,7 +179,7 @@ const TimelineCard = memo(function TimelineCard({
       <span className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-end bg-gradient-to-t from-black/72 via-black/10 to-transparent p-2.5 text-left opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
         <span className="truncate text-micro font-medium text-white/95">{photo.name}</span>
         {(dateLabel || deviceLabel) && (
-          <span className="truncate font-numeric text-xs tabular-nums text-white/65">
+          <span className="truncate font-numeric text-caption tabular-nums text-white/65">
             {[dateLabel, deviceLabel].filter(Boolean).join(' · ')}
           </span>
         )}

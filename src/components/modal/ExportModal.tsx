@@ -248,7 +248,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
     >
       <div className="px-6 py-5 border-b border-[var(--border-subtle)]">
         <h3 className="text-lg font-semibold text-[var(--text-primary)]">导出照片</h3>
-        <p className="text-sm text-[var(--text-tertiary)] mt-1">
+        <p className="text-body-lg text-[var(--text-tertiary)] mt-1">
           {isExporting
             ? `正在导出 ${progress} / ${photos.length}`
             : `已选择 ${photos.length} 张照片`}
@@ -258,7 +258,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
       <div className="p-6 space-y-5 overflow-y-auto">
         {/* 格式选择 */}
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-[var(--text-tertiary)] mb-2.5">
+          <label className="block text-caption font-semibold uppercase tracking-wide text-[var(--text-tertiary)] mb-2.5">
             输出格式
           </label>
           <div className="grid grid-cols-2 gap-2">
@@ -274,18 +274,18 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
                 }`}
               >
                 <span
-                  className={`block text-sm font-medium ${format === opt.value ? 'text-[var(--accent-blue)]' : 'text-[var(--text-primary)]'}`}
+                  className={`block text-body-lg font-medium ${format === opt.value ? 'text-[var(--accent-blue)]' : 'text-[var(--text-primary)]'}`}
                 >
                   {opt.label}
                 </span>
-                <span className="block text-xs text-[var(--text-quaternary)] mt-0.5">
+                <span className="block text-caption text-[var(--text-quaternary)] mt-0.5">
                   {opt.hint}
                 </span>
               </button>
             ))}
           </div>
           {format !== 'original' && !isExporting && (
-            <p className="mt-2 text-xs leading-relaxed text-[var(--text-quaternary)]">
+            <p className="mt-2 text-caption leading-relaxed text-[var(--text-quaternary)]">
               {format === 'image/webp'
                 ? 'WebP 会重新压缩，且不保留拍摄时间 / 相机 / 位置。'
                 : '会重新压缩；源文件里的拍摄时间 / 相机 / 位置会写入输出文件。'}
@@ -295,10 +295,10 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
         {qualityFormats && (
           <div>
             <div className="flex justify-between items-center mb-2">
-              <label className="text-xs font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">
+              <label className="text-caption font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">
                 质量
               </label>
-              <span className="text-xs font-mono text-[var(--accent-cyan)]">
+              <span className="text-caption font-mono text-[var(--accent-cyan)]">
                 {Math.round(quality * 100)}%
               </span>
             </div>
@@ -317,7 +317,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
 
         {/* 目标目录 */}
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-[var(--text-tertiary)] mb-2.5">
+          <label className="block text-caption font-semibold uppercase tracking-wide text-[var(--text-tertiary)] mb-2.5">
             保存到
           </label>
           <button
@@ -339,11 +339,11 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
               ></path>
             </svg>
             <span className="min-w-0 flex-1">
-              <span className="block text-sm text-[var(--text-primary)] truncate">
+              <span className="block text-body-lg text-[var(--text-primary)] truncate">
                 {targetDir ? targetDir.split('/').pop() : '选择导出文件夹…'}
               </span>
               {targetDir && (
-                <span className="block text-xs text-[var(--text-quaternary)] truncate">
+                <span className="block text-caption text-[var(--text-quaternary)] truncate">
                   {targetDir}
                 </span>
               )}
@@ -360,7 +360,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
                 style={{ width: `${Math.max(5, percent)}%` }}
               />
             </div>
-            <div className="flex justify-between text-xs text-[var(--text-quaternary)]">
+            <div className="flex justify-between text-caption text-[var(--text-quaternary)]">
               <span className="truncate font-mono">{currentFile}</span>
               <span className="shrink-0 ml-2">{percent}%</span>
             </div>
@@ -375,7 +375,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
             onClick={() => {
               cancelRef.current = true;
             }}
-            className="px-4 py-2 text-sm font-medium rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
+            className="px-4 py-2 text-body-lg font-medium rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
           >
             取消导出
           </button>
@@ -383,14 +383,14 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
           <>
             <button
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
+              className="px-4 py-2 text-body-lg font-medium rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
             >
               取消
             </button>
             <button
               onClick={startExport}
               disabled={!targetDir || photos.length === 0}
-              className="px-5 py-2 text-sm font-semibold rounded-xl text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.3)] hover:shadow-xl hover:shadow-[rgba(var(--accent-blue-rgb),0.4)] transition-all duration-200 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
+              className="px-5 py-2 text-body-lg font-semibold rounded-xl text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.3)] hover:shadow-xl hover:shadow-[rgba(var(--accent-blue-rgb),0.4)] transition-all duration-200 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
             >
               导出 {photos.length} 张
             </button>

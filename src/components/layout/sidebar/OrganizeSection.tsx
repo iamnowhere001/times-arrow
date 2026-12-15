@@ -200,7 +200,7 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
                           onClick={() => onSelectTag(item.name)}
                           aria-pressed={active}
                           title={`${item.count} 张照片使用；点击${active ? '取消筛选' : '按此标签筛选'}`}
-                          className={`${ROW_BASE} h-8 gap-2.5 px-2 text-caption ${
+                          className={`${ROW_BASE} h-8 gap-2.5 px-2 text-body ${
                             active
                               ? 'bg-[rgba(var(--accent-blue-rgb),0.15)] text-[var(--accent-blue)] ring-1 ring-inset ring-[rgba(var(--accent-blue-rgb),0.3)]'
                               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] active:bg-[var(--bg-glass-active)]'
@@ -233,7 +233,7 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowAllTags((prev) => !prev)}
-                    className="mt-1 px-2 py-1 text-caption font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors"
+                    className="mt-1 px-2 py-1 text-body font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors"
                   >
                     {showAllTags ? '收起标签' : `展开全部 ${rankedTags.length} 个标签`}
                   </button>
@@ -464,7 +464,7 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
               ? '清空列表中的全部照片并重置筛选与缓存；磁盘上的原文件不会被删除'
               : '列表为空'
           }
-          className={`${ROW_BASE} h-8 gap-2.5 px-2 text-caption ${
+          className={`${ROW_BASE} h-8 gap-2.5 px-2 text-body ${
             hasPhotos
               ? 'text-[var(--text-secondary)] hover:bg-[rgba(var(--accent-pink-rgb),0.1)] hover:text-[var(--accent-pink)]'
               : 'text-[var(--text-quaternary)] cursor-not-allowed'

@@ -77,7 +77,7 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
               {photo.aiTags.map((tag) => (
                 <span
                   key={tag}
-                  className="px-2.5 py-0.5 bg-[rgba(var(--accent-cyan-rgb),0.12)] text-[var(--accent-cyan)] border border-[rgba(var(--accent-cyan-rgb),0.22)] rounded-full text-caption font-medium"
+                  className="px-2.5 py-0.5 bg-[rgba(var(--accent-cyan-rgb),0.12)] text-[var(--accent-cyan)] border border-[rgba(var(--accent-cyan-rgb),0.22)] rounded-full text-body font-medium"
                 >
                   #{tag}
                 </span>

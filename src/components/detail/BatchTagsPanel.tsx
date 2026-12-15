@@ -51,7 +51,7 @@ export const BatchTagsPanel = ({
     <div className="border-t border-[var(--border-subtle)] pt-4">
       <div className="flex items-baseline justify-between gap-2">
         <label className="section-label">批量标签</label>
-        <span className="font-numeric text-caption tabular-nums text-[var(--text-quaternary)]">
+        <span className="font-numeric text-body tabular-nums text-[var(--text-quaternary)]">
           已选 {selectedPhotos.length} 张
         </span>
       </div>
@@ -65,7 +65,7 @@ export const BatchTagsPanel = ({
               onClick={() => onApply({ kind: 'remove', tag: item.name })}
               disabled={isApplying}
               title={`从所选照片移除标签「${item.name}」`}
-              className="px-2 py-0.5 rounded-full text-caption bg-[rgba(var(--accent-cyan-rgb),0.12)] text-[var(--accent-cyan)] border border-[rgba(var(--accent-cyan-rgb),0.22)] hover:opacity-80 disabled:opacity-50"
+              className="px-2 py-0.5 rounded-full text-body bg-[rgba(var(--accent-cyan-rgb),0.12)] text-[var(--accent-cyan)] border border-[rgba(var(--accent-cyan-rgb),0.22)] hover:opacity-80 disabled:opacity-50"
             >
               #{item.name} ×{item.count}
             </button>
@@ -92,7 +92,7 @@ export const BatchTagsPanel = ({
           type="button"
           onClick={() => submit('add')}
           disabled={!tag || isApplying}
-          className="shrink-0 px-3 py-1.5 rounded-md text-caption font-medium text-[var(--accent-contrast)] bg-[var(--accent-blue)] hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="shrink-0 px-3 py-1.5 rounded-md text-body font-medium text-[var(--accent-contrast)] bg-[var(--accent-blue)] hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           添加
         </button>
@@ -101,7 +101,7 @@ export const BatchTagsPanel = ({
           onClick={() => submit('remove')}
           disabled={!tag || isApplying}
           title="从所选照片移除这个标签"
-          className="shrink-0 px-3 py-1.5 rounded-md text-caption font-medium text-[var(--text-secondary)] border border-[var(--border-default)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed"
+          className="shrink-0 px-3 py-1.5 rounded-md text-body font-medium text-[var(--text-secondary)] border border-[var(--border-default)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed"
         >
           移除
         </button>
@@ -109,14 +109,14 @@ export const BatchTagsPanel = ({
 
       {suggestions.length > 0 && (
         <div className="mt-2.5 flex flex-wrap gap-1.5">
-          <span className="text-xs text-[var(--text-quaternary)]">常用</span>
+          <span className="text-caption text-[var(--text-quaternary)]">常用</span>
           {suggestions.map((item) => (
             <button
               key={item.name}
               type="button"
               onClick={() => onApply({ kind: 'add', tag: item.name })}
               disabled={isApplying}
-              className="text-xs text-[var(--text-tertiary)] hover:text-[var(--accent-blue)] px-1.5 py-0.5 rounded hover:bg-[var(--bg-glass-hover)] disabled:opacity-50"
+              className="text-caption text-[var(--text-tertiary)] hover:text-[var(--accent-blue)] px-1.5 py-0.5 rounded hover:bg-[var(--bg-glass-hover)] disabled:opacity-50"
               title={`${item.count} 张照片使用；点击添加到所选照片`}
             >
               #{item.name}
@@ -127,7 +127,7 @@ export const BatchTagsPanel = ({
 
       {isApplying && progress && (
         <div className="mt-3">
-          <div className="flex items-center justify-between text-xs text-[var(--text-tertiary)] tabular-nums">
+          <div className="flex items-center justify-between text-caption text-[var(--text-tertiary)] tabular-nums">
             <span>
               正在处理 {progress.done} / {progress.total}
             </span>
@@ -148,7 +148,7 @@ export const BatchTagsPanel = ({
         </div>
       )}
 
-      <p className="mt-3 text-xs leading-relaxed text-[var(--text-quaternary)]">
+      <p className="mt-3 text-caption leading-relaxed text-[var(--text-quaternary)]">
         整批只写一次配置；完成后可在提示里「撤销」本次操作。
       </p>
     </div>

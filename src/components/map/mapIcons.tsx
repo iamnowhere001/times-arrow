@@ -35,7 +35,7 @@ export const MinusIcon = () => (
 
 /** 视频角标：与图库 / 时光画廊同一套语汇 */
 export const DurationBadge = ({ text }: { text: string }) => (
-  <span className="absolute bottom-1 right-1 z-20 rounded-md bg-black/62 px-1.5 py-0.5 font-numeric text-xs leading-none tabular-nums text-white/92">
+  <span className="absolute bottom-1 right-1 z-20 rounded-md bg-black/62 px-1.5 py-0.5 font-numeric text-caption leading-none tabular-nums text-white/92">
     {text}
   </span>
 );

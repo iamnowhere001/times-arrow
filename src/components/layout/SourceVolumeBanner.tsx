@@ -36,7 +36,7 @@ const SourceVolumeBanner: React.FC<SourceVolumeBannerProps> = ({ groups, onRelin
     <div
       role="region"
       aria-label="来源不可用提示"
-      className="shrink-0 border-b border-[rgba(var(--accent-orange-rgb),0.28)] bg-[rgba(var(--accent-orange-rgb),0.08)] px-4 py-2.5 text-xs text-[var(--text-secondary)]"
+      className="shrink-0 border-b border-[rgba(var(--accent-orange-rgb),0.28)] bg-[rgba(var(--accent-orange-rgb),0.08)] px-4 py-2.5 text-caption text-[var(--text-secondary)]"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="flex min-w-0 flex-1 items-center gap-2">

@@ -98,14 +98,14 @@ export default function DuplicateGroupRow({
     <>
       <button
         onClick={() => onKeepOriginal(group)}
-        className="text-xs text-[var(--accent-green)] hover:opacity-80 transition-opacity px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)] whitespace-nowrap"
+        className="text-caption text-[var(--accent-green)] hover:opacity-80 transition-opacity px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)] whitespace-nowrap"
         title={`保留建议的原图，其余 ${copyCount} 张标记为待删除`}
       >
         留这张
       </button>
       <button
         onClick={() => onCompare(group)}
-        className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)] whitespace-nowrap"
+        className="text-caption text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)] whitespace-nowrap"
         title="并排对比这一组，核实推荐理由"
       >
         并排对比
@@ -113,7 +113,7 @@ export default function DuplicateGroupRow({
       {decided ? (
         <button
           onClick={() => onKeepGroup(group)}
-          className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)] whitespace-nowrap"
+          className="text-caption text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)] whitespace-nowrap"
           title="取消本组的保留选择与待删标记，整组都保留，回到待处理"
         >
           整组保留
@@ -121,7 +121,7 @@ export default function DuplicateGroupRow({
       ) : expanded ? (
         <button
           onClick={() => onSelectAll(group.photos, !allMarked)}
-          className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)] whitespace-nowrap"
+          className="text-caption text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)] whitespace-nowrap"
           title="连保留项一起选中本组全部照片"
         >
           {allMarked ? '取消全选' : '全选本组'}
@@ -129,7 +129,7 @@ export default function DuplicateGroupRow({
       ) : null}
       <button
         onClick={() => onIgnore(group.photos)}
-        className="text-xs text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)] whitespace-nowrap"
+        className="text-caption text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)] whitespace-nowrap"
         title="标记为不是重复，按内容指纹记住；组成员变化后会重新出现"
       >
         忽略此组
@@ -171,7 +171,7 @@ export default function DuplicateGroupRow({
               <ChevronIcon expanded={expanded} />
             </span>
             <span
-              className="text-sm font-medium text-[var(--text-primary)] min-w-0 truncate"
+              className="text-body-lg font-medium text-[var(--text-primary)] min-w-0 truncate"
               title={groupName}
             >
               {groupName}
@@ -191,14 +191,14 @@ export default function DuplicateGroupRow({
                 这样不再需要「1 保留 · N 张拷贝」+「待删 M 张」两个胶囊，窄窗才放得下。 */}
             {allMarked ? (
               <span
-                className="text-xs text-[var(--accent-pink)] bg-[rgba(var(--accent-pink-rgb),0.15)] px-2 py-0.5 rounded-full shrink-0 tabular-nums"
+                className="text-caption text-[var(--accent-pink)] bg-[rgba(var(--accent-pink-rgb),0.15)] px-2 py-0.5 rounded-full shrink-0 tabular-nums"
                 title="本组每一张都在待删列表中，删除后一张不剩"
               >
                 整组待删
               </span>
             ) : (
               <span
-                className={`text-xs px-2 py-0.5 rounded-full shrink-0 tabular-nums ${
+                className={`text-caption px-2 py-0.5 rounded-full shrink-0 tabular-nums ${
                   markedCount > 0
                     ? 'text-[var(--accent-pink)] bg-[rgba(var(--accent-pink-rgb),0.15)]'
                     : 'text-[var(--text-tertiary)] bg-[var(--bg-glass-hover)]'
@@ -215,7 +215,7 @@ export default function DuplicateGroupRow({
             {/* 组类型 + 最低相似度：三种类型各有说法，绝不把「几乎相同」说成「完全相同」，
                 「指纹一致」也不假装已经逐字节核对过（那一步在删除前做） */}
             <span
-              className={`text-xs px-2 py-0.5 rounded-full shrink-0 tabular-nums ${
+              className={`text-caption px-2 py-0.5 rounded-full shrink-0 tabular-nums ${
                 isSimilar
                   ? 'text-[var(--accent-cyan)] bg-[rgba(var(--accent-cyan-rgb),0.12)]'
                   : 'text-[var(--accent-green)] bg-[rgba(var(--accent-green-rgb),0.12)]'
@@ -228,7 +228,7 @@ export default function DuplicateGroupRow({
             {/* 推荐项风险：更早的那张不是分辨率 / 体积最高的那张 */}
             {showCaveat && caveat && (
               <span
-                className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full shrink-0 text-[var(--accent-orange)] bg-[rgba(var(--accent-orange-rgb),0.12)]"
+                className="flex items-center gap-1 text-caption px-2 py-0.5 rounded-full shrink-0 text-[var(--accent-orange)] bg-[rgba(var(--accent-orange-rgb),0.12)]"
                 title={`${caveat.detail}；点「并排对比」核实后再决定`}
               >
                 <WarningIcon size={11} />
@@ -239,7 +239,7 @@ export default function DuplicateGroupRow({
                 窗口窄于 1100 就先让位 —— 组名比「哪张更早」更不能被省略。
                 极窄时日期自己先截断，别把胶囊挤到操作按钮上。 */}
             <span
-              className={`${expanded ? 'inline' : 'hidden min-[1100px]:inline'} text-xs text-[var(--text-tertiary)] min-w-0 truncate tabular-nums`}
+              className={`${expanded ? 'inline' : 'hidden min-[1100px]:inline'} text-caption text-[var(--text-tertiary)] min-w-0 truncate tabular-nums`}
             >
               原图 {formatDateTime(photoOriginalTime(original))}
             </span>

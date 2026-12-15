@@ -255,7 +255,7 @@ export const AlbumRenameInput: React.FC<{
     onBlur={onCancel}
     title="Enter 保存 · Esc 取消"
     aria-label={ariaLabel}
-    className="w-full h-8 px-2 rounded-sm bg-[var(--bg-input)] border border-[var(--accent-blue)] text-caption text-[var(--text-primary)] outline-hidden"
+    className="w-full h-8 px-2 rounded-sm bg-[var(--bg-input)] border border-[var(--accent-blue)] text-body text-[var(--text-primary)] outline-hidden"
   />
 );
 

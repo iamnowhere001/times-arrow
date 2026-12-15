@@ -77,15 +77,15 @@ const BurstCompareView: React.FC<BurstCompareViewProps> = ({
       <div ref={panelRef} tabIndex={-1} onKeyDown={handleKeyDown} className="flex flex-col h-full">
         <header className="flex items-center justify-between gap-3 px-4 h-[52px] border-b border-[var(--border-subtle)] shrink-0">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)] truncate">
+            <h2 className="text-body-lg font-semibold text-[var(--text-primary)] truncate">
               并排对比 · {photos.length} 张
               {group && (
-                <span className="ml-2 text-xs font-normal tabular-nums text-[var(--text-tertiary)]">
+                <span className="ml-2 text-caption font-normal tabular-nums text-[var(--text-tertiary)]">
                   {formatBurstTime(group.startTime)} – {formatBurstTime(group.endTime)}
                 </span>
               )}
             </h2>
-            <p className="text-xs text-[var(--text-tertiary)] truncate">
+            <p className="text-caption text-[var(--text-tertiary)] truncate">
               {truncated
                 ? `只并排显示 ${MAX_PANES} 张（建议保留项一定在内）· 放大后拖动可同步平移`
                 : '←/→ 切换焦点 · +/- 缩放 · 0 适应窗口 · Esc 关闭'}
@@ -94,32 +94,32 @@ const BurstCompareView: React.FC<BurstCompareViewProps> = ({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               onClick={resetZoom}
-              className="px-2.5 py-1.5 text-xs rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
+              className="px-2.5 py-1.5 text-caption rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
             >
               适应窗口
             </button>
             <button
               onClick={zoomOut}
               disabled={!canZoomOut}
-              className="w-7 h-7 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] disabled:opacity-40 transition-colors"
+              className="w-7 h-7 rounded-lg text-body-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] disabled:opacity-40 transition-colors"
               aria-label="缩小"
             >
               −
             </button>
-            <span className="text-xs tabular-nums text-[var(--text-tertiary)] w-10 text-center">
+            <span className="text-caption tabular-nums text-[var(--text-tertiary)] w-10 text-center">
               {formatZoomPercent(zoom)}
             </span>
             <button
               onClick={zoomIn}
               disabled={!canZoomIn}
-              className="w-7 h-7 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] disabled:opacity-40 transition-colors"
+              className="w-7 h-7 rounded-lg text-body-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] disabled:opacity-40 transition-colors"
               aria-label="放大"
             >
               +
             </button>
             <button
               onClick={onClose}
-              className="ml-1 px-2.5 py-1.5 text-xs rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
+              className="ml-1 px-2.5 py-1.5 text-caption rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
             >
               关闭
             </button>
@@ -143,12 +143,12 @@ const BurstCompareView: React.FC<BurstCompareViewProps> = ({
                   <div className="shrink-0 px-3 py-2 border-t border-[var(--border-subtle)] flex items-center gap-2">
                     <div className="min-w-0 flex-1">
                       <p
-                        className="text-xs font-medium text-[var(--text-primary)] truncate"
+                        className="text-caption font-medium text-[var(--text-primary)] truncate"
                         title={photo.name}
                       >
                         {photo.name}
                       </p>
-                      <p className="text-xs text-[var(--text-tertiary)] truncate">
+                      <p className="text-caption text-[var(--text-tertiary)] truncate">
                         {formatBurstOffset(
                           Math.max(0, (photoTakenTime(photo) ?? groupStart) - groupStart)
                         )}
@@ -160,7 +160,7 @@ const BurstCompareView: React.FC<BurstCompareViewProps> = ({
                 }
                 badge={
                   isBest ? (
-                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-xs font-semibold bg-[rgba(var(--accent-blue-rgb),0.9)] text-[var(--accent-contrast)]">
+                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-caption font-semibold bg-[rgba(var(--accent-blue-rgb),0.9)] text-[var(--accent-contrast)]">
                       建议保留
                     </span>
                   ) : undefined

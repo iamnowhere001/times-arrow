@@ -30,7 +30,7 @@ export const TagEditor: React.FC<TagEditorProps> = ({
         {tags.map((tag) => (
           <span
             key={tag}
-            className="group flex max-w-full items-center gap-0.5 rounded-full border border-[rgba(var(--accent-cyan-rgb),0.22)] bg-[rgba(var(--accent-cyan-rgb),0.12)] py-0.5 pr-1 pl-2.5 text-caption font-medium text-[var(--accent-cyan)]"
+            className="group flex max-w-full items-center gap-0.5 rounded-full border border-[rgba(var(--accent-cyan-rgb),0.22)] bg-[rgba(var(--accent-cyan-rgb),0.12)] py-0.5 pr-1 pl-2.5 text-body font-medium text-[var(--accent-cyan)]"
           >
             <span className="truncate" title={`#${tag}`}>
               #{tag}
@@ -57,7 +57,7 @@ export const TagEditor: React.FC<TagEditorProps> = ({
           </span>
         ))}
         {tags.length === 0 && (
-          <span className="text-caption text-[var(--text-tertiary)]">还没有标签</span>
+          <span className="text-body text-[var(--text-tertiary)]">还没有标签</span>
         )}
       </div>
 
@@ -79,7 +79,7 @@ export const TagEditor: React.FC<TagEditorProps> = ({
           type="button"
           onClick={() => onAddTag(tagInput)}
           disabled={!tagInput.trim()}
-          className="h-8 shrink-0 rounded-md border border-[var(--border-default)] px-3 text-caption font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-8 shrink-0 rounded-md border border-[var(--border-default)] px-3 text-body font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
         >
           添加
         </button>

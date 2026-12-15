@@ -13,7 +13,9 @@ import Glyph from '@/components/common/Glyph';
 export const VideoBuffering: React.FC = () => (
   <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 pointer-events-none">
     <div className="w-12 h-12 rounded-full border-2 border-[rgba(255,255,255,0.18)] border-t-[var(--accent-blue)] animate-spin" />
-    <span className="text-xs font-medium tracking-wide text-[rgba(255,255,255,0.7)]">缓冲中…</span>
+    <span className="text-caption font-medium tracking-wide text-[rgba(255,255,255,0.7)]">
+      缓冲中…
+    </span>
   </div>
 );
 
@@ -65,9 +67,9 @@ export const VideoErrorOverlay: React.FC<{
       <line x1="12" y1="8" x2="12" y2="12" />
       <line x1="12" y1="16" x2="12.01" y2="16" />
     </svg>
-    <p className="text-sm font-medium text-[rgba(255,255,255,0.88)]">无法播放这段视频</p>
-    <p className="text-xs text-[rgba(255,255,255,0.5)] truncate max-w-full">{photo.name}</p>
-    {errorReason && <p className="text-xs text-[rgba(255,255,255,0.42)]">{errorReason}</p>}
+    <p className="text-body-lg font-medium text-[rgba(255,255,255,0.88)]">无法播放这段视频</p>
+    <p className="text-caption text-[rgba(255,255,255,0.5)] truncate max-w-full">{photo.name}</p>
+    {errorReason && <p className="text-caption text-[rgba(255,255,255,0.42)]">{errorReason}</p>}
     {(onOpenExternal || onRevealInFinder) && photo.path && (
       <div className="mt-2 flex items-center gap-2">
         {onOpenExternal && (
@@ -77,7 +79,7 @@ export const VideoErrorOverlay: React.FC<{
               e.stopPropagation();
               onOpenExternal();
             }}
-            className="px-3.5 py-1.5 text-xs font-medium rounded-lg text-[rgba(255,255,255,0.95)] bg-[rgba(255,255,255,0.2)] border border-[rgba(255,255,255,0.28)] hover:bg-[rgba(255,255,255,0.3)] transition-all duration-200 active:scale-[0.98]"
+            className="px-3.5 py-1.5 text-caption font-medium rounded-lg text-[rgba(255,255,255,0.95)] bg-[rgba(255,255,255,0.2)] border border-[rgba(255,255,255,0.28)] hover:bg-[rgba(255,255,255,0.3)] transition-all duration-200 active:scale-[0.98]"
           >
             用其他应用打开
           </button>
@@ -89,7 +91,7 @@ export const VideoErrorOverlay: React.FC<{
               e.stopPropagation();
               onRevealInFinder();
             }}
-            className="px-3.5 py-1.5 text-xs font-medium rounded-lg text-[rgba(255,255,255,0.82)] bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.18)] hover:bg-[rgba(255,255,255,0.16)] transition-all duration-200 active:scale-[0.98]"
+            className="px-3.5 py-1.5 text-caption font-medium rounded-lg text-[rgba(255,255,255,0.82)] bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.18)] hover:bg-[rgba(255,255,255,0.16)] transition-all duration-200 active:scale-[0.98]"
           >
             在访达中显示
           </button>

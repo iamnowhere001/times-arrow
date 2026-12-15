@@ -1,6 +1,6 @@
 # 架构说明
 
-> **最后更新**：2026-12-13 · **适用版本**：0.7.8
+> **最后更新**：2026-12-15 · **适用版本**：0.7.8
 > **事实源**：`electron/main.cjs`、`electron/main/`、`electron/lib/`、`src/`（分层与依赖方向由 `tests/main-process/layering.test.cjs` 断言）
 >
 > 这是「系统怎么分层、依赖往哪走、改一处要动哪些地方」的唯一技术地图。
@@ -93,7 +93,7 @@ electron/main.cjs ──→ electron/main/*.cjs ──→ electron/lib/*.cjs
 | lib | ❌ | ❌ | ❌ | ✅（同层跨域） | ✅ |
 | types | ❌ | ❌ | ❌ | ❌ | ✅ |
 
-**守卫**：`tests/main-process/layering.test.cjs`。组件直连 `window.electronAPI` 是硬性断言（P4 收拢后 `BASELINE` 归零）：**组件不得直连 IPC**，一律经 `services/`。hooks 不套同一条规则 —— 它们是编排层，直接调 `window.electronAPI` 是既有惯例（48 个 hook 里 93 处），`services/` 只承担需要复用或需要统一错误处理的用例（口径见 ADR-029）。
+**守卫**：`tests/main-process/layering.test.cjs`。组件直连 `window.electronAPI` 是硬性断言：**组件不得直连 IPC**，一律经 `services/`。hooks 不套同一条规则 —— 它们是编排层，直接调 `window.electronAPI` 是既有惯例，`services/` 只承担需要复用或需要统一错误处理的用例（口径见 ADR-029）。
 
 ### 2.4 跨进程契约
 
@@ -176,7 +176,7 @@ src/
 ├── services/                 aiService（分析 + 配置）· fileService（读写 / 选目录 / 访达定位）·
 │                             dataAssetsService（日志 / 重连 / 导入导出 / 备份）——均经 IPC 走主进程
 ├── lib/                      领域与基础设施：about/ album/ cache/ culling/ dataAssets/ drag/ duplicate/ filter/
-│                             format/ fs/ geo/ grid/ heic/ media/ persistence/ platform/ state/ tags/ watcher/
+│                             format/ fs/ geo/ grid/ heic/ media/ persistence/ platform/ state/ tags/ ui/ watcher/
 │                             + concurrency.ts / contextMenuActions.ts / logger.ts
 ├── types/                    index.ts（领域类型）+ global.d.ts（共享契约类型）+ ipc-api.generated.d.ts（IPC 类型面，生成）
 ├── utils/index.ts            纯再导出 barrel（不得加实现）
@@ -326,6 +326,8 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 提示停留时长 | `resolveToastDuration`（`src/lib/ui/toastPolicy.ts`） | `tests/unit/toastPolicy.test.ts` | 错误常驻、可撤回 5s、带重试 / 查看 8s、其余按类型；组件与调用点都不各自写死毫秒数（ADR-026） |
 | 导入结果汇总 | `mergeIngestOutcome` / `summarizeIngest`（`src/lib/ui/ingestSummary.ts`） | `tests/unit/ingestSummary.test.ts` | 一次手势（拖放 / 对话框导入 / 点来源）只出一条提示：几条异步分支往同一累加器加数，`endDropWork` 归零时才发声；干净的成功返回 null（网格就是回执）；新增 / 重复 / 无身份由 `ingestFiles` 唯一上报，调用方不自己减（ADR-026） |
 | 跨组件共享状态 | `src/lib/state/` 的领域 store（`layout` / `selection` / `view`） | `tests/unit/domainStore.test.ts` | 模块级快照 + `useSyncExternalStore`，不引第三方状态库、不新增 Context；快照只在字段真的变化时替换（否则无限重渲染）；一个域一个 store，不把照片集合等大体量数据塞进来 |
+| 窄窗布局派生 | `resolveEffectiveLayout` / `sidebarTogglePatch`（`src/lib/state/effectiveLayout.ts`） | `tests/unit/effectiveLayout.test.ts` + `tests/e2e/main-flows.spec.mjs` | 偏好只存用户意图（`leftPaneOpen` 等），可见性按窗口宽派生：装不下「侧栏 + 详情 + 最小网格」时侧栏让位，窗口拉宽自动恢复；窄窗点「显示侧边栏」先收起详情让位，不把自动收起写回偏好 |
+| 设置搜索结果键盘 | `resolveSearchResultIndex`（`src/lib/ui/searchResultNav.ts`） | `tests/unit/searchResultNav.test.ts` | 搜索态与非搜索态共用同一套上下键循环规则；结果为空不移动焦点 |
 | 撤销后的列表同步 | `src/lib/fs/undoSync.ts`（纯映射）+ `src/hooks/useUndoRestore.ts` | `tests/unit/undoSync.test.ts`、`tests/e2e/main-flows.spec.mjs` 的 ⌘Z 用例 | 撤销改了磁盘，列表必须跟着改：条目还在就换回路径 / 文件名 / `pm://` 地址，被摘除的从会话登记里放回；只调 IPC 不写回列表会让「可逆」只兑现一半 |
 
 ---
@@ -420,7 +422,8 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | ~~P4~~ | ~~`services/` 只有 AI 一个用例~~ | ✅ **已完成（2026-12-01）**：新增 `fileService` / `dataAssetsService` 并扩展 `aiService`，5 个组件 28 处直连 IPC 全部收拢到用例层 | — | 行为零变化，`verify` 通过 | `layering.test.cjs` 的 `BASELINE` 归零，组件新增直连即失败 |
 | ~~P5~~ | ~~`strictNullChecks` 未开~~ | ✅ **已完成（2026-12-01）**：三个 TS project 全开 `strict`，实测 0 错误；守卫是 `npm run typecheck` |
 | ~~P6~~ | ~~无 CI~~ | ✅ **已收口（2026-12-04）**：托管 CI 已落地 —— `.github/workflows/ci.yml` 在 `macos-latest` 上跑 `npm ci → verify → build`；`verify:ci` 把同一条链路固化为本地命令，换机可复现。CI 不做签名 / 公证 / 发版，见 [`quality.md`](./quality.md) §7 |
-| P7 | `App.tsx` 仍是状态装配中心 | 2026-12-12 起逐域下沉：窗口布局、选择集、筛选 / 搜索 / 位置已进 `src/lib/state/` 的领域 store，挑片会话已抽成 `useCullingSession`；相簿弹窗、首启向导等剩余状态仍在 App 内 | 剩余状态按「一个域一次搬迁」收敛，App 只做组合与路由 | 每搬一个域都要行为零变化；选择 / 筛选的收敛规则不能跟着搬丢 | `npm run check` 全绿 + `npm run test:e2e` 主链路与视觉基线不回退；搬完更新本节 |
+| ~~P7~~ | `App.tsx` 仍是状态装配中心 | 2026-12-12 起逐域下沉：窗口布局、选择集、筛选 / 搜索 / 位置已进 `src/lib/state/` 的领域 store，挑片会话已抽成 `useCullingSession`；2026-12-15 窗口宽度进布局 store，窄窗侧栏让位走派生；相簿弹窗、首启向导等剩余状态仍在 App 内 | 剩余状态按「一个域一次搬迁」收敛，App 只做组合与路由 | 每搬一个域都要行为零变化；选择 / 筛选的收敛规则不能跟着搬丢 | `npm run check` 全绿 + `npm run test:e2e` 主链路与视觉基线不回退；搬完更新本节 |
+| ~~P8~~ | 窄窗布局 / 字号双轨 / 设置搜索键盘（2026-12-15 工艺复审 P1–P2） | ✅ **已完成（2026-12-15）**：窄窗侧栏派生让位（不改偏好）；`text-xs` / `text-sm` 收进 `text-caption` / `text-body-lg` 并删掉覆盖令牌的旧 `.text-caption` 规则；设置搜索支持上下键与 Enter | 新 UI 默认复用派生布局与 6 档字号令牌，不再引入 Tailwind 默认字号类 | 视觉基线（6 张截图）不变；单测 + 主链路 e2e 覆盖 | `npm run check` + `npm run test:e2e`；`designTokens.test.ts` 字号棘轮归零 |
 
 **重构纪律**：
 

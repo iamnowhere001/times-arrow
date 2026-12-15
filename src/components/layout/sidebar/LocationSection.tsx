@@ -62,7 +62,7 @@ const LocationSection: React.FC<LocationSectionProps> = ({
     <section aria-label="位置" className={GROUP_CARD}>
       <SectionLabel title="打开或拖入的文件夹；点文件夹收窄范围，箭头展开子目录">位置</SectionLabel>
       {directorySources.length === 0 && fileSourceCount === 0 ? (
-        <p className="px-2 pt-0.5 text-caption leading-relaxed text-[var(--text-secondary)]">
+        <p className="px-2 pt-0.5 text-body leading-relaxed text-[var(--text-secondary)]">
           打开或拖入文件夹，会记在这里。
         </p>
       ) : (
@@ -87,7 +87,7 @@ const LocationSection: React.FC<LocationSectionProps> = ({
                   title={`${fileSourceCount} 个单独添加的文件：${filePreview}${
                     fileSourceCount > 3 ? ' 等' : ''
                   }${unavailableFileCount > 0 ? `\n其中 ${unavailableFileCount} 个已不可用` : ''}\n点击再次补进列表`}
-                  className={`${ROW_BASE} h-8 gap-2.5 px-2 group-hover/source:pr-8 group-focus-within/source:pr-8 text-left text-caption ${
+                  className={`${ROW_BASE} h-8 gap-2.5 px-2 group-hover/source:pr-8 group-focus-within/source:pr-8 text-left text-body ${
                     unavailableFileCount > 0
                       ? 'text-[var(--accent-orange)] hover:bg-[rgba(var(--accent-orange-rgb),0.12)]'
                       : 'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] hover:text-[var(--text-primary)] active:bg-[var(--bg-glass-active)]'

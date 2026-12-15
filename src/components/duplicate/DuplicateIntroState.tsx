@@ -30,13 +30,13 @@ export default function DuplicateIntroState({
         <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-2">
           找出图库里的重复照片
         </h3>
-        <p className="text-sm leading-relaxed text-[var(--text-secondary)] mb-6">
+        <p className="text-body-lg leading-relaxed text-[var(--text-secondary)] mb-6">
           先按内容指纹抓出完全重复的副本，再用感知哈希比对近似照片。全部在本机完成，照片不会离开这台电脑。
         </p>
 
         {canRestore && (
           <div className="mb-5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-glass)] px-3.5 py-3 text-left">
-            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+            <p className="text-caption text-[var(--text-secondary)] leading-relaxed">
               {lastScanDescription}
             </p>
             <p className="mt-1 text-micro text-[var(--text-quaternary)]">
@@ -49,14 +49,14 @@ export default function DuplicateIntroState({
           {canRestore && (
             <button
               onClick={onRestoreLastScan}
-              className="px-4 py-2 text-sm font-semibold rounded-xl text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.25)] transition-all duration-200 hover:brightness-110 active:scale-[0.98]"
+              className="px-4 py-2 text-body-lg font-semibold rounded-xl text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.25)] transition-all duration-200 hover:brightness-110 active:scale-[0.98]"
             >
               接着上次看
             </button>
           )}
           <button
             onClick={onRecheck}
-            className={`px-5 py-2 text-sm rounded-xl transition-all duration-200 active:scale-[0.98] ${
+            className={`px-5 py-2 text-body-lg rounded-xl transition-all duration-200 active:scale-[0.98] ${
               canRestore
                 ? 'font-medium text-[var(--text-secondary)] border border-[var(--border-default)] bg-[var(--bg-glass)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)]'
                 : 'font-semibold text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.25)] hover:brightness-110'

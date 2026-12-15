@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import ShortcutsContent from '@/components/common/ShortcutsContent';
 import AboutView from '@/components/about/AboutView';
 import ChangelogView from '@/components/about/ChangelogView';
+import { resolveSearchResultIndex } from '@/lib/ui/searchResultNav';
 import type { GridDensity } from '@/lib/grid/gridDensity';
 import GeneralPanel from '@/components/settings/GeneralPanel';
 import AppearancePanel from '@/components/settings/AppearancePanel';
@@ -201,6 +202,8 @@ interface SearchFieldProps {
   /** 聚焦快捷键提示（只在空值时显示，聚焦后隐去） */
   shortcutHint?: string;
   inputRef?: React.RefObject<HTMLInputElement | null>;
+  /** 搜索态的键盘走法（上下键进结果、Enter 跳第一条）；Esc 清空仍由本组件自己处理 */
+  onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
 }
 
 const SearchField: React.FC<SearchFieldProps> = ({
@@ -212,6 +215,7 @@ const SearchField: React.FC<SearchFieldProps> = ({
   autoFocus,
   shortcutHint,
   inputRef,
+  onKeyDown,
 }) => (
   <label className={`group relative block ${className}`}>
     <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]">
@@ -228,18 +232,20 @@ const SearchField: React.FC<SearchFieldProps> = ({
         if (event.key === 'Escape' && value) {
           event.stopPropagation();
           onChange('');
+          return;
         }
+        onKeyDown?.(event);
       }}
       placeholder={placeholder}
       aria-label={ariaLabel}
-      className="h-8 w-full rounded-sm border border-[var(--border-subtle)] bg-[var(--bg-glass)] pl-8 pr-9 text-caption text-[var(--text-primary)] outline-hidden transition-colors duration-150 placeholder:text-[var(--text-quaternary)] hover:border-[var(--border-default)] focus:border-[rgba(var(--accent-blue-rgb),0.45)] focus:bg-[var(--bg-input)]"
+      className="h-8 w-full rounded-sm border border-[var(--border-subtle)] bg-[var(--bg-glass)] pl-8 pr-9 text-body text-[var(--text-primary)] outline-hidden transition-colors duration-150 placeholder:text-[var(--text-quaternary)] hover:border-[var(--border-default)] focus:border-[rgba(var(--accent-blue-rgb),0.45)] focus:bg-[var(--bg-input)]"
     />
     {value ? (
       <button
         type="button"
         onClick={() => onChange('')}
         aria-label="清空搜索"
-        className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-md text-sm text-[var(--text-quaternary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
+        className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-md text-body-lg text-[var(--text-quaternary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
       >
         ×
       </button>
@@ -316,6 +322,8 @@ export default function SettingsView({
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement | null>(null);
+  /** 搜索结果按钮的引用：键盘上下键要能真正把焦点移过去 */
+  const resultRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   // 从菜单 / 胶囊进入时由 App 指定落点；同一实例里再次点击也要跳回关于页
   useEffect(() => {
@@ -353,29 +361,53 @@ export default function SettingsView({
     );
   }, []);
 
-  // 左侧导航的键盘走法：上下移动、Home/End 跳到首尾，与 macOS 的列表一致
+  const focusResultAt = useCallback((index: number) => {
+    resultRefs.current[index]?.focus({ preventScroll: true });
+  }, []);
+
+  // 搜索框里按上下键直接进入结果列表，Enter 跳到第一条：与顶栏搜索建议一致，
+  // 不用先按 Tab 绕过几个分栏按钮才摸到结果。
+  const handleSearchKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLInputElement>) => {
+      if (!trimmedQuery || results.length === 0) return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        focusResultAt(event.key === 'ArrowDown' ? 0 : results.length - 1);
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        goToTab(results[0].tab);
+      }
+    },
+    [focusResultAt, goToTab, results, trimmedQuery]
+  );
+
+  // 左侧导航的键盘走法：非搜索态在页签间循环；搜索态在结果列表里循环。
+  // 两种态共用同一个处理函数，避免搜索时上下键突然失效。
   const handleNavKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLElement>) => {
-      if (trimmedQuery) return;
-      if (
-        event.key !== 'ArrowDown' &&
-        event.key !== 'ArrowUp' &&
-        event.key !== 'Home' &&
-        event.key !== 'End'
-      ) {
+      const key = event.key;
+      if (key !== 'ArrowDown' && key !== 'ArrowUp' && key !== 'Home' && key !== 'End') {
         return;
       }
       event.preventDefault();
+      if (trimmedQuery) {
+        const current = resultRefs.current.indexOf(
+          document.activeElement as HTMLButtonElement | null
+        );
+        const next = resolveSearchResultIndex(current, key, results.length);
+        if (next >= 0) focusResultAt(next);
+        return;
+      }
       const current = TABS.findIndex((item) => item.id === tab);
       const nextIndex =
-        event.key === 'Home'
+        key === 'Home'
           ? 0
-          : event.key === 'End'
+          : key === 'End'
             ? TABS.length - 1
-            : (current + (event.key === 'ArrowDown' ? 1 : -1) + TABS.length) % TABS.length;
+            : (current + (key === 'ArrowDown' ? 1 : -1) + TABS.length) % TABS.length;
       goToTab(TABS[nextIndex].id);
     },
-    [goToTab, tab, trimmedQuery]
+    [focusResultAt, goToTab, results.length, tab, trimmedQuery]
   );
 
   const version = about.currentVersion;
@@ -439,6 +471,7 @@ export default function SettingsView({
             placeholder="搜索设置"
             ariaLabel="搜索设置"
             shortcutHint="⌘F"
+            onKeyDown={handleSearchKeyDown}
           />
         </div>
 
@@ -452,7 +485,7 @@ export default function SettingsView({
           {trimmedQuery ? (
             results.length === 0 ? (
               <div className="px-2 py-8 text-center">
-                <p className="text-caption leading-relaxed text-[var(--text-quaternary)]">
+                <p className="text-body leading-relaxed text-[var(--text-quaternary)]">
                   没有匹配「{query.trim()}」的设置项
                 </p>
                 <p className="mt-1.5 text-micro leading-relaxed text-[var(--text-quaternary)]">
@@ -467,15 +500,18 @@ export default function SettingsView({
                   {results.length} 项 · 点击跳到所在页
                 </p>
                 <ul aria-label="搜索结果" className="space-y-0.5">
-                  {results.map((entry) => (
+                  {results.map((entry, index) => (
                     <li key={`${entry.tab}-${entry.label}`}>
                       <button
+                        ref={(node) => {
+                          resultRefs.current[index] = node;
+                        }}
                         type="button"
                         onClick={() => goToTab(entry.tab)}
                         className="group flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left transition-colors duration-150 outline-hidden hover:bg-[var(--bg-sidebar-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.5)]"
                       >
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-caption font-medium text-[var(--text-primary)]">
+                          <span className="block truncate text-body font-medium text-[var(--text-primary)]">
                             {entry.label}
                           </span>
                           <span className="mt-0.5 block truncate text-micro text-[var(--text-tertiary)]">
@@ -523,7 +559,7 @@ export default function SettingsView({
           }`}
         >
           {/* 顶栏只说容器名：页名由下方大标题承担，相邻两个「通用」会读成重复 */}
-          <span className="app-no-drag text-caption font-medium text-[var(--text-tertiary)]">
+          <span className="app-no-drag text-body font-medium text-[var(--text-tertiary)]">
             设置
           </span>
           {/* sheet 形态补一个右上角关闭：面板没有标题栏，这是最直接的出口（Esc 仍然可用） */}

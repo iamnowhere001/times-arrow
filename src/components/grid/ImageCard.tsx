@@ -368,18 +368,18 @@ const ImageCard = React.memo(
                 <line x1="12" y1="8" x2="12" y2="12"></line>
                 <line x1="12" y1="16" x2="12.01" y2="16"></line>
               </svg>
-              <p className="text-sm text-[rgba(var(--accent-pink-rgb),0.7)] text-center">
+              <p className="text-body-lg text-[rgba(var(--accent-pink-rgb),0.7)] text-center">
                 {isVideo ? '无法预览此视频' : '图片加载失败'}
               </p>
               {isVideo && (
-                <p className="mt-1.5 text-xs leading-snug text-[rgba(var(--accent-pink-rgb),0.55)] text-center">
+                <p className="mt-1.5 text-caption leading-snug text-[rgba(var(--accent-pink-rgb),0.55)] text-center">
                   编码格式可能不受支持，可右键「在访达中显示」用系统播放器打开
                 </p>
               )}
               {!isVideo && (
                 <button
                   onClick={retryLoading}
-                  className="mt-3 px-3 py-1.5 text-xs bg-[rgba(var(--accent-pink-rgb),0.2)] text-[var(--accent-pink-hover)] rounded-lg hover:bg-[rgba(var(--accent-pink-rgb),0.3)] transition-colors border border-[rgba(var(--accent-pink-rgb),0.3)]"
+                  className="mt-3 px-3 py-1.5 text-caption bg-[rgba(var(--accent-pink-rgb),0.2)] text-[var(--accent-pink-hover)] rounded-lg hover:bg-[rgba(var(--accent-pink-rgb),0.3)] transition-colors border border-[rgba(var(--accent-pink-rgb),0.3)]"
                 >
                   重试
                 </button>
@@ -462,14 +462,14 @@ const ImageCard = React.memo(
           {/* 音频格式角标：音频没有时长可显示（时长只在播放后由播放器读到），
               用格式代替，比一个空的 0:00 诚实 */}
           {isAudio && !loadError && (
-            <div className="absolute bottom-1.5 left-1.5 z-[7] px-1.5 py-0.5 rounded-sm bg-[rgba(0,0,0,0.55)] text-white font-numeric text-caption font-medium uppercase backdrop-blur-md shadow-xs">
+            <div className="absolute bottom-1.5 left-1.5 z-[7] px-1.5 py-0.5 rounded-sm bg-[rgba(0,0,0,0.55)] text-white font-numeric text-body font-medium uppercase backdrop-blur-md shadow-xs">
               {extOfName(photo.name)}
             </div>
           )}
 
           {/* 时长角标：贴在左下角，位于文件名浮层之上 */}
           {isVideo && durationLabel && !loadError && (
-            <div className="absolute bottom-1.5 left-1.5 z-[7] px-1.5 py-0.5 rounded-sm bg-[rgba(0,0,0,0.55)] text-white font-numeric text-caption font-medium tabular-nums backdrop-blur-md shadow-xs">
+            <div className="absolute bottom-1.5 left-1.5 z-[7] px-1.5 py-0.5 rounded-sm bg-[rgba(0,0,0,0.55)] text-white font-numeric text-body font-medium tabular-nums backdrop-blur-md shadow-xs">
               {durationLabel}
             </div>
           )}
@@ -491,14 +491,14 @@ const ImageCard = React.memo(
             >
               <p
                 title={photo.name}
-                className="text-caption leading-tight font-medium tracking-[0.01em] truncate text-white"
+                className="text-body leading-tight font-medium tracking-[0.01em] truncate text-white"
               >
                 {photo.name}
               </p>
               {cameraLabel && (
                 <p
                   title={cameraLabel}
-                  className="mt-0.5 flex items-center gap-1 text-caption leading-tight text-[rgba(255,255,255,0.75)] truncate"
+                  className="mt-0.5 flex items-center gap-1 text-body leading-tight text-[rgba(255,255,255,0.75)] truncate"
                 >
                   <CameraGlyph className="w-3 h-3 shrink-0 opacity-85" />
                   <span className="truncate">{cameraLabel}</span>

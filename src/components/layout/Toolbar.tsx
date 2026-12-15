@@ -8,6 +8,7 @@ import {
 } from '@/lib/filter/searchSuggest';
 import { isElectronRuntime } from '@/lib/platform/runtime';
 import { useLayout } from '@/hooks/useLayout';
+import { useEffectiveLayout } from '@/hooks/useEffectiveLayout';
 import { layoutActions } from '@/lib/state/layout';
 import FilterPanel from '@/components/filter/FilterPanel';
 import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill';
@@ -154,7 +155,7 @@ const ToolButton: React.FC<ToolButtonProps> = ({
 
       {showTooltip && (
         <div className="absolute top-full mt-2 left-1/2 transform -translate-x-1/2 z-50 pointer-events-none">
-          <div className="glass-surface glass-surface--strong origin-top animate-popIn text-[var(--text-primary)] text-xs font-medium px-3 py-1.5 rounded-lg whitespace-nowrap">
+          <div className="glass-surface glass-surface--strong origin-top animate-popIn text-[var(--text-primary)] text-caption font-medium px-3 py-1.5 rounded-lg whitespace-nowrap">
             {title}
             <div className="absolute -top-1 left-1/2 transform -translate-x-1/2 w-2 h-2 bg-[var(--glass-tint-strong)] rotate-45 border-l border-t border-[var(--glass-stroke)]"></div>
           </div>
@@ -186,8 +187,11 @@ const Toolbar: React.FC<ToolbarProps> = ({
   onFilterOpenChange,
   updatePill,
 }) => {
-  // 左右栏的开合属于布局域：工具栏直接订阅，不再由 App 逐层转发
-  const { leftPaneOpen: isLeftPaneOpen, detailsPaneOpen: isDetailsPaneOpen } = useLayout();
+  // 左右栏的开合属于布局域：工具栏直接订阅，不再由 App 逐层转发。
+  // 侧栏可见性走派生结果（窄窗自动让位）；开关动作也走同一份派生，
+  // 否则窄窗下点「显示侧边栏」会写回 leftPaneOpen=true 却仍然被派生收起，像点了没反应。
+  const { detailsPaneOpen: isDetailsPaneOpen } = useLayout();
+  const { sidebarVisible: isLeftPaneOpen, toggleSidebar } = useEffectiveLayout(true);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const setFilterOpen = useCallback(
     (open: boolean) => {
@@ -246,7 +250,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
               不再常驻输入框式底座，避免和搜索框抢同一档视觉重量 */}
           <button
             type="button"
-            onClick={() => layoutActions.setLeftPaneOpen(!isLeftPaneOpen)}
+            onClick={toggleSidebar}
             title={isLeftPaneOpen ? '隐藏侧边栏' : '显示侧边栏'}
             aria-label={isLeftPaneOpen ? '隐藏侧边栏' : '显示侧边栏'}
             aria-expanded={isLeftPaneOpen}
@@ -357,7 +361,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
               </button>
             ) : (
               <span className="absolute right-2 top-1/2 -translate-y-1/2 hidden xl:flex items-center pointer-events-none transition-opacity duration-150 group-focus-within:opacity-0">
-                <span className="kbd !h-[18px] !min-w-[18px] !px-1 !text-xs">⌘F</span>
+                <span className="kbd !h-[18px] !min-w-[18px] !px-1 !text-caption">⌘F</span>
               </span>
             )}
 
@@ -448,7 +452,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
             >
               <FunnelIcon size={17} />
               {advancedFilterCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-[var(--accent-blue)] text-[var(--accent-contrast)] font-numeric text-caption font-semibold leading-[15px] text-center border border-[var(--bg-elevated)]">
+                <span className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-[var(--accent-blue)] text-[var(--accent-contrast)] font-numeric text-body font-semibold leading-[15px] text-center border border-[var(--bg-elevated)]">
                   {advancedFilterCount}
                 </span>
               )}

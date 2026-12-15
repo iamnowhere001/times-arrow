@@ -14,6 +14,8 @@ import { useToasts } from '@/hooks/useToasts';
 import { useUndoRestore } from '@/hooks/useUndoRestore';
 import { useThemeMode } from '@/hooks/useThemeMode';
 import { useWindowChrome } from '@/hooks/useWindowChrome';
+import { useLayoutViewportSync } from '@/hooks/useLayoutViewportSync';
+import { useEffectiveLayout } from '@/hooks/useEffectiveLayout';
 import { useDuplicateDetection } from '@/hooks/useDuplicateDetection';
 import { useBatchTags } from '@/hooks/useBatchTags';
 import { groupUnavailableSourcesByVolume, isPathInLibrary } from '@/lib/persistence/sources';
@@ -160,12 +162,16 @@ const App: React.FC = () => {
   const { theme, setTheme, isLight } = useThemeMode();
   // 桌面窗口细节：失焦时柔和降级 + 滚动时才显现的悬浮滚动条（见 hooks/useWindowChrome）
   useWindowChrome();
+  // 窗口宽度同步进布局域：窄窗下侧栏据此让位（见 lib/state/effectiveLayout）
+  useLayoutViewportSync();
 
   // Toast 队列：支持多条同时展示，错误级常驻（见 hooks/useToasts）
   const { toasts, showToast, dismissToast } = useToasts();
 
   // 主内容区当前视图：重复检测是独立整页，而非弹窗。导航动作见 hooks/useMainViewNavigation
   const { mainView, goTo, backToLibrary } = useMainViewNavigation();
+  /** 侧栏实际可见性：窄窗装不下「侧栏 + 详情 + 最小网格」时自动让位（不写回偏好） */
+  const { sidebarVisible, toggleSidebar } = useEffectiveLayout(mainView === 'library');
 
   /**
    * 设置面板的落点与开合（2026-12-02）。
@@ -557,7 +563,7 @@ const App: React.FC = () => {
    * 左栏缺席后，左上角红绿灯直接压在内容上，两个整页视图的顶栏要自行留出空间
    * ——这就是把 false 传下去的含义（见各自的 `isLeftPaneOpen ? 'px-4' : 'pl-[var(--sidebar-safe-left)] pr-4'`）。
    */
-  const isLeftPaneVisible = mainView === 'library' && isLeftPaneOpen;
+  const isLeftPaneVisible = mainView === 'library' && sidebarVisible;
 
   // 主视图切换回调需保持稳定：Hook 内 effect 依赖它，避免每次渲染重建导致防抖被反复重置
   const enterDuplicatesView = useCallback(() => goTo('duplicates'), [goTo]);
@@ -1342,7 +1348,8 @@ const App: React.FC = () => {
       };
       switch (command) {
         case 'toggle-sidebar':
-          layoutActions.toggleLeftPane();
+          // 与工具栏同一套语义：窄窗下先收起详情让位，而不是改掉用户偏好
+          toggleSidebar();
           break;
         case 'toggle-details':
           layoutActions.toggleDetailsPane();
@@ -1367,7 +1374,7 @@ const App: React.FC = () => {
           break;
       }
     },
-    [modals.shortcuts, modals.deleteConfirm, handleStartCulling]
+    [modals.shortcuts, modals.deleteConfirm, handleStartCulling, toggleSidebar]
   );
   /** 地图照片条 → QuickLook：翻页范围限定在该地点的照片内 */
   const handleMapQuickLook = useCallback((photo: Photo, scope: Photo[]) => {
@@ -1720,7 +1727,7 @@ const App: React.FC = () => {
             // 启动 / 恢复窗口期：只留一块与主内容同底色的中性占位，
             // 避免先渲染出「空图库欢迎页 + 0 张计数」再被真实内容替换。
             <div className="flex flex-1 items-center justify-center min-h-0 text-[var(--text-tertiary)]">
-              <span className="text-sm animate-pulse select-none">正在载入图库…</span>
+              <span className="text-body-lg animate-pulse select-none">正在载入图库…</span>
             </div>
           ) : (
             <>
@@ -1729,7 +1736,7 @@ const App: React.FC = () => {
               <ErrorBoundary
                 label="工具栏"
                 fallback={
-                  <div className="app-drag shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-xs text-[var(--text-tertiary)]">
+                  <div className="app-drag shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-caption text-[var(--text-tertiary)]">
                     工具栏渲染出错，图库与快捷键仍可用；重新加载应用可恢复。
                   </div>
                 }
@@ -1862,7 +1869,7 @@ const App: React.FC = () => {
         <ErrorBoundary
           label="详情面板"
           fallback={
-            <div className="w-80 shrink-0 border-l border-[var(--border-subtle)] p-6 text-sm text-[var(--text-tertiary)]">
+            <div className="w-80 shrink-0 border-l border-[var(--border-subtle)] p-6 text-body-lg text-[var(--text-tertiary)]">
               详情面板渲染出错
             </div>
           }

@@ -147,25 +147,25 @@ export default function DuplicateCompareView({
       <div ref={panelRef} tabIndex={-1} onKeyDown={handleKeyDown} className="flex flex-col h-full">
         <header className="flex items-center justify-between gap-3 px-4 h-[52px] border-b border-[var(--border-subtle)] shrink-0">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)] truncate">
+            <h2 className="text-body-lg font-semibold text-[var(--text-primary)] truncate">
               并排对比 · {group?.photos.length ?? 0} 张
               {group?.kind === 'similar' && (
-                <span className="ml-2 text-xs font-normal text-[var(--accent-cyan)] tabular-nums">
+                <span className="ml-2 text-caption font-normal text-[var(--accent-cyan)] tabular-nums">
                   组内最低 {group.minSimilarity}%
                 </span>
               )}
               {group?.kind === 'identical' && (
-                <span className="ml-2 text-xs font-normal text-[var(--accent-green)]">
+                <span className="ml-2 text-caption font-normal text-[var(--accent-green)]">
                   内容指纹一致
                 </span>
               )}
               {group?.kind === 'exact' && (
-                <span className="ml-2 text-xs font-normal text-[var(--accent-green)]">
+                <span className="ml-2 text-caption font-normal text-[var(--accent-green)]">
                   感知哈希一致
                 </span>
               )}
             </h2>
-            <p className="text-xs text-[var(--text-tertiary)] truncate">
+            <p className="text-caption text-[var(--text-tertiary)] truncate">
               {truncated
                 ? `只并排显示前 ${MAX_PANES} 张（当前保留项一定在内）`
                 : '←/→ 切换焦点 · 空格键把当前这张设为保留 · +/- 缩放 · Esc 关闭'}
@@ -174,32 +174,32 @@ export default function DuplicateCompareView({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               onClick={resetZoom}
-              className="px-2.5 py-1.5 text-xs rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
+              className="px-2.5 py-1.5 text-caption rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
             >
               适应窗口
             </button>
             <button
               onClick={zoomOut}
               disabled={!canZoomOut}
-              className="w-7 h-7 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] disabled:opacity-40 transition-colors"
+              className="w-7 h-7 rounded-lg text-body-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] disabled:opacity-40 transition-colors"
               aria-label="缩小"
             >
               −
             </button>
-            <span className="text-xs tabular-nums text-[var(--text-tertiary)] w-10 text-center">
+            <span className="text-caption tabular-nums text-[var(--text-tertiary)] w-10 text-center">
               {formatZoomPercent(zoom)}
             </span>
             <button
               onClick={zoomIn}
               disabled={!canZoomIn}
-              className="w-7 h-7 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] disabled:opacity-40 transition-colors"
+              className="w-7 h-7 rounded-lg text-body-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] disabled:opacity-40 transition-colors"
               aria-label="放大"
             >
               +
             </button>
             <button
               onClick={onClose}
-              className="ml-1 px-2.5 py-1.5 text-xs rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
+              className="ml-1 px-2.5 py-1.5 text-caption rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
             >
               关闭
             </button>
@@ -227,18 +227,20 @@ export default function DuplicateCompareView({
             <div className="min-w-0">
               {!kept ? (
                 <>
-                  <p className="text-xs font-medium text-[var(--accent-orange)]">这组没有保留项</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <p className="text-caption font-medium text-[var(--accent-orange)]">
+                    这组没有保留项
+                  </p>
+                  <p className="mt-0.5 text-caption leading-relaxed text-[var(--text-secondary)]">
                     每一张都在待删列表中，删除后这组一张不剩。按空格键把当前这张设为保留。
                   </p>
                 </>
               ) : keptIsOriginal ? (
                 <>
-                  <p className="text-xs font-medium text-[var(--text-primary)] truncate">
+                  <p className="text-caption font-medium text-[var(--text-primary)] truncate">
                     建议保留 <span title={original.name}>{original.name}</span>
                     {reason ? ` · ${reason.label}` : ''}
                   </p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <p className="mt-0.5 text-caption leading-relaxed text-[var(--text-secondary)]">
                     {caveat
                       ? `${caveat.detail}；删除前建议确认。`
                       : (reason?.detail ?? '按原始时间排序取第一张。')}
@@ -246,10 +248,10 @@ export default function DuplicateCompareView({
                 </>
               ) : keptIsExplicit ? (
                 <>
-                  <p className="text-xs font-medium text-[var(--text-primary)] truncate">
+                  <p className="text-caption font-medium text-[var(--text-primary)] truncate">
                     当前保留 <span title={kept.name}>{kept.name}</span> · 你的选择
                   </p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <p className="mt-0.5 text-caption leading-relaxed text-[var(--text-secondary)]">
                     建议项是 {original.name}
                     {reason ? `（${reason.label}，${reason.detail}）` : ''}。
                   </p>
@@ -257,10 +259,10 @@ export default function DuplicateCompareView({
               ) : (
                 <>
                   {/* 推荐项被标记后，组内临时以第一张未标记的照片为保留项 */}
-                  <p className="text-xs font-medium text-[var(--text-primary)] truncate">
+                  <p className="text-caption font-medium text-[var(--text-primary)] truncate">
                     当前保留 <span title={kept.name}>{kept.name}</span> · 推荐项已标记
                   </p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <p className="mt-0.5 text-caption leading-relaxed text-[var(--text-secondary)]">
                     建议项 {original.name} 已标记为待删；这张是组内第一张未标记的照片。
                   </p>
                 </>
@@ -285,12 +287,12 @@ export default function DuplicateCompareView({
                   <div className="shrink-0 px-3 py-2 border-t border-[var(--border-subtle)] flex items-center gap-2">
                     <div className="min-w-0 flex-1">
                       <p
-                        className="text-xs font-medium text-[var(--text-primary)] truncate"
+                        className="text-caption font-medium text-[var(--text-primary)] truncate"
                         title={photo.name}
                       >
                         {photo.name}
                       </p>
-                      <p className="text-xs text-[var(--text-tertiary)] truncate">
+                      <p className="text-caption text-[var(--text-tertiary)] truncate">
                         {photo.dimensions
                           ? `${photo.dimensions.width} × ${photo.dimensions.height}`
                           : '尺寸未知'}{' '}
@@ -300,7 +302,7 @@ export default function DuplicateCompareView({
                     <button
                       onClick={() => onKeep(photo)}
                       aria-pressed={keep}
-                      className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                      className={`shrink-0 px-2.5 py-1.5 rounded-lg text-caption font-medium transition-colors ${
                         keep
                           ? 'bg-[var(--accent-green)] text-[var(--accent-contrast)]'
                           : 'text-[var(--text-secondary)] border border-[var(--border-default)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)]'
@@ -312,7 +314,7 @@ export default function DuplicateCompareView({
                 }
                 badge={
                   keep ? (
-                    <span className="absolute top-2 left-2 text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--accent-green)] text-[var(--accent-contrast)]">
+                    <span className="absolute top-2 left-2 text-caption font-medium px-2 py-0.5 rounded-full bg-[var(--accent-green)] text-[var(--accent-contrast)]">
                       保留
                     </span>
                   ) : undefined
@@ -325,7 +327,7 @@ export default function DuplicateCompareView({
         {/* 元数据差异表：把「为什么留这张」摊开，而不是让用户自己猜。
             有差异的行提亮并加一个圆点 —— 大多数行其实完全相同，先让不同的那几行跳出来。 */}
         <div className="shrink-0 border-t border-[var(--border-subtle)] overflow-x-auto custom-scrollbar">
-          <table className="w-full text-xs">
+          <table className="w-full text-caption">
             <tbody>
               {tableRows.map((row) => (
                 <tr key={row.key} className="border-b border-[var(--border-subtle)] last:border-0">

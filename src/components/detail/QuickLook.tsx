@@ -526,7 +526,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
       {/* 挑片：当前这张已标记待删时给一个明确的状态，而不是只靠按键记忆 */}
       {culling?.marked && (
         <div
-          className="absolute left-6 top-20 z-30 flex items-center gap-1.5 rounded-full border border-[rgba(var(--accent-pink-rgb),0.5)] bg-[rgba(var(--accent-pink-rgb),0.2)] px-3 py-1 text-caption font-semibold text-[var(--accent-pink)] backdrop-blur-xl"
+          className="absolute left-6 top-20 z-30 flex items-center gap-1.5 rounded-full border border-[rgba(var(--accent-pink-rgb),0.5)] bg-[rgba(var(--accent-pink-rgb),0.2)] px-3 py-1 text-body font-semibold text-[var(--accent-pink)] backdrop-blur-xl"
           title="这张已标记待删，按 Z 可撤销"
         >
           待删
@@ -548,7 +548,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
               : `播放实况视频（${liveVideo.name}，不会被复制或移动）`
           }
           aria-pressed={isLivePlaying}
-          className={`absolute right-6 top-20 z-30 flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-caption font-semibold backdrop-blur-xl transition-all duration-200 ${chromeClass} ${
+          className={`absolute right-6 top-20 z-30 flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-body font-semibold backdrop-blur-xl transition-all duration-200 ${chromeClass} ${
             isLivePlaying
               ? 'border-[rgba(var(--accent-blue-rgb),0.6)] bg-[rgba(var(--accent-blue-rgb),0.28)] text-[var(--accent-blue)]'
               : 'border-[rgba(255,255,255,0.16)] bg-[rgba(20,19,18,0.55)] text-[rgba(255,255,255,0.86)] hover:border-[rgba(255,255,255,0.3)]'
@@ -721,12 +721,12 @@ const QuickLook: React.FC<QuickLookProps> = ({
           className="glass-surface glass-surface--strong absolute bottom-24 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl px-3 py-2"
           onClick={(e) => e.stopPropagation()}
         >
-          <span className="whitespace-nowrap font-numeric text-caption tabular-nums text-[rgba(255,255,255,0.75)]">
+          <span className="whitespace-nowrap font-numeric text-body tabular-nums text-[rgba(255,255,255,0.75)]">
             第 {cullingProgress(totalCount ?? 0, currentIndex ?? -1, culling.markedCount).seen} /{' '}
             {totalCount ?? 0} 张
           </span>
           <span className="h-4 w-px shrink-0 bg-[rgba(255,255,255,0.18)]" />
-          <span className="whitespace-nowrap text-caption text-[rgba(255,255,255,0.75)]">
+          <span className="whitespace-nowrap text-body text-[rgba(255,255,255,0.75)]">
             标记删除{' '}
             <span className="font-numeric font-semibold text-[var(--accent-pink)]">
               {culling.markedCount}
@@ -741,7 +741,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
             onClick={culling.onCommit}
             disabled={culling.markedCount === 0}
             title="删除全部标记（⌘⌫）"
-            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--accent-pink)] px-2.5 py-1.5 text-caption font-semibold text-[var(--accent-contrast)] transition-all hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--accent-pink)] px-2.5 py-1.5 text-body font-semibold text-[var(--accent-contrast)] transition-all hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
           >
             删除标记 <span className="font-numeric">⌘⌫</span>
           </button>

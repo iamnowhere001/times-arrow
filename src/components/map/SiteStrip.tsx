@@ -39,9 +39,9 @@ export default function SiteStrip({
         <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] px-4 py-2">
           <span className="flex min-w-0 items-center gap-1.5 text-[var(--accent-blue)]">
             <MapPinIcon size={13} />
-            <span className="truncate text-caption font-medium">{site.placeHint}</span>
+            <span className="truncate text-body font-medium">{site.placeHint}</span>
           </span>
-          <span className="hidden shrink-0 font-numeric text-xs tabular-nums text-[var(--text-quaternary)] sm:inline">
+          <span className="hidden shrink-0 font-numeric text-caption tabular-nums text-[var(--text-quaternary)] sm:inline">
             {formatLatLng(site.latitude, site.longitude)}
           </span>
           <span className="shrink-0 text-micro text-[var(--text-tertiary)]">

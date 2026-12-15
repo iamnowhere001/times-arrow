@@ -21,7 +21,7 @@ const ROW_ACTION =
   'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[9px] border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-micro font-medium text-[var(--text-primary)] transition-all duration-150 outline-hidden hover:border-[rgba(var(--accent-blue-rgb),0.35)] hover:bg-[rgba(var(--accent-blue-rgb),0.1)] hover:text-[var(--accent-blue)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] disabled:cursor-not-allowed disabled:opacity-50';
 
 const BADGE_CURRENT =
-  'rounded-full border border-[rgba(var(--accent-green-rgb),0.3)] bg-[rgba(var(--accent-green-rgb),0.12)] px-2 py-0.5 text-xs text-[var(--accent-green)]';
+  'rounded-full border border-[rgba(var(--accent-green-rgb),0.3)] bg-[rgba(var(--accent-green-rgb),0.12)] px-2 py-0.5 text-caption text-[var(--accent-green)]';
 
 const ChevronIcon: React.FC<{ open: boolean }> = ({ open }) => (
   <svg
@@ -68,7 +68,7 @@ const ChangelogView: React.FC<ChangelogViewProps> = ({ currentVersion, onOpenRel
             <span className="text-body font-semibold text-[var(--text-primary)]">
               当前版本 v{version}
             </span>
-            <span className="text-caption font-numeric tabular-nums text-[var(--text-tertiary)]">
+            <span className="text-body font-numeric tabular-nums text-[var(--text-tertiary)]">
               {LATEST_RELEASE.date}
             </span>
           </div>
@@ -106,7 +106,7 @@ const ChangelogView: React.FC<ChangelogViewProps> = ({ currentVersion, onOpenRel
                 <span className="text-body font-semibold font-numeric tabular-nums text-[var(--text-primary)]">
                   v{release.version}
                 </span>
-                <span className="text-caption font-numeric tabular-nums text-[var(--text-quaternary)]">
+                <span className="text-body font-numeric tabular-nums text-[var(--text-quaternary)]">
                   {release.date}
                 </span>
                 {current && <span className={BADGE_CURRENT}>当前版本</span>}
@@ -120,7 +120,7 @@ const ChangelogView: React.FC<ChangelogViewProps> = ({ currentVersion, onOpenRel
                   {release.highlights.map((line) => (
                     <li
                       key={line}
-                      className="flex gap-2 text-xs leading-relaxed text-[var(--text-secondary)]"
+                      className="flex gap-2 text-caption leading-relaxed text-[var(--text-secondary)]"
                     >
                       <span
                         aria-hidden="true"

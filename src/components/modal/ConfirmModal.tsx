@@ -94,14 +94,14 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
         </div>
         <div className="min-w-0">
           <h3 className="text-base font-semibold text-[var(--text-primary)]">{title}</h3>
-          <div className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">
+          <div className="mt-1 text-body-lg leading-relaxed text-[var(--text-secondary)]">
             {description}
           </div>
         </div>
       </div>
 
       {warning && (
-        <div className="mb-5 rounded-lg border border-[rgba(var(--accent-orange-rgb),0.3)] bg-[rgba(var(--accent-orange-rgb),0.08)] px-3 py-2.5 text-xs leading-relaxed text-[var(--text-secondary)] space-y-1">
+        <div className="mb-5 rounded-lg border border-[rgba(var(--accent-orange-rgb),0.3)] bg-[rgba(var(--accent-orange-rgb),0.08)] px-3 py-2.5 text-caption leading-relaxed text-[var(--text-secondary)] space-y-1">
           {warning}
         </div>
       )}
@@ -112,7 +112,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
             {listed.slice(0, MAX_LISTED_ITEMS).map((item, index) => (
               <li
                 key={`${item.name}-${index}`}
-                className="flex items-center justify-between gap-3 px-2.5 py-1.5 text-xs"
+                className="flex items-center justify-between gap-3 px-2.5 py-1.5 text-caption"
               >
                 <span className="truncate text-[var(--text-secondary)]" title={item.name}>
                   {item.name}
@@ -123,7 +123,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
               </li>
             ))}
           </ul>
-          <div className="flex items-center justify-between gap-3 px-2.5 py-1.5 border-t border-[var(--border-subtle)] text-xs">
+          <div className="flex items-center justify-between gap-3 px-2.5 py-1.5 border-t border-[var(--border-subtle)] text-caption">
             <span className="text-[var(--text-quaternary)]">
               {overflow > 0 ? `还有 ${overflow} 个未列出` : '共'}
             </span>
@@ -139,7 +139,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
           type="button"
           onClick={onClose}
           disabled={isBusy}
-          className="rounded-lg px-4 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] disabled:opacity-40 disabled:cursor-not-allowed"
+          className="rounded-lg px-4 py-2 text-body-lg font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {cancelLabel}
         </button>
@@ -148,7 +148,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
           type="button"
           onClick={onConfirm}
           disabled={isBusy}
-          className="rounded-lg px-4 py-2 text-sm font-semibold text-[var(--accent-contrast)] transition-all duration-200 hover:opacity-90 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+          className="rounded-lg px-4 py-2 text-body-lg font-semibold text-[var(--accent-contrast)] transition-all duration-200 hover:opacity-90 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
           style={{ backgroundColor: accent }}
         >
           {isBusy ? '处理中…' : confirmLabel}

@@ -43,7 +43,7 @@ export const PopoverItem: React.FC<{
   <button
     type="button"
     onClick={onClick}
-    className={`w-full px-3 py-1.5 text-left text-xs font-medium whitespace-nowrap transition-colors ${
+    className={`w-full px-3 py-1.5 text-left text-caption font-medium whitespace-nowrap transition-colors ${
       active
         ? 'text-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.14)]'
         : 'text-[rgba(255,255,255,0.82)] hover:bg-[rgba(255,255,255,0.1)] hover:text-white'

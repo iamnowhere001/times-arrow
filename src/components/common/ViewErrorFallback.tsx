@@ -27,12 +27,12 @@ export default function ViewErrorFallback({
   return (
     <div className="flex-1 flex items-center justify-center p-8 text-center">
       <div>
-        <p className="text-sm font-medium text-[var(--text-primary)] mb-1">{title}</p>
-        <p className="text-xs text-[var(--text-secondary)] mb-4">{description}</p>
+        <p className="text-body-lg font-medium text-[var(--text-primary)] mb-1">{title}</p>
+        <p className="text-caption text-[var(--text-secondary)] mb-4">{description}</p>
         {onAction && (
           <button
             onClick={onAction}
-            className="px-4 py-2 text-sm font-medium rounded-xl text-[var(--text-secondary)] border border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] transition-colors"
+            className="px-4 py-2 text-body-lg font-medium rounded-xl text-[var(--text-secondary)] border border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] transition-colors"
           >
             {actionLabel}
           </button>

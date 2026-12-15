@@ -40,7 +40,7 @@ const Chip: React.FC<{
     onClick={onClick}
     title={title}
     aria-pressed={active}
-    className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-all duration-200 active:scale-[0.97] ${
+    className={`px-2.5 py-1 rounded-lg text-caption font-medium border transition-all duration-200 active:scale-[0.97] ${
       active
         ? 'border-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.14)] text-[var(--accent-blue)]'
         : 'border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]'
@@ -112,7 +112,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
           </Chip>
         </div>
 
-        <span className="block text-xs font-medium text-[var(--text-secondary)] mt-3 mb-2">
+        <span className="block text-caption font-medium text-[var(--text-secondary)] mt-3 mb-2">
           媒体类型
         </span>
         <div className="flex flex-wrap gap-1.5">
@@ -133,7 +133,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
         <SectionTitle
           extra={
             datePreset === 'custom' ? (
-              <span className="text-xs text-[var(--accent-cyan)]">自定义</span>
+              <span className="text-caption text-[var(--accent-cyan)]">自定义</span>
             ) : null
           }
         >
@@ -156,16 +156,16 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
             value={toDateInputValue(filters.dateFrom)}
             max={toDateInputValue(filters.dateTo) || undefined}
             onChange={(e) => onChange({ dateFrom: startOfDayFromInput(e.target.value) })}
-            className="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[var(--text-primary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
+            className="flex-1 min-w-0 px-2.5 py-1.5 text-caption rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[var(--text-primary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
             aria-label="起始日期"
           />
-          <span className="text-xs text-[var(--text-quaternary)] shrink-0">至</span>
+          <span className="text-caption text-[var(--text-quaternary)] shrink-0">至</span>
           <input
             type="date"
             value={toDateInputValue(filters.dateTo)}
             min={toDateInputValue(filters.dateFrom) || undefined}
             onChange={(e) => onChange({ dateTo: endOfDayFromInput(e.target.value) })}
-            className="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[var(--text-primary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
+            className="flex-1 min-w-0 px-2.5 py-1.5 text-caption rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[var(--text-primary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
             aria-label="结束日期"
           />
         </div>
@@ -275,14 +275,14 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
         <button
           type="button"
           onClick={onReset}
-          className="px-3 py-1.5 text-caption font-medium rounded-md text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200"
+          className="px-3 py-1.5 text-body font-medium rounded-md text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200"
         >
           重置
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-1.5 text-caption font-semibold rounded-md text-[var(--accent-contrast)] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] transition-all duration-200 active:scale-[0.98]"
+          className="px-4 py-1.5 text-body font-semibold rounded-md text-[var(--accent-contrast)] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] transition-all duration-200 active:scale-[0.98]"
         >
           完成
         </button>

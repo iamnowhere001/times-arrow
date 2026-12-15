@@ -185,7 +185,7 @@ const Toast: React.FC<ToastProps> = ({ message, type = 'info', onClose, duration
           </svg>
         </span>
       )}
-      <span className="min-w-0 flex-1 text-sm font-medium text-[var(--text-primary)]">
+      <span className="min-w-0 flex-1 text-body-lg font-medium text-[var(--text-primary)]">
         {message}
       </span>
       {action && (
@@ -194,7 +194,7 @@ const Toast: React.FC<ToastProps> = ({ message, type = 'info', onClose, duration
             action.onClick();
             dismiss();
           }}
-          className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all active:scale-[0.98] ${
+          className={`shrink-0 rounded-lg px-3 py-1.5 text-caption font-semibold transition-all active:scale-[0.98] ${
             action.prominent
               ? 'border border-transparent bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] text-[var(--accent-contrast)] shadow-md shadow-[rgba(var(--accent-blue-rgb),0.3)]'
               : 'border border-[var(--border-default)] bg-[var(--bg-glass)] text-[var(--accent-blue)] hover:bg-[var(--bg-glass-hover)]'

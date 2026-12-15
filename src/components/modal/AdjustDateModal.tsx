@@ -144,7 +144,7 @@ const AdjustDateModal: React.FC<AdjustDateModalProps> = ({ isOpen, photos, onClo
     step: number
   ) => (
     <div>
-      <label className="block text-xs font-medium text-[var(--text-tertiary)] mb-1.5">
+      <label className="block text-caption font-medium text-[var(--text-tertiary)] mb-1.5">
         {label}
       </label>
       <input
@@ -155,7 +155,7 @@ const AdjustDateModal: React.FC<AdjustDateModalProps> = ({ isOpen, photos, onClo
           const next = parseInt(e.target.value, 10);
           setValue(Number.isFinite(next) ? next : 0);
         }}
-        className="w-full px-3 py-2 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-xl text-sm text-[var(--text-primary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
+        className="w-full px-3 py-2 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-xl text-body-lg text-[var(--text-primary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
       />
     </div>
   );
@@ -169,7 +169,7 @@ const AdjustDateModal: React.FC<AdjustDateModalProps> = ({ isOpen, photos, onClo
     >
       <div className="px-6 py-5 border-b border-[var(--border-subtle)]">
         <h3 className="text-lg font-semibold text-[var(--text-primary)]">调整日期与时间</h3>
-        <p className="text-sm text-[var(--text-tertiary)] mt-1">
+        <p className="text-body-lg text-[var(--text-tertiary)] mt-1">
           将调整 {photos.length} 个项目。仅修改应用内记录的时间（用于排序与分组），不改动原文件。
         </p>
       </div>
@@ -186,7 +186,7 @@ const AdjustDateModal: React.FC<AdjustDateModalProps> = ({ isOpen, photos, onClo
               key={value}
               type="button"
               onClick={() => setMode(value)}
-              className={`py-2 text-sm font-medium rounded-lg transition-all ${
+              className={`py-2 text-body-lg font-medium rounded-lg transition-all ${
                 mode === value
                   ? 'bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] text-[var(--accent-contrast)] shadow-xs'
                   : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] hover:bg-[var(--bg-glass)]'
@@ -197,7 +197,7 @@ const AdjustDateModal: React.FC<AdjustDateModalProps> = ({ isOpen, photos, onClo
           ))}
         </div>
 
-        <p className="text-xs text-[var(--text-quaternary)] -mt-2">{modeDescription[mode]}</p>
+        <p className="text-caption text-[var(--text-quaternary)] -mt-2">{modeDescription[mode]}</p>
 
         {mode === 'shift' ? (
           <div className="grid grid-cols-3 gap-3 animate-fadeIn">
@@ -208,7 +208,7 @@ const AdjustDateModal: React.FC<AdjustDateModalProps> = ({ isOpen, photos, onClo
         ) : (
           <div className="space-y-4 animate-fadeIn">
             <div>
-              <label className="block text-xs font-medium text-[var(--text-tertiary)] mb-1.5">
+              <label className="block text-caption font-medium text-[var(--text-tertiary)] mb-1.5">
                 基准时间
               </label>
               <input
@@ -216,7 +216,7 @@ const AdjustDateModal: React.FC<AdjustDateModalProps> = ({ isOpen, photos, onClo
                 step={1}
                 value={targetValue}
                 onChange={(e) => setTargetValue(e.target.value)}
-                className="w-full px-3 py-2 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-xl text-sm text-[var(--text-primary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
+                className="w-full px-3 py-2 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-xl text-body-lg text-[var(--text-primary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
               />
             </div>
 
@@ -227,7 +227,7 @@ const AdjustDateModal: React.FC<AdjustDateModalProps> = ({ isOpen, photos, onClo
                 onChange={(e) => setKeepRelative(e.target.checked)}
                 className="rounded-sm border-[var(--border-input)] bg-[var(--bg-input)] text-[var(--accent-blue)] accent-[var(--accent-blue)] cursor-pointer"
               />
-              <span className="text-sm text-[var(--text-secondary)]">保持原有时间间隔</span>
+              <span className="text-body-lg text-[var(--text-secondary)]">保持原有时间间隔</span>
             </label>
           </div>
         )}
@@ -242,10 +242,13 @@ const AdjustDateModal: React.FC<AdjustDateModalProps> = ({ isOpen, photos, onClo
         >
           {canApply ? (
             <>
-              <p className="text-xs font-medium mb-2.5 text-[var(--accent-cyan)]">预览</p>
+              <p className="text-caption font-medium mb-2.5 text-[var(--accent-cyan)]">预览</p>
               <div className="space-y-2">
                 {preview.map(({ photo, timestamp }) => (
-                  <div key={photo.id} className="flex items-center gap-2 text-xs font-mono min-w-0">
+                  <div
+                    key={photo.id}
+                    className="flex items-center gap-2 text-caption font-mono min-w-0"
+                  >
                     <span
                       className="text-[var(--text-tertiary)] truncate flex-1"
                       title={photo.name}
@@ -262,14 +265,14 @@ const AdjustDateModal: React.FC<AdjustDateModalProps> = ({ isOpen, photos, onClo
                   </div>
                 ))}
                 {adjustments.length > preview.length && (
-                  <p className="text-xs text-[var(--text-quaternary)]">
+                  <p className="text-caption text-[var(--text-quaternary)]">
                     …等共 {adjustments.length} 项
                   </p>
                 )}
               </div>
             </>
           ) : (
-            <p className="text-xs text-[var(--text-quaternary)]">
+            <p className="text-caption text-[var(--text-quaternary)]">
               {mode === 'shift' ? '请输入非零的时间偏移' : '请选择基准时间'}
             </p>
           )}
@@ -279,14 +282,14 @@ const AdjustDateModal: React.FC<AdjustDateModalProps> = ({ isOpen, photos, onClo
       <div className="px-6 py-4 border-t border-[var(--border-subtle)] flex justify-end gap-3">
         <button
           onClick={onClose}
-          className="px-6 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] border border-[var(--border-default)] rounded-xl transition-all duration-200"
+          className="px-6 py-2.5 text-body-lg font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] border border-[var(--border-default)] rounded-xl transition-all duration-200"
         >
           取消
         </button>
         <button
           onClick={() => canApply && onApply(adjustments)}
           disabled={!canApply}
-          className={`px-6 py-2.5 text-sm font-semibold rounded-xl transition-all duration-200 ${
+          className={`px-6 py-2.5 text-body-lg font-semibold rounded-xl transition-all duration-200 ${
             canApply
               ? 'text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.3)] active:scale-[0.98]'
               : 'text-[var(--text-quaternary)] bg-[var(--bg-input)] border border-[var(--border-subtle)] cursor-not-allowed'

@@ -55,7 +55,7 @@ const ComparePane: React.FC<ComparePaneProps> = ({
             style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
           />
         ) : (
-          <span className="text-xs text-[var(--text-quaternary)]">无法预览</span>
+          <span className="text-caption text-[var(--text-quaternary)]">无法预览</span>
         )}
       </div>
 

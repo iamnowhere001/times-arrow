@@ -58,7 +58,7 @@ export default function HoverCard({ hover, viewport }: HoverCardProps) {
               {hover.photos.length} 张
             </span>
           </div>
-          <div className="font-numeric text-xs tabular-nums text-[var(--text-quaternary)]">
+          <div className="font-numeric text-caption tabular-nums text-[var(--text-quaternary)]">
             {formatLatLng(hover.latitude, hover.longitude)}
           </div>
         </div>

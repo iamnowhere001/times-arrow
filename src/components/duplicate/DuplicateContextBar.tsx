@@ -43,7 +43,7 @@ const PendingFilterChip = ({
   <button
     onClick={onToggle}
     aria-pressed={pendingOnly}
-    className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+    className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption font-medium transition-colors whitespace-nowrap ${
       pendingOnly
         ? 'border-[rgba(var(--accent-blue-rgb),0.35)] bg-[rgba(var(--accent-blue-rgb),0.12)] text-[var(--accent-blue)]'
         : 'border-[var(--border-subtle)] bg-[var(--bg-glass)] text-[var(--text-tertiary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]'
@@ -96,7 +96,7 @@ export default function DuplicateContextBar({
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--accent-pink)] opacity-50" />
               <span className="relative inline-flex rounded-full w-2.5 h-2.5 bg-[var(--accent-pink)]" />
             </span>
-            <span className="text-sm font-semibold text-[var(--text-primary)] whitespace-nowrap">
+            <span className="text-body-lg font-semibold text-[var(--text-primary)] whitespace-nowrap">
               待删除
             </span>
             <Stat value={markedCount} unit="张" emphasis="inline" />
@@ -104,7 +104,7 @@ export default function DuplicateContextBar({
             {/* 最危险的形态：整组一张不剩。它比「删了多少张」更值得先看见 */}
             {fullyMarkedGroups > 0 && (
               <span
-                className="flex items-center gap-1 text-xs font-medium text-[var(--accent-orange)] whitespace-nowrap"
+                className="flex items-center gap-1 text-caption font-medium text-[var(--accent-orange)] whitespace-nowrap"
                 title="这些组的每一张都在待删列表中，删除后不会剩下任何一张。点组头的「整组保留」可撤回。"
               >
                 <WarningIcon size={12} />
@@ -120,7 +120,7 @@ export default function DuplicateContextBar({
             )}
             <button
               onClick={onClearSelection}
-              className="ml-1 text-xs font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)] px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-hover)] transition-all duration-200 whitespace-nowrap"
+              className="ml-1 text-caption font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)] px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-hover)] transition-all duration-200 whitespace-nowrap"
             >
               ✕ 清空
             </button>
@@ -130,7 +130,7 @@ export default function DuplicateContextBar({
 
           <button
             onClick={onConfirmDelete}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-pink),var(--accent-pink-deep))] hover:brightness-110 rounded-lg shadow-lg shadow-[rgba(var(--accent-pink-rgb),0.25)] transition-all duration-200 active:scale-[0.98] whitespace-nowrap"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 text-caption font-semibold text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-pink),var(--accent-pink-deep))] hover:brightness-110 rounded-lg shadow-lg shadow-[rgba(var(--accent-pink-rgb),0.25)] transition-all duration-200 active:scale-[0.98] whitespace-nowrap"
           >
             <svg
               className="w-3.5 h-3.5"
@@ -149,11 +149,11 @@ export default function DuplicateContextBar({
         <>
           <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
             {isProcessing ? (
-              <span className="text-sm font-semibold text-[var(--text-primary)] whitespace-nowrap">
+              <span className="text-body-lg font-semibold text-[var(--text-primary)] whitespace-nowrap">
                 正在检测…
               </span>
             ) : groupCount === 0 ? (
-              <span className="text-sm font-semibold text-[var(--text-primary)] whitespace-nowrap">
+              <span className="text-body-lg font-semibold text-[var(--text-primary)] whitespace-nowrap">
                 {progressStarted ? '没有相似项' : '尚未检测'}
               </span>
             ) : (
@@ -190,7 +190,7 @@ export default function DuplicateContextBar({
             <button
               onClick={onExpandAll}
               disabled={groupCount === 0}
-              className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors px-3 py-1.5 rounded-lg hover:bg-[var(--bg-glass-hover)] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+              className="text-caption text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors px-3 py-1.5 rounded-lg hover:bg-[var(--bg-glass-hover)] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
             >
               {allExpanded ? '收起全部' : '展开全部'}
             </button>
@@ -199,7 +199,7 @@ export default function DuplicateContextBar({
             <button
               onClick={onKeepAllOriginals}
               disabled={groupCount === 0}
-              className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg text-[var(--accent-contrast)] bg-[var(--accent-green)] hover:brightness-110 shadow-lg shadow-[rgba(var(--accent-green-rgb),0.25)] transition-all duration-200 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+              className="flex items-center gap-1.5 text-caption font-semibold px-3 py-1.5 rounded-lg text-[var(--accent-contrast)] bg-[var(--accent-green)] hover:brightness-110 shadow-lg shadow-[rgba(var(--accent-green-rgb),0.25)] transition-all duration-200 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
               title="每组保留建议的原图，其余拷贝标记为待删除；有更大副本的组会留给你逐组确认"
             >
               <svg
@@ -216,7 +216,7 @@ export default function DuplicateContextBar({
               只留每组原图
             </button>
             {groupCount > 0 && (
-              <div className="hidden xl:flex items-center gap-3 text-xs text-[var(--text-tertiary)] ml-2 pl-3 border-l border-[var(--border-subtle)]">
+              <div className="hidden xl:flex items-center gap-3 text-caption text-[var(--text-tertiary)] ml-2 pl-3 border-l border-[var(--border-subtle)]">
                 <span className="flex items-center gap-1">
                   <span className="w-2.5 h-2.5 rounded-xs bg-[var(--accent-green)]" />
                   原图（最早）

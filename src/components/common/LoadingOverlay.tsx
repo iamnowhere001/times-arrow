@@ -44,7 +44,7 @@ const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
             {label}
           </h3>
           {hasTotal && (
-            <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--text-tertiary)]">
+            <span className="shrink-0 font-mono text-caption tabular-nums text-[var(--text-tertiary)]">
               {percent}%
             </span>
           )}
@@ -79,7 +79,7 @@ const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
         {onCancel && (
           <button
             onClick={onCancel}
-            className="mt-4 h-8 w-full rounded-lg border border-[var(--border-default)] text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.99]"
+            className="mt-4 h-8 w-full rounded-lg border border-[var(--border-default)] text-caption font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.99]"
           >
             取消
           </button>

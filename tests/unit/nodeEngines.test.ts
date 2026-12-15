@@ -70,7 +70,7 @@ describe('Node 版本门槛', () => {
   });
 
   it('文档里的环境要求与声明同步', () => {
-    const wording = '22.13+ / 24.x / 26+';
+    const wording = '24.x / 26+（23、25 不支持）';
     expect(read('AGENTS.md')).toContain(wording);
     expect(read('README.md')).toContain(wording);
   });

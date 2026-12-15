@@ -6,6 +6,7 @@ import { isElectronRuntime } from '@/lib/platform/runtime';
 import type { RankedTag } from '@/lib/tags/tagOperations';
 import { useSidebarResize, useSidebarScrollFade } from '@/hooks/useSidebarChrome';
 import { useLayout } from '@/hooks/useLayout';
+import { useEffectiveLayout } from '@/hooks/useEffectiveLayout';
 import { layoutActions } from '@/lib/state/layout';
 import { SettingsIcon } from './sidebarIcons';
 import LocationSection, { type LocationSectionProps } from './sidebar/LocationSection';
@@ -169,8 +170,11 @@ const Sidebar: React.FC<SidebarProps> = ({
   onOpenSettings,
   updatePill,
 }) => {
-  // 宽度与开合属于布局域：侧栏直接订阅，不再由 App 逐层转发
-  const { leftPaneOpen: isOpen, sidebarWidth: width } = useLayout();
+  // 宽度与开合属于布局域：侧栏直接订阅，不再由 App 逐层转发。
+  // 可见性用派生结果：窄窗下装不下「侧栏 + 详情 + 最小网格」时自动让位，
+  // 但不改用户的 leftPaneOpen 偏好，窗口拉宽后自动恢复。
+  const { sidebarWidth: width } = useLayout();
+  const { sidebarVisible: isOpen } = useEffectiveLayout(true);
   /** 拖拽中关闭宽度过渡，否则指针跟手、边界却在 300ms 后才追上 */
   const { isResizing, beginResize, resizeByKeyboard } = useSidebarResize({
     isOpen,
