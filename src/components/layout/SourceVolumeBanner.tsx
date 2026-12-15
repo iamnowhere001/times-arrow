@@ -61,7 +61,7 @@ const SourceVolumeBanner: React.FC<SourceVolumeBannerProps> = ({ groups, onRelin
                 : `${total} 个来源已被移动或删除`}
             </span>
             <span className="ml-1 text-[var(--text-tertiary)]">
-              照片本身还在磁盘上；插回磁盘后重新连接，收藏 / 标签 / 相册会按内容指纹自动回到照片上。
+              照片本身还在磁盘上；插回磁盘后重新连接，收藏 / 标签 / 相簿会按内容指纹自动回到照片上。
             </span>
           </span>
         </span>

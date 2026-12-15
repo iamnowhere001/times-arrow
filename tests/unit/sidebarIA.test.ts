@@ -220,7 +220,7 @@ describe('导入入口归位（静态断言）', () => {
     );
     const nav = sidebar.slice(sidebar.indexOf('<nav'), sidebar.indexOf('</nav>'));
     expect(nav).not.toContain('onImport');
-    expect(sidebar).toContain('aria-label="导入图片或文件夹"');
+    expect(sidebar).toContain('aria-label="导入文件或文件夹"');
   });
 
   it('顶栏不再持有导入按钮及其私有组件', () => {

@@ -167,7 +167,7 @@ export function useAppConfig({
       if (cancelled) return;
 
       // 配置损坏时主进程已把原文件备份并改为空配置继续启动。
-      // 必须让用户知道 —— 否则他只会发现「相册/收藏凭空消失」，既不知道原因，
+      // 必须让用户知道 —— 否则他只会发现「相簿/收藏凭空消失」，既不知道原因，
       // 也不知道磁盘上有一份备份可以捞回来。
       void (async () => {
         const notices = await window.electronAPI?.storageNotices?.();

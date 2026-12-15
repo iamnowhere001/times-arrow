@@ -178,7 +178,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
         return;
       }
       if (!res.data) return;
-      onNotify?.('已清理运行缓存；网页与脚本缓存会在下次浏览时按需重建', 'success');
+      onNotify?.('已清理运行缓存，下次打开界面时会按需重建', 'success');
       await loadHealth();
     } finally {
       setClearingRuntime(false);
@@ -491,7 +491,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
               </button>
             </div>
             <p className="text-micro leading-relaxed text-[var(--text-quaternary)]">
-              撤销支持最近的重命名与删除。删除的文件需仍在系统回收站中；macOS
+              撤销支持最近的重命名与删除。删除的文件需仍在废纸篓中；macOS
               上按文件名、体积与修改时间三重校验后取回，找不到或原位置已有同名文件时会明确提示，不会覆盖。
             </p>
           </>
@@ -508,7 +508,9 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
             </div>
             {candidates.length === 0 && (
               <div className={card}>
-                <p className="text-caption text-[var(--text-tertiary)]">尚无常驻来源。</p>
+                <p className="text-caption text-[var(--text-tertiary)]">
+                  还没有记录任何来源文件夹。
+                </p>
               </div>
             )}
             {candidates.map((s) => (
@@ -561,7 +563,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                 {health.warnings.length === 0 ? (
                   <div className={card}>
                     <p className="text-caption text-[var(--text-secondary)]">
-                      未发现需要处理的问题。配置有备份，标注没有待续接的孤儿，崩溃日志为空。
+                      未发现需要处理的问题。配置有备份，标注没有待续接的旧记录，崩溃日志为空。
                     </p>
                   </div>
                 ) : (
@@ -684,14 +686,16 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                 <div className={card}>
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-caption font-medium text-[var(--text-secondary)]">
-                      常驻来源
+                      来源文件夹
                     </p>
                     <p className="text-micro text-[var(--text-quaternary)] tabular-nums">
                       可用 {health.sources.available} / {health.sources.total}
                     </p>
                   </div>
                   {health.sources.total === 0 ? (
-                    <p className="mt-2 text-micro text-[var(--text-tertiary)]">还没有常驻来源。</p>
+                    <p className="mt-2 text-micro text-[var(--text-tertiary)]">
+                      还没有记录任何来源文件夹。
+                    </p>
                   ) : health.sources.unavailable.length === 0 ? (
                     <p className="mt-2 text-micro text-[var(--text-tertiary)]">
                       所有来源都能访问。
@@ -798,7 +802,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                   {runtimeCacheItem && (
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5">
                       <p className="text-micro text-[var(--text-quaternary)]">
-                        其中网页 / 脚本缓存可安全清理，界面偏好不在其中。
+                        其中界面渲染缓存可安全清理，界面偏好不在其中。
                       </p>
                       <button
                         className={smallBtn}
@@ -810,8 +814,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                     </div>
                   )}
                   <p className="mt-2 text-micro leading-relaxed text-[var(--text-quaternary)]">
-                    可回收的是缩略图缓存；运行缓存里网页 /
-                    脚本缓存可清理。配置、人像索引与人像模型请通过备份或重新扫描恢复，不要直接删除。
+                    可回收的只有缩略图缓存与运行缓存。配置、人像索引与人像模型请通过备份或重新扫描找回，不要直接删除。
                   </p>
                 </div>
 
@@ -825,7 +828,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                       {health.migration.error
                         ? `失败：${health.migration.error}`
                         : health.migration.changed && health.migration.stats
-                          ? `完成 v1 → v2：扫描 ${health.migration.stats.paths} 条路径，匹配 ${health.migration.stats.matched} 条，留下 ${health.migration.stats.orphans} 条孤儿待重连`
+                          ? `完成 v1 → v2：扫描 ${health.migration.stats.paths} 条路径，匹配 ${health.migration.stats.matched} 条，留下 ${health.migration.stats.orphans} 条记录待重连`
                           : '无需迁移（配置已是当前结构）'}
                     </p>
                   ) : (

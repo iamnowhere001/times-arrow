@@ -52,6 +52,7 @@ import {
 } from '@/lib/duplicate/snapshot';
 import { logger } from '@/lib/logger';
 import { movePhotosToTrash } from '@/lib/fs/fileOperations';
+import { bridgeUnavailableText } from '@/lib/platform/runtime';
 import { markTrashExplained, shouldExplainTrash } from '@/lib/fs/trashNotice';
 import { ToastAction, type ToastType } from '@/types/toast';
 
@@ -625,7 +626,7 @@ export function useDuplicateDetection(
     if (photosToDelete.length === 0) return;
 
     if (!window.electronAPI) {
-      showToast('电子API不可用，无法执行删除操作', 'error');
+      showToast(bridgeUnavailableText('删除'), 'error');
       return;
     }
 
@@ -659,7 +660,7 @@ export function useDuplicateDetection(
       // 与图库删除共用同一条「首次删除」信任说明（见 lib/fs/trashNotice）
       const explain = shouldExplainTrash();
       if (explain) markTrashExplained();
-      const message = `已将 ${deletedIds.size} 张照片移至回收站`;
+      const message = `已将 ${deletedIds.size} 张照片移至废纸篓`;
       showToast(
         explain ? `${message}，可在「编辑 → 撤销」找回` : message,
         'success',

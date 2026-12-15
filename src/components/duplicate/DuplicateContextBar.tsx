@@ -142,7 +142,7 @@ export default function DuplicateContextBar({
               <polyline points="3 6 5 6 21 6" />
               <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
             </svg>
-            移至回收站
+            移至废纸篓
           </button>
         </>
       ) : (
@@ -223,7 +223,7 @@ export default function DuplicateContextBar({
                 </span>
                 <span className="flex items-center gap-1">
                   <span className="w-2.5 h-2.5 rounded-xs bg-[var(--accent-pink)]" />
-                  待移至回收站
+                  待移至废纸篓
                 </span>
               </div>
             )}

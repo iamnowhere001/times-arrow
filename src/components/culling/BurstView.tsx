@@ -19,7 +19,7 @@ import BurstCompareView from './BurstCompareView';
  *
  * 回答一件事：**这一串连拍里该留哪张**。
  * 分组与推荐完全基于已有数据（拍摄时间 / 相机 / dHash / 320px 缩略图），
- * 不上传、不建新索引；删除仍走图库的回收站链路（由 App 注入确认流程）。
+ * 不上传、不建新索引；删除仍走图库的废纸篓链路（由 App 注入确认流程）。
  *
  * 性能与体验取舍（v0.8.0）：
  * - 卡片与组行都做 memo：评分批量到达时只重渲染分数真的变了的组；
@@ -33,7 +33,7 @@ export interface BurstViewProps {
   photos: Photo[];
   onBack: () => void;
   onQuickLook: (photo: Photo) => void;
-  /** 把「建议删除」的照片交给图库的删除确认（同一套回收站 / 撤销链路） */
+  /** 把「建议删除」的照片交给图库的删除确认（同一套废纸篓 / 撤销链路） */
   onRequestDelete: (photos: Photo[]) => void;
   isLeftPaneOpen: boolean;
 }
@@ -312,7 +312,7 @@ const BurstView: React.FC<BurstViewProps> = ({
                 连拍挑选
               </h1>
               <p className="truncate text-micro text-[var(--text-quaternary)]">
-                按拍摄间隔与感知哈希分组，在缩略图上比较清晰度与曝光
+                按拍摄间隔与画面相似度分组，组内比较清晰度与曝光
               </p>
             </div>
           </div>
@@ -341,7 +341,7 @@ const BurstView: React.FC<BurstViewProps> = ({
                 title={`保留每组建议项，把其余 ${bulkTargets.length} 张交给删除确认`}
                 className="flex h-9 items-center gap-1.5 rounded-xl border border-[rgba(var(--accent-orange-rgb),0.32)] bg-[rgba(var(--accent-orange-rgb),0.1)] px-3.5 text-body font-medium text-[var(--text-primary)] transition-all duration-200 hover:bg-[rgba(var(--accent-orange-rgb),0.16)] disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
               >
-                全部保留最佳
+                保留每组最佳
               </button>
             )}
           </div>
@@ -403,15 +403,16 @@ const BurstView: React.FC<BurstViewProps> = ({
           <div className="mx-auto mt-16 max-w-md text-center">
             <p className="text-body font-medium text-[var(--text-primary)]">没有发现连拍</p>
             <p className="mt-2 text-body leading-relaxed text-[var(--text-tertiary)]">
-              连拍识别需要照片带拍摄时间与相机信息，并且相邻两张的感知哈希足够接近。
+              连拍识别需要照片带拍摄时间与相机信息，并且相邻两张的画面足够接近。
               截图、扫描件与手动导入的图片通常不参与分组。
             </p>
           </div>
         ) : (
           <div className="space-y-3">
             <p className="text-micro leading-relaxed text-[var(--text-quaternary)]">
-              推荐项按 320px 缩略图上的清晰度与曝光相对排序；评分中会先按文件体积给出暂定推荐，
-              评分完成后自动校正。删除仍会进系统回收站，可在「编辑 → 撤销」找回。
+              推荐项是组内的相对排序，不是绝对评分：清晰度与曝光越接近的一组，排序越可靠。
+              评分完成前会先按文件体积给一个暂定推荐，算完自动校正。删除仍会进废纸篓， 可在「编辑 →
+              撤销」找回。
             </p>
             {groups.slice(0, groupLimit).map((group) => (
               <BurstGroupRow

@@ -2,7 +2,7 @@
 
 /**
  * 本文件里的 IO 循环一律刻意串行，因此统一关闭 no-await-in-loop：
- *   - 回收站匹配必须「找到即停」，并发反而会误伤同名候选；
+ *   - 废纸篓匹配必须「找到即停」，并发反而会误伤同名候选；
  *   - 目录遍历串行是为了控制同时打开的文件句柄数；
  *   - 备份串行是为了按文件顺序回报进度，并且不与用户的其他磁盘操作抢 IO。
  */
@@ -180,20 +180,20 @@ function createDataAssets({
 
   /**
    * 撤销删除：Electron 的 shell.trashItem 是单向的，没有「取回」API。
-   * macOS 上回收站就是 ~/.Trash，按 文件名 + size + mtime 三重校验后 rename 回原位；
+   * macOS 上废纸篓就是 ~/.Trash，按 文件名 + size + mtime 三重校验后 rename 回原位；
    * 找不到就明确报错，绝不静默假装成功，也绝不覆盖原位置已有的文件。
    */
   async function restoreFromTrash(op) {
     if (process.platform !== 'darwin') {
-      return fail('自动取回目前仅支持 macOS，请在系统回收站中手动找回');
+      return fail('自动取回目前仅支持 macOS，请在废纸篓中手动找回');
     }
     const trashDir = path.join(os.homedir(), '.Trash');
     const base = path.basename(op.from);
     const names = await fs.promises.readdir(trashDir).catch(() => null);
-    if (!names) return fail('无法读取系统回收站');
+    if (!names) return fail('无法读取废纸篓');
 
     for (const name of names) {
-      // 同名冲突时 macOS 会给回收站里的文件加后缀
+      // 同名冲突时 macOS 会给废纸篓里的文件加后缀
       if (name !== base && !name.startsWith(`${base} `)) continue;
       const candidate = path.join(trashDir, name);
       const stat = await fs.promises.stat(candidate).catch(() => null);
@@ -206,7 +206,7 @@ function createDataAssets({
       await fs.promises.rename(candidate, op.from);
       return null;
     }
-    return fail('回收站里未找到匹配的文件（可能已被清空或改名），请手动取回');
+    return fail('废纸篓里未找到匹配的文件（可能已被清空或改名），请手动取回');
   }
 
   /**
@@ -268,7 +268,7 @@ function createDataAssets({
   /**
    * 撤销**一批**移动（2026-12 审查 2.6）。
    *
-   * 为什么需要单独一条：重命名有「撤销本次改名」，删除有回收站，只有移动
+   * 为什么需要单独一条：重命名有「撤销本次改名」，删除有废纸篓，只有移动
    * 成功后什么入口都没有 —— 而它恰恰最容易点错目标文件夹，还会顺手把移到
    * 库外的条目从列表里摘掉。撤销能力的分布不对称，说明它不是一个统一设计。
    *

@@ -75,7 +75,7 @@ export const AudioInfoPanel: React.FC<AudioInfoPanelProps> = ({
           </span>
         </div>
         <div className="flex justify-between">
-          <span className="text-[var(--text-secondary)]">容器格式</span>
+          <span className="text-[var(--text-secondary)]">格式</span>
           <span className="font-medium uppercase text-[var(--text-primary)]">{ext || '—'}</span>
         </div>
       </div>

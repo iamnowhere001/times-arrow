@@ -622,7 +622,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
           <button
             type="button"
             onClick={onShowDeleteConfirm}
-            title="移至回收站（⌘⌫）"
+            title="移至废纸篓（⌘⌫）"
             className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-caption font-medium text-[var(--accent-pink)] transition-[color,background-color] duration-150 hover:bg-[rgba(var(--accent-pink-rgb),0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-pink-rgb),0.45)] active:bg-[rgba(var(--accent-pink-rgb),0.2)]"
           >
             <TrashIcon />

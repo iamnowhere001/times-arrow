@@ -36,14 +36,14 @@ interface ToolbarProps {
   /**
    * 筛选面板开合上报。
    * App 的全局快捷键需要据此让行：面板里的胶囊是普通按钮，
-   * 不隔离的话按 Delete 会在面板之上再叠一个「移至回收站」确认框。
+   * 不隔离的话按 Delete 会在面板之上再叠一个「移至废纸篓」确认框。
    */
   onFilterOpenChange?: (isOpen: boolean) => void;
   /** 左栏收起时补位显示的更新胶囊（展开时由侧栏顶带承担） */
   updatePill?: UpdatePillState;
 }
 
-/** macOS 标准「侧边栏」图标：圆角矩形 + 实心左侧面板（SF Symbol sidebar.left），
+/** macOS 标准「侧栏」图标：圆角矩形 + 实心左侧面板（SF Symbol sidebar.left），
     收起 / 展开共用同一图标，状态由侧栏本身表达 */
 const SidebarIcon = () => (
   <Glyph size={17} strokeWidth={1.7}>
@@ -191,7 +191,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
 }) => {
   // 左右栏的开合属于布局域：工具栏直接订阅，不再由 App 逐层转发。
   // 侧栏可见性走派生结果（窄窗自动让位）；开关动作也走同一份派生，
-  // 否则窄窗下点「显示侧边栏」会写回 leftPaneOpen=true 却仍然被派生收起，像点了没反应。
+  // 否则窄窗下点「显示侧栏」会写回 leftPaneOpen=true 却仍然被派生收起，像点了没反应。
   const { detailsPaneOpen: isDetailsPaneOpen } = useLayout();
   const { sidebarVisible: isLeftPaneOpen, toggleSidebar } = useEffectiveLayout(true);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -248,13 +248,13 @@ const Toolbar: React.FC<ToolbarProps> = ({
         {/* ===== 左：侧栏开关（+ 收起后的更新胶囊） ===== */}
         {/* 分组允许收缩、按钮各自 shrink-0：收起左栏后空出的宽度归搜索框 */}
         <div className="flex min-w-0 items-center gap-1.5">
-          {/* 侧边栏开关：裸图标（与参考稿一致），靠悬停底色与 Tooltip 识别。
+          {/* 侧栏开关：裸图标（与参考稿一致），靠悬停底色与 Tooltip 识别。
               不再常驻输入框式底座，避免和搜索框抢同一档视觉重量 */}
           <button
             type="button"
             onClick={toggleSidebar}
-            title={isLeftPaneOpen ? '隐藏侧边栏' : '显示侧边栏'}
-            aria-label={isLeftPaneOpen ? '隐藏侧边栏' : '显示侧边栏'}
+            title={isLeftPaneOpen ? '隐藏侧栏' : '显示侧栏'}
+            aria-label={isLeftPaneOpen ? '隐藏侧栏' : '显示侧栏'}
             aria-expanded={isLeftPaneOpen}
             className="flex items-center justify-center w-8 h-8 rounded-md shrink-0 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] active:bg-[var(--bg-glass-active)] active:scale-[0.97] transition-[color,background-color,transform] duration-200"
           >

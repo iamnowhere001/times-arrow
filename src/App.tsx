@@ -118,7 +118,7 @@ const App: React.FC = () => {
   /**
    * 筛选面板是否展开（状态在 Toolbar 内，由其上报）。
    * 全局快捷键需要据此让行：面板里的胶囊是普通按钮，不隔离的话
-   * 按 Delete 会在面板之上再叠一个「移至回收站」确认框，⌘A 还会静默改写选中集。
+   * 按 Delete 会在面板之上再叠一个「移至废纸篓」确认框，⌘A 还会静默改写选中集。
    */
   const handleFilterOpenChange = useCallback(
     (open: boolean) => (open ? modals.filterPanel.open() : modals.filterPanel.close()),
@@ -158,7 +158,7 @@ const App: React.FC = () => {
   } = useLayout();
   /** 「数据与备份」打开时停在的页：来源不可用横幅直接落到「路径重连」 */
   const [dataAssetsTab, setDataAssetsTab] = useState<DataAssetsTab>('operations');
-  // 外观模式（明亮 / 暗黑 / 跟随系统）与系统深浅色监听：见 hooks/useThemeMode
+  // 外观模式（浅色 / 深色 / 跟随系统）与系统深浅色监听：见 hooks/useThemeMode
   const { theme, setTheme, isLight } = useThemeMode();
   // 桌面窗口细节：失焦时柔和降级 + 滚动时才显现的悬浮滚动条（见 hooks/useWindowChrome）
   useWindowChrome();
@@ -554,7 +554,7 @@ const App: React.FC = () => {
   /** 设置面板是否打开：Esc 关闭，其余按键让行（面板盖在图上，不能让快捷键穿透） */
   const isSettingsOpen = settingsEntry.open;
   /**
-   * 左栏（侧边栏）是否真正占据左侧空间。
+   * 左栏（侧栏）是否真正占据左侧空间。
    *
    * 时光画廊 / 相似检测都是自带导航的「整页视图」，且它们的照片集合与图库不是同一份
    * （时光画廊按时间线排列全部照片、相似检测只看检测结果）。左栏的分类 / 相簿入口
@@ -1056,7 +1056,7 @@ const App: React.FC = () => {
     duplicateGroups,
   });
 
-  // 挑片模式：标记只存会话内；删除仍走 useFileOperations 的回收站链路。
+  // 挑片模式：标记只存会话内；删除仍走 useFileOperations 的废纸篓链路。
   // 整轮会话的状态与动作见 hooks/useCullingSession（它在 useFileOperations 之后装配）
 
   // 清空列表：跨域复位清单（照片 / 选择 / 预览 / 筛选 / 来源 / 缓存 / 监听）见 hooks/useClearLibrary
@@ -1146,7 +1146,7 @@ const App: React.FC = () => {
 
   /**
    * 挑片会话：标记 / 查看计数 / 总结与「去挑片」的桥接都在 Hook 内，
-   * 删除仍复用 handleDeleteTargets（回收站 + 撤销同一链路）。
+   * 删除仍复用 handleDeleteTargets（废纸篓 + 撤销同一链路）。
    */
   const {
     isCulling,
@@ -1180,7 +1180,7 @@ const App: React.FC = () => {
 
   // handleBatchRename（批量重命名）已迁至 hooks/useFileOperations
 
-  // runDelete（回收站删除与失败分流）与 handleConfirmDelete 已迁至 hooks/useFileOperations
+  // runDelete（废纸篓删除与失败分流）与 handleConfirmDelete 已迁至 hooks/useFileOperations
 
   // 移动（doRunMove / runMove / handleMoveSelected）已迁至 hooks/useFileOperations
 
@@ -1285,7 +1285,7 @@ const App: React.FC = () => {
   const handleSelectPeople = useCallback(() => goTo('people'), [goTo]);
   const handleSelectBursts = useCallback(() => goTo('bursts'), [goTo]);
   /**
-   * 连拍挑选的删除：把「建议删除」交给图库的删除确认（同一套回收站 / 撤销链路）。
+   * 连拍挑选的删除：把「建议删除」交给图库的删除确认（同一套废纸篓 / 撤销链路）。
    * 不在这里直接调文件操作 —— 破坏性动作必须先经过用户确认。
    */
   const handleBurstDelete = useCallback(
@@ -1757,7 +1757,7 @@ const App: React.FC = () => {
                 label="工具栏"
                 fallback={
                   <div className="app-drag shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-caption text-[var(--text-tertiary)]">
-                    工具栏渲染出错，图库与快捷键仍可用；重新加载应用可恢复。
+                    工具栏暂时无法显示，图库与快捷键仍可用；重新加载应用可恢复。
                   </div>
                 }
               >
@@ -1829,7 +1829,7 @@ const App: React.FC = () => {
                 label="图库"
                 fallback={
                   <ViewErrorFallback
-                    title="图库渲染出错"
+                    title="图库暂时无法显示"
                     description="工具栏与详情面板仍可使用，可尝试切换视图或清空照片列表。"
                     actionLabel="清空照片列表"
                     onAction={handleClearList}
@@ -1890,7 +1890,7 @@ const App: React.FC = () => {
           label="详情面板"
           fallback={
             <div className="w-80 shrink-0 border-l border-[var(--border-subtle)] p-6 text-body-lg text-[var(--text-tertiary)]">
-              详情面板渲染出错
+              详情面板暂时无法显示
             </div>
           }
         >

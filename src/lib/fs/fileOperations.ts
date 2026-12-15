@@ -1,7 +1,7 @@
 /**
  * 文件级操作（从 App 抽出的半纯逻辑）。
  *
- * 目前只包含「批量移入回收站」：逐张调用主进程删除，收集成功 id、失败照片与错误说明，
+ * 目前只包含「批量移入废纸篓」：逐张调用主进程删除，收集成功 id、失败照片与错误说明，
  * 失败项由调用方用于重试。不读取任何组件状态，仅依赖主进程 IPC。
  */
 
@@ -57,7 +57,7 @@ export const humanizeFsError = (message?: string): string => {
 export const isFileGoneError = (message?: string): boolean => /\bENOENT\b/.test(message ?? '');
 
 export interface TrashResult {
-  /** 成功移入回收站的条目 id */
+  /** 成功移入废纸篓的条目 id */
   deletedIds: Set<string>;
   /** 可重试的失败项（权限、占用、磁盘满等） */
   failedPhotos: Photo[];
@@ -73,7 +73,7 @@ export interface TrashResult {
   gonePhotos: Photo[];
   /**
    * 其中「没有磁盘文件、只是从列表移除」的条目数。
-   * 这类条目不会进回收站，提示时必须区分开，否则用户会以为还能去回收站找回。
+   * 这类条目不会进废纸篓，提示时必须区分开，否则用户会以为还能去废纸篓找回。
    */
   pathlessRemoved: number;
 }
@@ -89,7 +89,7 @@ type TrashOutcome =
  * 批量删除的并发度。
  *
  * 删除是一来一回的系统调用（`shell.trashItem`），串行删几百张时主要时间花在等 IPC 上。
- * 但也不能不设上限：回收站操作会占用文件句柄，并发太高反而更容易触发 EMFILE / EBUSY。
+ * 但也不能不设上限：废纸篓操作会占用文件句柄，并发太高反而更容易触发 EMFILE / EBUSY。
  * 4 是在「明显快于串行」与「失败信息仍可读」之间的折中，且单项失败不牵连同批其他项。
  *
  * 注意：批量**移动**仍是主进程内串行 —— 那里必须逐项探测同名，并发会互相抢名字。
@@ -97,7 +97,7 @@ type TrashOutcome =
 const TRASH_CONCURRENCY = 4;
 
 /**
- * 批量移入回收站：返回成功删除的 id、失败照片与错误说明（失败项可用于重试）。
+ * 批量移入废纸篓：返回成功删除的 id、失败照片与错误说明（失败项可用于重试）。
  * onProgress 逐项回调（含跳过 / 失败项），供调用方展示批量删除进度。
  */
 export const movePhotosToTrash = async (
@@ -108,11 +108,11 @@ export const movePhotosToTrash = async (
 
   const deleteOne = async (photo: Photo): Promise<TrashOutcome> => {
     if (!window.electronAPI) {
-      return { kind: 'failed', photo, error: `「${photo.name}」：电子 API 不可用` };
+      return { kind: 'failed', photo, error: `「${photo.name}」：应用内部连接已断开` };
     }
     if (!photo.path) {
       // 拖放降级条目（只有 blob: 预览、磁盘上没有文件）：
-      // 「移入回收站」无处可移，从列表中移除即为唯一有意义的操作。
+      // 「移入废纸篓」无处可移，从列表中移除即为唯一有意义的操作。
       // 视为删除成功，交由调用方 removeWithCollapse 顺带回收 blob URL。
       return { kind: 'pathless', id: photo.id };
     }

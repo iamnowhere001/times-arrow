@@ -334,7 +334,7 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ photo, onRevealInFinder, cont
           {outlook !== 'native' && (
             <p className="mt-4 text-center text-micro text-[rgba(255,255,255,0.42)]">
               {outlook === 'unsupported'
-                ? '内置播放器不支持此容器格式，可用右键「在访达中显示」后用系统播放器打开'
+                ? '内置播放器打不开这种格式，可右键「在访达中显示」后用系统播放器打开'
                 : '能否播放取决于内部编码，若没有声音可用系统播放器打开'}
             </p>
           )}

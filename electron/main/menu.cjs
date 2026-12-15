@@ -92,7 +92,7 @@ function createMenu({ win, openImportDialog }) {
       label: '文件',
       submenu: [
         {
-          label: '导入图片或文件夹…',
+          label: '导入文件或文件夹…',
           accelerator: 'CmdOrCtrl+O',
           click: async () => {
             const picked = await openImportDialog();

@@ -14,7 +14,7 @@
 | 目标 | 在架构上的体现 |
 | --- | --- |
 | 纯本地 | 除可选的 AI 分析与可关闭的更新检查外，无网络能力；没有账号 / 遥测 / 云同步依赖 |
-| 不丢数据 | 写盘原子替换 + 备份轮转；删除进回收站；内容指纹做持久化主键；迁移失败留 `orphans` |
+| 不丢数据 | 写盘原子替换 + 备份轮转；删除进废纸篓；内容指纹做持久化主键；迁移失败留 `orphans` |
 | 可取消、可恢复 | 扫描 / 导入 / 导出 / 重复检测都有取消链路；跨卷移动有 `partial` 中间态 |
 | 主进程管重活 | 扫描、EXIF、dHash、缩略图、HEIC 兜底转码都在主进程限流执行；HEIC 显示由渲染层 WebCodecs（VideoToolbox）硬解；渲染层只拿地址与元数据 |
 | 唯一入口 | 文件名、时间语义、dHash、搜索、LRU、IPC 返回类型各只有一份实现 |
@@ -326,7 +326,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 提示停留时长 | `resolveToastDuration`（`src/lib/ui/toastPolicy.ts`） | `tests/unit/toastPolicy.test.ts` | 错误常驻、可撤回 5s、带重试 / 查看 8s、其余按类型；组件与调用点都不各自写死毫秒数（ADR-026） |
 | 导入结果汇总 | `mergeIngestOutcome` / `summarizeIngest`（`src/lib/ui/ingestSummary.ts`） | `tests/unit/ingestSummary.test.ts` | 一次手势（拖放 / 对话框导入 / 点来源）只出一条提示：几条异步分支往同一累加器加数，`endDropWork` 归零时才发声；干净的成功返回 null（网格就是回执）；新增 / 重复 / 无身份由 `ingestFiles` 唯一上报，调用方不自己减（ADR-026） |
 | 跨组件共享状态 | `src/lib/state/` 的领域 store（`layout` / `selection` / `view`） | `tests/unit/domainStore.test.ts` | 模块级快照 + `useSyncExternalStore`，不引第三方状态库、不新增 Context；快照只在字段真的变化时替换（否则无限重渲染）；一个域一个 store，不把照片集合等大体量数据塞进来 |
-| 窄窗布局派生 | `resolveEffectiveLayout` / `sidebarTogglePatch`（`src/lib/state/effectiveLayout.ts`） | `tests/unit/effectiveLayout.test.ts` + `tests/e2e/main-flows.spec.mjs` | 偏好只存用户意图（`leftPaneOpen` 等），可见性按窗口宽派生：装不下「侧栏 + 详情 + 最小网格」时侧栏让位，窗口拉宽自动恢复；窄窗点「显示侧边栏」先收起详情让位，不把自动收起写回偏好 |
+| 窄窗布局派生 | `resolveEffectiveLayout` / `sidebarTogglePatch`（`src/lib/state/effectiveLayout.ts`） | `tests/unit/effectiveLayout.test.ts` + `tests/e2e/main-flows.spec.mjs` | 偏好只存用户意图（`leftPaneOpen` 等），可见性按窗口宽派生：装不下「侧栏 + 详情 + 最小网格」时侧栏让位，窗口拉宽自动恢复；窄窗点「显示侧栏」先收起详情让位，不把自动收起写回偏好 |
 | 设置搜索结果键盘 | `resolveSearchResultIndex`（`src/lib/ui/searchResultNav.ts`） | `tests/unit/searchResultNav.test.ts` | 搜索态与非搜索态共用同一套上下键循环规则；结果为空不移动焦点 |
 | 撤销后的列表同步 | `src/lib/fs/undoSync.ts`（纯映射）+ `src/hooks/useUndoRestore.ts` | `tests/unit/undoSync.test.ts`、`tests/e2e/main-flows.spec.mjs` 的 ⌘Z 用例 | 撤销改了磁盘，列表必须跟着改：条目还在就换回路径 / 文件名 / `pm://` 地址，被摘除的从会话登记里放回；只调 IPC 不写回列表会让「可逆」只兑现一半 |
 

@@ -8,7 +8,7 @@
  */
 
 export interface ViewErrorFallbackProps {
-  /** 出错标题（如「时光画廊渲染出错」） */
+  /** 出错标题（如「时光画廊暂时无法显示」） */
   title: string;
   /** 补充说明：告诉用户数据没坏、可以怎么办 */
   description: string;

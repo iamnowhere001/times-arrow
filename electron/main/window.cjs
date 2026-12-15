@@ -130,7 +130,7 @@ function createWindowManager({
     const isDev = Boolean(process.env.ELECTRON_START_URL);
 
     // 原生材质（vibrancy / 红绿灯 / 原生控件）跟随应用主题，而不是系统主题：
-    // 用户选了「明亮」时，sidebar 材质也必须是亮的，否则会在深色界面里透出一块白玻璃。
+    // 用户选了「浅色」时，sidebar 材质也必须是亮的，否则会在深色界面里透出一块白玻璃。
     // 主题存在 preferences.theme 里（见 useAppConfig 的持久化结构）。
     const theme = currentConfig().preferences?.theme;
     if (nativeTheme && (theme === 'dark' || theme === 'light' || theme === 'system')) {

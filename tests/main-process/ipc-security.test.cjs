@@ -129,7 +129,7 @@ function isResult(r) {
   r = await call('delete-file', secret);
   check('delete-file 拒绝未授权路径', !r.ok && /未授权/.test(r.error));
   check(
-    'delete-file 未真正执行回收站操作',
+    'delete-file 未真正执行废纸篓操作',
     trashCalls.length === 0,
     'trashCalls=' + trashCalls.length
   );

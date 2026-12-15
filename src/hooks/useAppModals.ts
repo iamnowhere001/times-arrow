@@ -44,7 +44,7 @@ function useModalHandle(): ModalHandle {
 
 export interface AppModals {
   rename: ModalHandle;
-  /** 删除确认（移至回收站） */
+  /** 删除确认（移至废纸篓） */
   deleteConfirm: ModalHandle;
   adjustDate: ModalHandle;
   saveAlbum: ModalHandle;

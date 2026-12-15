@@ -18,7 +18,7 @@ export const analyzeImageFromBase64 = async (
 ): Promise<ImageAnalysis | null> => {
   const api = window.electronAPI;
   if (!api?.analyzeImage) {
-    throw new Error('AI 分析依赖 Electron 主进程，当前环境不可用');
+    throw new Error('AI 分析服务尚未就绪，请退出应用后重新打开再试');
   }
 
   const response = await api.analyzeImage({ base64: base64Data, mimeType });

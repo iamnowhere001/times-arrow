@@ -31,7 +31,7 @@ export default function DuplicateIntroState({
           找出图库里的重复照片
         </h3>
         <p className="text-body-lg leading-relaxed text-[var(--text-secondary)] mb-6">
-          先按内容指纹抓出完全重复的副本，再用感知哈希比对近似照片。全部在本机完成，照片不会离开这台电脑。
+          先抓出完全相同的副本，再按画面相似度找出近似照片。全部在本机完成，照片不会离开这台电脑。
         </p>
 
         {canRestore && (
@@ -40,7 +40,7 @@ export default function DuplicateIntroState({
               {lastScanDescription}
             </p>
             <p className="mt-1 text-micro text-[var(--text-quaternary)]">
-              结果按内容指纹保存，重启后也能接回；照片被删或改名会影响对应组。
+              检测结果会留在本机，重启后可以接着看；照片被删或改名会影响对应组。
             </p>
           </div>
         )}

@@ -27,8 +27,8 @@ interface AppearancePanelProps {
 
 const THEME_OPTIONS = [
   { id: 'system', label: '跟随系统', icon: <MonitorIcon />, desc: '随 macOS 的深浅色偏好自动切换' },
-  { id: 'light', label: '明亮', icon: <SunIcon />, desc: '始终使用相纸白主题' },
-  { id: 'dark', label: '暗黑', icon: <MoonIcon />, desc: '始终使用暖石墨暗房主题' },
+  { id: 'light', label: '浅色', icon: <SunIcon />, desc: '始终使用相纸白主题' },
+  { id: 'dark', label: '深色', icon: <MoonIcon />, desc: '始终使用暖石墨暗房主题' },
 ] as const;
 
 /** 网格间距只给两档：再多就又变成「每个组件自己判断 11 还是 12」 */

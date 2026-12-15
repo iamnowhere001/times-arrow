@@ -27,7 +27,7 @@ const percent = (value: number): number => Math.max(0, Math.min(100, Math.round(
  *
  * 回答一个组内最佳回答不了的问题：**这两张到底差在哪**——
  * 同步缩放 / 平移把同一处细节摆在一起，键盘 `←/→` 切换焦点、`+/-` 缩放、`0` 复位。
- * 这里只做「看」：删除仍在组卡片上走回收站链路，对比面板不引入第二套判断动作。
+ * 这里只做「看」：删除仍在组卡片上走废纸篓链路，对比面板不引入第二套判断动作。
  */
 const BurstCompareView: React.FC<BurstCompareViewProps> = ({
   isOpen,

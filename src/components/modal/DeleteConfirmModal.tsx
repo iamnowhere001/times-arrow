@@ -30,7 +30,7 @@ interface DeleteConfirmModalProps {
  * 删除确认：把「删哪些 / 删到哪 / 能不能找回」说清楚。
  *
  * 外壳、焦点与清单渲染都在 ConfirmModal，这里只负责文件语义的措辞：
- * 移至回收站可找回，移除只是从列表摘掉，两者不能共用一句话。
+ * 移至废纸篓可找回，移除只是从列表摘掉，两者不能共用一句话。
  */
 const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
   isOpen,
@@ -48,11 +48,11 @@ const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
     onClose={onClose}
     onConfirm={onConfirm}
     isBusy={isBusy}
-    title={isDiskOperation ? '移至回收站' : '移除'}
-    confirmLabel={isDiskOperation ? '移至回收站' : '移除'}
+    title={isDiskOperation ? '移至废纸篓' : '移除'}
+    confirmLabel={isDiskOperation ? '移至废纸篓' : '移除'}
     description={
       isDiskOperation
-        ? `将 ${count} ${itemLabel}移至系统回收站，之后仍可从回收站找回，不会立刻永久删除。列表中无磁盘文件的预览项除外——它们只会从列表移除。`
+        ? `将 ${count} ${itemLabel}移至废纸篓，之后仍可从废纸篓找回，不会立刻永久删除。列表中无磁盘文件的预览项除外——它们只会从列表移除。`
         : `将从列表中移除 ${count} ${itemLabel}，磁盘上的原文件不会被改动。`
     }
     warning={warning}

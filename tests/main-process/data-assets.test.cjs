@@ -136,12 +136,12 @@ const settleStartup = () => waitForStartup(userData);
   check('重复撤销被拒绝', again.ok === false);
 
   // -------------------------------------------------------------------------
-  // 6. 撤销删除：回收站里没有时必须明确失败
+  // 6. 撤销删除：废纸篓里没有时必须明确失败
   // -------------------------------------------------------------------------
   const delFile = path.join(opsDir, 'to-delete-unique.jpg');
   fs.writeFileSync(delFile, 'delete-me');
   const deleted = await call('delete-file', delFile);
-  check('删除成功（回收站桩）', deleted.ok === true);
+  check('删除成功（废纸篓桩）', deleted.ok === true);
 
   const logDel = await call('get-operation-log', { offset: 0, limit: 20, type: 'delete' });
   const delEntry = logDel.data.entries[0];
@@ -151,8 +151,8 @@ const settleStartup = () => waitForStartup(userData);
   );
   const undoDel = await call('undo-operation', delEntry.id);
   check(
-    '回收站找不到时明确失败，不假装成功',
-    undoDel.ok === false && /回收站/.test(undoDel.error),
+    '废纸篓找不到时明确失败，不假装成功',
+    undoDel.ok === false && /废纸篓/.test(undoDel.error),
     undoDel.ok ? 'unexpected ok' : undoDel.error
   );
 

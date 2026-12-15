@@ -37,7 +37,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
    * 不写盘、不返回目录内容；结果条数与入参一一对应。路径未授权时整体失败。
    */
   probeRenameTargets: (entries) => ipcRenderer.invoke('probe-rename-targets', entries),
-  /** 删除到系统回收站（可撤销） */
+  /** 删除到废纸篓（可撤销） */
   deleteFile: (path) => ipcRenderer.invoke('delete-file', path),
   /**
    * 批量移动文件到目标文件夹；逐项返回成功 / 跳过 / 失败结果。

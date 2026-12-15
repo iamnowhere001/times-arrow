@@ -227,14 +227,14 @@ export const WelcomeEmptyState: React.FC<WelcomeEmptyStateProps> = ({
             }`}
           >
             <p className="text-body font-medium text-[var(--text-secondary)]">
-              {isDragOver ? '松开即可导入' : '把照片或文件夹拖到这里'}
+              {isDragOver ? '松开即可导入' : '把文件或文件夹拖到这里'}
             </p>
             <button
               type="button"
               onClick={onImport}
               className="mt-3 rounded-md bg-[var(--accent-blue)] px-6 py-2.5 text-body font-semibold text-[var(--accent-contrast)] shadow-sm transition-all duration-200 hover:bg-[var(--accent-blue-hover)] active:scale-[0.98]"
             >
-              导入照片或文件夹
+              导入文件或文件夹
             </button>
           </div>
 
@@ -245,7 +245,7 @@ export const WelcomeEmptyState: React.FC<WelcomeEmptyStateProps> = ({
             </li>
             <li className="flex items-center gap-1.5">
               <TrustGlyph kind="trash" />
-              <span>删除进系统回收站</span>
+              <span>删除进废纸篓</span>
             </li>
             <li className="flex items-center gap-1.5">
               <TrustGlyph kind="lock" />

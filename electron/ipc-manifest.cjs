@@ -90,7 +90,7 @@ const INVOKE = [
     channel: 'delete-file',
     params: [{ name: 'path', type: 'string' }],
     ret: 'boolean',
-    doc: '删除到系统回收站（可撤销）',
+    doc: '删除到废纸篓（可撤销）',
   },
   {
     method: 'moveFiles',

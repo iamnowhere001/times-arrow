@@ -52,7 +52,7 @@ const SettingsSheet: React.FC<SettingsSheetProps> = ({
       label="设置"
       fallback={
         <ViewErrorFallback
-          title="设置渲染出错"
+          title="设置暂时无法显示"
           description="图库内容仍然完好，关闭设置即可继续整理。"
           onAction={onClose}
         />

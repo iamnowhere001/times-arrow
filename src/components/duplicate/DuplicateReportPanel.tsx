@@ -145,7 +145,7 @@ export const DuplicateReportPanel = ({
 
         <p className="mt-4 text-micro leading-relaxed text-[var(--text-quaternary)]">
           推荐保留项按「拍摄 → 创建 → 修改时间 → 尺寸 → 体积 →
-          文件名」排出，与地图和详情页用同一套判断。 删除只会移入系统回收站，随时可以还原。
+          文件名」排出，与地图和详情页用同一套判断。 删除只会移入废纸篓，随时可以还原。
         </p>
       </section>
 

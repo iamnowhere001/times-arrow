@@ -716,7 +716,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
             <div className="p-5 space-y-3">
               {batchTags && <BatchTagsPanel selectedPhotos={selectedPhotos} {...batchTags} />}
               <p className="text-body text-[var(--text-secondary)] leading-relaxed">
-                其它批量操作用图库上方的操作条完成：收藏、重命名、移动到文件夹、导出或移入回收站。
+                其它批量操作用图库上方的操作条完成：收藏、重命名、移动到文件夹、导出或移入废纸篓。
               </p>
               <div className="mt-4 flex items-baseline justify-between border-t border-[var(--border-subtle)] pt-4">
                 <span className="section-label">总大小</span>

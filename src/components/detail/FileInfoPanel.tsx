@@ -108,7 +108,7 @@ export const FileInfoPanel: React.FC<FileInfoPanelProps> = ({
               // 两者一旦长得一样，就分不清这是真值还是兜底值
               value={createdText ?? '—'}
               muted={!createdText}
-              title={createdText ? undefined : '文件系统未提供该文件创建时间（birthtime）'}
+              title={createdText ? undefined : '系统没有记录这个文件的创建时间'}
             />
           </>
         )}

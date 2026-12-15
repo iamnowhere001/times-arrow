@@ -75,7 +75,7 @@ function createStore({ userDataDir, logger }) {
    * 存储损坏的通知队列。
    *
    * 损坏文件已经被改名留证（见 readStore），但**用户不知道** —— 他只会发现
-   * 「我的相册/收藏没了」，既不知道原因，也不知道有备份可捞。
+   * 「我的相簿/收藏没了」，既不知道原因，也不知道有备份可捞。
    * 这里把恢复事件攒起来，由渲染进程在启动后取走并提示一次。
    *
    * 用「取走即清空」而不是持续状态：这是一次性事件，反复提示只会变成噪音。
@@ -133,7 +133,7 @@ function createStore({ userDataDir, logger }) {
 
     if (corrupted) {
       // 解析失败才是真损坏：先挪开留证，否则紧接着的任意一次写入都会把它整体覆盖，
-      // 原本还有救的收藏 / 相册 / 标签就真的没了。
+      // 原本还有救的收藏 / 相簿 / 标签就真的没了。
       const backupPath = `${storePath(fileName)}.corrupt-${Date.now()}`;
       try {
         await rename(storePath(fileName), backupPath);

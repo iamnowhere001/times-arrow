@@ -163,7 +163,7 @@ test('详情面板：预览固定，分区导航能跳转并同步高亮', async
   await expect(pane.getByPlaceholder(/输入标签/)).toBeVisible();
 });
 
-test('960×640 窄窗：侧栏自动让位，点显示侧边栏先收起详情', async () => {
+test('960×640 窄窗：侧栏自动让位，点显示侧栏先收起详情', async () => {
   await setWindowContentSize(electronApp, 960, 640);
   const sidebar = page.locator('aside.sidebar-glass');
 
@@ -176,8 +176,8 @@ test('960×640 窄窗：侧栏自动让位，点显示侧边栏先收起详情',
     )
     .toBeGreaterThanOrEqual(560);
 
-  // 点「显示侧边栏」：先收起详情让位，侧栏回来，而不是点了没反应
-  await page.getByRole('button', { name: '显示侧边栏' }).click();
+  // 点「显示侧栏」：先收起详情让位，侧栏回来，而不是点了没反应
+  await page.getByRole('button', { name: '显示侧栏' }).click();
   await expect(sidebar).toHaveAttribute('aria-hidden', 'false');
   await expect(page.getByTestId('details-pane')).toHaveAttribute('aria-hidden', 'true');
 

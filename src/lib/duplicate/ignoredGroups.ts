@@ -191,7 +191,7 @@ export interface DuplicateScanReport {
   releasableCount: number;
   /** 可见组里可清理的体积（字节） */
   releasableBytes: number;
-  /** 本次会话实际移入回收站的张数（跨多次删除累加） */
+  /** 本次会话实际移入废纸篓的张数（跨多次删除累加） */
   deletedCount: number;
   /** 本次会话实际释放的体积（字节） */
   deletedBytes: number;

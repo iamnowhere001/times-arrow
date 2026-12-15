@@ -17,7 +17,7 @@ import ViewErrorFallback from '@/components/common/ViewErrorFallback';
  * 打开设置不再替换主内容区，用户整理到一半去改主题，回来还在原处。
  *
  * 这四个视图的共同点才是路由该管的事：各自接管整个主内容区、
- * 自带返回入口、共享同一份「渲染出错时回到图库」兜底。
+ * 自带返回入口、共享同一份「显示失败时回到图库」兜底。
  *
  * ## 为什么它们按需加载
  *
@@ -106,7 +106,7 @@ export default function AppViews({
         label="连拍挑选"
         fallback={
           <ViewErrorFallback
-            title="连拍挑选渲染出错"
+            title="连拍挑选暂时无法显示"
             description="图库内容仍然完好，可返回图库继续浏览。"
             onAction={onBackToLibrary}
           />
@@ -125,7 +125,7 @@ export default function AppViews({
         label="重复检测"
         fallback={
           <ViewErrorFallback
-            title="相似检测视图出错"
+            title="重复检测暂时无法显示"
             description="图库内容仍然完好，可返回图库继续整理。"
             onAction={onBackToLibrary}
           />
@@ -144,7 +144,7 @@ export default function AppViews({
         label="时光画廊"
         fallback={
           <ViewErrorFallback
-            title="时光画廊渲染出错"
+            title="时光画廊暂时无法显示"
             description="图库内容仍然完好，可返回图库继续浏览。"
             onAction={onBackToLibrary}
           />
@@ -168,7 +168,7 @@ export default function AppViews({
         label="按地点浏览"
         fallback={
           <ViewErrorFallback
-            title="地图视图出错"
+            title="按地点暂时无法显示"
             description="图库内容仍然完好，可返回图库继续浏览。"
             onAction={onBackToLibrary}
           />
@@ -194,7 +194,7 @@ export default function AppViews({
       label="人像"
       fallback={
         <ViewErrorFallback
-          title="人像视图出错"
+          title="人像暂时无法显示"
           description="图库内容仍然完好，可返回图库继续浏览。人像索引不会因此丢失。"
           onAction={onBackToLibrary}
         />

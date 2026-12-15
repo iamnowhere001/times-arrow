@@ -56,7 +56,7 @@ interface DuplicateDetectorProps {
   /** 比对范围：全库跨目录 / 仅同目录 / 仅选中 */
   scope: DuplicateScope;
   onScopeChange: (scope: DuplicateScope) => void;
-  /** 侧边栏是否展开：收起时顶栏左侧需为红绿灯按钮让位 */
+  /** 侧栏是否展开：收起时顶栏左侧需为红绿灯按钮让位 */
   isLeftPaneOpen: boolean;
   /** 当前图库选中数量：范围切到「仅选中」时把作用域写在界面上 */
   selectedCount: number;
@@ -514,7 +514,7 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   }, [duplicateGroups]);
 
   /**
-   * 「移至回收站」先弹确认框再执行。
+   * 「移至废纸篓」先弹确认框再执行。
    *
    * 这一页的「只留每组原图」是一键勾选成百上千张的高危动作，而按钮就挨着它，
    * 主图库删除有二次确认、这里没有，风险不对等。
@@ -611,8 +611,8 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   const scanPhase = progress?.phase;
   const announcement = useMemo(() => {
     if (isProcessing) {
-      if (scanPhase === 'exact') return '正在按内容指纹找出完全重复的图片';
-      return scanPhase === 'comparing' ? '第 2 步，正在比对分组' : '第 1 步，正在计算图片指纹';
+      if (scanPhase === 'exact') return '正在找出完全重复的照片';
+      return scanPhase === 'comparing' ? '第 2 步，正在比对分组' : '第 1 步，正在读取照片内容';
     }
     if (isRepartitioning) return '正在按新参数重新分组';
     if (duplicateGroups.length > 0) return `检测完成，找到 ${duplicateGroups.length} 组重复照片`;

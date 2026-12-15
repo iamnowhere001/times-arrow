@@ -94,10 +94,10 @@ const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClose, onPi
           <div className="mt-4 space-y-3.5">
             <Item
               title="不改动原文件"
-              desc="导入只是读取与建立索引。改名、移动、删除都只在你明确操作后发生。"
+              desc="导入只读取文件，不改动它们。改名、移动、删除都只在你明确操作后发生。"
             />
             <Item
-              title="删除进系统回收站"
+              title="删除进废纸篓"
               desc="不直接擦除。误删可以立刻撤销，也可以去「废纸篓」里取回。"
             />
             <Item
@@ -110,7 +110,7 @@ const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClose, onPi
         {step === 1 && (
           <div className="mt-4 space-y-3.5">
             <p className="text-caption leading-relaxed text-[var(--text-secondary)]">
-              整个应用只有三条联网通道，全部可以在设置里核对或关闭：
+              整个应用只有三条联网通道，其中前两条可以在设置里关掉：
             </p>
             <Item
               title="AI 图片分析（默认关闭）"
@@ -122,7 +122,7 @@ const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClose, onPi
             />
             <Item
               title="人像模型首次下载"
-              desc="首次启用本地人像时需联网下载模型（约 15MB），写入前校验 SHA256；之后推理全在本机。"
+              desc="首次启用本地人像时需联网下载模型（约 15MB），下载后校验文件完整性；之后识别全在本机。"
             />
             <p className="text-micro leading-relaxed text-[var(--text-quaternary)]">
               照片本身永远不会被上传 —— 这是「纯本地」的定义。
@@ -133,7 +133,7 @@ const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClose, onPi
         {step === 2 && (
           <div className="mt-4 space-y-3.5">
             <p className="text-caption leading-relaxed text-[var(--text-secondary)]">
-              选一个放照片的文件夹开始。之后可以在左侧栏随时加更多文件夹或单独的文件；
+              选一个放照片的文件夹开始。之后可以在侧栏随时加更多文件夹或单独的文件；
               几万张也能用，导入过程中可以取消。
             </p>
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-glass)] px-4 py-3">

@@ -46,7 +46,7 @@ export default function DuplicateSettingsPanel({
           <div className="flex items-baseline justify-between mb-2">
             <span
               className="text-caption font-medium text-[var(--text-secondary)]"
-              title="以 64 位感知哈希换算；调低会把构图相近但不同的照片也算成一组"
+              title="按画面相似度换算；调低会把构图相近但不同的照片也算成一组"
             >
               相似度阈值
             </span>

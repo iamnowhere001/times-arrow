@@ -76,7 +76,7 @@ describe('窄窗布局派生（effectiveLayout）', () => {
     });
   });
 
-  describe('侧边栏开关的写入语义', () => {
+  describe('侧栏开关的写入语义', () => {
     const toggleBase = {
       viewportWidth: BASE.viewportWidth,
       sidebarWidth: BASE.sidebarWidth,

@@ -66,7 +66,7 @@ export default function DuplicateQueueDone({
               onClick={onConfirmDelete}
               className="px-4 py-2 text-body-lg font-semibold text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-pink),var(--accent-pink-deep))] rounded-xl shadow-lg shadow-[rgba(var(--accent-pink-rgb),0.25)] hover:brightness-110 transition-all duration-200 active:scale-[0.98]"
             >
-              移至回收站
+              移至废纸篓
             </button>
           )}
         </div>

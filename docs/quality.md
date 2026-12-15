@@ -129,7 +129,7 @@ tsgolint 走 `require()` 的跨模块推断在 CJS 侧不可靠（实测 7 处�
 | 主进程集成 | `tests/main-process/*.test.cjs` | Node + 打桩 electron，自动发现 | IPC 契约、安全边界、存储、迁移、更新、崩溃、人脸算法 | 真实窗口、真实渲染 |
 | 端到端冒烟 | `tests/smoke/electron-smoke.cjs` | 真启动 Electron（临时 `appData`，不碰真实配置） | 启动、CSP、控制台错误、基本渲染 | 细粒度逻辑 |
 | 端到端回归 | `tests/e2e/*.spec.mjs` | Playwright 启动真实 Electron（临时 `appData` + 生成样张）；`npm run test:e2e` | 主链路、截图基线、启动与详情首帧预算 | 纯函数细节、CI 上的像素比对 |
-| 恢复演练 | `tests/recovery/run.cjs` | Node + 打桩 electron，临时 HOME / userData | `.bak` 恢复、`orphans` 重连、回收站撤销、配置导入导出 | 真实 GUI 操作 |
+| 恢复演练 | `tests/recovery/run.cjs` | Node + 打桩 electron，临时 HOME / userData | `.bak` 恢复、`orphans` 重连、废纸篓撤销、配置导入导出 | 真实 GUI 操作 |
 | 静态守卫 | 混在上两层 | 读源码断言 | 分层、唯一入口、品牌、文档一致、设计令牌、网络出口、授权写入点、持久化身份 | 运行时行为 |
 
 ### 自动发现

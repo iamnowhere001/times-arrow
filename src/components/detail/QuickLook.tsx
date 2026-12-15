@@ -753,8 +753,8 @@ const QuickLook: React.FC<QuickLookProps> = ({
         <div className="absolute bottom-32 left-0 right-0 flex justify-center z-20 pointer-events-none px-4">
           <span className="glass-surface glass-surface--strong max-w-[min(80vw,520px)] px-3 py-1.5 rounded-full text-micro text-center font-medium text-[rgba(255,255,255,0.82)] animate-fadeInUp">
             {playbackOutlook === 'unsupported'
-              ? '内置播放器不支持此容器格式，可在访达中用系统播放器打开'
-              : '该容器格式可能无法在应用内播放，若没有画面可用系统播放器打开'}
+              ? '内置播放器打不开这种格式，可在访达中用系统播放器打开'
+              : '这种格式可能无法在应用内播放，若没有画面可用系统播放器打开'}
           </span>
         </div>
       )}

@@ -567,7 +567,7 @@ function createHealthCheck({
         defaultId: 0,
         cancelId: 0,
         message: '清空 AI 分析缓存？',
-        detail: `将删除 ${formatBytes(summary.size)} 的描述与标签结果。照片、收藏、手动标签与相册不受影响；需要时可重新分析。`,
+        detail: `将删除 ${formatBytes(summary.size)} 的描述与标签结果。照片、收藏、手动标签与相簿不受影响；需要时可重新分析。`,
       });
       if (answer.response !== 1) return null;
     }

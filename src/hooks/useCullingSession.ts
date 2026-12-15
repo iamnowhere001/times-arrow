@@ -5,7 +5,7 @@
  * 结束时给用户的总结数据。它们只在 QuickLook 与总结弹窗之间流动，不需要跨树共享，
  * 所以做成 Hook 而不是领域 store —— store 是给「多处读取」的状态用的。
  *
- * 删除不是这里实现的：标记完仍然交给 `useFileOperations` 的回收站链路，
+ * 删除不是这里实现的：标记完仍然交给 `useFileOperations` 的废纸篓链路，
  * 失败项保留标记，保证「可取消、可恢复」。
  */
 
@@ -37,7 +37,7 @@ export interface UseCullingSessionParams {
   quickLookList: Photo[];
   setQuickLookPhoto: (photo: Photo | null) => void;
   handleQuickLookNext: () => void;
-  /** 回收站删除唯一入口（来自 useFileOperations） */
+  /** 废纸篓删除唯一入口（来自 useFileOperations） */
   handleDeleteTargets: (targets: Photo[]) => Promise<{
     deletedIds: Set<string>;
     failedPhotos: Photo[];
@@ -82,7 +82,7 @@ export function useCullingSession({
   onExitDuplicates,
   onCheckDuplicates,
 }: UseCullingSessionParams): CullingSessionResult {
-  // 挑片模式：标记只存会话内；删除仍走 useFileOperations 的回收站链路
+  // 挑片模式：标记只存会话内；删除仍走 useFileOperations 的废纸篓链路
   const [isCulling, setIsCulling] = useState(false);
   const [cullingMarkedIds, setCullingMarkedIds] = useState<Set<string>>(new Set());
   const [cullingSeenIds, setCullingSeenIds] = useState<Set<string>>(new Set());
@@ -256,7 +256,7 @@ export function useCullingSession({
     if (next) startCullingAt(next);
   }, [closeCullingSummary, cullingSummaryData, startCullingAt, visiblePhotos]);
 
-  /** 总结 → 删除剩余标记：仍走回收站链路，Toast 与撤销由 handleDeleteTargets 统一给出 */
+  /** 总结 → 删除剩余标记：仍走废纸篓链路，Toast 与撤销由 handleDeleteTargets 统一给出 */
   const handleSummaryDeleteMarks = useCallback(async () => {
     const targets = cullingSummaryData?.pendingPhotos ?? [];
     closeCullingSummary();

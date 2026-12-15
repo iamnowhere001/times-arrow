@@ -25,7 +25,7 @@ export default function DuplicateScanProgressView({
       ? '正在找出完全重复的照片…'
       : progress?.phase === 'comparing'
         ? '正在比对分组…'
-        : '正在计算图片指纹（dHash）…';
+        : '正在计算图片指纹…';
   const compareDone = progress?.compareDone ?? 0;
   const compareTotal = progress?.compareTotal ?? 0;
 

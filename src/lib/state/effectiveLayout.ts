@@ -64,7 +64,7 @@ export function resolveEffectiveLayout(input: EffectiveLayoutInput): EffectiveLa
 export type LayoutPatch = Partial<Pick<LayoutState, 'leftPaneOpen' | 'detailsPaneOpen'>>;
 
 /**
- * 点击「显示 / 隐藏侧边栏」时应写入的偏好补丁。
+ * 点击「显示 / 隐藏侧栏」时应写入的偏好补丁。
  *
  * 三条路径：
  * 1. 侧栏可见 → 关掉它（用户意图明确是「隐藏」）；

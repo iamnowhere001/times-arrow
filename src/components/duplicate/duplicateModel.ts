@@ -405,6 +405,6 @@ export const groupKindLabel = (kind: DuplicateGroupKind): string => {
 /** 组头的相似度说明：三种类型都必须能一眼看出「凭什么在一起」 */
 export const groupConfidenceOf = (group: DuplicateGroup): string => {
   if (group.kind === 'identical') return '内容指纹一致（大小 + 头尾各 64KB）· 删除前会逐字节核对';
-  if (group.kind === 'exact') return '感知哈希一致 · 像素几乎相同';
+  if (group.kind === 'exact') return '画面完全一致 · 像素几乎相同';
   return `组内最低相似 ${group.minSimilarity}%`;
 };

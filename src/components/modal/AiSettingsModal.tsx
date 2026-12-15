@@ -28,7 +28,9 @@ const EyeIcon = ({ off }: { off?: boolean }) => (
 const describeIpcError = (error: unknown): string => {
   const message = (error as Error)?.message ?? '';
   if (/No handler registered/i.test(message)) {
-    return '主进程未加载最新的 AI 设置接口，请重启应用后重试（结束当前进程并重新运行 npm run electron:dev）。';
+    // 开发时这个提示多半意味着「只热更新了渲染层，主进程没重启」；
+    // 但打包版用户不该读到 npm 命令，统一说成「重开一次」。
+    return 'AI 设置服务尚未就绪，请退出应用后重新打开再试。';
   }
   return message || '操作失败';
 };

@@ -101,7 +101,7 @@ describe('撤销上次操作', () => {
 
   it('撤销失败时不同步列表', async () => {
     const api = makeApi({
-      undoOperation: vi.fn(async () => ({ ok: false, error: '回收站里未找到匹配的文件' })),
+      undoOperation: vi.fn(async () => ({ ok: false, error: '废纸篓里未找到匹配的文件' })),
     });
     const deps = makeDeps(api);
     expect(await undoLastOperation(deps)).toBe(false);
@@ -172,11 +172,11 @@ describe('撤销上次操作', () => {
 
   it('撤销失败显示主进程给的具体原因', async () => {
     const api = makeApi({
-      undoOperation: vi.fn(async () => ({ ok: false, error: '回收站里未找到匹配的文件' })),
+      undoOperation: vi.fn(async () => ({ ok: false, error: '废纸篓里未找到匹配的文件' })),
     });
     const deps = makeDeps(api);
     expect(await undoLastOperation(deps)).toBe(false);
-    expect(toastText(deps)).toBe('回收站里未找到匹配的文件');
+    expect(toastText(deps)).toBe('废纸篓里未找到匹配的文件');
     expect(toastType(deps)).toBe('error');
     expect(toastAction(deps)?.label).toBe('在数据与备份中查看');
   });

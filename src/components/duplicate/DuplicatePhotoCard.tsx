@@ -95,7 +95,7 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
             : 'border-[var(--border-subtle)] hover:border-[var(--border-hover)]'
       }`}
     >
-      {/* 4:5 竖幅：相册里竖拍占多数，方形裁切会把上下裁掉太多；
+      {/* 4:5 竖幅：照片里竖拍占多数，方形裁切会把上下裁掉太多；
           同时整张卡片也更高，日期与体积两行不再挤在一起 */}
       <div className="relative aspect-[4/5] bg-[var(--bg-card)]">
         {src ? (
@@ -153,7 +153,7 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
           </div>
         )}
 
-        {/* 100% 只说明「与保留项的感知哈希一致」，不等于同一份文件：
+        {/* 100% 只说明「与保留项的画面完全一致」，不等于同一份文件：
             只有 identical（内容指纹一致）说「指纹一致」，exact 说「几乎相同」；
             逐字节相同要等删除前的全文校验，卡片上不做这个承诺 */}
         {!keep && !marked && similarity !== null && (
@@ -163,8 +163,8 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
               similarity === 100
                 ? kind === 'identical'
                   ? '与保留项内容指纹一致（大小 + 头尾各 64KB）'
-                  : '与保留项感知哈希一致'
-                : '与保留项的感知哈希相似度'
+                  : '与保留项画面完全一致'
+                : '与保留项的画面相似度'
             }
           >
             {similarity === 100
@@ -193,7 +193,7 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
 
         {marked && (
           <div className="absolute inset-x-0 bottom-0 bg-[var(--accent-pink)] text-[var(--accent-contrast)] text-caption font-medium text-center py-0.5">
-            移至回收站
+            移至废纸篓
           </div>
         )}
       </div>

@@ -4,10 +4,10 @@
  * 四条演练对应 ROADMAP §10 F41（v0.8.0 公开发布信任版）的恢复清单：
  *   1. config.json.bak 恢复：导入覆盖后，旧配置必须还能从 .bak 拿回来；
  *   2. orphans 路径重连：来源搬家后，按内容指纹把孤儿标注续回主字段；
- *   3. 回收站撤销：按「文件名 + 体积 + mtime」从 ~/.Trash 取回；
+ *   3. 废纸篓撤销：按「文件名 + 体积 + mtime」从 ~/.Trash 取回；
  *   4. 配置导入导出：导出不含 API Key，导入能完整替换并留底。
  *
- * 全部在临时 HOME / 临时 userData 里跑，不碰真实照片库与真实回收站。
+ * 全部在临时 HOME / 临时 userData 里跑，不碰真实照片库与真实废纸篓。
  * 与 main-process 单元测试不同，这里按「演练顺序」执行：
  * 后一步消费前一步留下的磁盘状态 —— 正是真实恢复时的样子。
  */
@@ -115,7 +115,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
   );
 
   /* ---------------------------------------------------------------- 3 */
-  check.section('3. 回收站撤销：三重校验取回');
+  check.section('3. 废纸篓撤销：三重校验取回');
 
   const originalFile = path.join(userData, '待恢复', 'important.jpg');
   fs.mkdirSync(path.dirname(originalFile), { recursive: true });
@@ -149,7 +149,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
     '内容完整',
     fs.existsSync(originalFile) && fs.readFileSync(originalFile).equals(fileBytes)
   );
-  check.check('回收站里的副本已移走', !fs.existsSync(trashed));
+  check.check('废纸篓里的副本已移走', !fs.existsSync(trashed));
 
   /* ---------------------------------------------------------------- 4 */
   check.section('4. 配置导入导出：格式标识与密钥边界');

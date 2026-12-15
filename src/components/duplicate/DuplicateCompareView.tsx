@@ -40,7 +40,7 @@ const rowOf = (photo: Photo) => ({
   taken: formatDateTime(photo.dateTaken),
   created: formatDateTime(photo.dateCreated),
   camera: photo.exif?.model || photo.exif?.make || '—',
-  path: photo.path || '（未落盘）',
+  path: photo.path || '（无磁盘文件）',
 });
 
 /**
@@ -161,7 +161,7 @@ export default function DuplicateCompareView({
               )}
               {group?.kind === 'exact' && (
                 <span className="ml-2 text-caption font-normal text-[var(--accent-green)]">
-                  感知哈希一致
+                  画面完全一致
                 </span>
               )}
             </h2>

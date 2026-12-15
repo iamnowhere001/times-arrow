@@ -47,7 +47,7 @@ export const VideoInfoPanel: React.FC<VideoInfoPanelProps> = ({
           </span>
         </div>
         <div className="flex justify-between">
-          <span className="text-[var(--text-secondary)]">容器格式</span>
+          <span className="text-[var(--text-secondary)]">格式</span>
           <span className="font-medium text-[var(--text-primary)] uppercase">
             {videoExt || '—'}
           </span>

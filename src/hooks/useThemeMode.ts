@@ -1,13 +1,13 @@
 /**
  * 外观模式 Hook（从 App 抽出）。
  *
- * 管理「明亮 / 暗黑 / 跟随系统」三态，并在 theme === 'system' 时通过 matchMedia
+ * 管理「浅色 / 深色 / 跟随系统」三态，并在 theme === 'system' 时通过 matchMedia
  * 实时响应系统深浅色偏好。主题真正变化时挂一次全局颜色过渡，播完立刻摘掉。
  */
 
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
-/** 外观模式：明亮 / 暗黑 / 跟随系统（后两者可实时响应 OS 深浅色偏好） */
+/** 外观模式：浅色 / 深色 / 跟随系统（后两者可实时响应 OS 深浅色偏好） */
 export type Theme = 'dark' | 'light' | 'system';
 
 /**

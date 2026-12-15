@@ -1,7 +1,7 @@
 /**
  * 批量文件操作 Hook（从 App 抽出）。
  *
- * 重命名（单个 / 批量）/ 删除（回收站）/ 移动（跨目录）三条链路的唯一入口：
+ * 重命名（单个 / 批量）/ 删除（废纸篓）/ 移动（跨目录）三条链路的唯一入口：
  *   - 提交锁 fileOpLockRef 防连点（异步执行期间确认按钮仍可点击）；
  *   - 操作前后登记 touchedPaths 过滤 watcher 回环，锁释放后合并应用暂存事件；
  *   - 磁盘成功后同步条目状态（路径 / 名称 / pm:// 地址）与会话级去重集合；
@@ -32,6 +32,7 @@ import {
   movePhotosToTrash,
   type TrashResult,
 } from '@/lib/fs/fileOperations';
+import { bridgeUnavailableText } from '@/lib/platform/runtime';
 import { folderOfPath, joinPath, validateRenameTarget } from '@/lib/fs/pathUtils';
 import { applyPathRestores } from '@/lib/fs/undoSync';
 import {
@@ -97,9 +98,9 @@ export interface FileOperationsResult {
   handleRenamePhoto: (id: string, newName: string) => Promise<void>;
   /** 批量重命名：执行弹窗产出的计划（预览里看到的就是这里执行的） */
   handleBatchRename: (plan: RenamePlan) => Promise<void>;
-  /** 删除确认框的提交（移至回收站） */
+  /** 删除确认框的提交（移至废纸篓） */
   handleConfirmDelete: () => Promise<void>;
-  /** 挑片模式：删除指定的整组照片，复用删除确认同一条回收站链路 */
+  /** 挑片模式：删除指定的整组照片，复用删除确认同一条废纸篓链路 */
   handleDeleteTargets: (targets: Photo[]) => Promise<TrashResult>;
   /** 批量移动入口：先选目标文件夹（macOS 面板里可直接新建文件夹），再执行移动 */
   handleMoveSelected: (targets?: Photo[]) => void;
@@ -272,7 +273,7 @@ export function useFileOperations({
    * 撤销一批移动（2026-12 审查 2.6）。
    *
    * 移动是全部破坏性操作里唯一「完成即不可逆」的一条：重命名有「撤销本次改名」，
-   * 删除有回收站，移动此前只有一个成功 Toast。这里补上同一粒度的入口 ——
+   * 删除有废纸篓，移动此前只有一个成功 Toast。这里补上同一粒度的入口 ——
    * 撤的是**这一批**，不会连带撤掉用户之前做的移动。
    */
   const undoMoveBatch = useCallback(
@@ -317,7 +318,7 @@ export function useFileOperations({
     async (entries: RenamePlanEntry[], plan: RenamePlan) => {
       const api = window.electronAPI;
       if (!api) {
-        showToast('电子API不可用，无法执行重命名操作', 'error');
+        showToast(bridgeUnavailableText('重命名'), 'error');
         return;
       }
 
@@ -467,7 +468,7 @@ export function useFileOperations({
       }
       if (!window.electronAPI) {
         logger.error('Electron API not available');
-        showToast('电子API不可用，无法执行重命名操作', 'error');
+        showToast(bridgeUnavailableText('重命名'), 'error');
         return;
       }
 
@@ -507,7 +508,7 @@ export function useFileOperations({
         // Check if we're in Electron environment
         if (!window.electronAPI) {
           logger.error('Electron API not available');
-          showToast('电子API不可用，无法执行重命名操作', 'error');
+          showToast(bridgeUnavailableText('重命名'), 'error');
           return;
         }
 
@@ -637,15 +638,15 @@ export function useFileOperations({
     async (targets: Photo[]): Promise<TrashResult> => {
       if (targets.length === 0) return EMPTY_TRASH_RESULT;
       if (!window.electronAPI) {
-        showToast('电子 API 不可用，无法执行删除操作', 'error');
+        showToast(bridgeUnavailableText('删除'), 'error');
         return EMPTY_TRASH_RESULT;
       }
 
       // 回环防护：删除会让 watcher 看到一波 removed，登记后由双保险过滤掉
       markPathsTouched(targets.map((p) => p.path));
 
-      // 逐项回收站操作有真实进度可报，大库批量删除不再像卡死
-      beginFileOp('正在移至回收站', targets.length);
+      // 逐项废纸篓操作有真实进度可报，大库批量删除不再像卡死
+      beginFileOp('正在移至废纸篓', targets.length);
       let trash: TrashResult;
       try {
         trash = await movePhotosToTrash(targets, (done) => reportFileOp(done, ''));
@@ -670,7 +671,7 @@ export function useFileOperations({
         pruneDuplicateGroups(deletedIds);
       }
 
-      // 无磁盘路径的条目（拖放降级预览）不会进回收站，必须说明，否则会给人「还能找回」的错觉
+      // 无磁盘路径的条目（拖放降级预览）不会进废纸篓，必须说明，否则会给人「还能找回」的错觉
       const pathlessNote =
         pathlessRemoved > 0 ? `，另有 ${pathlessRemoved} 项无磁盘文件，仅从列表移除` : '';
 
@@ -687,7 +688,7 @@ export function useFileOperations({
         // 首次删除补齐一句「去了哪里、怎么找回」；之后只保留简短结果
         const explain = shouldExplainTrash();
         if (explain) markTrashExplained();
-        const message = `已将 ${deletedIds.size - pathlessRemoved} 张照片移至回收站${pathlessNote}`;
+        const message = `已将 ${deletedIds.size - pathlessRemoved} 张照片移至废纸篓${pathlessNote}`;
         showToast(
           explain ? `${message}，可在「编辑 → 撤销」找回` : message,
           'success',
@@ -735,7 +736,7 @@ export function useFileOperations({
 
   /**
    * 挑片模式的删除入口：目标由调用方给定（标记集合），不再读 selectedIds。
-   * 与删除确认框共用同一个 runDelete，回收站、失败分流、进度与撤销 Toast 完全一致。
+   * 与删除确认框共用同一个 runDelete，废纸篓、失败分流、进度与撤销 Toast 完全一致。
    */
   const handleDeleteTargets = useCallback(
     async (targets: Photo[]): Promise<TrashResult> => {
@@ -756,7 +757,7 @@ export function useFileOperations({
   const handleConfirmDelete = useCallback(async () => {
     if (!window.electronAPI) {
       logger.error('Electron API not available');
-      showToast('电子API不可用，无法执行删除操作', 'error');
+      showToast(bridgeUnavailableText('删除'), 'error');
       return;
     }
 
@@ -768,7 +769,7 @@ export function useFileOperations({
       return;
     }
 
-    // 连点「移至回收站」会让第二轮拿着已删除的路径重试，整批失败并刷屏
+    // 连点「移至废纸篓」会让第二轮拿着已删除的路径重试，整批失败并刷屏
     if (fileOpLockRef.current) return;
     fileOpLockRef.current = true;
     try {
@@ -801,7 +802,7 @@ export function useFileOperations({
       priorTargets?: Record<string, string>
     ) => {
       if (!window.electronAPI) {
-        showToast('电子 API 不可用，无法执行移动操作', 'error');
+        showToast(bridgeUnavailableText('移动'), 'error');
         return;
       }
 
@@ -1040,7 +1041,7 @@ export function useFileOperations({
   const handleMoveSelected = useCallback(
     (targets?: Photo[]) => {
       if (!window.electronAPI) {
-        showToast('电子 API 不可用，无法执行移动操作', 'error');
+        showToast(bridgeUnavailableText('移动'), 'error');
         return;
       }
       const chosen =

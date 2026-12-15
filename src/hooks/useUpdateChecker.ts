@@ -82,7 +82,7 @@ export function useUpdateChecker({
       if (checkInFlightRef.current) return;
       const api = window.electronAPI;
       if (!api?.updateCheck) {
-        if (!silent) setError('当前环境不支持更新检查（仅 Electron 桌面端可用）');
+        if (!silent) setError('更新检查服务尚未就绪，请退出应用后重新打开再试');
         return;
       }
 

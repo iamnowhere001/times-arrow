@@ -83,13 +83,14 @@ const exportOne = async (
   const fileName = `${baseName}.${extOf(format, photo.name)}`;
 
   if (!photo.path) {
-    throw new Error('缺少磁盘路径');
+    throw new Error('这张照片没有磁盘文件，无法导出');
   }
 
   if (format === 'original') {
     // 原格式交给主进程按字节复制：大文件不经过 base64，内存峰值与文件体积解耦
     const result = await copyFileUnique(photo.path, targetDir, fileName);
-    if (!result) throw new Error('缺少磁盘路径');
+    // undefined = 通道缺失（不是用户取消）：目录早就选好了，此时只可能是连接断了
+    if (!result) throw new Error('应用内部连接已断开，请退出应用后重新打开再试');
     if (!result.ok) throw new Error(result.error);
     // 原格式是逐字节复制，拍摄信息原样保留
     return 'kept';
@@ -107,7 +108,7 @@ const exportOne = async (
   canvas.width = img.naturalWidth;
   canvas.height = img.naturalHeight;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas 不可用');
+  if (!ctx) throw new Error('导出功能不可用，请重试');
   // JPEG 无透明通道：白底填充避免透明区域变黑
   if (format === 'image/jpeg') {
     ctx.fillStyle = '#FFFFFF';
@@ -129,7 +130,7 @@ const exportOne = async (
   const base64 = await bytesToBase64(output);
 
   const result = await writeFileUnique(targetDir, fileName, base64);
-  if (!result) throw new Error('缺少磁盘路径');
+  if (!result) throw new Error('应用内部连接已断开，请退出应用后重新打开再试');
   if (!result.ok) throw new Error(result.error);
 
   if (!hadExif) return 'none';

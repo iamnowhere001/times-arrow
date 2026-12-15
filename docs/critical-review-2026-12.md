@@ -128,7 +128,7 @@ const fileId = fileIds[info.path] || `path:${info.path}`;
 
 ### 2.6 移动不可撤销，而重命名可撤销
 
-**证据**：重命名有「撤销本次改名」（`undoRenameBatch`），删除有回收站，**移动成功后没有任何撤销入口**——`doRunMove` 结尾只有一条 success Toast（`src/hooks/useFileOperations.ts`）。移到库外还会直接从列表移除条目。
+**证据**：重命名有「撤销本次改名」（`undoRenameBatch`），删除有废纸篓，**移动成功后没有任何撤销入口**——`doRunMove` 结尾只有一条 success Toast（`src/hooks/useFileOperations.ts`）。移到库外还会直接从列表移除条目。
 
 **为什么严重**：这是全部破坏性操作里唯一不可撤销的一条，而它恰恰最容易点错目标文件夹。撤销能力的分布不对称，说明它不是一个统一的设计，而是逐个功能补上去的。
 

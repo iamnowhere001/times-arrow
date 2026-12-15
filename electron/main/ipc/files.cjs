@@ -308,7 +308,7 @@ function createFileIpc({
 
     // 先记下体积与修改时间：撤销时要靠它们从 ~/.Trash 里认出同一份文件
     const stat = await fs.promises.stat(filePath).catch(() => null);
-    // Electron 官方回收站 API：跨平台、无 shell 注入风险
+    // Electron 官方废纸篓 API：跨平台、无 shell 注入风险
     await shell.trashItem(filePath);
     await recordOperation({
       type: 'delete',

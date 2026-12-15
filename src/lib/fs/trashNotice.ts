@@ -1,7 +1,7 @@
 /**
  * 「第一次删除」的信任说明（2026-12-02）。
  *
- * 应用最强的差异点是「删除进系统回收站、可撤销」，但这句话此前只写在 README。
+ * 应用最强的差异点是「删除进废纸篓、可撤销」，但这句话此前只写在 README。
  * 首次删除成功时补一句说明，把承诺放在用户真正发生删除的那一刻兑现；
  * 之后不再重复，避免每条删除 Toast 都变长。
  *
@@ -10,7 +10,7 @@
 
 const STORAGE_KEY = 'photominder.trashNoticeShown';
 
-/** 是否需要在这次删除后解释回收站语义（首次为 true） */
+/** 是否需要在这次删除后解释废纸篓语义（首次为 true） */
 export function shouldExplainTrash(): boolean {
   if (typeof window === 'undefined') return false;
   try {
