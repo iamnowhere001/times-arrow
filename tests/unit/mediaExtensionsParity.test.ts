@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
  * 为什么要有这一条：
  * - 渲染层用 `src/lib/media/mediaTypes.ts` 的 `IMAGE_EXTENSIONS` / `VIDEO_EXTENSIONS`
  *   决定「这条能不能显示、按什么 MIME 请求」；
- * - 主进程用 `electron/main/media-pipeline.cjs` 里的同名表决定「扫描时收不收、拖放收不收」。
+ * - 主进程用 `electron/main/media/extensions.cjs` 里的同名表决定「扫描时收不收、拖放收不收」。
  * - 两边是两份手抄本，只靠注释约定「必须保持一致」。只改一边的后果是**裂脑**：
  *   渲染层能导入，主进程扫描却把它过滤掉（或者反过来，扫描进了库、渲染层当未知类型）。
  *
@@ -21,7 +21,7 @@ import { resolve } from 'node:path';
 
 const ROOT = resolve(__dirname, '../..');
 const RENDERER_FILE = resolve(ROOT, 'src/lib/media/mediaTypes.ts');
-const MAIN_FILE = resolve(ROOT, 'electron/main/media-pipeline.cjs');
+const MAIN_FILE = resolve(ROOT, 'electron/main/media/extensions.cjs');
 
 /** 从 `const X = new Set([...]);` 里取出全部字符串字面量（去前导点、去重、排序） */
 function readSetLiteral(source: string, name: string, file: string): string[] {

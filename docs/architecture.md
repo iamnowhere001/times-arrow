@@ -161,6 +161,9 @@ electron/
 │   ├── media/full-preview.cjs  整图预览编码口径（最长边 2560 / q0.82）
 │   ├── media/hash-index.cjs  dHash 跨会话索引（`fileId → 哈希`）的校验与裁剪（派生数据，不进配置）
 │   ├── media/audio-tags.cjs  音频标签与封面解析（零依赖：ID3v2 / MP4 ilst / FLAC 块；时长可估）
+│   ├── media/extensions.cjs  媒体扩展名三表与 MIME 映射（主进程唯一来源；与渲染层同名表对齐）
+│   ├── media/limiter.cjs     并发限流器（磁盘 / 解码密集任务共用）
+│   ├── media/thumb-cache.cjs 缩略图缓存字节预算、淘汰纯函数与缓存 URL
 │   ├── face/                 model-store.cjs（下载+校验）· scrfd.cjs（检测）·
 │   │                         arcface.cjs（对齐+特征）· cluster.cjs（聚类）·
 │   │                         service.cjs（索引 / 扫描 / 封面 / IPC）

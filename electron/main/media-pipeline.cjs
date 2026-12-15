@@ -27,56 +27,41 @@ const {
   fullPreviewCachePrefix,
   isLegacyFullPreviewName,
   FULL_PREVIEW_MAX_EDGE,
-  FULL_PREVIEW_PREFIXES,
 } = require('./media/full-preview.cjs');
 // .livp 实况照片包：主图与实况视频按条目偏移从原包里读，不解压落盘
 const livp = require('./livp.cjs');
 // 音频标签与封面：手写零依赖解析，只取曲名 / 艺术家 / 专辑 / 封面 / 时长
 const { readAudioTags } = require('./media/audio-tags.cjs');
+// 并发限流器：与管线状态无关的纯工具（见 media/limiter.cjs）
+const { createLimiter } = require('./media/limiter.cjs');
+// 媒体扩展名表与 MIME 映射：主进程侧唯一来源，与渲染层 mediaTypes.ts 的
+// 一致性由 tests/unit/mediaExtensionsParity.test.ts 守着
+const {
+  AUDIO_EXTENSIONS,
+  IMAGE_EXTENSIONS,
+  VIDEO_EXTENSIONS,
+  isHeicFile,
+  isVideoFile,
+  isAudioFile,
+  isMediaFile,
+  mimeTypeFor,
+} = require('./media/extensions.cjs');
+// 缩略图缓存的纯函数与字节预算（见 media/thumb-cache.cjs）
+const {
+  thumbEntryKind,
+  chooseThumbPruneTargets,
+  thumbUrlForKey,
+  THUMB_BUDGET_BYTES,
+  FULL_PREVIEW_BUDGET_BYTES,
+  PRUNE_TARGET_RATIO,
+  PRUNE_MIN_ENTRIES,
+} = require('./media/thumb-cache.cjs');
 
 const readFile = promisify(fs.readFile);
 const writeFile = promisify(fs.writeFile);
 const unlink = promisify(fs.unlink);
 const readdir = promisify(fs.readdir);
 const stat = promisify(fs.stat);
-
-/**
- * 缩略图缓存的两类内容，淘汰预算分开算。
- *
- * - `thumb`：卡片用的小图（几十 KB），可随时重建，是缓存的主力；
- * - `full`：HEIC / .livp 转出来的**整图预览**（平均 2.6 MB，实测最大一类），
- *   生成最贵（libheif 软解以秒计），但同样可重建。
- *
- * 分开预算的理由：一个 6 MB 的整图预览和一个 45 KB 的缩略图在「文件数」口径下
- * 权重完全相同 —— 实测 15,905 个文件没超任何数量上限，却占了 7.8 GB，
- * 其中 7.2 GB 是整图预览。数量不是资源，字节才是。
- *
- * 前缀表与「旧代际判定」放在 `media/full-preview.cjs`：代际版本在那里，
- * 这里只消费，避免两处各写一份 `v2`。
- */
-
-/** 该缓存文件名属于哪一类（整图预览 / 普通缩略图） */
-function thumbEntryKind(name) {
-  return FULL_PREVIEW_PREFIXES.some((prefix) => name.startsWith(prefix)) ? 'full' : 'thumb';
-}
-
-/**
- * 纯函数：按最后访问时间挑出要淘汰的文件名，直到剩余体积不超过预算。
- *
- * 放在 createMediaPipeline 外面，才能被主进程测试直接喂数据。
- * `keepBytes` 为 0 时全删；空列表返回空。输入数组不被修改。
- */
-function chooseThumbPruneTargets(items, keepBytes) {
-  const sorted = [...items].sort((a, b) => a.accessedAt - b.accessedAt);
-  let total = sorted.reduce((sum, item) => sum + (item.size || 0), 0);
-  const removed = [];
-  for (const item of sorted) {
-    if (total <= keepBytes) break;
-    removed.push(item.name);
-    total -= item.size || 0;
-  }
-  return removed;
-}
 
 function createMediaPipeline({
   userDataDir,
@@ -88,32 +73,8 @@ function createMediaPipeline({
 }) {
   // ---------------------------------------------------------------------------
   // 并发控制：所有磁盘/解码密集型任务都必须限流，避免 EMFILE 与内存尖峰
+  // （createLimiter 本体见 media/limiter.cjs）
   // ---------------------------------------------------------------------------
-  function createLimiter(concurrency) {
-    let active = 0;
-    const queue = [];
-
-    const pump = () => {
-      while (active < concurrency && queue.length > 0) {
-        const job = queue.shift();
-        active += 1;
-        Promise.resolve()
-          .then(job.task)
-          .then(job.resolve, job.reject)
-          .finally(() => {
-            active -= 1;
-            pump();
-          });
-      }
-    };
-
-    return (task) =>
-      new Promise((resolve, reject) => {
-        queue.push({ task, resolve, reject });
-        pump();
-      });
-  }
-
   const thumbLimiter = createLimiter(8);
   const metaLimiter = createLimiter(8);
   // 导入准备同时读指纹（64 KB）与元数据；与缩略图错开，避免争抢磁盘队列
@@ -126,84 +87,7 @@ function createMediaPipeline({
   // 兜底转码器：正常显示走渲染层 WebCodecs 硬解，只有它不可用时才会落到这里
   const heicConverter = createHeicConverter({ logger });
 
-  const AUDIO_EXTENSIONS = new Set([
-    '.mp3',
-    '.m4a',
-    '.m4b',
-    '.aac',
-    '.wav',
-    '.flac',
-    '.aiff',
-    '.aif',
-    '.ogg',
-    '.oga',
-    '.opus',
-    '.wma',
-    '.ape',
-    '.amr',
-    '.mka',
-  ]);
-
-  const IMAGE_EXTENSIONS = new Set([
-    '.jpg',
-    '.jpeg',
-    '.png',
-    '.gif',
-    '.webp',
-    '.svg',
-    '.heic',
-    '.heif',
-    '.avif',
-    '.bmp',
-    '.tif',
-    '.tiff',
-    // 实况照片包（内部是 HEIC/JPEG + MOV），按图片入口导入，显示与播放见 livp.cjs
-    '.livp',
-  ]);
-
-  // 常见视频容器。Chromium 原生可解码的主要是 mp4/m4v/mov(H.264)/webm/ogv，
-  // 其余格式仍可导入与整理（重命名 / 删除 / 在访达中显示），能否播放取决于内置编解码器。
-  const VIDEO_EXTENSIONS = new Set([
-    '.mp4',
-    '.m4v',
-    '.mov',
-    '.webm',
-    '.ogv',
-    '.ogg',
-    '.mkv',
-    '.avi',
-    '.wmv',
-    '.flv',
-    '.3gp',
-    '.3g2',
-    '.mpeg',
-    '.mpg',
-    '.m2ts',
-    '.mts',
-    '.ts',
-    '.asf',
-    '.rm',
-    '.rmvb',
-    '.vob',
-    '.f4v',
-    '.divx',
-    '.dv',
-    '.mxf',
-  ]);
-
   const MAX_SCAN_DEPTH = 12;
-  /**
-   * 磁盘缓存的**字节**预算（不再是文件数）。
-   *
-   * 口径：普通缩略图 1 GiB、整图预览 1.5 GiB，合计上限 2.5 GiB。
-   * 旧口径是 20000 个文件 —— 15,905 个文件就能占 7.8 GB，而清理从未触发。
-   * 超出预算时砍到 80%（留出滞回，避免每次写入都清一遍）。
-   */
-  const THUMB_BUDGET_BYTES = 1024 * 1024 * 1024;
-  const FULL_PREVIEW_BUDGET_BYTES = 1536 * 1024 * 1024;
-  const PRUNE_TARGET_RATIO = 0.8;
-  /** 缓存条目太少时不做全目录 stat：几十个文件的清理没有意义，只会白读盘 */
-  const PRUNE_MIN_ENTRIES = 200;
 
   /**
    * 图片尺寸缓存落在 userData 根下，由一个独立的 JSON 文件承载 ——
@@ -261,94 +145,6 @@ function createMediaPipeline({
    */
   const THUMB_RENDER_VERSION = 2;
 
-  const isHeicFile = (filePath) => {
-    const ext = path.extname(filePath).toLowerCase();
-    return ext === '.heic' || ext === '.heif';
-  };
-
-  const isVideoFile = (filePath) => VIDEO_EXTENSIONS.has(path.extname(filePath).toLowerCase());
-  const isAudioFile = (filePath) => AUDIO_EXTENSIONS.has(path.extname(filePath).toLowerCase());
-  const isMediaFile = (filePath) => {
-    const ext = path.extname(filePath).toLowerCase();
-    return IMAGE_EXTENSIONS.has(ext) || VIDEO_EXTENSIONS.has(ext) || AUDIO_EXTENSIONS.has(ext);
-  };
-
-  const VIDEO_MIME_TYPES = {
-    '.mp4': 'video/mp4',
-    '.m4v': 'video/x-m4v',
-    '.mov': 'video/quicktime',
-    '.webm': 'video/webm',
-    '.ogv': 'video/ogg',
-    '.ogg': 'video/ogg',
-    '.mkv': 'video/x-matroska',
-    '.avi': 'video/x-msvideo',
-    '.wmv': 'video/x-ms-wmv',
-    '.flv': 'video/x-flv',
-    '.3gp': 'video/3gpp',
-    '.3g2': 'video/3gpp2',
-    '.mpeg': 'video/mpeg',
-    '.mpg': 'video/mpeg',
-    '.m2ts': 'video/mp2t',
-    '.mts': 'video/mp2t',
-    '.ts': 'video/mp2t',
-    '.asf': 'video/x-ms-asf',
-    '.vob': 'video/dvd',
-    '.f4v': 'video/x-f4v',
-    '.mxf': 'application/mxf',
-  };
-
-  const AUDIO_MIME_TYPES = {
-    '.mp3': 'audio/mpeg',
-    '.m4a': 'audio/mp4',
-    '.m4b': 'audio/mp4',
-    '.aac': 'audio/aac',
-    '.wav': 'audio/wav',
-    '.flac': 'audio/flac',
-    '.aiff': 'audio/aiff',
-    '.aif': 'audio/aiff',
-    '.ogg': 'audio/ogg',
-    '.oga': 'audio/ogg',
-    '.opus': 'audio/ogg',
-    '.wma': 'audio/x-ms-wma',
-    '.ape': 'audio/x-ape',
-    '.amr': 'audio/amr',
-    '.mka': 'audio/x-matroska',
-  };
-
-  const mimeTypeFor = (filePath) => {
-    const ext = path.extname(filePath).toLowerCase();
-    if (VIDEO_MIME_TYPES[ext]) return VIDEO_MIME_TYPES[ext];
-    if (AUDIO_MIME_TYPES[ext]) return AUDIO_MIME_TYPES[ext];
-    switch (ext) {
-      case '.jpg':
-      case '.jpeg':
-        return 'image/jpeg';
-      case '.png':
-        return 'image/png';
-      case '.gif':
-        return 'image/gif';
-      case '.webp':
-        return 'image/webp';
-      case '.svg':
-        return 'image/svg+xml';
-      case '.avif':
-        return 'image/avif';
-      case '.bmp':
-        return 'image/bmp';
-      case '.tif':
-      case '.tiff':
-        return 'image/tiff';
-      case '.heic':
-      case '.heif':
-        return 'image/heic';
-      // pm://file 对 .livp 会先取出包内主图并转成 JPEG，因此对外按 JPEG 提供
-      case '.livp':
-        return 'image/jpeg';
-      default:
-        return 'application/octet-stream';
-    }
-  };
-
   // ---------------------------------------------------------------------------
   // 缩略图：生成一次后落到 userData/thumbnails，之后命中即返回，重启后仍可复用
   // ---------------------------------------------------------------------------
@@ -361,10 +157,6 @@ function createMediaPipeline({
     }
     return thumbDir;
   }
-
-  // 注意：必须使用 pm://<host>/... 形式。
-  // pm:///thumb/x 这类「空 host」写法会被 Chromium 折叠成 host=thumb，导致路径解析错位。
-  const thumbUrlForKey = (key) => `pm://local/thumb/${key}.jpg`;
 
   /**
    * 缩略图的显式访问索引。
