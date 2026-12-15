@@ -57,6 +57,8 @@ interface SidebarProps extends LocationSectionProps {
   onDeleteManualAlbum: (id: string) => void;
   /** 在侧栏里上移 / 下移，改变相簿排序 */
   onMoveManualAlbum: (id: string, offset: -1 | 1) => void;
+  /** 照片拖到手动相簿行上：把这些路径对应的照片加入该相簿 */
+  onDropPhotosToAlbum: (filePaths: string[], albumId: string) => void;
   /** 打开标签管理（重命名 / 合并 / 删除） */
   onOpenTagManager: () => void;
   /** v0.7.0：全库标签频次（与批量标签面板同源） */
@@ -140,6 +142,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onRenameManualAlbum,
   onDeleteManualAlbum,
   onMoveManualAlbum,
+  onDropPhotosToAlbum,
   onOpenTagManager,
   rankedTags,
   activeTags,
@@ -315,6 +318,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               onRenameManualAlbum={onRenameManualAlbum}
               onDeleteManualAlbum={onDeleteManualAlbum}
               onMoveManualAlbum={onMoveManualAlbum}
+              onDropPhotosToAlbum={onDropPhotosToAlbum}
             />
           </nav>
 

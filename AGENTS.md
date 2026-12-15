@@ -7,7 +7,7 @@
 
 ## 0. 60 秒接手
 
-**显影 / Proof** 是一个 macOS 本地照片整理工作台：整理动作直接作用于磁盘，标注按内容指纹记录，默认不联网。当前是**公开测试分发**（ad-hoc 签名、未公证，首次启动需右键「打开」放行），不是 App Store 应用。
+**显影 / Proof** 是一个 MIT 许可、开源的 macOS 本地照片整理工作台：整理动作直接作用于磁盘，标注按内容指纹记录，默认不联网。当前是**公开测试分发**（ad-hoc 签名、未公证，首次启动需按 DMG 内「打开前请读.txt」右键「打开」放行），不是 App Store 应用。
 
 开工就按这个顺序：
 
@@ -28,12 +28,12 @@
 | 项 | 内容 |
 | --- | --- |
 | 产品 | 界面显示名「显影」，英文名 `Proof`（本地照片整理工作台）；仓库 / `productName` / `appId` / 数据目录 / DMG 文件名 / 导出格式标识保留 `PhotoMinder` |
-| 定位 | **可公开下载**的 macOS arm64 **本地**照片整理工作台；公开测试分发（ad-hoc 签名 + SHA256 + 首次放行说明）；不做云同步、账号、遥测、静默自动更新 |
+| 定位 | **MIT 许可、开源**、可公开下载的 macOS arm64 **本地**照片整理工作台；公开测试分发（ad-hoc 签名 + SHA256 + DMG 内放行说明）；不做云同步、账号、遥测、静默自动更新 |
 | 核心承诺 | 文件操作直接作用于磁盘；除显式触发的 AI 分析、可关闭的更新检查、人像模型首次下载外不发起网络请求 |
 | 技术栈 | Electron 45 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4；主进程 CommonJS（`electron/**/*.cjs`），渲染进程 TS ESM（`src/`） |
 | 数据目录 | macOS：`~/Library/Application Support/PhotoMinder/` |
 | 当前版本 | `0.7.8`（2026-12-14 发布，tag `v0.7.8`） |
-| 当前批次 | **尾款**（`ROADMAP.md` §4.11：F81 尾款、F82 / F84 / F44 验收、F88 / F89 实测待补）；之后依次是搬得走、礼节与减债、赌注。产品优先级以 §4 为准，任务状态以 §10 为准；发布按用户价值排期（ADR-031），`[x]` 是验收结论（ADR-035） |
+| 当前批次 | **无在飞产品批次**：本批「顺手」（`ROADMAP.md` §4.11：F90 拖入 / F91 拆回 / F81 尾最近条件 / F92 DMG 说明）已合入 `[Unreleased]` 待发版验收；尾款剩余为人工实测（F81 p95、F82、F84、F44 尾、F88、F89）。下一批候选：搬得走（F47 / K5）与开源就绪（O1–O4）可并行。产品优先级以 §4 为准，任务状态以 §10 为准；`[x]` 是验收结论（ADR-035） |
 | 质量基线 | `npm run check` 全绿；测试数量以命令输出为准，不写死 |
 
 行为以 [`README.md`](./README.md) 为准；架构、数据模型与关键取舍分别以 [`docs/architecture.md`](./docs/architecture.md)、[`docs/data-model.md`](./docs/data-model.md)、[`docs/decisions.md`](./docs/decisions.md) 为准；能连哪些外部服务见 [`docs/external.md`](./docs/external.md)。

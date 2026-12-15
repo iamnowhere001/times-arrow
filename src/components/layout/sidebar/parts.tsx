@@ -289,6 +289,11 @@ export const AlbumRow: React.FC<{
   actionsWidth?: 'pr-14' | 'pr-24';
   title: string;
   icon: React.ReactNode;
+  /** 拖入照片落点：仅手动相簿启用；高亮与事件由侧栏组织区提供 */
+  dropActive?: boolean;
+  onDragOver?: (event: React.DragEvent<HTMLLIElement>) => void;
+  onDragLeave?: (event: React.DragEvent<HTMLLIElement>) => void;
+  onDrop?: (event: React.DragEvent<HTMLLIElement>) => void;
 }> = ({
   name,
   count,
@@ -304,8 +309,17 @@ export const AlbumRow: React.FC<{
   actionsWidth = 'pr-14',
   title,
   icon,
+  dropActive,
+  onDragOver,
+  onDragLeave,
+  onDrop,
 }) => (
-  <li className="group/album relative">
+  <li
+    className="group/album relative"
+    onDragOver={onDragOver}
+    onDragLeave={onDragLeave}
+    onDrop={onDrop}
+  >
     {editing ? (
       <AlbumRenameInput
         value={editingName}
@@ -339,6 +353,12 @@ export const AlbumRow: React.FC<{
       <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5 opacity-0 pointer-events-none group-hover/album:opacity-100 group-hover/album:pointer-events-auto group-focus-within/album:opacity-100 group-focus-within/album:pointer-events-auto transition-opacity duration-150">
         {actions}
       </div>
+    )}
+    {dropActive && (
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-sm bg-[rgba(var(--accent-blue-rgb),0.14)] ring-2 ring-inset ring-[var(--accent-blue)]"
+      />
     )}
   </li>
 );

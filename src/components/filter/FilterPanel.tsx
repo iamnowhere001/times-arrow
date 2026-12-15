@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { useModalA11y } from '@/hooks/useModalA11y';
 import { PhotoFilters } from '@/types';
+import type { RecentCondition } from '@/lib/filter/recentConditions';
 import {
   DATE_PRESET_OPTIONS,
   DURATION_FILTER_OPTIONS,
@@ -26,6 +27,10 @@ interface FilterPanelProps {
   /** 库中是否含视频：决定是否展示时长筛选 */
   hasVideos: boolean;
   onClose: () => void;
+  /** 本次会话用过的条件（搜索词 + 筛选快照，最新在前） */
+  recentConditions?: RecentCondition[];
+  /** 点「最近条件」：同时恢复搜索词与筛选 */
+  onApplyCondition?: (condition: RecentCondition) => void;
 }
 
 /** 小号可选胶囊：分段选择与多选清单共用一套视觉 */
@@ -74,6 +79,8 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
   options,
   hasVideos,
   onClose,
+  recentConditions = [],
+  onApplyCondition,
 }) => {
   const datePreset = matchDatePreset(filters);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -266,6 +273,28 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
           </div>
           <p className="mt-1.5 text-micro text-[var(--text-quaternary)]">
             仅对视频生效；时长在加载后显示。
+          </p>
+        </section>
+      )}
+
+      {/* 最近条件（会话内）：清空条件后一键回到刚才那组（F81 尾款） */}
+      {recentConditions.length > 0 && onApplyCondition && (
+        <section className="pt-4 border-t border-[var(--border-subtle)]">
+          <SectionTitle>最近条件</SectionTitle>
+          <div className="flex flex-wrap gap-1.5">
+            {recentConditions.map((condition) => (
+              <Chip
+                key={condition.key}
+                active={false}
+                onClick={() => onApplyCondition(condition)}
+                title={`重新应用：${condition.label}（只在本次会话记住）`}
+              >
+                <span className="block max-w-[220px] truncate">{condition.label}</span>
+              </Chip>
+            ))}
+          </div>
+          <p className="mt-1.5 text-micro text-[var(--text-quaternary)]">
+            只在本次会话记住；同时恢复搜索词与筛选。
           </p>
         </section>
       )}

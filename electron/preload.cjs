@@ -237,8 +237,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getFacePersonPhotos: (personId) => ipcRenderer.invoke('face-person-photos', personId),
   /** 给人物改名 */
   renameFacePerson: (personId, name) => ipcRenderer.invoke('face-person-rename', { personId, name }),
-  /** 把若干人物合并进目标人物 */
+  /** 把若干人物合并进目标人物（记录合并来源，可再用 splitFacePerson 拆回） */
   mergeFacePeople: (targetId, sourceIds) => ipcRenderer.invoke('face-person-merge', { targetId, sourceIds }),
+  /** 把合并后的人物拆回合并前的各位人物；只改人像归属，不动照片 */
+  splitFacePerson: (personId) => ipcRenderer.invoke('face-person-split', { personId }),
   /** 照片级纠正：targetId 为 null 表示从该人物移除，否则移动到目标人物 */
   reassignFacePhotos: (payload) => ipcRenderer.invoke('face-person-reassign', payload),
   /** 相似人物建议：按人物质心余弦相似度列出可能同一人的组合 */

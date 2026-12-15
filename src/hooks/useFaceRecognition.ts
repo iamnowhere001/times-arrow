@@ -240,6 +240,57 @@ export function useFaceRecognition(photos: Photo[]) {
   );
 
   /**
+   * 拆回合并：把合并结果恢复成合并前的各位人物（F91）。
+   * 只改 faces.json 的归属；当前正看这位人物时同步刷新照片墙。
+   */
+  const splitPerson = useCallback(
+    async (personId: string) => {
+      setBusy(true);
+      try {
+        const result = await window.electronAPI.splitFacePerson(personId);
+        if (!result.ok) {
+          setError(result.error);
+          return null;
+        }
+        const { restored, targetId } = result.data;
+        setNotice(
+          restored > 0
+            ? `已拆回 ${restored} 位人物；只改人像归属，照片未动`
+            : '合并记录已失效，没有可拆回的人物'
+        );
+        const listResult = await window.electronAPI.listFacePeople();
+        if (listResult.ok) {
+          setPeople(listResult.data);
+          if (selectedPerson?.id === targetId) {
+            const updated = listResult.data.find((person) => person.id === targetId);
+            if (updated) {
+              setSelectedPerson(updated);
+              const photosResult = await window.electronAPI.getFacePersonPhotos(targetId);
+              if (photosResult.ok) {
+                const matched = photosResult.data
+                  .map((ref: FacePersonPhotoRef) => photoByFileId.get(ref.fileId))
+                  .filter((photo): photo is Photo => Boolean(photo));
+                matched.sort((a, b) => photoTakenTime(b) - photoTakenTime(a));
+                setPersonPhotos(matched);
+              }
+            } else {
+              setSelectedPerson(null);
+              setPersonPhotos([]);
+            }
+          }
+        } else {
+          await refreshPeople();
+        }
+        await refreshStatus();
+        return result.data;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [photoByFileId, refreshPeople, refreshStatus, selectedPerson]
+  );
+
+  /**
    * 照片级纠正：把选中的照片从当前人物移除（targetId=null），或移到另一位人物。
    * 只改人物归属，不删除照片，也不影响其他人物。
    */
@@ -336,6 +387,7 @@ export function useFaceRecognition(photos: Photo[]) {
     clearIndex,
     renamePerson,
     mergePeople,
+    splitPerson,
     reassignPersonPhotos,
     findSimilarPeople,
     openPerson,

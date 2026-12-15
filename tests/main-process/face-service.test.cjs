@@ -138,6 +138,64 @@ async function main() {
     );
   }
 
+  section('合并可拆回');
+  {
+    const { service, state } = createService(seed());
+    const merged = await service.mergePeople('p1', ['p2']);
+    check('合并移动了 p2 的人脸', merged.moved === 1 && merged.targetId === 'p1');
+    check(
+      '合并记录写进目标人物',
+      state.data.people.find((p) => p.id === 'p1')?.mergedFrom?.length === 1
+    );
+    const people = await service.listPeople();
+    check('人物摘要带可拆回人数', people.find((person) => person.id === 'p1')?.mergedCount === 1);
+
+    const split = await service.splitPerson('p1');
+    check('拆回 1 位人物与 1 张脸', split.restored === 1 && split.moved === 1);
+    check('原人物 id 与名字恢复', split.people[0]?.id === 'p2' && split.people[0]?.name === '');
+    check('脸键回到原人物', state.data.assignments['b#0'] === 'p2');
+    check(
+      '目标保留自己的人脸',
+      state.data.assignments['a#0'] === 'p1' && state.data.assignments['a#1'] === 'p1'
+    );
+    check('合并记录已清除', !state.data.people.find((p) => p.id === 'p1')?.mergedFrom);
+    check(
+      '再次拆回报可读错误',
+      await expectError(() => service.splitPerson('p1'), '这位人物没有可拆回的合并')
+    );
+  }
+
+  section('嵌套合并可一次拆回全部来源');
+  {
+    const { service, state } = createService(seed());
+    await service.mergePeople('p1', ['p2']);
+    await service.mergePeople('p3', ['p1']);
+    check(
+      '目标 p3 记录了两个来源组',
+      state.data.people.find((person) => person.id === 'p3')?.mergedFrom?.length === 2
+    );
+    const split = await service.splitPerson('p3');
+    check('拆回 p1 与 p2 两位人物', split.restored === 2 && split.moved === 3);
+    check(
+      'a 组回到 p1、b 组回到 p2、p3 保留自己',
+      state.data.assignments['a#0'] === 'p1' &&
+        state.data.assignments['a#1'] === 'p1' &&
+        state.data.assignments['b#0'] === 'p2' &&
+        state.data.assignments['c#0'] === 'p3'
+    );
+  }
+
+  section('合并后被手动移走的脸不被拆回追回');
+  {
+    const { service, state } = createService(seed());
+    await service.mergePeople('p1', ['p2']);
+    await service.reassignPhotos('p1', 'p3', ['b']);
+    const split = await service.splitPerson('p1');
+    check('没有仍归属目标的脸可拆回', split.restored === 0 && split.moved === 0);
+    check('手动纠正的归属保持不动', state.data.assignments['b#0'] === 'p3');
+    check('p2 不会被复活', !state.data.people.some((person) => person.id === 'p2'));
+  }
+
   section('参数校验');
   {
     const { service } = createService(seed());

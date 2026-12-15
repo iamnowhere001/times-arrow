@@ -1200,6 +1200,25 @@ const App: React.FC = () => {
     void handleMoveToFolder(targets, targetDir);
   };
 
+  /**
+   * 相簿行的落点：把拖过来的照片加入该手动相簿。
+   * 与侧栏树落点同一份路径 → 条目回连；标注仍按内容指纹记录，入簿只写成员表。
+   */
+  const handleDropPhotosToAlbum = useCallback(
+    (filePaths: string[], albumId: string) => {
+      const byPath = new Map(photosRef.current.map((p) => [p.path, p]));
+      const targets = filePaths
+        .map((path) => byPath.get(path))
+        .filter((p): p is Photo => Boolean(p));
+      if (targets.length === 0) {
+        showToast('拖过来的项目不在当前列表中，无法加入相簿', 'info');
+        return;
+      }
+      addToAlbum(albumId, targets);
+    },
+    [addToAlbum, showToast]
+  );
+
   // 重复检测的完整流程（检测 / 取消 / 退出 / 结果内删除）已迁至 hooks/useDuplicateDetection
 
   // Context Menu Actions（菜单项构造逻辑见 contextMenuActions.ts）
@@ -1620,6 +1639,7 @@ const App: React.FC = () => {
           onRenameManualAlbum={renameManualAlbum}
           onDeleteManualAlbum={handleDeleteManualAlbum}
           onMoveManualAlbum={moveManualAlbum}
+          onDropPhotosToAlbum={handleDropPhotosToAlbum}
           onOpenTagManager={modals.tagManager.open}
           directorySources={directorySources}
           folderTree={folderTree}

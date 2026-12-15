@@ -415,6 +415,8 @@ export interface FacePerson {
   photoCount: number;
   /** pm://local/face/<封面文件>；封面缺失时为 null */
   coverUrl: string | null;
+  /** 合并结果上可按原分组拆回的人数；0 表示不是合并结果 */
+  mergedCount: number;
 }
 
 /** 某个人的照片引用：按 fileId 回连渲染层已有的 Photo */

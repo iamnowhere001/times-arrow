@@ -1,6 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { PhotoFilters } from '@/types';
 import { countAdvancedFilters } from '@/lib/filter/filters';
+import { recentConditions } from '@/lib/filter/recentConditions';
+import { applyViewCondition } from '@/lib/state/view';
 import {
   analyzeSearchDraft,
   applySearchSuggestion,
@@ -468,6 +470,10 @@ const Toolbar: React.FC<ToolbarProps> = ({
                   options={filterOptions}
                   hasVideos={hasVideos}
                   onClose={() => setFilterOpen(false)}
+                  recentConditions={recentConditions()}
+                  onApplyCondition={(condition) =>
+                    applyViewCondition(condition.query, condition.filters)
+                  }
                 />
               </>
             )}

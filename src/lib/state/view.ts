@@ -19,6 +19,7 @@
 import { LibraryLocation, MediaFilter, PhotoFilters } from '@/types';
 import { createEmptyFilters } from '@/lib/filter/filters';
 import { EMPTY_LOCATION } from '@/lib/filter/location';
+import { recordRecentCondition } from '@/lib/filter/recentConditions';
 import { createDomainStore } from './createStore';
 
 export interface ViewState {
@@ -44,6 +45,8 @@ export function setFilters(
   const next = typeof action === 'function' ? action(previous) : action;
   if (next === previous) return;
   viewStore.setState({ filters: next });
+  // 每次条件变化都记一次；连续输入由 recentConditions 的合并规则收敛成一条
+  recordRecentCondition(viewStore.getSnapshot().searchQuery, next);
 }
 
 /** 合并式更新：筛选面板、条件条、空状态按钮共用 */
@@ -62,6 +65,7 @@ export function setSearchQuery(action: string | ((previous: string) => string)):
   const next = typeof action === 'function' ? action(previous) : action;
   if (next === previous) return;
   viewStore.setState({ searchQuery: next });
+  recordRecentCondition(next, viewStore.getSnapshot().filters);
 }
 
 /** 位置整体替换 */
@@ -75,12 +79,26 @@ export function setLocation(
 }
 
 /**
+ * 一次写入搜索词与完整筛选（最近条件应用用）。
+ *
+ * 必须一次 setState：分两次写会先闪一帧「新搜索词 + 旧筛选」的中间结果，
+ * 也会把那次中间态记进最近条件里。
+ */
+export function applyViewCondition(query: string, filters: PhotoFilters): void {
+  viewStore.setState({ searchQuery: query, filters });
+  recordRecentCondition(query, filters);
+}
+
+/**
  * 清除全部视图上下文（位置 + 筛选 + 搜索词）。
  *
  * 必须一次写入：分三次 setState 会让订阅者依次看到「位置没了但筛选还在」的中间态，
  * 那一帧里网格会闪一下另一批照片。
  */
 export function resetViewContext(): void {
+  const previous = viewStore.getSnapshot();
+  // 先记住被清掉的条件：清空之后用户最想做的往往就是「回到刚才那组」
+  recordRecentCondition(previous.searchQuery, previous.filters);
   viewStore.setState({
     filters: createEmptyFilters(),
     searchQuery: '',

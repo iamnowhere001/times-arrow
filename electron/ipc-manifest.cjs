@@ -737,7 +737,15 @@ const INVOKE = [
     ],
     ret: '{ moved: number; targetId: string }',
     preloadArgs: '{ targetId, sourceIds }',
-    doc: '把若干人物合并进目标人物',
+    doc: '把若干人物合并进目标人物（记录合并来源，可再用 splitFacePerson 拆回）',
+  },
+  {
+    method: 'splitFacePerson',
+    channel: 'face-person-split',
+    params: [{ name: 'personId', type: 'string' }],
+    ret: '{ targetId: string; restored: number; moved: number; people: { id: string; name: string }[] }',
+    preloadArgs: '{ personId }',
+    doc: '把合并后的人物拆回合并前的各位人物；只改人像归属，不动照片',
   },
   {
     method: 'reassignFacePhotos',

@@ -24,8 +24,8 @@
 | 动效 / 交互反馈 | [`motion.md`](./motion.md) → `src/styles/styles.css` → `AGENTS.md` §4.7 | decisions、ROADMAP |
 | 人脸 / 重复检测 / 连拍挑片 | [`architecture.md`](./architecture.md) 对应节 → `electron/main/face/`、`src/lib/duplicate/` 或 `src/lib/culling/` | external |
 | 打包 / 发布 / 版本 | [`quality.md`](./quality.md) §1 → `build/` → `scripts/release.sh` | data-model、ipc |
-| 产品方向 / 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §4 / §10（当前批次看 §4.11） | 其余全部 |
-| 项目状态 / 路线判断 | [`README.md`](../README.md)「项目状态」→ [`ROADMAP.md`](../ROADMAP.md) §2 / §4.11 / §10.2 | 其余全部 |
+| 产品方向 / 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §4 / §10（最近批次看 §4.11） | 其余全部 |
+| 项目状态 / 路线判断 | [`README.md`](../README.md)「项目状态」→ [`ROADMAP.md`](../ROADMAP.md) §0.1 / §4.11 / §10.2 | 其余全部 |
 | 用户可感知的行为 | [`README.md`](../README.md) | 其余全部 |
 | 外部依赖 / 网络边界 | [`external.md`](./external.md) | 其余全部 |
 | 跨领域 / 结构性改动 | [`architecture.md`](./architecture.md) → [`decisions.md`](./decisions.md) → [`quality.md`](./quality.md) | README |

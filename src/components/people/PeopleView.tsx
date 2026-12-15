@@ -84,6 +84,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
     clearIndex,
     renamePerson,
     mergePeople,
+    splitPerson,
     reassignPersonPhotos,
     findSimilarPeople,
     openPerson,
@@ -254,6 +255,12 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
     },
     [mergePeople, loadSimilarPeople]
   );
+
+  /** 拆回合并：只改人像归属，不碰照片；成功由 hook 刷新当前人物照片墙 */
+  const handleSplit = useCallback(async () => {
+    if (!selectedPerson || selectedPerson.mergedCount === 0) return;
+    await splitPerson(selectedPerson.id);
+  }, [selectedPerson, splitPerson]);
 
   const commitRename = useCallback(async () => {
     if (!editingId || renameCommitRef.current === editingId) return;
@@ -472,6 +479,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
         </div>
         <p className="mt-0.5 px-1 text-micro text-[var(--text-tertiary)]">
           {person.photoCount} 张照片 · {person.faceCount} 张人脸
+          {person.mergedCount > 0 ? ` · 含 ${person.mergedCount} 位合并` : ''}
         </p>
       </div>
     );
@@ -529,6 +537,17 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
               }`}
             >
               {photoSelectionMode ? '取消选择' : '选择照片'}
+            </button>
+          )}
+          {!photoSelectionMode && selectedPerson.mergedCount > 0 && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleSplit()}
+              title={`恢复合并前的 ${selectedPerson.mergedCount} 位人物（只改人像归属，不动照片）`}
+              className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-micro font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
+            >
+              拆开合并
             </button>
           )}
           {!photoSelectionMode && (

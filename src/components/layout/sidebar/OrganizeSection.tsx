@@ -3,6 +3,8 @@ import { ManualAlbum, SmartAlbum } from '@/types';
 import { CullIcon, RefreshIcon } from '@/components/icons';
 import { Stat } from '@/components/common/Stat';
 import type { RankedTag } from '@/lib/tags/tagOperations';
+import { clearInternalDrag, isInternalDrag } from '@/lib/drag/internalDrag';
+import { filePathsFromDrop } from '@/lib/drag/dropPaths';
 import { AlbumIcon, DuplicateIcon, TagIcon, TrashIcon } from '../sidebarIcons';
 import {
   AlbumRow,
@@ -67,6 +69,12 @@ interface OrganizeSectionProps {
   onDeleteManualAlbum: (id: string) => void;
   /** 在侧栏里上移 / 下移，改变相簿排序 */
   onMoveManualAlbum: (id: string, offset: -1 | 1) => void;
+  /**
+   * 把拖到手动相簿行上的照片加入该相簿。
+   * 落点只接受「应用内拖出」的照片（见 lib/drag/internalDrag），
+   * 从访达拖入的文件仍归全局导入遮罩处理，不在这里导入。
+   */
+  onDropPhotosToAlbum: (filePaths: string[], albumId: string) => void;
 }
 
 /** 挑片 / 重复照片：两条清理入口，都没有计数列 */
@@ -95,6 +103,7 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
   onRenameManualAlbum,
   onDeleteManualAlbum,
   onMoveManualAlbum,
+  onDropPhotosToAlbum,
 }) => {
   const [showAllTags, setShowAllTags] = useState(false);
   /** 标签与相簿默认收起：它们是「归档」动作，先让侧栏回答「现在能做什么」 */
@@ -103,7 +112,34 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
   );
   const [editingAlbumId, setEditingAlbumId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
+  /** 当前被拖到的相簿行 id：只用于高亮，不参与任何业务判断 */
+  const [dropAlbumId, setDropAlbumId] = useState<string | null>(null);
   const albumInputRef = useRef<HTMLInputElement>(null);
+
+  const handleAlbumDragOver = (event: React.DragEvent<HTMLLIElement>, albumId: string) => {
+    // 只接应用内拖出的照片：从访达拖进来的文件不归相簿行管 —— 那是导入。
+    if (!isInternalDrag() || !event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'copy';
+    setDropAlbumId(albumId);
+  };
+
+  const handleAlbumDragLeave = (event: React.DragEvent<HTMLLIElement>) => {
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+    setDropAlbumId(null);
+  };
+
+  const handleAlbumDrop = (event: React.DragEvent<HTMLLIElement>, albumId: string) => {
+    if (!isInternalDrag()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setDropAlbumId(null);
+    const paths = filePathsFromDrop(event.dataTransfer);
+    // 落点判定已完成，标志留着只会影响下一次导入的遮罩
+    clearInternalDrag();
+    if (paths.length > 0) onDropPhotosToAlbum(paths, albumId);
+  };
 
   useEffect(() => {
     if (editingAlbumId) albumInputRef.current?.select();
@@ -285,6 +321,10 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
                       onSelect={() => onSelectManualAlbum(album)}
                       inputRef={albumInputRef}
                       actionsWidth="pr-24"
+                      dropActive={dropAlbumId === album.id}
+                      onDragOver={(event) => handleAlbumDragOver(event, album.id)}
+                      onDragLeave={handleAlbumDragLeave}
+                      onDrop={(event) => handleAlbumDrop(event, album.id)}
                       actions={
                         <>
                           <IconMini

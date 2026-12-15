@@ -631,6 +631,8 @@ function createFaceService({
         faceCount: bucket.faces.length,
         photoCount: bucket.fileIds.size,
         coverUrl: cover ? `pm://local/face/${cover}` : null,
+        /** 该人物是合并结果时，可按原分组拆回的人数 */
+        mergedCount: Array.isArray(person.mergedFrom) ? person.mergedFrom.length : 0,
       });
     }
 
@@ -668,13 +670,42 @@ function createFaceService({
     );
     if (sources.size === 0) throw new Error('请选择要合并的人物');
 
+    /**
+     * 记录合并来源，让「合并」可拆回（F91）。
+     *
+     * 只记原始 id / 名字 / 被并过来的脸键；拆回时按 keys 把仍归属目标的
+     * 脸放回原人物。嵌套合并（A+B 再并 C）把来源组平铺，拆一次全部还原。
+     * keys 里已被用户手动移到别处的脸不追回 —— 用户后来的纠正优先。
+     */
+    const mergedAt = Date.now();
+    const mergedGroups = Array.isArray(target.mergedFrom) ? [...target.mergedFrom] : [];
     let moved = 0;
-    for (const [key, personId] of Object.entries(current.assignments)) {
-      if (sources.has(personId)) {
+    for (const source of current.people) {
+      if (!sources.has(source.id)) continue;
+      const nested = Array.isArray(source.mergedFrom)
+        ? source.mergedFrom.filter((group) => group && Array.isArray(group.keys))
+        : [];
+      const nestedKeys = new Set(nested.flatMap((group) => group.keys));
+      const ownKeys = [];
+      for (const [key, personId] of Object.entries(current.assignments)) {
+        if (personId !== source.id) continue;
         current.assignments[key] = targetId;
         moved += 1;
+        if (!nestedKeys.has(key)) ownKeys.push(key);
+      }
+      if (ownKeys.length > 0) {
+        mergedGroups.push({
+          id: source.id,
+          name: source.name || '',
+          keys: ownKeys,
+          mergedAt,
+        });
+      }
+      for (const group of nested) {
+        if (group.keys.length > 0) mergedGroups.push(group);
       }
     }
+    if (mergedGroups.length > 0) target.mergedFrom = mergedGroups;
     current.people = current.people.filter((person) => !sources.has(person.id));
     const { buckets } = buildCentroids(current);
     for (const person of current.people) {
@@ -682,6 +713,60 @@ function createFaceService({
     }
     await saveIndex();
     return { moved, targetId };
+  }
+
+  /**
+   * 把合并后的人物拆回合并前的各位人物（F91）。
+   *
+   * 只改 assignments 与 people：[mergedFrom] 的每组恢复原 id / 名字，
+   * 仍归属当前目标的脸键按组放回。原照片、特征向量、封面都不动；
+   * 已被手动移走的脸保持在新位置，不强行追回。
+   */
+  async function splitPerson(targetId) {
+    const current = await loadIndex();
+    const target = current.people.find((item) => item.id === targetId);
+    if (!target) throw new Error('人物不存在');
+    const groups = Array.isArray(target.mergedFrom) ? target.mergedFrom : [];
+    if (groups.length === 0) throw new Error('这位人物没有可拆回的合并');
+
+    const occupied = new Set(current.people.map((person) => person.id));
+    const restored = [];
+    let moved = 0;
+    for (const group of groups) {
+      if (!group || !Array.isArray(group.keys) || group.keys.length === 0) continue;
+      const keys = [];
+      for (const key of group.keys) {
+        if (current.assignments[key] !== targetId) continue;
+        const parsed = parseFaceKey(key);
+        if (!parsed || typeof key !== 'string') continue;
+        if (!current.entries[parsed.fileId]?.faces?.[parsed.index]) continue;
+        keys.push(key);
+      }
+      if (keys.length === 0) continue;
+      let id = typeof group.id === 'string' && group.id ? group.id : null;
+      if (!id || occupied.has(id)) id = createPersonId();
+      occupied.add(id);
+      for (const key of keys) current.assignments[key] = id;
+      const name = typeof group.name === 'string' ? group.name.slice(0, MAX_NAME_LENGTH) : '';
+      const createdAt = typeof group.mergedAt === 'number' ? group.mergedAt : Date.now();
+      current.people.push({ id, name, createdAt });
+      restored.push({ id, name });
+      moved += keys.length;
+    }
+
+    delete target.mergedFrom;
+    const counts = recountPeople(current);
+    const restoredIds = new Set(restored.map((person) => person.id));
+    current.people = current.people.filter(
+      (person) => !restoredIds.has(person.id) || (counts.get(person.id) || 0) > 0
+    );
+    await saveIndex();
+    return {
+      targetId,
+      restored: restored.length,
+      moved,
+      people: restored.filter((person) => (counts.get(person.id) || 0) > 0),
+    };
   }
 
   /**
@@ -813,6 +898,9 @@ function createFaceService({
     handle('face-person-merge', async (event, payload) =>
       ok(await mergePeople(String(payload?.targetId || ''), payload?.sourceIds))
     );
+    handle('face-person-split', async (event, payload) =>
+      ok(await splitPerson(String(payload?.personId || '')))
+    );
     // 照片级纠正：从人物移除（targetId 为空）或移到另一位人物
     handle('face-person-reassign', async (event, payload) =>
       ok(
@@ -834,6 +922,7 @@ function createFaceService({
     personPhotos,
     renamePerson,
     mergePeople,
+    splitPerson,
     reassignPhotos,
     similarPeople,
     clearIndex,

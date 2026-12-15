@@ -61,6 +61,25 @@ describe('发布回归清单', () => {
     expect(source).toMatch(/\[人工\]/);
   });
 
+  it('DMG 内附「打开前请读」且包含放行与校验命令', () => {
+    const pkg = JSON.parse(read('package.json')) as {
+      build?: { dmg?: { contents?: Array<{ type?: string; path?: string; name?: string }> } };
+    };
+    const entry = pkg.build?.dmg?.contents?.find((item) => item.type === 'file');
+    expect(entry?.path, 'dmg.contents 缺少说明文件').toBe('build/打开前请读.txt');
+    const notes = read(entry!.path!);
+    expect(notes, '说明缺少右键打开步骤').toContain('右键');
+    expect(notes, '说明缺少 xattr -cr 放行命令').toContain(
+      'xattr -cr /Applications/PhotoMinder.app'
+    );
+    expect(notes, '说明缺少校验命令').toContain('shasum -a 256');
+    // README 与 DMG 内说明必须同口径
+    const readme = read('README.md');
+    expect(readme).toContain('打开前请读.txt');
+    expect(readme).toContain('xattr -cr /Applications/PhotoMinder.app');
+    expect(readme).toContain('SHA256SUMS.txt');
+  });
+
   it('实际运行退出码为 0 或 1（不抛异常）', () => {
     let status = 0;
     try {
