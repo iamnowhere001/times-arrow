@@ -92,9 +92,24 @@ function createDerivedCache({
 
   const serialize = () => JSON.stringify({ v: version, entries: Object.fromEntries(load()) });
 
-  const flush = async () => {
+  function schedule() {
+    if (timer) return;
+    timer = setTimeout(() => {
+      void flush();
+    }, SAVE_DEBOUNCE_MS);
+    // 不因为一个缓存定时器把进程留在后台
+    timer.unref?.();
+  }
+
+  async function flush() {
     timer = null;
-    if (saving || !dirty || !entries) return;
+    if (!dirty || !entries) return;
+    // 上一轮还在写：不能把 dirty 丢在身后就走（否则这轮修改要等下一次 set 才落盘），
+    // 等写盘排空后再来一轮
+    if (saving) {
+      schedule();
+      return;
+    }
     dirty = false;
     saving = true;
     try {
@@ -103,17 +118,19 @@ function createDerivedCache({
       await fs.promises.writeFile(tmpPath, serialize());
       await fs.promises.rename(tmpPath, filePath);
     } catch (error) {
+      // 写盘失败：dirty 必须放回去，否则这一轮刚算出的结果只能等到下一次 set 才落盘
+      dirty = true;
       logger?.warn?.('派生缓存写盘失败（不影响功能）:', error.message);
     } finally {
       saving = false;
     }
-  };
+  }
 
   /**
    * 退出路径用同步落盘：此时事件循环马上要停，异步 flush 可能来不及跑完，
    * 而丢掉的正是「这次刚算出的结果」—— 下次启动还得重来一遍。
    */
-  const flushSync = () => {
+  function flushSync() {
     if (timer) {
       clearTimeout(timer);
       timer = null;
@@ -126,18 +143,10 @@ function createDerivedCache({
       fs.writeFileSync(tmpPath, serialize());
       fs.renameSync(tmpPath, filePath);
     } catch (error) {
+      dirty = true;
       logger?.warn?.('派生缓存退出落盘失败（不影响功能）:', error.message);
     }
-  };
-
-  const schedule = () => {
-    if (timer) return;
-    timer = setTimeout(() => {
-      void flush();
-    }, SAVE_DEBOUNCE_MS);
-    // 不因为一个缓存定时器把进程留在后台
-    timer.unref?.();
-  };
+  }
 
   const set = (key, value) => {
     if (!isValidValue(value)) return;

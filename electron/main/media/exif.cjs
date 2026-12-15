@@ -112,6 +112,33 @@ function parseExifBuffer(buffer) {
   }
 }
 
+/**
+ * 头部里是否真的带 EXIF 段。
+ *
+ * 用来区分两种「解析结果为空」：文件本来就没有 EXIF（截图 / 导出图），
+ * 还是 EXIF 段存在但没被当前读取窗口完整覆盖（需要退回 512 KB / 完整读取）。
+ * 只看字节标记，不解析内容。
+ */
+function hasExifMarker(buffer) {
+  return Boolean(buffer) && buffer.includes('Exif\0\0');
+}
+
+/**
+ * 解析结果是否给出了任何可用内容（拍摄时间 / 方向 / 任一 EXIF 字段）。
+ *
+ * 注意 `parseExifBuffer` 在没有任何 EXIF 时也返回一个结构完整的对象
+ * （`{ dateTaken: undefined, exif: { make: undefined, … } }`）—— 那个对象在
+ * 布尔判断里恒为真，光看 `!meta` 判断不出「真的解析到了东西」。
+ */
+function hasExifContent(meta) {
+  if (!meta) return false;
+  if (meta.dateTaken) return true;
+  if (meta.orientationValue) return true;
+  const exif = meta.exif;
+  if (!exif || typeof exif !== 'object') return false;
+  return Object.values(exif).some((value) => value !== undefined && value !== null && value !== '');
+}
+
 /** WebP（VP8 / VP8L / VP8X）尺寸解析 */
 function readWebpSize(buffer) {
   const format = buffer.toString('ascii', 12, 16);
@@ -299,4 +326,6 @@ module.exports = {
   toDecimalGps,
   readWebpSize,
   readJpegSize,
+  hasExifMarker,
+  hasExifContent,
 };

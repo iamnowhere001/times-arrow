@@ -9,7 +9,12 @@ const { dHashFromBGRA, HASH_WIDTH, HASH_HEIGHT } = require('../lib/dhash.cjs');
 // 内容指纹：与 data-assets 的 compute-file-ids 共用同一份实现
 const { computeFileFingerprintWithSample } = require('../lib/fingerprint.cjs');
 // EXIF / 图片尺寸解析：纯 Buffer 逻辑，单独维护（改字段解析不必翻整条管线）
-const { parseExifBuffer, readImageSize } = require('./media/exif.cjs');
+const {
+  parseExifBuffer,
+  readImageSize,
+  hasExifMarker,
+  hasExifContent,
+} = require('./media/exif.cjs');
 // HEIC 转码在 worker 线程里执行：libheif 是同步 WASM，留在主线程会卡住整个应用
 const { createHeicConverter } = require('../lib/heic-converter.cjs');
 // 图片尺寸缓存：同一文件只解一次，重启不必重新解码（详见 media/size-cache.cjs）
@@ -1283,10 +1288,12 @@ function createMediaPipeline({
     let dimensionsFromCache = false;
     // 缓存 key 要等 stat 拿到体积与修改时间才能拼，先占位
     let cacheKey = null;
-    // EXIF 通常位于文件头部，先只读前 512KB；失败再退回完整读取
+    // EXIF 通常位于文件头部，先只读前 512KB；EXIF 段被读取窗口截断时再退回完整读取
     let meta = null;
     /** 命中 EXIF 缓存：即使摘要为空也不再退回完整读取（那是缓存的答案，不是解析失败） */
     let metaFromCache = false;
+    /** 从预读头部解析出的摘要不完整：头部里有 EXIF 标记，但还没读出拍摄时间 */
+    let metaIncompleteFromHead = false;
 
     /**
      * 先只 stat，再查缓存：尺寸与 EXIF 都命中时，这次调用连文件都不必打开。
@@ -1317,24 +1324,39 @@ function createMediaPipeline({
     // 下面的 512 KB 读取自然被跳过 —— 同一段文件头不会读第二遍。
     if (preloaded?.head && (!dimensions || !meta)) {
       if (!dimensions) dimensions = readImageSize(preloaded.head) || undefined;
-      if (!meta) meta = parseExifBuffer(preloaded.head);
+      if (!meta) {
+        meta = parseExifBuffer(preloaded.head);
+        /**
+         * 头部只有 64 KB：EXIF 段标记在、却还没读出拍摄时间，说明段落被截断了。
+         * 这份「半份答案」既不能当成最终结果返回，也不能写进派生缓存 ——
+         * 否则紧接着的 512 KB / 全文件回退会先命中自己刚缓存的不完整值，
+         * 拍摄时间永远找不回来。
+         */
+        metaIncompleteFromHead = hasExifMarker(preloaded.head) && !meta.dateTaken;
+      }
     }
 
-    if (!dimensions || !meta) {
+    if (!dimensions || !meta || metaIncompleteFromHead) {
       try {
         const handle = await fs.promises.open(filePath, 'r');
+        let chunk = null;
         try {
           const stats = fileStats ?? (await handle.stat());
           if (!cacheKey) cacheKey = sizeCache.keyOf(filePath, stats);
-          const chunk = Buffer.alloc(Math.min(512 * 1024, stats.size));
+          chunk = Buffer.alloc(Math.min(512 * 1024, stats.size));
           await handle.read(chunk, 0, chunk.length, 0);
           if (!dimensions) dimensions = readImageSize(chunk) || undefined;
-          if (!meta) meta = parseExifBuffer(chunk);
+          if (!meta || metaIncompleteFromHead) {
+            meta = parseExifBuffer(chunk);
+            metaIncompleteFromHead = false;
+          }
         } finally {
           await handle.close();
         }
-        // 头部没有可用的 EXIF / 尺寸时退回完整读取；缓存已给出答案就不再重读
-        if (!metaFromCache && (!meta || (!meta.dateTaken && !meta.exif))) {
+        // 512KB 窗口里带 EXIF 标记却仍解析不出任何内容（EXIF 段比窗口更长）时退回完整读取；
+        // 只看「标记存在」，没有 EXIF 的图（截图 / 导出图）不该为此读一遍全文件。
+        // 缓存已给出答案就不再重读。
+        if (!metaFromCache && chunk && hasExifMarker(chunk) && !hasExifContent(meta)) {
           const full = await readFile(filePath);
           if (!dimensions) dimensions = readImageSize(full) || undefined;
           meta = parseExifBuffer(full);
@@ -1380,15 +1402,6 @@ function createMediaPipeline({
   const SIMPLE_HEADER_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp']);
 
   /**
-   * 头部里是否真的带 EXIF 段。
-   *
-   * 用来区分两种「解析结果为空」：文件本来就没有 EXIF（截图 / 导出图），
-   * 还是 EXIF 段存在但没被 64 KB 完整覆盖（需要退回 512 KB / 完整读取）。
-   * 只看字节标记，不解析内容。
-   */
-  const hasExifMarker = (buffer) => buffer.includes('Exif\0\0');
-
-  /**
    * 导入准备：一次读盘同时得到内容指纹与元数据。
    *
    * 旧链路是「compute-file-ids 读 128 KB 算指纹」+「逐张 get-metadata 再读 512 KB」，
@@ -1408,23 +1421,12 @@ function createMediaPipeline({
 
     const ext = path.extname(filePath).toLowerCase();
     const useHeader = SIMPLE_HEADER_EXTENSIONS.has(ext);
-    let meta = await readMetadata(filePath, {
+    // 头部解析不到尺寸，或 EXIF 段被 64 KB 头截断时，readMetadata 内部会自己补读
+    // 512 KB / 全文件并给出最终结果 —— 这里不再二次调用（第二次只会命中刚写入的派生缓存）。
+    const meta = await readMetadata(filePath, {
       stats: sample.stats,
       head: useHeader ? sample.head : undefined,
     });
-
-    // 头部解析不到尺寸，或 EXIF 段存在但 64 KB 内没读出拍摄时间：
-    // 退回完整的 512 KB / 全文件链路，宁可多读一次也不丢时间。
-    const needsFullPass =
-      !meta.dimensions || (useHeader && !meta.dateTaken && hasExifMarker(sample.head));
-    if (needsFullPass) {
-      const full = await readMetadata(filePath, { stats: sample.stats });
-      meta = {
-        dimensions: full.dimensions ?? meta.dimensions,
-        dateTaken: full.dateTaken ?? meta.dateTaken,
-        exif: full.exif ?? meta.exif,
-      };
-    }
 
     if (meta.dimensions) entry.dimensions = meta.dimensions;
     if (meta.dateTaken) entry.dateTaken = meta.dateTaken;

@@ -89,6 +89,81 @@ function buildJpeg({ width, height, orientation, dateText }) {
   return Buffer.concat(chunks);
 }
 
+/**
+ * 拼一个「SOF 在头部、EXIF 跨过 64 KB 边界」的 JPEG：
+ * SOF0 紧跟在 SOI 后（尺寸能在 64 KB 头里读到），随后用 COM 段把 APP1 推到约 62 KB 处 ——
+ * EXIF 标记落在头部内、DateTimeOriginal 的字符串落在 64 KB 之外。
+ * 用来守「头部只解析出半份 EXIF 时不能把它缓存成最终答案」：
+ * readMetadata 必须自己补读 512 KB，而不是把缺拍摄时间的结果返回并写进缓存。
+ */
+function buildJpegWithLateDate({ width, height, dateText }) {
+  const DATE_OFFSET = 4096;
+  const tiff = Buffer.alloc(DATE_OFFSET + dateText.length + 8);
+  tiff.write('II', 0, 'ascii');
+  tiff.writeUInt16LE(42, 2);
+  tiff.writeUInt32LE(8, 4);
+
+  // IFD0：Orientation（6，顺时针 90°）+ ExifIFD 指针
+  tiff.writeUInt16LE(2, 8);
+  let p = 10;
+  tiff.writeUInt16LE(0x0112, p);
+  tiff.writeUInt16LE(3, p + 2);
+  tiff.writeUInt32LE(1, p + 4);
+  tiff.writeUInt16LE(6, p + 8);
+  p += 12;
+  tiff.writeUInt16LE(0x8769, p);
+  tiff.writeUInt16LE(4, p + 2);
+  tiff.writeUInt32LE(1, p + 4);
+  tiff.writeUInt32LE(38, p + 8);
+  p += 12;
+  tiff.writeUInt32LE(0, p);
+
+  // Exif IFD：DateTimeOriginal 的值指向 4096（超出 64 KB 头）
+  tiff.writeUInt16LE(1, 38);
+  tiff.writeUInt16LE(0x9003, 40);
+  tiff.writeUInt16LE(2, 42);
+  tiff.writeUInt32LE(dateText.length + 1, 44);
+  tiff.writeUInt32LE(DATE_OFFSET, 48);
+  tiff.write(dateText, DATE_OFFSET, 'ascii');
+
+  const exifPayload = Buffer.concat([Buffer.from('Exif\0\0', 'binary'), tiff]);
+  const app1 = Buffer.alloc(4);
+  app1.writeUInt16BE(0xffe1, 0);
+  app1.writeUInt16BE(exifPayload.length + 2, 2);
+
+  const sof = Buffer.alloc(19);
+  sof.writeUInt16BE(0xffc0, 0);
+  sof.writeUInt16BE(17, 2);
+  sof[4] = 8;
+  sof.writeUInt16BE(height, 5);
+  sof.writeUInt16BE(width, 7);
+  sof[9] = 3;
+  for (let i = 0; i < 3; i += 1) {
+    sof[10 + i * 3] = i + 1;
+    sof[11 + i * 3] = 0x11;
+    sof[12 + i * 3] = 0;
+  }
+
+  // COM 填充把 APP1 推到约 62 KB 处：标记在 64 KB 头内，日期字符串在头外
+  const filler = Buffer.alloc(62000, 0x20);
+  const com = Buffer.alloc(4);
+  com.writeUInt16BE(0xfffe, 0);
+  com.writeUInt16BE(filler.length + 2, 2);
+
+  const chunks = [Buffer.from([0xff, 0xd8]), sof, com, filler, app1, Buffer.from(exifPayload)];
+  let size = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+  while (size < 150 * 1024) {
+    const payload = Buffer.alloc(60000, 0x20);
+    const tailCom = Buffer.alloc(4);
+    tailCom.writeUInt16BE(0xfffe, 0);
+    tailCom.writeUInt16BE(payload.length + 2, 2);
+    chunks.push(tailCom, payload);
+    size += payload.length + 4;
+  }
+  chunks.push(Buffer.from([0xff, 0xd9]));
+  return Buffer.concat(chunks);
+}
+
 /** 最小 PNG：签名 + IHDR + IEND（尺寸解析只看 IHDR） */
 function buildPng(width, height) {
   const ihdr = Buffer.alloc(25);
@@ -201,7 +276,34 @@ function countOpens(targetPath) {
   check('视频有内容指纹', Boolean(video?.fileId));
   check('视频不返回尺寸 / EXIF', video?.dimensions === undefined && video?.exif === undefined);
 
-  section('5. lookup-image-hashes 只查缓存');
+  section('5. 头内 EXIF 被 64 KB 截断时补读，不缓存半份答案');
+  {
+    const latePath = path.join(libDir, 'late-exif.jpg');
+    fs.writeFileSync(
+      latePath,
+      buildJpegWithLateDate({ width: 500, height: 400, dateText: DATE_TEXT })
+    );
+    await call('authorize-paths', [latePath]);
+    const first = (await call('prepare-ingest', [latePath])).data[latePath];
+    check(
+      '拍摄时间跨越 64 KB 边界仍被读出',
+      first?.dateTaken === expectedDate,
+      String(first?.dateTaken)
+    );
+    check(
+      '方向也来自补读后的 EXIF（显示尺寸交换宽高）',
+      first?.dimensions?.width === 400 && first?.dimensions?.height === 500,
+      JSON.stringify(first?.dimensions)
+    );
+    const second = (await call('prepare-ingest', [latePath])).data[latePath];
+    check(
+      '二次准备（走缓存）结果一致',
+      second?.dateTaken === expectedDate && second?.dimensions?.width === 400,
+      JSON.stringify(second)
+    );
+  }
+
+  section('6. lookup-image-hashes 只查缓存');
   const looked = await call('lookup-image-hashes', [pngPath, jpegPath, videoPath, outsiderPath]);
   check('返回成功且条数与入参一致', looked.ok === true && looked.data.length === 4);
   check('命中缩略图阶段记下的哈希', looked.data[0] === PNG_HASH);

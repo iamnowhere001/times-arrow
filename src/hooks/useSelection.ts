@@ -15,7 +15,12 @@
 import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { Photo } from '@/types';
 import { useDomainStore } from '@/hooks/useDomainStore';
-import { selectionStore, setSelectedIds } from '@/lib/state/selection';
+import {
+  buildPhotoIndex,
+  collectSelectedPhotos,
+  selectionStore,
+  setSelectedIds,
+} from '@/lib/state/selection';
 
 export interface UseSelectionParams {
   /** 完整照片列表（详情面板的选中项据此取全量数据） */
@@ -65,10 +70,14 @@ export function useSelection({ photos, visiblePhotos }: UseSelectionParams): Sel
     });
   }, []);
 
+  // 全量列表与可见列表各维护一份 id → 下标索引：选择变化时不再扫全表
+  const photoIndex = useMemo(() => buildPhotoIndex(photos), [photos]);
+  const visibleIndex = useMemo(() => buildPhotoIndex(visiblePhotos), [visiblePhotos]);
+
   // Selected photo for details pane
   const selectedPhotos = useMemo(
-    () => photos.filter((p) => selectedIds.has(p.id)),
-    [photos, selectedIds]
+    () => collectSelectedPhotos(photos, photoIndex, selectedIds),
+    [photos, photoIndex, selectedIds]
   );
 
   const handleToggleSelect = useCallback((id: string, multiSelect: boolean) => {
@@ -90,28 +99,27 @@ export function useSelection({ photos, visiblePhotos }: UseSelectionParams): Sel
   useEffect(() => {
     setSelectedIds((prev) => {
       if (prev.size === 0) return prev;
-      const visible = new Set(visiblePhotos.map((p) => p.id));
       let changed = false;
       const next = new Set<string>();
       prev.forEach((id) => {
-        if (visible.has(id)) next.add(id);
+        if (visibleIndex.has(id)) next.add(id);
         else changed = true;
       });
       return changed ? next : prev;
     });
-  }, [visiblePhotos]);
+  }, [visibleIndex]);
 
   // 选区收敛后，锚点若已不在可见列表里（被筛掉 / 被删除）要跟着挪走。
   // 否则下一次方向键导航会因为找不到锚点而从列表第一项重新开始。
   useEffect(() => {
     const anchor = selectionAnchorRef.current;
-    if (anchor && visiblePhotos.some((p) => p.id === anchor)) {
+    if (anchor && visibleIndex.has(anchor)) {
       if (!selectionCursorRef.current) selectionCursorRef.current = anchor;
       return;
     }
     selectionAnchorRef.current = selectedIds.values().next().value ?? null;
     selectionCursorRef.current = selectionAnchorRef.current;
-  }, [visiblePhotos, selectedIds]);
+  }, [visibleIndex, selectedIds]);
 
   /**
    * 区间选择：`replace` 覆盖选择集，`add` 并入（Shift / ⌘ 拖拽）。
@@ -141,22 +149,21 @@ export function useSelection({ photos, visiblePhotos }: UseSelectionParams): Sel
   const handleRangeSelect = useCallback(
     (targetId: string) => {
       const anchor = selectionAnchorRef.current ?? targetId;
-      const ids = visiblePhotos.map((p) => p.id);
-      const a = ids.indexOf(anchor);
-      const b = ids.indexOf(targetId);
+      const a = visibleIndex.get(anchor);
+      const b = visibleIndex.get(targetId);
       setSelectedIds((prev) => {
         const next = new Set(prev);
-        if (a < 0 || b < 0) {
+        if (a === undefined || b === undefined) {
           next.add(targetId);
           return next;
         }
         const [start, end] = a < b ? [a, b] : [b, a];
-        for (let i = start; i <= end; i++) next.add(ids[i]);
+        for (let i = start; i <= end; i++) next.add(visiblePhotos[i].id);
         return next;
       });
       selectionCursorRef.current = targetId;
     },
-    [visiblePhotos]
+    [visibleIndex, visiblePhotos]
   );
 
   // 全选 / 反选：作用域是「当前视图」
