@@ -268,12 +268,15 @@ function createStore({ userDataDir, logger }) {
       try {
         let store;
         try {
+          // 逐批串行是组提交的前提：同一文件的写盘绝不并行
+          // eslint-disable-next-line no-await-in-loop
           store = await readStore(fileName);
         } catch (error) {
           // 「读-改-写」的第一步就失败：内存里没有可信的基线，继续写等于拿空对象覆盖
           throw new Error(overwriteBlockedMessage(error), { cause: error });
         }
         for (const item of batch) Object.assign(store, item.patch);
+        // eslint-disable-next-line no-await-in-loop
         await writeStore(fileName);
         for (const item of batch) item.resolve(true);
       } catch (error) {
