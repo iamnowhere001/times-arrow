@@ -55,9 +55,10 @@
 
 | 文件 / 目录 | 负责什么 | 写入者 | 失败或损坏时 |
 | --- | --- | --- | --- |
-| `config.json` | 标注数据 + 来源 + 视图偏好 + 更新偏好 + 上次去重结果快照 + 手动相簿 | 主进程 `store.cjs` | 解析失败备份为 `config.json.corrupt-<时间戳>`，启动时 Toast 告知位置 |
+| `config.json` | 标注数据 + 来源 + 低频用户配置（更新偏好 / 首启标记 / 降低透明度 / 重命名预设）+ 上次去重结果快照 + 手动相簿 | 主进程 `store.cjs` | 解析失败备份为 `config.json.corrupt-<时间戳>`，启动时 Toast 告知位置 |
+| `preferences.json` | 视图偏好（主题 / 视图模式 / 排序 / 缩放 / 面板开合与宽度 / 上次位置）+ 窗口尺寸与最大化状态 | 主进程 `store.cjs`（`save-config` 按顶层键路由 + `saveWindowState`） | 解析失败备份为 `preferences.json.corrupt-<时间戳>` 并回到默认布局；**不轮转 `.bak`、不进 `backups/`**，恢复标注不覆盖它 |
 | `video-meta.json` | 视频时长 / 分辨率（按内容指纹记录） | `store.cjs`（渲染层经 `save-config` 提交，主进程摘出来单独写） | 可再生：读不到就当没有，重看一遍视频即可重建；**不参与备份轮转**，因为它不属于「用户配置 + 标注」 |
-| `config.json.bak` / `.bak.1` | 上两版配置 | 写盘前轮转 | 手工回退用 |
+| `config.json.bak` / `.bak.1` | `config.json` 的上两版配置（`preferences.json` 不轮转） | 写盘前轮转 | 手工回退用 |
 | `operation-log.jsonl` | 重命名 / 删除 / 移动 / 导出日志 | `data-assets.cjs`，追加式 | 有上限，超出滚动丢弃最旧 |
 | `ai-cache.json` | AI 分析结果缓存 | `store.cjs`（条数上限由渲染层 `src/lib/persistence/aiCache.ts` 维护） | 有上限，超出淘汰最早 |
 | `ai-config.json` | AI 服务配置；密钥为 `safeStorage` 密文（`apiKeyEnc` + `keyStorage`），无明文 | `ai.cjs` | 仅主进程读取 / 解密；读取接口只回 `hasApiKey` + 尾号掩码 + 存储形态 |
@@ -87,6 +88,7 @@
 **写盘规则（不可绕过）**：
 
 - 一律走 `store.cjs`：临时文件 + `rename` 原子替换，写前轮转备份。不要自己 `writeFile`。人脸索引 `faces.json` 已按这条规则接入。
+- 视图 / 窗口偏好单独落 `preferences.json`（ADR-041）：`load-config` 拼回同一个 `PersistedConfig`，`save-config` 按顶层键路由，窗口几何走 `saveWindowState`；标注保存与偏好保存互不写对方文件。偏好不进 `backups/`、不轮转 `.bak`；`export-config` 仍把 `preferences` 拼进 `payload.config`，`import-config` 把它路由回偏好文件（旧导出文件可导入）。
 - **可再生的派生数据不进 `config.json`**：图片尺寸在 `metadata-size-cache.json`、EXIF 摘要在 `metadata-exif.json`、内容指纹备忘在 `file-ids.json`、缩略图阶段的感知哈希在 `metadata-hash.json`、视频时长在 `video-meta.json`、去重索引在 `hash-index.json`。config 只装「用户配置 + 标注资产」，否则每次改个缩放比例都要重写整份标注。
 - 启动时清理一天前遗留的 `<store>.json.<pid>.<seq>.tmp` 与派生缓存的 `<name>.json.tmp`（`store.cjs` 的 `cleanupStaleTemps`）：进程在 write 与 rename 之间被杀会留下这类垃圾，它们不会被任何读取路径用到。
 - 「读 - 改 - 写」必须在同一把锁内（`withStoreLock`），否则并发写会互相覆盖。人脸扫描是逐张串行的，写索引集中在批次结束时发生。

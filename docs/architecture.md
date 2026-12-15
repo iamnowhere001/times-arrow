@@ -226,11 +226,17 @@ docs/ build/                  分层文档 / 打包资源与钩子
 ### 4.3 持久化
 
 ```text
-收藏 / 标签 / 时间修正 / 智能相簿 / AI 结果
+收藏 / 标签 / 时间修正 / 智能相簿 / 手动相簿 / 来源 / 低频用户配置
   → 键 = Photo.fileId（内容指纹），不是路径、不是会话 id
   → config.json（临时文件 + rename 原子替换）
   → 写前轮转 config.json.bak / .bak.1
   → 解析失败备份为 config.json.corrupt-<timestamp> 并 Toast 告知
+
+视图偏好（主题 / 排序 / 缩放 / 面板宽度 / 上次位置）与窗口几何
+  → preferences.json（同样临时文件 + rename 原子写；不轮转 .bak，不进 backups/ 快照）
+  → load-config 拼回同一个 PersistedConfig；save-config 按顶层键路由；窗口几何走 saveWindowState
+  → 旧布局的 preferences / windowBounds / windowMaximized 启动时由 splitPreferencesOut 迁出
+    （先写新文件再清旧字段，在结构迁移之前执行）
 ```
 
 **迁移**：`migrations.cjs` 把 v1 路径键换算成指纹；不可达记录进 `orphans`，供「路径重连」使用，不得静默丢弃。

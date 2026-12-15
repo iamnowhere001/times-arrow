@@ -18,6 +18,7 @@
 | --- | --- | --- |
 | 照片 / 视频原文件 | 你自己选择导入的文件夹 | **原地不动**；应用只读，不改写 EXIF，不复制进「库」 |
 | 收藏 / 标签 / 时间修正 / 智能相簿 / 来源 | 你的整理动作 | `~/Library/Application Support/PhotoMinder/config.json` |
+| 视图偏好与窗口尺寸 | 你的界面使用习惯（主题 / 排序 / 缩放 / 面板宽度 / 上次位置） | 同目录 `preferences.json`（只是界面偏好，删掉回默认；不含照片信息） |
 | 缩略图 | 由原图生成 | 同目录 `thumbnails/`（可再生，删掉会自动重建） |
 | 感知哈希（重复检测用） | 由原图计算 | 同目录 `hash-index.json`（按内容指纹记录，可再生，删掉只是下次重算；不参与备份与诊断） |
 | 人像特征向量与人物分组 | 你主动启用本地人像后在本机推理 | 同目录 `faces.json`、`faces/covers/` |
@@ -75,7 +76,7 @@
 ## 7. 删除与卸载
 
 - 删除照片：走废纸篓，可撤销。
-- 清空整理结果：删掉 `~/Library/Application Support/PhotoMinder/config.json` 即可（会丢失收藏 / 标签 / 相簿）。
+- 清空整理结果：删掉 `~/Library/Application Support/PhotoMinder/config.json` 即可（会丢失收藏 / 标签 / 相簿）；`preferences.json` 只存界面偏好，可一并删除回到默认布局。
 - 完全卸载：退出应用后删掉整个 `~/Library/Application Support/PhotoMinder/`；你的原照片不受影响。
 - 人像模型：删除 `models/` 目录即释放（约 15MB），下次进入人像页会提示重新下载。
 

@@ -106,8 +106,8 @@
 - `Photo.fileId` = **内容指纹**（`sha256(size + 头尾各 64KB)` 截 128 bit），跨会话、跨重命名 / 移动稳定；`Photo.id` 只是会话内 id，**不要**用来持久化。算法唯一实现在 `electron/lib/fingerprint.cjs`。
 - 启动索引缓存（`userData/file-ids.json` / `metadata-exif.json`）是按 `路径 + 体积 + mtime` 的派生备忘录，命中可跳过读盘；**它不是身份**，标注仍只认内容指纹，文件一改就失效（ADR-032）。
 - 收藏 / 标签 / 时间修正 / 手动相簿成员 / AI 结果都按 `fileId` 记录；智能相簿只存筛选条件（ADR-022）。不要重新引入按路径记录、`rekeyPathData` / `dropPathData` 那条补丁链。
-- 配置写盘：临时文件 + rename 原子替换；写前轮转 `config.json.bak` / `.bak.1`；解析失败备份为 `config.json.corrupt-<timestamp>` 并 Toast 告知。迁移器产生的 `orphans` 是给「路径重连」用的，不要静默丢弃。
-- 升级前快照进 `userData/backups/`（保留 5 份，由 `electron/main/config-backup.cjs` 管理），**恢复前必须先为当前状态再打一份**（`pre-restore`）。运行版本记在 `app-state.json`，不要为了记版本去写 `config.json` —— 那会轮转 `.bak`，破坏已有的恢复链路。
+- 配置写盘：临时文件 + rename 原子替换；`config.json` 写前轮转 `config.json.bak` / `.bak.1`，解析失败备份为 `config.json.corrupt-<timestamp>` 并 Toast 告知。视图 / 窗口偏好落 `preferences.json`（ADR-041）：`save-config` 按顶层键路由、窗口几何走 `saveWindowState`，`load-config` / `currentConfig()` 返回合并后的只读视图；偏好不轮转 `.bak`、不进 `backups/`，不要直接改 `currentConfig()` 的返回值写盘。迁移器产生的 `orphans` 是给「路径重连」用的，不要静默丢弃。
+- 升级前快照进 `userData/backups/`（保留 5 份，由 `electron/main/config-backup.cjs` 管理；快照只含 `config.json` / `ai-cache.json` / `ai-config.json`，不含 `preferences.json`，恢复不覆盖当前布局），**恢复前必须先为当前状态再打一份**（`pre-restore`）。运行版本记在 `app-state.json`，不要为了记版本去写 `config.json` —— 那会轮转 `.bak`，破坏已有的恢复链路。
 - 诊断包（`electron/main/diagnostics.cjs`）只导出环境 / 配置规模 / 健康 / 崩溃日志 / 联网通道与下一步建议：**不含照片、照片路径、密钥与操作日志正文**；家目录折叠为 `~`。新增字段前先问「这行会不会把用户名或目录结构带出去」。
 - **当前位置（选中的来源 / 文件夹）不持久化，也不并进 `PhotoFilters`**（ADR-018）：`LibraryLocation` 只在会话内存在，回答「我在哪」；筛选回答「我要什么」。来源根目录本身仍由 `sources` 按路径记录，用于重启重扫与路径重连。位置收窄由 `src/lib/filter/location.ts` 唯一实现，路径包含关系复用 `isSameOrInsideDir`（段边界，不用裸 `startsWith`）。
 - **两种相簿不要合并**（ADR-022）：智能相簿存筛选条件（`albums`，符合条件自动进来），手动相簿存成员（`manualAlbums[].itemKeys`，按内容指纹，只有显式加入才在）。两者共用侧栏的名字空间，查重必须两边一起比。手动相簿**不复制文件、不建目录、不写 EXIF**。

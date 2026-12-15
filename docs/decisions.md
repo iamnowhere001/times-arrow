@@ -1110,7 +1110,7 @@ F82 的「误报率 < 5%」验收从未跑过。三者都不是判断错误，�
    - `config.json` 保留标注资产（收藏 / 标签 / 时间修正 / 智能与手动相簿 / 忽略的重复组 / 去重快照 / `orphans`）与低频用户配置（来源、去重参数、更新偏好、首启标记、降低透明度、重命名预设）；`video-meta.json` 的摘出方式不变。
    - 渲染层契约不变：`load-config` 把两个文件拼回同一个 `PersistedConfig`，`save-config` 按顶层键路由到各自文件；只带 `version` 的提交仍不写盘。
    - 写盘路由全部收在 `store.cjs`：窗口几何改走偏好写入入口（`saveWindowState`），`window.cjs` 不再直接改 `currentConfig()` 后 `writeStore(STORE_CONFIG)`；`currentConfig()` 返回两文件合并后的只读视图，供窗口启动读主题与尺寸。
-   - 一次性迁移 `splitPreferencesOut()` 与 `splitVideoMetaOut()` 同型：启动时在结构迁移之后、建窗之前执行；先写 `preferences.json` 再清掉 `config.json` 的旧字段（中途失败下次重试，不丢）。偏好文件同样走临时文件 + rename 原子写与组提交，但不轮转 `.bak`。
+   - 一次性迁移 `splitPreferencesOut()` 与 `splitVideoMetaOut()` 同型：启动时在结构迁移**之前**、建窗之前执行（迁移只碰标注字段；先搬可让迁移写盘时轮转进 `.bak` 的仍是升级前那一刻的配置）；先写 `preferences.json` 再清掉 `config.json` 的旧字段（中途失败下次重试，不丢）。偏好文件同样走临时文件 + rename 原子写与组提交，但不轮转 `.bak`。
    - 备份边界：`preferences.json` 不进 `backups/` 自动快照，恢复 `config.json` 等不覆盖它；`export-config` 仍把 `preferences` 拼进导出，`import-config` 把旧导出里的 `preferences` 路由到 `preferences.json`，旧导出文件可导入。
 2. **不做 App 视图装配的组件化（`LibraryWorkspace`）**：`App.tsx` 继续就地装配侧栏 / 主区 / 详情；减负只走「按域下沉 hook」一条路（批 4 的 `useAlbumDialogs` / `useAppSetup` 同款）。某块视图要拆组件，须同时满足 props ≤ 15、不再依赖 App 内部状态、有独立渲染边界与 e2e 覆盖三条，再单独立项。
 

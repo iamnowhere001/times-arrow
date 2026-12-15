@@ -68,6 +68,7 @@
 
 ### Changed
 
+- **视图与窗口偏好独立落盘**：主题 / 排序 / 缩放 / 面板宽度 / 上次位置与窗口尺寸搬到 `preferences.json`，`config.json` 只留标注资产与低频配置；缩放窗口或改偏好不再整份重写标注文件，标注保存也不再携带偏好。旧布局首次启动自动迁移（先写新文件再清旧字段），`load-config` / `save-config`、旧导出文件导入与恢复备份对渲染层保持兼容；偏好不进 `backups/` 快照，恢复标注不覆盖当前窗口布局。
 - **App 组合根再下沉两个域**：相簿弹窗（新建 / 加入 / 删除确认 / 拖入相簿）收进 `hooks/useAlbumDialogs`，设置面板落点与首启状态收进 `hooks/useAppSetup`；`App.tsx` 减到 1900 行出头，行为与原有静态守卫均不变。
 - **媒体管线拆成组合根 + 两个服务**：`media-pipeline.cjs` 只负责实例化缓存 / 限流器并注册 IPC，缩略图与索引逻辑分别落在 `media/thumbnail-service.cjs`、`media/index-service.cjs`；两服务共享的感知哈希缓存抽成 `media/hash-cache.cjs`（内存 LRU + 派生缓存），服务之间不互相 require；对外的 `createMediaPipeline` 返回结构与 IPC 行为不变。
 - **媒体管线的纯逻辑拆成独立模块**：扩展名 / MIME 表、并发限流器与缩略图缓存的预算 / 淘汰纯函数从 `media-pipeline.cjs` 工厂闭包里移到 `electron/main/media/` 下各自的小模块，管线行为不变；扩展名一致性守卫改为读取新模块。
