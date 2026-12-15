@@ -277,8 +277,13 @@ const settleStartup = () => waitForStartup(userData);
   const payload = JSON.parse(fs.readFileSync(exportPath, 'utf8'));
   check('导出内容标记来源', payload.app === 'PhotoMinder');
   check('导出不含 AI 密钥', !JSON.stringify(payload).includes('apiKey'));
+  check(
+    '导出仍包含视图偏好（拼自 preferences.json）',
+    payload.config.preferences?.theme === 'dark'
+  );
 
   payload.config.tags = { [relocatedId]: ['导入的标签'] };
+  payload.config.preferences = { theme: 'light', viewMode: 'list' };
   fs.writeFileSync(exportPath, JSON.stringify(payload), 'utf8');
   fakeElectron.dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [exportPath] });
   fakeElectron.dialog.showMessageBox = async () => ({ response: 1 });
@@ -286,6 +291,20 @@ const settleStartup = () => waitForStartup(userData);
   check('导入成功', imported.ok === true, imported.ok ? '' : imported.error);
   const cfgImported = await call('load-config');
   check('导入的标签已写入', (cfgImported.data.tags[relocatedId] ?? [])[0] === '导入的标签');
+  const prefsImported = JSON.parse(
+    fs.readFileSync(path.join(userData, 'preferences.json'), 'utf8')
+  );
+  check(
+    '导入的视图偏好写入 preferences.json',
+    prefsImported.preferences?.theme === 'light' && prefsImported.preferences?.viewMode === 'list'
+  );
+  check(
+    '导入后 load-config 拼回新偏好',
+    cfgImported.data.preferences?.theme === 'light' &&
+      cfgImported.data.preferences?.viewMode === 'list'
+  );
+  const cfgDisk = JSON.parse(fs.readFileSync(path.join(userData, 'config.json'), 'utf8'));
+  check('导入后 config.json 不夹带偏好字段', cfgDisk.preferences === undefined);
 
   fakeElectron.dialog.showSaveDialog = async () => ({ canceled: true });
   const cancelled = await call('export-config');

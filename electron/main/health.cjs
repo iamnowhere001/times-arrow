@@ -22,6 +22,7 @@ const fs = require('fs');
 const path = require('path');
 
 const CONFIG_FILE = 'config.json';
+const PREFERENCES_FILE = 'preferences.json';
 const BACKUP_FILES = ['config.json.bak', 'config.json.bak.1'];
 const AI_CACHE_FILE = 'ai-cache.json';
 const OPERATION_LOG = 'operation-log.jsonl';
@@ -54,6 +55,7 @@ const BROWSER_STORAGE_DIRS = ['Local Storage', 'IndexedDB'];
 /** 用户数据目录里由本模块单独分组统计的条目；其余落进「其他」 */
 const KNOWN_TOP_LEVEL = new Set([
   CONFIG_FILE,
+  PREFERENCES_FILE,
   ...BACKUP_FILES,
   ...DERIVED_CACHE_FILES,
   ...RUNTIME_CACHE_DIRS,
@@ -195,7 +197,7 @@ async function storageBreakdown(userDataDir, thumbUsage) {
     configFiles += 1;
     configBytes += summary.size;
   };
-  for (const name of [CONFIG_FILE, ...BACKUP_FILES]) {
+  for (const name of [CONFIG_FILE, PREFERENCES_FILE, ...BACKUP_FILES]) {
     await addFile(path.join(userDataDir, name));
   }
   for (const name of names) {
@@ -385,6 +387,8 @@ function createHealthCheck({
     const configPath = path.join(userDataDir, CONFIG_FILE);
     const config = await store.readStore(CONFIG_FILE);
     const configSummary = await fileSummary(configPath);
+    const prefsPath = path.join(userDataDir, PREFERENCES_FILE);
+    const prefsSummary = await fileSummary(prefsPath);
 
     const backups = [];
     for (const name of BACKUP_FILES) {
@@ -412,6 +416,9 @@ function createHealthCheck({
     const warnings = [];
     if (configSummary.exists && !canParse(configPath)) {
       warnings.push('当前 config.json 无法解析（启动时会被备份并重置，建议先从备份恢复）');
+    }
+    if (prefsSummary.exists && !canParse(prefsPath)) {
+      warnings.push('preferences.json 无法解析（启动时会重置为默认布局，不影响照片与标注）');
     }
     for (const backup of backups) {
       if (backup.exists && backup.parseOk === false) {

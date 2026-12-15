@@ -19,6 +19,10 @@ process.env.DEEPSEEK_API_KEY = '';
 
 // 启动前放一份「用户数据」：收藏 + 相簿
 fs.writeFileSync(
+  path.join(userData, 'preferences.json'),
+  JSON.stringify({ version: 1, preferences: { theme: 'dark' } })
+);
+fs.writeFileSync(
   configPath,
   JSON.stringify({
     version: 2,
@@ -45,6 +49,11 @@ const listBackupFiles = () =>
   check(
     '备份内含 config.json',
     created.data?.files?.includes('config.json'),
+    created.data?.files?.join(',')
+  );
+  check(
+    '备份不含视图偏好文件（ADR-041）',
+    !created.data?.files?.includes('preferences.json'),
     created.data?.files?.join(',')
   );
   check('备份文件已落盘', fs.existsSync(path.join(backupDir, id)));
@@ -83,6 +92,14 @@ const listBackupFiles = () =>
     JSON.stringify(after.favorites)
   );
   check('相簿恢复回来了', Array.isArray(after.albums) && after.albums[0]?.name === '旅行');
+  const prefsAfterRestore = JSON.parse(
+    fs.readFileSync(path.join(userData, 'preferences.json'), 'utf8')
+  );
+  check(
+    '恢复标注不覆盖视图偏好',
+    prefsAfterRestore.preferences?.theme === 'dark',
+    JSON.stringify(prefsAfterRestore)
+  );
   // 内存缓存必须被清掉，否则 load-config 还会吐旧值
   const reloaded = await call('load-config');
   check(

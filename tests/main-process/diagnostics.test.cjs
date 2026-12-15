@@ -92,6 +92,19 @@ const settleStartup = () => waitForStartup(userData);
   );
   check('带应用版本', typeof report.app?.version === 'string');
   check('带配置规模', report.storage?.config?.favorites === 2, report.storage?.config?.favorites);
+  check(
+    '视图偏好规模从 preferences.json 合并统计',
+    Array.isArray(report.storage?.config?.preferences) &&
+      report.storage.config.preferences.includes('theme') &&
+      report.storage.config.preferences.includes('viewMode'),
+    JSON.stringify(report.storage?.config?.preferences)
+  );
+  check(
+    '文件清单包含 preferences.json',
+    Array.isArray(report.storage?.files) &&
+      report.storage.files.some((file) => file.name === 'preferences.json'),
+    JSON.stringify(report.storage?.files?.map((file) => file.name))
+  );
   check('带健康报告', report.health !== null && typeof report.health === 'object');
   check('给出下一步建议', Array.isArray(report.nextSteps) && report.nextSteps.length > 0);
   check(

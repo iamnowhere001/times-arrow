@@ -156,7 +156,14 @@ function createDiagnostics({
   }
 
   async function build() {
-    const config = await store.readStore('config.json').catch(() => ({}));
+    const configStore = await store.readStore('config.json').catch(() => ({}));
+    const prefStore = await store.readStore('preferences.json').catch(() => ({}));
+    // 视图偏好单独落盘（ADR-041）：规模统计仍按渲染层看到的合并视图来报
+    const config = {
+      ...configStore,
+      ...prefStore,
+      version: configStore?.version ?? prefStore?.version,
+    };
     const healthReport = await health.buildReport().catch(() => null);
     const backups = await configBackup.list().catch(() => []);
     const crashEntries =
@@ -175,7 +182,7 @@ function createDiagnostics({
 
     // 只取文件大小，不读内容 —— ai-config.json 里有密钥（即使已加密也不必要地导出）
     const files = [];
-    for (const name of ['config.json', 'ai-cache.json', 'ai-config.json']) {
+    for (const name of ['config.json', 'preferences.json', 'ai-cache.json', 'ai-config.json']) {
       const summary = await fileSize(path.join(userDataDir, name));
       files.push({ name, ...summary });
     }

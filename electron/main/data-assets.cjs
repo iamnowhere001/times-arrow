@@ -28,6 +28,8 @@ const { moveAcrossDevices } = require('./fs-ops.cjs');
 const { CONFIG_VERSION } = require('./migrations.cjs');
 
 const STORE_CONFIG = 'config.json';
+const STORE_PREFERENCES = 'preferences.json';
+const PREFERENCE_KEYS = ['preferences', 'windowBounds', 'windowMaximized'];
 const STORE_AI_CACHE = 'ai-cache.json';
 // 视频元数据有自己的文件（见 store.cjs）：导入配置时也要落到那里，否则会把它重新写回 config.json
 const STORE_VIDEO_META = 'video-meta.json';
@@ -431,6 +433,7 @@ function createDataAssets({
   /** 导出配置：只带用户数据，刻意不含 ai-config.json（含密钥密文，导出即脱离本机保护边界） */
   handle('export-config', async () => {
     const config = await readStore(STORE_CONFIG);
+    const prefStore = await readStore(STORE_PREFERENCES).catch(() => ({}));
     const aiCache = await readStore(STORE_AI_CACHE);
     const chosen = await dialog.showSaveDialog({
       title: '导出显影配置',
@@ -439,13 +442,19 @@ function createDataAssets({
     });
     if (chosen.canceled || !chosen.filePath) return ok(null);
 
+    // 视图 / 窗口偏好单独落盘，但导出格式与旧版一致：拼回 config 一起带走
+    const exportedConfig = { ...config };
+    for (const key of PREFERENCE_KEYS) {
+      if (prefStore?.[key] !== undefined) exportedConfig[key] = prefStore[key];
+    }
+
     const payload = {
       // 格式标识，不是显示名：v0.6.1 及更早导出的配置里写的就是 'PhotoMinder'，
       // 改掉会让用户已有的备份全部无法导入。界面文案统一为「显影」不影响这里。
       app: 'PhotoMinder',
       exportedAt: new Date().toISOString(),
       version: CONFIG_VERSION,
-      config: stripHiddenData(config),
+      config: stripHiddenData(exportedConfig),
       aiCache,
       note: '不含 AI 设置里的 API Key；导入后需重新填写。',
     };
@@ -484,7 +493,7 @@ function createDataAssets({
       defaultId: 0,
       cancelId: 0,
       message:
-        '导入会覆盖当前的收藏 / 标签 / 相簿 / 来源等设置；当前配置已自动备份为 config.json.bak。确定继续？',
+        '导入会覆盖当前的收藏 / 标签 / 相簿 / 来源等设置；当前标注配置已自动备份为 config.json.bak（视图偏好不备份）。确定继续？',
     });
     if (answer.response !== 1) return ok(null);
 
@@ -500,6 +509,14 @@ function createDataAssets({
         entries: src.videoMeta,
       });
     }
+    /**
+     * 视图偏好写它自己的文件（ADR-041）；旧导出文件里的 `preferences` 照样接住。
+     * 窗口几何不在导入范围内（保持当前窗口位置与大小），与旧版行为一致。
+     */
+    await mergeStore(STORE_PREFERENCES, {
+      version: 1,
+      preferences: src.preferences ?? {},
+    });
     await mergeStore(STORE_CONFIG, {
       version: CONFIG_VERSION,
       favorites: src.favorites ?? [],
@@ -514,7 +531,10 @@ function createDataAssets({
       // 缺失时写空数组，避免「导入旧配置后旧相簿还留在界面上」。
       manualAlbums: Array.isArray(src.manualAlbums) ? src.manualAlbums : [],
       sources: src.sources ?? [],
-      preferences: src.preferences ?? {},
+      // 旧布局的偏好字段若还留在 config.json 里，一并清掉（新布局只认 preferences.json）
+      preferences: undefined,
+      windowBounds: undefined,
+      windowMaximized: undefined,
       duplicate: src.duplicate ?? {},
       orphans: clean.orphans ?? {},
     });
