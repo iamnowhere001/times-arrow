@@ -45,11 +45,11 @@ describe('关于与更新日志内容', () => {
     }
   });
 
-  it('关于页只留出口，逐版列表归更新日志', () => {
+  it('关于页不重复更新日志入口，逐版列表归左栏独立页签', () => {
     expect(ABOUT_CONTENT).not.toHaveProperty('releases');
     const about = read('src/components/about/AboutView.tsx');
     expect(about).not.toContain('<Section title="更新记录"');
-    expect(about).toContain('查看更新日志');
+    expect(about).not.toContain('查看更新日志');
     const changelog = read('src/components/about/ChangelogView.tsx');
     expect(changelog).toContain('RELEASES.map(');
     expect(changelog).not.toContain('window.electronAPI');

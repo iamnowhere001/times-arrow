@@ -19,8 +19,8 @@ import type { UpdateCheckResult, UpdateDownloadState } from '@/types';
  *
  * 2026-11-30 重排：版本与更新从页尾提到第二屏 —— 它才是这个页面唯一的「可操作」内容，
  * 其余（功能、特色、技巧）都是说明性材料。品牌区收成一张带承诺的卡，
- * 后面按「能做什么 → 怎么用」的顺序展开；逐版记录已拆到「设置 · 更新日志」，
- * 这里只留一个出口，不复制时间线。
+ * 后面按「能做什么 → 怎么用」的顺序展开；逐版记录由左栏「设置 · 更新日志」页签承载，
+ * 关于页不重复入口，也不复制时间线。
  */
 
 interface AboutViewProps {
@@ -36,8 +36,6 @@ interface AboutViewProps {
   /** 就地检查更新（不再打开面板） */
   onCheckUpdate: () => void;
   onToggleAutoCheck: (enabled: boolean) => void;
-  /** 跳到「设置 · 更新日志」页签 */
-  onOpenChangelog: () => void;
   onOpenRelease: () => void;
   onStartDownload: () => void;
   onCancelDownload: () => void;
@@ -105,7 +103,6 @@ const AboutView: React.FC<AboutViewProps> = ({
   download,
   onCheckUpdate,
   onToggleAutoCheck,
-  onOpenChangelog,
   onOpenRelease,
   onStartDownload,
   onCancelDownload,
@@ -282,18 +279,6 @@ const AboutView: React.FC<AboutViewProps> = ({
                 打开发布页
               </button>
             </div>
-            <div className={`${ROW_CARD} flex items-center justify-between gap-4`}>
-              <div className="min-w-0">
-                <p className="text-body font-medium text-[var(--text-primary)]">更新日志</p>
-                <p className="mt-1 text-micro leading-relaxed text-[var(--text-tertiary)]">
-                  按版本倒序查看全部变化，当前版本带标记；内容随应用打包，不联网读取。
-                </p>
-              </div>
-              <button type="button" onClick={onOpenChangelog} className={ROW_ACTION}>
-                查看更新日志
-              </button>
-            </div>
-
             {/* 放行说明与「最近检查」都是要读的正文，不是占位符：不能用 quaternary（仅限禁用态 / 占位符，
                 浅色下对比度只有 2.5:1）。secondary 在浅 / 深两套主题都过 AA 4.5:1 */}
             <p className="px-1 text-micro leading-relaxed text-pretty text-[var(--text-secondary)]">

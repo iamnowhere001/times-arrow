@@ -570,9 +570,7 @@ export default function SettingsView({
             {tab === 'changelog' && (
               <ChangelogView currentVersion={version} onOpenRelease={about.onOpenRelease} />
             )}
-            {tab === 'about' && (
-              <AboutView {...about} onOpenChangelog={() => goToTab('changelog')} />
-            )}
+            {tab === 'about' && <AboutView {...about} />}
           </div>
         </div>
       </div>
