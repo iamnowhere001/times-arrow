@@ -93,6 +93,72 @@ describe('groupBursts', () => {
     const groups = await groupBursts([normal, noTime, video, noCamera], async () => hashOf(0));
     expect(groups).toEqual([]);
   });
+
+  it('音频不参与连拍分组（只处理图片）', async () => {
+    const start = localTime(2024, 6, 12, 10, 0, 0);
+    const image = burstPhoto({ dateTaken: start });
+    const audio = burstPhoto({
+      dateTaken: start + 500,
+      type: 'audio/mpeg',
+      name: 'track.mp3',
+      kind: 'audio',
+    });
+    const groups = await groupBursts([image, audio], async () => hashOf(0));
+    expect(groups).toEqual([]);
+  });
+
+  it('只对「时间 / 相机 / 尺寸已经像连拍」的候选照片取哈希', async () => {
+    const start = localTime(2024, 6, 12, 10, 0, 0);
+    const photos = [
+      burstPhoto({ dateTaken: start }),
+      burstPhoto({ dateTaken: start + 500 }),
+      burstPhoto({ dateTaken: start + 60_000 }),
+    ];
+    const requested: string[] = [];
+    const groups = await groupBursts(photos, async (photo) => {
+      requested.push(photo.id);
+      return hashOf(0);
+    });
+    expect(groups).toHaveLength(1);
+    expect(groups[0].photos).toHaveLength(2);
+    expect(requested).toHaveLength(2);
+    expect(requested).not.toContain(photos[2].id);
+  });
+
+  it('候选哈希并发预取，不再一张等一张', async () => {
+    const start = localTime(2024, 6, 12, 10, 0, 0);
+    const photos = Array.from({ length: 10 }, (_, index) =>
+      burstPhoto({ dateTaken: start + index * 300 })
+    );
+    let active = 0;
+    let maxActive = 0;
+    const groups = await groupBursts(
+      photos,
+      async () => {
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        active -= 1;
+        return hashOf(0);
+      },
+      { hashConcurrency: 4 }
+    );
+    expect(groups).toHaveLength(1);
+    expect(groups[0].photos).toHaveLength(10);
+    expect(maxActive).toBeGreaterThanOrEqual(3);
+    expect(maxActive).toBeLessThanOrEqual(4);
+  });
+
+  it('相邻对缺哈希时不并组', async () => {
+    const start = localTime(2024, 6, 12, 10, 0, 0);
+    const photos = [0, 300, 600].map((offset) => burstPhoto({ dateTaken: start + offset }));
+    const hashes = new Map([
+      [photos[0].id, hashOf(0)],
+      [photos[2].id, hashOf(0)],
+    ]);
+    const groups = await groupBursts(photos, async (photo) => hashes.get(photo.id) ?? null);
+    expect(groups).toEqual([]);
+  });
 });
 
 describe('pickBurstBest', () => {

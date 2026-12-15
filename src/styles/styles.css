@@ -999,6 +999,13 @@ html.window-inactive .main-content::before {
   opacity: calc(var(--ambient-opacity, 1) * 0.72);
 }
 
+/* 连拍组行：展开到上百组时跳过视口外的布局与绘制，滚动不被长列表拖慢。
+   contain-intrinsic-size 给一个接近真实组高的占位高度，避免滚动条跳动。 */
+.burst-group-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 190px;
+}
+
 /* 尊重系统的「减少动态效果」偏好 */
 @media (prefers-reduced-motion: reduce) {
   *,

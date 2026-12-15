@@ -34,26 +34,35 @@ const EXPOSURE_WEIGHT = 0.28;
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
-/** 把 RGBA 转灰度（Rec. 601 亮度），并做直方图统计 */
+/**
+ * 把 RGBA 转灰度（Rec. 601 亮度），同时累计曝光统计。
+ *
+ * 旧实现先建 256 桶直方图再遍历两遍求和；这里在转灰度的一趟循环里直接累计
+ * 「死黑 / 死白像素数」与亮度总和 —— 曝光分只用得到这两个量，省掉一次直方图分配
+ * 与两趟 256 次遍历，结果完全等价。
+ */
 function toLuma(
   data: Uint8ClampedArray,
   width: number,
   height: number
-): { luma: Uint8Array; histogram: Uint32Array; total: number } {
-  const luma = new Uint8Array(width * height);
-  const histogram = new Uint32Array(256);
+): { luma: Uint8Array; clipped: number; sum: number; total: number } {
+  const pixelCount = width * height;
+  const luma = new Uint8Array(pixelCount);
+  let clipped = 0;
+  let sum = 0;
   let index = 0;
-  for (let pixel = 0; pixel < luma.length; pixel += 1) {
+  for (let pixel = 0; pixel < pixelCount; pixel += 1) {
     const r = data[index];
     const g = data[index + 1];
     const b = data[index + 2];
-    const value = (r * 299 + g * 587 + b * 114) / 1000;
-    const gray = value < 0 ? 0 : value > 255 ? 255 : Math.round(value);
+    // 0–255 的整数输入：四舍五入等价于 (加权和 + 500) / 1000 取整
+    const gray = ((r * 299 + g * 587 + b * 114 + 500) / 1000) | 0;
     luma[pixel] = gray;
-    histogram[gray] += 1;
+    sum += gray;
+    if (gray <= 4 || gray >= 251) clipped += 1;
     index += 4;
   }
-  return { luma, histogram, total: luma.length };
+  return { luma, clipped, sum, total: pixelCount };
 }
 
 /** 4 邻域拉普拉斯方差：对焦清晰时边缘多、方差大；糊图 / 大面积纯色时接近 0 */
@@ -62,9 +71,11 @@ function laplacianVariance(luma: Uint8Array, width: number, height: number): num
   let sum = 0;
   let sumSquares = 0;
   let count = 0;
-  for (let y = 1; y < height - 1; y += 1) {
+  const lastRow = height - 1;
+  const lastColumn = width - 1;
+  for (let y = 1; y < lastRow; y += 1) {
     const row = y * width;
-    for (let x = 1; x < width - 1; x += 1) {
+    for (let x = 1; x < lastColumn; x += 1) {
       const index = row + x;
       const value =
         4 * luma[index] -
@@ -95,19 +106,13 @@ export function scoreImageData(
     return { sharpness: 0, exposure: 0, score: 0 };
   }
 
-  const { luma, histogram, total } = toLuma(data, width, height);
+  const { luma, clipped, sum, total } = toLuma(data, width, height);
 
   const variance = laplacianVariance(luma, width, height);
   const sharpness =
     variance <= SHARP_MIN ? 0 : clamp01(Math.log1p(variance) / Math.log1p(SHARP_BENCHMARK));
 
-  let clipped = 0;
-  for (let value = 0; value <= 4; value += 1) clipped += histogram[value];
-  for (let value = 251; value <= 255; value += 1) clipped += histogram[value];
   const clipRatio = total > 0 ? clipped / total : 0;
-
-  let sum = 0;
-  for (let value = 0; value < 256; value += 1) sum += value * histogram[value];
   const mean = total > 0 ? sum / total : 0;
 
   const exposure = clamp01(

@@ -301,7 +301,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 内容指纹 | `electron/lib/fingerprint.cjs` | 主进程测试 | 渲染层只持有 `fileId`，不重算 |
 | 感知哈希 | `electron/lib/dhash.cjs` | `tests/unit/dhash.test.ts` | 主进程与渲染层共用唯一实现；渲染层只在主进程解不了时降级使用 |
 | 导出保留 EXIF | `src/lib/export/exifPreserve.ts` | `tests/unit/exportExif.test.ts` | 只做字节搬运（JPEG APP1 / PNG eXIf）；WebP 明确不保留，由界面文案说明，不静默丢弃 |
-| 连拍分组 | `groupBursts`（`src/lib/culling/burst.ts`） | `tests/unit/burstCulling.test.ts` | 相邻对满足「间隔 ≤ 2 秒 + 同机 + 同尺寸 + dHash 汉明 ≤ 10」才成组；只对候选取哈希，不扫描全库解码 |
+| 连拍分组 | `planBursts` / `buildBurstGroups` / `groupBursts`（`src/lib/culling/burst.ts`）；哈希管线 `resolveBurstHashes`（`src/lib/culling/burstHashes.ts`） | `tests/unit/burstCulling.test.ts` | 相邻对满足「间隔 ≤ 2 秒 + 同机 + 同尺寸 + dHash 汉明 ≤ 10」才成组；先同步筛候选、再并发取哈希、最后纯同步成组；只对候选取哈希，且优先复用 320px 缩略图 / 主进程缓存，不扫描全库解码原图 |
 | 画质评分 | `scoreImageData`（`src/lib/culling/quality.ts`） | 同上 | 只在 320px 缩略图上算清晰度 / 曝光；分数仅用于组内相对排序，不展示成绝对评分 |
 | 搜索匹配 | `matchesSearch` / `parseSearchQuery`（`src/lib/filter/filters.ts`） | `tests/unit/filters.test.ts` | 内部用 `WeakMap` 预小写索引；相机标识整体入索引，不拆成厂商 / 机型两段；支持 `camera:` 与 `YYYY-MM` 结构化 token，有搜索词时按相关度排序 |
 | 搜索建议 | `analyzeSearchDraft` / `applySearchSuggestion`（`src/lib/filter/searchSuggest.ts`） | `tests/unit/searchSuggest.test.ts` | 只提示解析器**真认识**的 token；未实现的前缀不给入口，未知前缀返回 `unknownPrefix` 由界面说明，不静默降级成关键词；历史只在会话内，不写盘（每次写 `config.json` 都会轮转备份链） |
