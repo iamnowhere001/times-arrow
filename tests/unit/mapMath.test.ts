@@ -11,13 +11,18 @@ import {
   buildGeoPoints,
   countGeoLocations,
   clusterGeoPoints,
+  clusterRadius,
   findClusterAt,
   worldCamera,
   fitCameraToPoints,
   formatLatLng,
+  forEachLandDot,
+  groupGeoLocations,
+  interpolateCamera,
   type MapCamera,
   type MapViewport,
 } from '@/lib/geo/mapMath';
+import { formatClusterCount } from '@/components/map/mapModel';
 import { makePhoto } from './fixtures';
 
 const viewport: MapViewport = { width: 800, height: 600 };
@@ -236,6 +241,49 @@ describe('clusterGeoPoints', () => {
   it('空输入返回空数组', () => {
     expect(clusterGeoPoints([], camera, viewport, 64)).toEqual([]);
   });
+
+  it('会互相压叠的相邻簇合并成一个气泡，不会出现重叠数字', () => {
+    // scale 360000：1° 经度 = 1000px；0.017° / 0.02° 分别落在相邻网格格（417px / 420px）
+    const zoomed: MapCamera = { centerX: 0.5, centerY: 0.5, scale: 360000 };
+    const points = buildGeoPoints([geoPhoto('a', 0.017, 0), geoPhoto('b', 0.02, 0)]);
+    const clusters = clusterGeoPoints(points, zoomed, viewport, 42);
+    expect(clusters).toHaveLength(1);
+    expect(clusters[0].points).toHaveLength(2);
+  });
+
+  it('视野裁剪只聚合视口附近的点', () => {
+    const zoomed: MapCamera = { centerX: 0.5, centerY: 0.5, scale: 360000 };
+    const near = geoPhoto('near', 0.1, 0.1);
+    const far = geoPhoto('far', 120, 0);
+    const points = buildGeoPoints([near, far]);
+    const all = clusterGeoPoints(points, zoomed, viewport, 42);
+    const visible = clusterGeoPoints(points, zoomed, viewport, 42, {
+      cullMarginPx: 96,
+    });
+    expect(all).toHaveLength(2);
+    expect(visible).toHaveLength(1);
+    expect(visible[0].points[0].photo.id).toBe('near');
+  });
+
+  it('合并后的任意两个簇心距离不小于两圆半径之和（加最小间距）', () => {
+    const zoomed: MapCamera = { centerX: 0.5, centerY: 0.5, scale: 360000 };
+    const points = buildGeoPoints(
+      Array.from({ length: 24 }, (_, i) => geoPhoto(`p${i}`, -0.3 + i * 0.025, 0))
+    );
+    const clusters = clusterGeoPoints(points, zoomed, viewport, 42);
+    expect(clusters.reduce((sum, cluster) => sum + cluster.points.length, 0)).toBe(points.length);
+    expect(new Set(clusters.map((cluster) => cluster.key)).size).toBe(clusters.length);
+    for (let i = 0; i < clusters.length; i += 1) {
+      for (let j = i + 1; j < clusters.length; j += 1) {
+        const a = clusters[i];
+        const b = clusters[j];
+        const distance = Math.hypot(a.x - b.x, a.y - b.y);
+        expect(distance).toBeGreaterThanOrEqual(
+          clusterRadius(a.points.length) + clusterRadius(b.points.length)
+        );
+      }
+    }
+  });
 });
 
 describe('findClusterAt', () => {
@@ -316,5 +364,104 @@ describe('clamp / formatLatLng', () => {
   it('小数位数可配', () => {
     expect(formatLatLng(1.23456, 2.34567, 2)).toMatch(/1\.23/);
     expect(formatLatLng(1.23456, 2.34567, 4)).toMatch(/1\.2346/);
+  });
+});
+
+describe('相机深度与动画', () => {
+  it('最大缩放足够拆开同城地点（远大于旧的世界 64 倍）', () => {
+    const bounds = cameraScaleBounds(viewport);
+    expect(bounds.max / viewport.width).toBeGreaterThanOrEqual(1024);
+  });
+
+  it('interpolateCamera 在端点原样返回，缩放按对数空间过渡', () => {
+    const from: MapCamera = { centerX: 0.2, centerY: 0.4, scale: 100 };
+    const to: MapCamera = { centerX: 0.6, centerY: 0.2, scale: 10000 };
+    expect(interpolateCamera(from, to, 0)).toEqual(from);
+    expect(interpolateCamera(from, to, 1)).toEqual(to);
+    const mid = interpolateCamera(from, to, 0.5);
+    expect(mid.centerX).toBeCloseTo(0.4, 10);
+    expect(mid.centerY).toBeCloseTo(0.3, 10);
+    expect(mid.scale).toBeCloseTo(1000, 6);
+    // 越界进度夹住
+    expect(interpolateCamera(from, to, -1)).toEqual(from);
+    expect(interpolateCamera(from, to, 2)).toEqual(to);
+  });
+});
+
+describe('groupGeoLocations（地点分组）', () => {
+  it('未提供地名时按 0.5° 网格分组，与 countGeoLocations 一致', () => {
+    const points = buildGeoPoints([
+      geoPhoto('a', 116.4, 39.9),
+      geoPhoto('b', 116.45, 39.95),
+      geoPhoto('c', 120, 39),
+    ]);
+    const groups = groupGeoLocations(points);
+    expect(groups).toHaveLength(countGeoLocations(points));
+    expect(groups.every((group) => group.label === null)).toBe(true);
+    const total = groups.reduce((sum, group) => sum + group.points.length, 0);
+    expect(total).toBe(points.length);
+  });
+
+  it('提供地名归并时，同一个城市跨网格也并成一个地点', () => {
+    const points = buildGeoPoints([
+      geoPhoto('a', 114.2, 30.5),
+      geoPhoto('b', 114.7, 30.5),
+      geoPhoto('c', 116.4, 39.9),
+    ]);
+    const resolved = groupGeoLocations(points, (latitude, longitude) => {
+      if (latitude > 35 && longitude > 115) return { key: 'place:beijing', label: '北京' };
+      return { key: 'place:wuhan', label: '武汉 · 湖北' };
+    });
+    expect(resolved).toHaveLength(2);
+    const wuhan = resolved.find((group) => group.key === 'place:wuhan')!;
+    expect(wuhan.label).toBe('武汉 · 湖北');
+    expect(wuhan.points).toHaveLength(2);
+    expect(wuhan.longitude).toBeCloseTo(114.45, 6);
+    expect(wuhan.latitude).toBeCloseTo(30.5, 6);
+  });
+});
+
+describe('forEachLandDot（均匀点阵底图采样）', () => {
+  it('世界视野下只在世界范围内采样，并输出足够多的陆地点', () => {
+    const camera = worldCamera(viewport);
+    const dots: { x: number; y: number }[] = [];
+    forEachLandDot(camera, viewport, 5, (x, y) => dots.push({ x, y }));
+    expect(dots.length).toBeGreaterThan(100);
+    for (const dot of dots) {
+      expect(dot.x).toBeGreaterThanOrEqual(-0.01);
+      expect(dot.x).toBeLessThanOrEqual(viewport.width + 0.01);
+      expect(dot.y).toBeGreaterThanOrEqual(-0.01);
+      expect(dot.y).toBeLessThanOrEqual(viewport.height + 0.01);
+    }
+  });
+
+  it('深缩放时屏上点距仍保持 spacing，不会拉成横条', () => {
+    const camera: MapCamera = { centerX: 0.5, centerY: 0.45, scale: 500000 };
+    const xs = new Set<number>();
+    const ys = new Set<number>();
+    let count = 0;
+    forEachLandDot(camera, viewport, 5, (x, y) => {
+      count += 1;
+      xs.add(Math.round(x * 100) / 100);
+      ys.add(Math.round(y * 100) / 100);
+    });
+    expect(count).toBeGreaterThan(0);
+    const sortedX = [...xs].sort((a, b) => a - b);
+    for (let i = 1; i < Math.min(sortedX.length, 10); i += 1) {
+      expect(sortedX[i] - sortedX[i - 1]).toBeCloseTo(5, 1);
+    }
+    const sortedY = [...ys].sort((a, b) => a - b);
+    for (let i = 1; i < Math.min(sortedY.length, 10); i += 1) {
+      expect(sortedY[i] - sortedY[i - 1]).toBeCloseTo(5, 1);
+    }
+  });
+});
+
+describe('formatClusterCount', () => {
+  it('万以内原样显示，过万折算成「万」', () => {
+    expect(formatClusterCount(1)).toBe('1');
+    expect(formatClusterCount(671)).toBe('671');
+    expect(formatClusterCount(10000)).toBe('1万');
+    expect(formatClusterCount(12345)).toBe('1.2万');
   });
 });

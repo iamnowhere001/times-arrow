@@ -10,15 +10,22 @@ interface HoverCardProps {
   viewport: MapViewport;
 }
 
+/** 悬停缩略图尺寸：只有一两张时放大，四张时用紧凑方格，避免右侧留白 */
+const THUMB_SIZE_BY_COUNT: Record<number, number> = { 1: 92, 2: 70, 3: 54 };
+const DEFAULT_THUMB_SIZE = 46;
+const THUMB_GAP = 4;
+const CARD_PADDING = 12;
+
 /** 悬停预览：一眼看清这个地点拍到了什么 */
 export default function HoverCard({ hover, viewport }: HoverCardProps) {
   const preview = useMemo(() => hover.photos.slice(0, 4), [hover]);
+  const thumbSize = THUMB_SIZE_BY_COUNT[preview.length] ?? DEFAULT_THUMB_SIZE;
 
   const style = useMemo((): CSSProperties => {
-    // 宽度反推：p-1.5（6*2）+ 4 张 50px 缩略图 + 3 个 4px gap = 224；
-    // 高度 = 图区 62 + 底部双行信息 ~56。此前 216/158 配 68px 图，第四张必被裁。
-    const cardWidth = 224;
-    const cardHeight = 122;
+    const thumbsWidth = preview.length * thumbSize + Math.max(0, preview.length - 1) * THUMB_GAP;
+    // 信息行至少要 168px 才放得下「地名 + 张数」
+    const cardWidth = Math.max(168, thumbsWidth + CARD_PADDING);
+    const cardHeight = thumbSize + CARD_PADDING + 54;
     const gap = 16;
     let left = hover.x + gap;
     let top = hover.y - cardHeight / 2;
@@ -26,7 +33,7 @@ export default function HoverCard({ hover, viewport }: HoverCardProps) {
     left = Math.max(12, Math.min(left, Math.max(12, viewport.width - cardWidth - 12)));
     top = Math.max(12, Math.min(top, Math.max(12, viewport.height - cardHeight - 12)));
     return { left, top, width: cardWidth };
-  }, [hover, viewport]);
+  }, [hover, viewport, preview.length, thumbSize]);
 
   return (
     <div className="pointer-events-none absolute z-30 animate-scaleIn" style={style}>
@@ -35,11 +42,12 @@ export default function HoverCard({ hover, viewport }: HoverCardProps) {
           {preview.map((photo) => (
             <div
               key={photo.id}
-              className="relative h-[50px] w-[50px] shrink-0 overflow-hidden rounded-lg bg-[var(--bg-card)]"
+              className="relative shrink-0 overflow-hidden rounded-lg bg-[var(--bg-card)]"
+              style={{ width: thumbSize, height: thumbSize }}
             >
               <ThumbImage
                 photo={photo}
-                size={136}
+                size={thumbSize * 2}
                 className="h-full w-full object-cover"
                 alt={photo.name}
               />
@@ -52,13 +60,13 @@ export default function HoverCard({ hover, viewport }: HoverCardProps) {
         <div className="border-t border-[var(--border-subtle)] px-3 py-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-micro font-medium text-[var(--text-secondary)]">
-              {hover.placeHint}
+              {hover.placeHint || formatLatLng(hover.latitude, hover.longitude)}
             </span>
-            <span className="shrink-0 text-micro text-[var(--text-quaternary)]">
+            <span className="shrink-0 font-numeric text-micro tabular-nums text-[var(--text-tertiary)]">
               {hover.photos.length} 张
             </span>
           </div>
-          <div className="font-numeric text-caption tabular-nums text-[var(--text-quaternary)]">
+          <div className="font-numeric text-caption tabular-nums text-[var(--text-tertiary)]">
             {formatLatLng(hover.latitude, hover.longitude)}
           </div>
         </div>

@@ -19,8 +19,11 @@ export const MAX_MERCATOR_LATITUDE = 85.05112878;
 /** 地图点阵底图的最小缩放：世界至少占视口较短边的一半，再拉远只会看到空场 */
 export const cameraScaleBounds = (viewport: MapViewport): { min: number; max: number } => ({
   min: Math.min(viewport.width, viewport.height) * 0.8,
-  // 世界宽度的 64 倍 ≈ 视口里约 5.6° 经度，够看清一座城市的取景范围
-  max: Math.max(viewport.width, 1) * 64,
+  // 世界宽度的 8192 倍 ≈ 1000px 视口只看到 0.044° 经度（约 4 公里）：
+  // 同城拍摄点能继续拆开，而不是全部叠成一个气泡。原先 64 倍（约 5.6°）连
+  // 一座城市的取景范围都远未到达，是聚合气泡互相压叠的直接原因。
+  // 底图点阵在深缩放时会淡出（见 mapCanvas），避免 0.5° 掩码变成整屏色块。
+  max: Math.max(viewport.width, 1) * 8192,
 });
 
 export interface MapViewport {
@@ -109,6 +112,29 @@ export const zoomCameraAt = (
   );
 };
 
+/** 聚合光点最大半径（与 clusterRadius 的上限一致，合并邻域搜索要用） */
+const MAX_CLUSTER_RADIUS = 14;
+
+/** 聚合光点半径：单张一颗小圆，多张按对数放大（标签定位、避免重叠都要用） */
+export const clusterRadius = (count: number): number =>
+  count === 1 ? 3 : Math.min(MAX_CLUSTER_RADIUS, 3 + Math.log2(count) * 1.6);
+
+/**
+ * 相机插值：缩放按对数空间过渡（肉眼上才匀速），中心线性过渡。
+ * 供相机动画与单元测试共用，组件不内联缓动公式。
+ */
+export const interpolateCamera = (from: MapCamera, to: MapCamera, t: number): MapCamera => {
+  const k = clamp(t, 0, 1);
+  if (k <= 0) return from;
+  if (k >= 1) return to;
+  const logScale = Math.log(from.scale) + (Math.log(to.scale) - Math.log(from.scale)) * k;
+  return {
+    centerX: from.centerX + (to.centerX - from.centerX) * k,
+    centerY: from.centerY + (to.centerY - from.centerY) * k,
+    scale: Math.exp(logScale),
+  };
+};
+
 // ---------------------------------------------------------------------------
 // 照片点位
 // ---------------------------------------------------------------------------
@@ -148,19 +174,86 @@ export const buildGeoPoints = (photos: Photo[]): GeoPoint[] => {
   return points;
 };
 
-/** 「地点」聚合粒度：0.5° 网格（约 55km）。用于不随视图变化的统计文案 */
+/** 「地点」聚合粒度：0.5° 网格（约 55km），在没有地名可归并时兜底 */
 const SITE_CELL_DEGREES = 0.5;
 
-/** 不随缩放变化的「地点数」：同一 0.5° 网格内的照片算同一个地点 */
-export const countGeoLocations = (points: GeoPoint[]): number => {
-  const cells = new Set<string>();
-  for (const point of points) {
-    const cellX = Math.floor((point.longitude + 180) / SITE_CELL_DEGREES);
-    const cellY = Math.floor((point.latitude + 90) / SITE_CELL_DEGREES);
-    cells.add(`${cellX},${cellY}`);
-  }
-  return cells.size;
+/** 调用方提供的地名归并键：同一座城市（含周边）的照片并成一个地点 */
+export interface LocationKey {
+  key: string;
+  label: string;
+}
+
+/** 不随缩放变化的「地点」分组：统一点位平均经纬度、照片与可选地名 */
+export interface GeoLocationGroup {
+  key: string;
+  /** 归一化后的地名；没有地名数据时退化为 0.5° 网格并返回 null */
+  label: string | null;
+  longitude: number;
+  latitude: number;
+  points: GeoPoint[];
+}
+
+const cellKeyOf = (longitude: number, latitude: number): string => {
+  const cellX = Math.floor((longitude + 180) / SITE_CELL_DEGREES);
+  const cellY = Math.floor((latitude + 90) / SITE_CELL_DEGREES);
+  return `${cellX},${cellY}`;
 };
+
+/**
+ * 把点位归并成「拍摄地点」。
+ *
+ * 传入 `resolve` 时优先按地名归并（例如同城不同区的照片都属于「武汉 · 湖北」），
+ * 让地点列表与标题里的地点数符合用户直觉；没有地名可归并（大洋、极地、
+ * 地名表尚未加载）时退回 0.5° 网格。纯函数，便于单测而不用启动地名异步加载。
+ */
+export const groupGeoLocations = (
+  points: GeoPoint[],
+  resolve?: (latitude: number, longitude: number) => LocationKey | null
+): GeoLocationGroup[] => {
+  const buckets = new Map<
+    string,
+    {
+      label: string | null;
+      sumLng: number;
+      sumLat: number;
+      points: GeoPoint[];
+    }
+  >();
+
+  for (const point of points) {
+    const resolved = resolve?.(point.latitude, point.longitude) ?? null;
+    const key = resolved ? resolved.key : cellKeyOf(point.longitude, point.latitude);
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = {
+        label: resolved ? resolved.label : null,
+        sumLng: 0,
+        sumLat: 0,
+        points: [],
+      };
+      buckets.set(key, bucket);
+    }
+    bucket.sumLng += point.longitude;
+    bucket.sumLat += point.latitude;
+    bucket.points.push(point);
+  }
+
+  const groups: GeoLocationGroup[] = [];
+  for (const [key, bucket] of buckets) {
+    const n = bucket.points.length;
+    groups.push({
+      key,
+      label: bucket.label,
+      longitude: bucket.sumLng / n,
+      latitude: bucket.sumLat / n,
+      points: bucket.points,
+    });
+  }
+  return groups;
+};
+
+/** 不随缩放变化的「地点数」：同一 0.5° 网格内的照片算同一个地点 */
+export const countGeoLocations = (points: GeoPoint[]): number => groupGeoLocations(points).length;
 
 /** 屏幕空间聚合后的点簇 */
 export interface GeoCluster {
@@ -175,42 +268,73 @@ export interface GeoCluster {
   points: GeoPoint[];
 }
 
+export interface ClusterGeoPointsOptions {
+  /**
+   * 视野裁剪余量（屏幕像素）。传入后只聚合视口附近的点，
+   * 深缩放时不必为视口外的几万个点建桶与做重叠合并。
+   */
+  cullMarginPx?: number;
+  /** 两个光点圆之间至少要留出的间距（屏幕像素），默认 6 */
+  mergeGapPx?: number;
+}
+
 /**
- * 按屏幕网格聚合：落到同一格的点合并成一个簇。
- * 缩放越深，相邻照片自然分开 —— 与真实地图应用的聚合手感一致。
+ * 屏幕空间聚合：
+ *   1. 先按屏幕网格粗分桶（O(n)）；
+ *   2. 再按「光点半径之和 + 间距」合并会互相压叠的簇。
+ *
+ * 只按网格分桶时，相邻两格的质心可能只隔十几像素，数字会叠在一起；
+ * 合并后同一个地点收敛成一个可读的气泡，放大后自然分开。
  */
 export const clusterGeoPoints = (
   points: GeoPoint[],
   camera: MapCamera,
   viewport: MapViewport,
-  cellSize: number
+  cellSize: number,
+  options?: ClusterGeoPointsOptions
 ): GeoCluster[] => {
+  const cullMargin = options?.cullMarginPx;
+  const mergeGap = options?.mergeGapPx ?? 6;
+  const originX = viewport.width / 2;
+  const originY = viewport.height / 2;
+
   const buckets = new Map<
     string,
     { sumX: number; sumY: number; sumLng: number; sumLat: number; points: GeoPoint[] }
   >();
 
   for (const point of points) {
-    const screen = worldToScreen(point.world, camera, viewport);
-    const gx = Math.floor(screen.x / cellSize);
-    const gy = Math.floor(screen.y / cellSize);
+    const sx = (point.world.x - camera.centerX) * camera.scale + originX;
+    const sy = (point.world.y - camera.centerY) * camera.scale + originY;
+    if (cullMargin !== undefined) {
+      if (
+        sx < -cullMargin ||
+        sy < -cullMargin ||
+        sx > viewport.width + cullMargin ||
+        sy > viewport.height + cullMargin
+      ) {
+        continue;
+      }
+    }
+    const gx = Math.floor(sx / cellSize);
+    const gy = Math.floor(sy / cellSize);
     const key = `${gx},${gy}`;
     let bucket = buckets.get(key);
     if (!bucket) {
       bucket = { sumX: 0, sumY: 0, sumLng: 0, sumLat: 0, points: [] };
       buckets.set(key, bucket);
     }
-    bucket.sumX += screen.x;
-    bucket.sumY += screen.y;
+    bucket.sumX += sx;
+    bucket.sumY += sy;
     bucket.sumLng += point.longitude;
     bucket.sumLat += point.latitude;
     bucket.points.push(point);
   }
 
-  const clusters: GeoCluster[] = [];
+  const initial: GeoCluster[] = [];
   for (const [key, bucket] of buckets) {
     const n = bucket.points.length;
-    clusters.push({
+    initial.push({
       key,
       x: bucket.sumX / n,
       y: bucket.sumY / n,
@@ -219,7 +343,76 @@ export const clusterGeoPoints = (
       points: bucket.points,
     });
   }
-  return clusters;
+
+  // 先处理点多的簇：合并后的代表位置更稳定，也保证大地点优先占位
+  initial.sort((a, b) => b.points.length - a.points.length);
+
+  const accepted = new Map<string, GeoCluster[]>();
+  const cellOf = (cluster: GeoCluster): string =>
+    `${Math.floor(cluster.x / cellSize)},${Math.floor(cluster.y / cellSize)}`;
+
+  const removeFromBuckets = (cluster: GeoCluster): void => {
+    const key = cellOf(cluster);
+    const bucket = accepted.get(key);
+    if (!bucket) return;
+    const index = bucket.indexOf(cluster);
+    if (index >= 0) bucket.splice(index, 1);
+    if (bucket.length === 0) accepted.delete(key);
+  };
+
+  for (const cluster of initial) {
+    let current = cluster;
+    // 合并后的质心可能又靠上另一个簇，所以一直查到没有可合并对象为止
+    for (;;) {
+      const gx = Math.floor(current.x / cellSize);
+      const gy = Math.floor(current.y / cellSize);
+      const currentRadius = clusterRadius(current.points.length);
+      // 搜索足够多的相邻格：即使调用方给了很小的 cellSize，也不会漏掉会压叠的簇
+      const reach = Math.max(
+        1,
+        Math.ceil((currentRadius + MAX_CLUSTER_RADIUS + mergeGap) / cellSize)
+      );
+      let target: GeoCluster | null = null;
+      let bestDist = Infinity;
+      for (let dx = -reach; dx <= reach; dx += 1) {
+        for (let dy = -reach; dy <= reach; dy += 1) {
+          const bucket = accepted.get(`${gx + dx},${gy + dy}`);
+          if (!bucket) continue;
+          for (const candidate of bucket) {
+            const distance = Math.hypot(candidate.x - current.x, candidate.y - current.y);
+            const limit = currentRadius + clusterRadius(candidate.points.length) + mergeGap;
+            if (distance < limit && distance < bestDist) {
+              bestDist = distance;
+              target = candidate;
+            }
+          }
+        }
+      }
+      if (!target) break;
+
+      removeFromBuckets(target);
+      const countA = target.points.length;
+      const countB = current.points.length;
+      const total = countA + countB;
+      target.x = (target.x * countA + current.x * countB) / total;
+      target.y = (target.y * countA + current.y * countB) / total;
+      target.longitude = (target.longitude * countA + current.longitude * countB) / total;
+      target.latitude = (target.latitude * countA + current.latitude * countB) / total;
+      for (const point of current.points) target.points.push(point);
+      current = target;
+    }
+    const key = cellOf(current);
+    const bucket = accepted.get(key);
+    if (bucket) bucket.push(current);
+    else accepted.set(key, [current]);
+  }
+
+  // 只从 accepted 展开结果：合并链中已被吸收的簇对象不会残留成重复项
+  const result: GeoCluster[] = [];
+  for (const bucket of accepted.values()) {
+    for (const cluster of bucket) result.push(cluster);
+  }
+  return result;
 };
 
 /** 命中测试：返回距离最近的簇（超出半径返回 null） */
@@ -268,7 +461,8 @@ const MIN_FIT_SPAN = 1.2 / 360;
 export const fitCameraToPoints = (
   points: GeoPoint[],
   viewport: MapViewport,
-  padding = 72
+  padding = 72,
+  minSpan = MIN_FIT_SPAN
 ): MapCamera | null => {
   if (points.length === 0 || viewport.width <= 0 || viewport.height <= 0) return null;
 
@@ -285,8 +479,8 @@ export const fitCameraToPoints = (
 
   const availW = Math.max(1, viewport.width - padding * 2);
   const availH = Math.max(1, viewport.height - padding * 2);
-  const spanX = Math.max(maxX - minX, MIN_FIT_SPAN);
-  const spanY = Math.max(maxY - minY, MIN_FIT_SPAN);
+  const spanX = Math.max(maxX - minX, minSpan);
+  const spanY = Math.max(maxY - minY, minSpan);
   const scale = Math.min(availW / spanX, availH / spanY);
 
   return clampCamera(
@@ -304,48 +498,51 @@ export const fitCameraToPoints = (
 // ---------------------------------------------------------------------------
 
 /**
- * 遍历当前视野内应当绘制的陆地格点。
+ * 遍历当前视野内的陆地点阵。
  *
- * 采样步长按屏幕像素换算：缩放越深，步长越小（点距保持在肉眼均匀的量级），
- * 因此放大时点阵不会变成大色块，而是浮出更多细节。
+ * 点阵锚定在归一化墨卡托世界坐标上，但步长按屏幕像素换算：无论缩放到哪一级，
+ * 屏上点距都稳定在 `spacingPx` 左右。旧实现按掩码格步进、再按整格边长画方块，
+ * 放大后横向相邻格相互覆盖而纵向留有缝隙，陆地会碎成一条条横向灰杠；
+ * 改成与掩码格解耦的点阵后，海岸线始终由同尺寸的均匀小方点拼出。
+ *
+ * 同时仅在 `[0,1]²` 世界范围内采样：拖到边缘时看到的是空场而不是第二个地球。
  */
 export const forEachLandDot = (
   camera: MapCamera,
   viewport: MapViewport,
   spacingPx: number,
-  onDot: (screenX: number, screenY: number, cellPx: number) => void
+  onDot: (screenX: number, screenY: number) => void
 ): void => {
-  const cellPx = camera.scale / LAND_MASK_WIDTH;
-  if (!Number.isFinite(cellPx) || cellPx <= 0) return;
-  const step = Math.max(1, Math.round(spacingPx / cellPx));
+  if (!Number.isFinite(camera.scale) || camera.scale <= 0) return;
+  const spacing = Math.max(2, spacingPx);
+  const worldStep = spacing / camera.scale;
+  const halfW = viewport.width / 2;
+  const halfH = viewport.height / 2;
 
-  // 可见范围（归一化墨卡托）→ 掩码行列
-  const left = camera.centerX - viewport.width / 2 / camera.scale;
-  const right = camera.centerX + viewport.width / 2 / camera.scale;
-  const top = camera.centerY - viewport.height / 2 / camera.scale;
-  const bottom = camera.centerY + viewport.height / 2 / camera.scale;
+  const left = camera.centerX - halfW / camera.scale;
+  const right = camera.centerX + halfW / camera.scale;
+  const top = camera.centerY - halfH / camera.scale;
+  const bottom = camera.centerY + halfH / camera.scale;
 
-  const latTop = mercatorYToLatitude(top);
-  const latBottom = mercatorYToLatitude(bottom);
+  const firstCol = Math.ceil(Math.max(0, left) / worldStep);
+  const lastCol = Math.floor(Math.min(1, right) / worldStep);
+  const firstRow = Math.ceil(Math.max(0, top) / worldStep);
+  const lastRow = Math.floor(Math.min(1, bottom) / worldStep);
+  if (firstCol > lastCol || firstRow > lastRow) return;
 
   const degPerRow = 180 / LAND_MASK_HEIGHT;
-  const colFrom = Math.max(0, Math.floor(left * LAND_MASK_WIDTH));
-  const colTo = Math.min(LAND_MASK_WIDTH - 1, Math.ceil(right * LAND_MASK_WIDTH));
-  const rowFrom = Math.max(0, Math.floor((90 - latTop) / degPerRow));
-  const rowTo = Math.min(LAND_MASK_HEIGHT - 1, Math.ceil((90 - latBottom) / degPerRow));
-
-  // 极限视野下（世界铺满视口）也不超过 ~15 万次迭代，交互帧率可控。
-  // 世界之外不重复绘制：横向拖到边缘时看到的是空场而不是第二个地球
-  for (let row = rowFrom; row <= rowTo; row += step) {
-    const lat = 90 - (row + 0.5) * degPerRow;
-    const worldY = projectLngLat(0, lat).y;
-    const screenY = (worldY - camera.centerY) * camera.scale + viewport.height / 2;
-
-    for (let col = colFrom; col <= colTo; col += step) {
-      if (!isLandCell(col, row)) continue;
-      const worldX = (col + 0.5) / LAND_MASK_WIDTH;
-      const screenX = (worldX - camera.centerX) * camera.scale + viewport.width / 2;
-      onDot(screenX, screenY, step * cellPx);
+  for (let row = firstRow; row <= lastRow; row += 1) {
+    const worldY = row * worldStep;
+    const lat = mercatorYToLatitude(worldY);
+    const maskRow = Math.floor((90 - lat) / degPerRow);
+    if (maskRow < 0 || maskRow >= LAND_MASK_HEIGHT) continue;
+    const screenY = (worldY - camera.centerY) * camera.scale + halfH;
+    for (let col = firstCol; col <= lastCol; col += 1) {
+      const worldX = col * worldStep;
+      const maskCol = Math.floor(worldX * LAND_MASK_WIDTH);
+      if (maskCol < 0 || maskCol >= LAND_MASK_WIDTH) continue;
+      if (!isLandCell(maskCol, maskRow)) continue;
+      onDot((worldX - camera.centerX) * camera.scale + halfW, screenY);
     }
   }
 };

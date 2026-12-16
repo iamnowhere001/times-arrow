@@ -11,12 +11,13 @@ interface MapZoomControlsProps {
  * 缩放控件：悬浮在地图右上方的玻璃竖簇。地图类工具的通用位置，
  * 标题栏因此只剩陈述，不堆操作。
  *
- * stopPropagation：地图容器上挂着点击选中地点的逻辑，按钮点击若冒泡上去，
- * 会在缩放的同时又选中 / 取消一个地点。
+ * stopPropagation + data-map-overlay：地图容器上挂着点击选中地点、拖拽平移与
+ * 滚轮缩放逻辑；按钮点击若冒泡上去，会在缩放的同时又选中 / 取消一个地点。
  */
 export default function MapZoomControls({ onZoomIn, onReset, onZoomOut }: MapZoomControlsProps) {
   return (
     <div
+      data-map-overlay
       className="glass-surface app-no-drag absolute right-4 top-4 z-20 flex flex-col overflow-hidden rounded-xl"
       onClick={(e) => e.stopPropagation()}
     >

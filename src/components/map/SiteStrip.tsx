@@ -1,37 +1,97 @@
-import { type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Photo } from '@/types';
 import { ThumbImage } from '@/components/grid/ThumbnailImage';
 import { formatVideoDuration, isVideoPhoto } from '@/utils';
 import { formatLatLng } from '@/lib/geo/mapMath';
+import { hasUsableTime, photoTakenTime } from '@/lib/media/photoTime';
 import { DurationBadge, MapPinIcon } from './mapIcons';
 import { type ActiveSite, STRIP_LIMIT } from './mapModel';
 
 interface SiteStripProps {
   site: ActiveSite;
-  /** 左右两端是否还有内容：决定边缘渐隐是否显示 */
-  stripEdge: { left: boolean; right: boolean };
-  scrollRef: RefObject<HTMLDivElement | null>;
-  onScroll: () => void;
   onClose: () => void;
   onOpenPhoto: (photo: Photo) => void;
 }
 
+const formatYearMonth = (timestamp: number): string => {
+  const date = new Date(timestamp);
+  return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}`;
+};
+
 /**
  * 选中地点：底部拉出照片条。
  *
- * stopPropagation：缩略图与关闭按钮都在地图容器内，不拦住冒泡的话
- * 点缩略图会先打开 QuickLook、再被容器的点击判定成「点空白处」把照片条关掉。
+ * 缩略图按每批 120 张渲染，滚到右端自动追加下一批 —— 大地点也能翻到最后一张，
+ * 不再停在「仅显示前 120 张」。左右两端渐隐与滚动位置、窗口宽度联动。
  */
-export default function SiteStrip({
-  site,
-  stripEdge,
-  scrollRef,
-  onScroll,
-  onClose,
-  onOpenPhoto,
-}: SiteStripProps) {
+export default function SiteStrip({ site, onClose, onOpenPhoto }: SiteStripProps) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [visibleLimit, setVisibleLimit] = useState(STRIP_LIMIT);
+  const [stripEdge, setStripEdge] = useState({ left: false, right: false });
+
+  // 换一个地点时回到第一批、滚动位置归零；同一地点因照片删除而更新时保持现状
+  useEffect(() => {
+    setVisibleLimit(STRIP_LIMIT);
+    if (scrollRef.current) scrollRef.current.scrollLeft = 0;
+  }, [site.longitude, site.latitude, site.placeHint]);
+
+  const measureStripEdge = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setStripEdge((prev) => {
+      const next = {
+        left: el.scrollLeft > 4,
+        right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
+      };
+      return prev.left === next.left && prev.right === next.right ? prev : next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(measureStripEdge);
+    const observer = new ResizeObserver(measureStripEdge);
+    if (scrollRef.current) observer.observe(scrollRef.current);
+    return () => {
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+    };
+  }, [site, visibleLimit, measureStripEdge]);
+
+  const total = site.photos.length;
+  const shown = useMemo(
+    () => site.photos.slice(0, Math.min(visibleLimit, total)),
+    [site.photos, visibleLimit, total]
+  );
+  const hasMore = visibleLimit < total;
+
+  const handleScroll = useCallback(() => {
+    measureStripEdge();
+    const el = scrollRef.current;
+    if (!el || !hasMore) return;
+    // 提前一屏左右开始追加，滚动不中断在看到「正在加载」的空档
+    if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 320) {
+      setVisibleLimit((value) => Math.min(total, value + STRIP_LIMIT));
+    }
+  }, [hasMore, measureStripEdge, total]);
+
+  const dateRange = useMemo(() => {
+    let min = Infinity;
+    let max = -Infinity;
+    for (const photo of site.photos) {
+      const timestamp = photoTakenTime(photo);
+      if (!hasUsableTime(timestamp)) continue;
+      if (timestamp < min) min = timestamp;
+      if (timestamp > max) max = timestamp;
+    }
+    if (!Number.isFinite(min)) return '';
+    const start = formatYearMonth(min);
+    const end = formatYearMonth(max);
+    return start === end ? start : `${start} – ${end}`;
+  }, [site.photos]);
+
   return (
     <div
+      data-map-overlay
       className="absolute inset-x-0 bottom-0 z-30 animate-fadeInUp px-4 pb-4"
       onClick={(e) => e.stopPropagation()}
     >
@@ -41,12 +101,16 @@ export default function SiteStrip({
             <MapPinIcon size={13} />
             <span className="truncate text-body font-medium">{site.placeHint}</span>
           </span>
+          {dateRange && (
+            <span className="hidden shrink-0 font-numeric text-caption tabular-nums text-[var(--text-tertiary)] md:inline">
+              {dateRange}
+            </span>
+          )}
           <span className="hidden shrink-0 font-numeric text-caption tabular-nums text-[var(--text-quaternary)] sm:inline">
             {formatLatLng(site.latitude, site.longitude)}
           </span>
-          <span className="shrink-0 text-micro text-[var(--text-tertiary)]">
-            共 {site.photos.length} 张
-            {site.photos.length > STRIP_LIMIT && `（仅显示前 ${STRIP_LIMIT} 张）`}
+          <span className="shrink-0 text-micro tabular-nums text-[var(--text-tertiary)]">
+            共 {total} 张{hasMore && ` · 已显示 ${shown.length}`}
           </span>
           <button
             type="button"
@@ -73,10 +137,10 @@ export default function SiteStrip({
         <div className="relative">
           <div
             ref={scrollRef}
-            onScroll={onScroll}
+            onScroll={handleScroll}
             className="custom-scrollbar flex gap-2 overflow-x-auto p-3"
           >
-            {site.photos.slice(0, STRIP_LIMIT).map((photo) => (
+            {shown.map((photo) => (
               <button
                 key={photo.id}
                 type="button"

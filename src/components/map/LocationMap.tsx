@@ -11,29 +11,36 @@ import {
   buildGeoPoints,
   clampCamera,
   clusterGeoPoints,
-  countGeoLocations,
   findClusterAt,
   fitCameraToPoints,
+  formatLatLng,
+  groupGeoLocations,
+  interpolateCamera,
   projectLngLat,
   worldCamera,
   worldToScreen,
   zoomCameraAt,
 } from '@/lib/geo/mapMath';
 import { arePlacesLoaded, loadPlaces } from '@/lib/geo/places';
-import { findNearestPlace, formatPlaceHint } from '@/lib/geo/placeIndex';
+import { findNearestPlace, formatPlaceHint, placeLabel } from '@/lib/geo/placeIndex';
 import LocationMapHeader from './LocationMapHeader';
 import MapZoomControls from './MapZoomControls';
 import HoverCard from './HoverCard';
 import SiteStrip from './SiteStrip';
 import LocationMapEmpty from './LocationMapEmpty';
+import PlaceListPanel, { type PlaceListItem } from './PlaceListPanel';
 import { paintMap } from './mapCanvas';
 import {
   type ActiveSite,
+  CAMERA_ANIMATION_MS,
   CLUSTER_CELL_PX,
   HIT_RADIUS_PX,
   type HoverSite,
   KEY_PAN_STEP,
+  PINCH_ZOOM_SENSITIVITY,
+  SITE_FIT_MIN_SPAN,
   WHEEL_ZOOM_SENSITIVITY,
+  ZOOM_BUTTON_FACTOR,
   ZOOM_STEP,
   readSavedCamera,
   writeSavedCamera,
@@ -58,6 +65,17 @@ interface LocationMapProps {
    */
   isLight: boolean;
 }
+
+/** 以最近城市归并地点的最大距离（km）：超出后按 0.5° 网格兜底 */
+const PLACE_GROUP_RADIUS_KM = 150;
+
+/** 事件是否来自地图上的浮层（地点列表 / 照片条 / 缩放控件） */
+const isMapOverlayTarget = (target: EventTarget | null): boolean =>
+  target instanceof Element && target.closest('[data-map-overlay]') !== null;
+
+/** 「这是哪儿」：地名表未就绪或过于偏远时退回经纬度，不留下空标题 */
+const resolvePlaceHint = (longitude: number, latitude: number): string =>
+  formatPlaceHint(findNearestPlace(latitude, longitude)) || formatLatLng(latitude, longitude);
 
 /**
  * 按地点浏览（整页视图）。
@@ -87,20 +105,6 @@ const LocationMap: React.FC<LocationMapProps> = ({
   const [hasInteracted, setHasInteracted] = useState(false);
   /** 地名表是否已就绪（按需加载的独立 chunk，见 lib/geo/places.ts） */
   const [placesReady, setPlacesReady] = useState(arePlacesLoaded);
-  /** 地点照片条两端是否还有内容：决定边缘渐隐是否显示 */
-  const [stripEdge, setStripEdge] = useState({ left: false, right: false });
-  const stripScrollRef = useRef<HTMLDivElement | null>(null);
-  const measureStripEdge = useCallback(() => {
-    const el = stripScrollRef.current;
-    if (!el) return;
-    setStripEdge((prev) => {
-      const next = {
-        left: el.scrollLeft > 4,
-        right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
-      };
-      return prev.left === next.left && prev.right === next.right ? prev : next;
-    });
-  }, []);
 
   /**
    * 进入地图视图时才拉取地名表。
@@ -121,8 +125,66 @@ const LocationMap: React.FC<LocationMapProps> = ({
   }, [placesReady]);
 
   const points = useMemo(() => buildGeoPoints(photos), [photos]);
-  const locationCount = useMemo(() => countGeoLocations(points), [points]);
   const missingCount = photos.length - points.length;
+
+  // 地点分组：优先按最近城市（如「武汉 · 湖北」）归并，无地名时退回 0.5° 网格。
+  // 与地点列表、标题里的地点数同源，避免同城照片被网格线拆成多个同名地点。
+  const groups = useMemo(() => {
+    if (!placesReady) return groupGeoLocations(points);
+    return groupGeoLocations(points, (latitude, longitude) => {
+      const nearest = findNearestPlace(latitude, longitude);
+      if (!nearest || nearest.distanceKm > PLACE_GROUP_RADIUS_KM) return null;
+      const place = nearest.place;
+      return {
+        key: `place:${place.name}|${place.sub}|${place.latitude}|${place.longitude}`,
+        label: placeLabel(place),
+      };
+    });
+  }, [points, placesReady]);
+  const locationCount = groups.length;
+
+  /** 地点列表条目：按照片数从多到少，封面优先取收藏项 */
+  const siteItems = useMemo<PlaceListItem[]>(() => {
+    const items = groups.map((group) => {
+      const groupPhotos = group.points.map((point) => point.photo).sort(compareByOriginalTime);
+      const label =
+        group.label ??
+        (formatPlaceHint(findNearestPlace(group.latitude, group.longitude)) ||
+          formatLatLng(group.latitude, group.longitude, 1));
+      return {
+        key: group.key,
+        label,
+        longitude: group.longitude,
+        latitude: group.latitude,
+        photos: groupPhotos,
+        points: group.points,
+        cover: groupPhotos.find((photo) => photo.isFavorite) ?? groupPhotos[0] ?? null,
+      };
+    });
+    items.sort(
+      (a, b) => b.photos.length - a.photos.length || a.label.localeCompare(b.label, 'zh-Hans-CN')
+    );
+    return items;
+  }, [groups]);
+
+  /** 当前打开的地点对应列表里的哪一行（簇与城市分组可能是一对多，取重合最多的） */
+  const activeGroupKey = useMemo(() => {
+    if (!activeSite) return null;
+    const activeIds = new Set(activeSite.photos.map((photo) => photo.id));
+    let bestKey: string | null = null;
+    let bestCount = 0;
+    for (const item of siteItems) {
+      let overlap = 0;
+      for (const photo of item.photos) {
+        if (activeIds.has(photo.id)) overlap += 1;
+      }
+      if (overlap > bestCount) {
+        bestCount = overlap;
+        bestKey = item.key;
+      }
+    }
+    return bestKey;
+  }, [activeSite, siteItems]);
 
   /* ------------------------------ 视口与相机 ------------------------------ */
 
@@ -142,6 +204,15 @@ const LocationMap: React.FC<LocationMapProps> = ({
     return () => observer.disconnect();
   }, []);
 
+  const cameraRef = useRef<MapCamera | null>(null);
+  const viewportRef = useRef<MapViewport>(viewport);
+  useEffect(() => {
+    cameraRef.current = camera;
+  }, [camera]);
+  useEffect(() => {
+    viewportRef.current = viewport;
+  }, [viewport]);
+
   // 首次拿到视口尺寸时取景到全部点位；之后视口变化只夹取相机，不打断用户当前的视角
   useEffect(() => {
     if (viewport.width <= 0 || viewport.height <= 0) return;
@@ -154,10 +225,6 @@ const LocationMap: React.FC<LocationMapProps> = ({
   }, [viewport, points]);
 
   // 离开地图时保存视野；下次进入（含从 QuickLook 返回）先回到这里，再按当前视口夹取
-  const cameraRef = useRef(camera);
-  useEffect(() => {
-    cameraRef.current = camera;
-  }, [camera]);
   useEffect(
     () => () => {
       if (cameraRef.current) writeSavedCamera(cameraRef.current);
@@ -165,9 +232,67 @@ const LocationMap: React.FC<LocationMapProps> = ({
     []
   );
 
+  /* ------------------------------ 相机动画 ------------------------------ */
+
+  const animationRef = useRef<{ raf: number } | null>(null);
+
+  const cancelCameraAnimation = useCallback(() => {
+    if (!animationRef.current) return;
+    cancelAnimationFrame(animationRef.current.raf);
+    animationRef.current = null;
+  }, []);
+
+  useEffect(() => cancelCameraAnimation, [cancelCameraAnimation]);
+
+  /** 平滑飞向目标相机：缩放按对数空间过渡，减少「瞬移」感；尊重减弱动效偏好 */
+  const animateCameraTo = useCallback(
+    (target: MapCamera, duration = CAMERA_ANIMATION_MS) => {
+      cancelCameraAnimation();
+      const from = cameraRef.current;
+      if (!from) {
+        cameraRef.current = target;
+        setCamera(target);
+        return;
+      }
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reducedMotion || duration <= 0) {
+        cameraRef.current = target;
+        setCamera(target);
+        return;
+      }
+      const start = performance.now();
+      const entry = { raf: 0 };
+      animationRef.current = entry;
+      const step = (now: number) => {
+        if (animationRef.current !== entry) return;
+        const progress = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const next =
+          progress >= 1
+            ? target
+            : clampCamera(interpolateCamera(from, target, eased), viewportRef.current);
+        cameraRef.current = next;
+        setCamera(next);
+        if (progress < 1) {
+          entry.raf = requestAnimationFrame(step);
+        } else {
+          animationRef.current = null;
+        }
+      };
+      entry.raf = requestAnimationFrame(step);
+    },
+    [cancelCameraAnimation]
+  );
+
   const clusters = useMemo(() => {
     if (!camera || viewport.width <= 0 || viewport.height <= 0) return [];
-    return clusterGeoPoints(points, camera, viewport, CLUSTER_CELL_PX);
+    // 只聚合视口附近的点：深缩放时其余几万个点不必建桶与合并
+    return clusterGeoPoints(points, camera, viewport, CLUSTER_CELL_PX, {
+      cullMarginPx: 96,
+    });
   }, [points, camera, viewport]);
 
   // 相机一变，旧的悬停位置已无意义
@@ -186,18 +311,6 @@ const LocationMap: React.FC<LocationMapProps> = ({
       return { ...prev, photos: alive };
     });
   }, [photos]);
-
-  // 照片条出现 / 照片集合变化 / 窗口尺寸变化后，重新测两端可滚动状态
-  useEffect(() => {
-    if (!activeSite) return;
-    const raf = requestAnimationFrame(measureStripEdge);
-    const ro = new ResizeObserver(measureStripEdge);
-    if (stripScrollRef.current) ro.observe(stripScrollRef.current);
-    return () => {
-      cancelAnimationFrame(raf);
-      ro.disconnect();
-    };
-  }, [activeSite, photos.length, measureStripEdge]);
 
   /* ------------------------------ 指针交互 ------------------------------ */
 
@@ -228,11 +341,11 @@ const LocationMap: React.FC<LocationMapProps> = ({
               centerX: drag.originX - dx / prev.scale,
               centerY: drag.originY - dy / prev.scale,
             },
-            viewport
+            viewportRef.current
           )
         : prev
     );
-  }, [viewport]);
+  }, []);
 
   useEffect(
     () => () => {
@@ -249,6 +362,11 @@ const LocationMap: React.FC<LocationMapProps> = ({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !camera) return;
+    // 浮层里的拖拽（照片条横向滑动、列表滚动）不应被当成地图平移
+    if (isMapOverlayTarget(e.target)) return;
+    cancelCameraAnimation();
+    // 点击地图即接管键盘焦点：方向键平移、Esc 分层关闭都依赖焦点在容器上
+    e.currentTarget.focus({ preventScroll: true });
     const local = localPoint(e);
     dragRef.current = {
       pointerId: e.pointerId,
@@ -282,6 +400,11 @@ const LocationMap: React.FC<LocationMapProps> = ({
       return;
     }
 
+    if (isMapOverlayTarget(e.target)) {
+      setHover((prev) => (prev === null ? prev : null));
+      return;
+    }
+
     const hit = findClusterAt(clusters, local.x, local.y, HIT_RADIUS_PX);
     setHover((prev) => {
       if (!hit) return prev === null ? prev : null;
@@ -293,7 +416,7 @@ const LocationMap: React.FC<LocationMapProps> = ({
         longitude: hit.longitude,
         latitude: hit.latitude,
         photos: hit.points.map((p) => p.photo),
-        placeHint: formatPlaceHint(findNearestPlace(hit.latitude, hit.longitude)),
+        placeHint: resolvePlaceHint(hit.longitude, hit.latitude),
       };
     });
   };
@@ -314,6 +437,7 @@ const LocationMap: React.FC<LocationMapProps> = ({
 
   const openSite = useCallback(
     (sitePhotos: Photo[], longitude: number, latitude: number) => {
+      setHover(null);
       // 与重复检测共用同一套「谁更原始」：同组共享 EXIF 时仍能排出一个稳定顺序
       const ordered = [...sitePhotos].sort(compareByOriginalTime);
       // 单张：点一下就直接看，不必先看照片条再点一次
@@ -325,7 +449,7 @@ const LocationMap: React.FC<LocationMapProps> = ({
         longitude,
         latitude,
         photos: ordered,
-        placeHint: formatPlaceHint(findNearestPlace(latitude, longitude)),
+        placeHint: resolvePlaceHint(longitude, latitude),
       });
     },
     [onQuickLook]
@@ -336,6 +460,7 @@ const LocationMap: React.FC<LocationMapProps> = ({
       didDragRef.current = false;
       return;
     }
+    if (isMapOverlayTarget(e.target)) return;
     // 双击的第二次 click 不再触发选择：那是一次缩放操作（detail > 1）
     if (e.detail > 1) return;
     const local = localPoint(e);
@@ -353,43 +478,141 @@ const LocationMap: React.FC<LocationMapProps> = ({
   };
 
   const handleDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isMapOverlayTarget(e.target)) return;
+    cancelCameraAnimation();
+    setHasInteracted(true);
     const local = localPoint(e);
     setCamera((prev) => (prev ? zoomCameraAt(prev, viewport, local.x, local.y, ZOOM_STEP) : prev));
   };
 
-  // 滚轮缩放：必须用非 passive 监听才能 preventDefault（否则整页跟着上下滚）
+  // 滚轮 / 触控板：鼠标滚轮缩放，捏合（ctrl + wheel）缩放，双指滚动平移。
+  // 必须用非 passive 监听才能 preventDefault（否则整页跟着上下滚）。
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      // 浮层内部有自己的滚动（地点列表 / 照片条），不要把滚动抢成地图缩放
+      if (isMapOverlayTarget(e.target)) return;
       e.preventDefault();
-      const local = localPoint(e);
-      const factor = Math.exp(-e.deltaY * WHEEL_ZOOM_SENSITIVITY);
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      cancelCameraAnimation();
       setHasInteracted(true);
-      setCamera((prev) => (prev ? zoomCameraAt(prev, viewport, local.x, local.y, factor) : prev));
+
+      if (e.ctrlKey || e.metaKey) {
+        const factor = Math.exp(-e.deltaY * PINCH_ZOOM_SENSITIVITY);
+        setCamera((prev) => (prev ? zoomCameraAt(prev, viewport, x, y, factor) : prev));
+        return;
+      }
+
+      // 鼠标滚轮一格通常给 ±120 的整数 wheelDelta 或较大的单个 deltaY；
+      // 触控板双指滚动是连续的小增量，交给平移
+      const legacy = e as WheelEvent & { wheelDeltaY?: number };
+      const isDiscreteWheel =
+        e.deltaMode !== 0 ||
+        (typeof legacy.wheelDeltaY === 'number' &&
+          Math.abs(legacy.wheelDeltaY) >= 120 &&
+          legacy.wheelDeltaY % 120 === 0 &&
+          e.deltaX === 0) ||
+        (Math.abs(e.deltaY) >= 50 && Number.isInteger(e.deltaY) && e.deltaX === 0);
+
+      setCamera((prev) => {
+        if (!prev) return prev;
+        if (isDiscreteWheel) {
+          const factor = Math.exp(-e.deltaY * WHEEL_ZOOM_SENSITIVITY);
+          return zoomCameraAt(prev, viewport, x, y, factor);
+        }
+        // 双指滚动平移：内容跟手，滚动方向与相机移动方向相反
+        return clampCamera(
+          {
+            scale: prev.scale,
+            centerX: prev.centerX + e.deltaX / prev.scale,
+            centerY: prev.centerY + e.deltaY / prev.scale,
+          },
+          viewport
+        );
+      });
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [viewport]);
+  }, [viewport, cancelCameraAnimation]);
 
   const handleZoomButton = useCallback(
     (factor: number) => {
-      setCamera((prev) =>
-        prev ? zoomCameraAt(prev, viewport, viewport.width / 2, viewport.height / 2, factor) : prev
+      const current = cameraRef.current;
+      if (!current || viewport.width <= 0) return;
+      cancelCameraAnimation();
+      setHasInteracted(true);
+      const target = zoomCameraAt(
+        current,
+        viewport,
+        viewport.width / 2,
+        viewport.height / 2,
+        factor
       );
+      if (target === current) return;
+      animateCameraTo(target);
     },
-    [viewport]
+    [viewport, animateCameraTo, cancelCameraAnimation]
   );
 
   const handleResetView = useCallback(() => {
-    setCamera(fitCameraToPoints(points, viewport) ?? worldCamera(viewport));
+    cancelCameraAnimation();
     setHover(null);
     setHasInteracted(true);
-  }, [points, viewport]);
+    const target = fitCameraToPoints(points, viewport) ?? worldCamera(viewport);
+    animateCameraTo(target);
+  }, [points, viewport, animateCameraTo, cancelCameraAnimation]);
+
+  const handleSelectSite = useCallback(
+    (item: PlaceListItem) => {
+      cancelCameraAnimation();
+      setHover(null);
+      setHasInteracted(true);
+      keyboardSiteKeyRef.current = null;
+      setActiveSite({
+        longitude: item.longitude,
+        latitude: item.latitude,
+        photos: item.photos,
+        placeHint: item.label || resolvePlaceHint(item.longitude, item.latitude),
+      });
+      // 飞到这一片：把该地点的全部原始点位收进视口，多簇也会自然分开
+      const target = fitCameraToPoints(item.points, viewport, 96, SITE_FIT_MIN_SPAN);
+      if (target) animateCameraTo(target);
+    },
+    [viewport, animateCameraTo, cancelCameraAnimation]
+  );
 
   /** 键盘兜底：方向键平移、+/- 缩放、0 复位；PageUp/PageDown 选地点、Enter 看照片 */
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+    const target = e.target as HTMLElement | null;
+    // 地点列表筛选框：方向键 / 回车都还给输入框，Esc 只退出输入焦点
+    if (target?.closest('input, textarea, select, [contenteditable="true"]')) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        target.blur();
+      }
+      return;
+    }
+
+    const inOverlay = Boolean(target?.closest('[data-map-overlay]'));
+    // Esc 分层：先关地点照片条，没有打开时交给全局快捷键返回图库
+    if (e.key === 'Escape') {
+      if (activeSite) {
+        e.preventDefault();
+        e.stopPropagation();
+        setActiveSite(null);
+      }
+      return;
+    }
+    // 浮层里的按钮自己处理 Enter / 空格点击，地图不要再抢先选择地点
+    if (inOverlay && (e.key === 'Enter' || e.key === ' ')) return;
+
     const selectCluster = (cluster: GeoCluster, center: boolean) => {
       e.preventDefault();
       keyboardSiteKeyRef.current = cluster.key;
@@ -401,13 +624,19 @@ const LocationMap: React.FC<LocationMapProps> = ({
         cluster.latitude
       );
       if (!center) return;
+      const current = cameraRef.current;
+      if (!current) return;
       const world = projectLngLat(cluster.longitude, cluster.latitude);
-      setCamera((prev) =>
-        prev ? clampCamera({ ...prev, centerX: world.x, centerY: world.y }, viewport) : prev
+      const targetCamera = clampCamera(
+        { scale: current.scale, centerX: world.x, centerY: world.y },
+        viewport
       );
+      animateCameraTo(targetCamera);
     };
     const pan = (dx: number, dy: number) => {
       e.preventDefault();
+      cancelCameraAnimation();
+      setHasInteracted(true);
       setCamera((prev) =>
         prev
           ? clampCamera(
@@ -563,6 +792,9 @@ const LocationMap: React.FC<LocationMapProps> = ({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
+        onPointerLeave={() => {
+          if (!dragRef.current) setHover((prev) => (prev === null ? prev : null));
+        }}
         onClick={handleClick}
         onDoubleClick={handleDoubleClick}
       >
@@ -580,7 +812,7 @@ const LocationMap: React.FC<LocationMapProps> = ({
         <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden="true" />
         <p id="map-keyboard-help" className="sr-only">
           方向键平移，加减号缩放，零复位。PageUp 和 PageDown 切换地点，Enter 查看该地点照片，Home 和
-          End 跳到首个或最后一个地点。
+          End 跳到首个或最后一个地点。Esc 先关闭地点照片条，再按一次返回图库。
         </p>
         <div aria-live="polite" className="sr-only">
           {activeSite
@@ -593,10 +825,19 @@ const LocationMap: React.FC<LocationMapProps> = ({
         ) : (
           <>
             <MapZoomControls
-              onZoomIn={() => handleZoomButton(1.5)}
+              onZoomIn={() => handleZoomButton(ZOOM_BUTTON_FACTOR)}
               onReset={handleResetView}
-              onZoomOut={() => handleZoomButton(1 / 1.5)}
+              onZoomOut={() => handleZoomButton(1 / ZOOM_BUTTON_FACTOR)}
             />
+
+            {siteItems.length > 0 && (
+              <PlaceListPanel
+                items={siteItems}
+                activeKey={activeGroupKey}
+                bottomInset={activeSite ? 184 : 16}
+                onSelect={handleSelectSite}
+              />
+            )}
 
             {/* 视野读数：只在「视野内不是全部」时出现（与全部相同就没有信息量） */}
             {!activeSite && inViewCount > 0 && inViewCount < points.length && (
@@ -615,9 +856,6 @@ const LocationMap: React.FC<LocationMapProps> = ({
             {activeSite && (
               <SiteStrip
                 site={activeSite}
-                stripEdge={stripEdge}
-                scrollRef={stripScrollRef}
-                onScroll={measureStripEdge}
                 onClose={() => setActiveSite(null)}
                 onOpenPhoto={(photo) => onQuickLook(photo, activeSite.photos)}
               />
@@ -627,7 +865,8 @@ const LocationMap: React.FC<LocationMapProps> = ({
             {!hasInteracted && (
               <div className="pointer-events-none absolute bottom-4 right-4 z-20 hidden md:block">
                 <span className="glass-surface glass-surface--strong inline-flex items-center gap-2 rounded-full px-3 py-1 text-micro text-[var(--text-quaternary)]">
-                  滚轮缩放 · 拖拽平移 · 双击放大 · 点击光点看照片 · PageUp / PageDown 切换地点
+                  双指平移 / 捏合缩放 · 拖拽平移 · 双击放大 · 点击光点看照片 · PageUp / PageDown
+                  切换地点
                 </span>
               </div>
             )}
