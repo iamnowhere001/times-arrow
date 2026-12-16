@@ -1,0 +1,84 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', paddingTop: 48, paddingLeft: 60, paddingRight: 60, paddingBottom: 0, flexDirection: 'column', position: 'relative', fontFamily: 'PingFang SC' }}>
+  <Box style={{ width: 1160, height: 84, flexDirection: 'column' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', height: 20 }}>
+      <Text style={{ fontFamily: 'PingFang SC', fontSize: 14, fontWeight: 'bold', color: '#173A63', letterSpacing: 1.4 }}>03  核心成果</Text>
+      <Text style={{ fontFamily: 'PingFang SC', fontSize: 14, color: '#6B7A8C' }}>2026 年度总结</Text>
+    </Box>
+    <Text style={{ marginTop: 8, fontFamily: 'PingFang SC', fontSize: 36, fontWeight: 'bold', color: '#173A63', lineHeight: 1.25 }}>三项核心成果可量化、可复用，贡献 [XX]% 的年度目标</Text>
+  </Box>
+  <Box style={{ width: 1160, height: 1, background: '#D8E0EA', marginTop: 10 }} />
+  <Box style={{ width: 1160, height: 486, marginTop: 24, flexDirection: 'column' }}>
+    <Box style={{ width: 1160, height: 100, flexDirection: 'column' }}>
+      <Box style={{ height: 30, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontFamily: 'PingFang SC', fontSize: 18, fontWeight: 'bold', color: '#1E2A38', lineHeight: 1.4 }}>年度目标贡献构成</Text>
+        <Text style={{ fontFamily: 'PingFang SC', fontSize: 14, color: '#6B7A8C', lineHeight: 1.4 }}>合计 100% ｜ 色带宽度为示意</Text>
+      </Box>
+      <Box style={{ marginTop: 10, width: 1160, height: 60, borderRadius: 12, flexDirection: 'row', overflow: 'hidden' }}>
+        <Box style={{ width: 440, height: 60, background: '#173A63', paddingLeft: 24, justifyContent: 'center' }}>
+          <Text style={{ fontFamily: 'PingFang SC', fontSize: 18, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.4 }}>增长贡献 [XX]%</Text>
+        </Box>
+        <Box style={{ width: 370, height: 60, background: '#3D6594', paddingLeft: 24, justifyContent: 'center' }}>
+          <Text style={{ fontFamily: 'PingFang SC', fontSize: 18, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.4 }}>效率贡献 [XX]%</Text>
+        </Box>
+        <Box style={{ width: 350, height: 60, background: '#F08A4B', paddingLeft: 24, justifyContent: 'center' }}>
+          <Text style={{ fontFamily: 'PingFang SC', fontSize: 18, fontWeight: 'bold', color: '#173A63', lineHeight: 1.4 }}>能力贡献 [XX]%</Text>
+        </Box>
+      </Box>
+    </Box>
+    <Box style={{ marginTop: 16, width: 1160, height: 306, flexDirection: 'row', gap: 25 }}>
+      <Box style={{ width: 370, height: 306, background: '#EEF3F9', borderRadius: 14, padding: 22, flexDirection: 'column', justifyContent: 'space-between' }}>
+        <Box style={{ flexDirection: 'column' }}>
+          <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', height: 26 }}>
+            <Box style={{ width: 36, height: 4, background: '#173A63', borderRadius: 2 }} />
+            <Text style={{ fontFamily: 'Arial', fontSize: 14, fontWeight: 'bold', color: '#6B7A8C' }}>01 / 增长</Text>
+          </Box>
+          <Text style={{ marginTop: 16, fontFamily: 'Arial', fontSize: 44, fontWeight: 'bold', color: '#173A63', lineHeight: 1.1 }}>¥[X] 万</Text>
+          <Text style={{ marginTop: 4, fontFamily: 'PingFang SC', fontSize: 15, color: '#6B7A8C', lineHeight: 1.4 }}>新增收入</Text>
+          <Text style={{ marginTop: 12, fontFamily: 'PingFang SC', fontSize: 16, color: '#1E2A38', lineHeight: 1.5 }}>拿下 [X] 家标杆客户，[X] 个渠道完成复制</Text>
+        </Box>
+        <Box style={{ background: '#FFFFFF', borderRadius: 8, paddingLeft: 12, paddingRight: 12, paddingTop: 9, paddingBottom: 9 }}>
+          <Text style={{ fontFamily: 'PingFang SC', fontSize: 15, color: '#173A63', lineHeight: 1.4 }}>可复用：行业打法 [X] 套</Text>
+        </Box>
+      </Box>
+      <Box style={{ width: 370, height: 306, background: '#EEF3F9', borderRadius: 14, padding: 22, flexDirection: 'column', justifyContent: 'space-between' }}>
+        <Box style={{ flexDirection: 'column' }}>
+          <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', height: 26 }}>
+            <Box style={{ width: 36, height: 4, background: '#3D6594', borderRadius: 2 }} />
+            <Text style={{ fontFamily: 'Arial', fontSize: 14, fontWeight: 'bold', color: '#6B7A8C' }}>02 / 效率</Text>
+          </Box>
+          <Text style={{ marginTop: 16, fontFamily: 'Arial', fontSize: 44, fontWeight: 'bold', color: '#173A63', lineHeight: 1.1 }}>-[XX]%</Text>
+          <Text style={{ marginTop: 4, fontFamily: 'PingFang SC', fontSize: 15, color: '#6B7A8C', lineHeight: 1.4 }}>交付周期</Text>
+          <Text style={{ marginTop: 12, fontFamily: 'PingFang SC', fontSize: 16, color: '#1E2A38', lineHeight: 1.5 }}>自动化覆盖 [XX]%，返工工时下降 [XX]%</Text>
+        </Box>
+        <Box style={{ background: '#FFFFFF', borderRadius: 8, paddingLeft: 12, paddingRight: 12, paddingTop: 9, paddingBottom: 9 }}>
+          <Text style={{ fontFamily: 'PingFang SC', fontSize: 15, color: '#173A63', lineHeight: 1.4 }}>可复用：自动化模板 [X] 个</Text>
+        </Box>
+      </Box>
+      <Box style={{ width: 370, height: 306, background: '#FDF1E8', borderRadius: 14, padding: 22, flexDirection: 'column', justifyContent: 'space-between' }}>
+        <Box style={{ flexDirection: 'column' }}>
+          <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', height: 26 }}>
+            <Box style={{ width: 36, height: 4, background: '#F08A4B', borderRadius: 2 }} />
+            <Text style={{ fontFamily: 'Arial', fontSize: 14, fontWeight: 'bold', color: '#6B7A8C' }}>03 / 能力</Text>
+          </Box>
+          <Text style={{ marginTop: 16, fontFamily: 'Arial', fontSize: 44, fontWeight: 'bold', color: '#173A63', lineHeight: 1.1 }}>[XX]%</Text>
+          <Text style={{ marginTop: 4, fontFamily: 'PingFang SC', fontSize: 15, color: '#6B7A8C', lineHeight: 1.4 }}>经验复用覆盖率</Text>
+          <Text style={{ marginTop: 12, fontFamily: 'PingFang SC', fontSize: 16, color: '#1E2A38', lineHeight: 1.5 }}>沉淀 SOP [X] 份，带教 [X] 人，形成团队资产</Text>
+        </Box>
+        <Box style={{ background: '#FFFFFF', borderRadius: 8, paddingLeft: 12, paddingRight: 12, paddingTop: 9, paddingBottom: 9 }}>
+          <Text style={{ fontFamily: 'PingFang SC', fontSize: 15, color: '#173A63', lineHeight: 1.4 }}>可复用：课程与 SOP [X] 份</Text>
+        </Box>
+      </Box>
+    </Box>
+    <Box style={{ marginTop: 16, width: 1160, height: 48, background: '#EEF3F9', borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 18, paddingRight: 24 }}>
+      <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Box style={{ width: 6, height: 26, background: '#F08A4B', borderRadius: 3 }} />
+        <Text style={{ fontFamily: 'PingFang SC', fontSize: 18, fontWeight: 'bold', color: '#173A63', lineHeight: 1.4 }}>成果已经证明方法有效，下一步是把个人经验变成团队资产</Text>
+      </Box>
+      <Text style={{ fontFamily: 'PingFang SC', fontSize: 14, color: '#6B7A8C', lineHeight: 1.4 }}>→ 见 P07 能力成长</Text>
+    </Box>
+  </Box>
+  <Box style={{ position: 'absolute', bottom: 24, left: 60, width: 1160, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+    <Text style={{ fontFamily: 'PingFang SC', fontSize: 14, color: '#6B7A8C' }}>口径：[ ] 为待填占位，贡献占比与色带宽度为示意，请按实际口径替换</Text>
+    <Text style={{ fontFamily: 'PingFang SC', fontSize: 14, color: '#6B7A8C' }}>2026 年度总结 · 06 / 10</Text>
+  </Box>
+</Slide>

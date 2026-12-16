@@ -1,0 +1,37 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: 0, flexDirection: 'row', position: 'relative', fontFamily: 'PingFang SC' }}>
+  <Box style={{ width: 860, height: 720, paddingLeft: 72, paddingRight: 56, paddingTop: 64, paddingBottom: 56, flexDirection: 'column', justifyContent: 'space-between' }}>
+    <Box style={{ flexDirection: 'column', gap: 0 }}>
+      <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 20 }}>
+        <Box style={{ width: 10, height: 10, background: '#F08A4B', borderRadius: 2 }} />
+        <Text style={{ fontFamily: 'Arial', fontSize: 14, color: '#173A63', letterSpacing: 2.2, fontWeight: 'bold' }}>2026 · ANNUAL SUMMARY</Text>
+      </Box>
+      <Text style={{ marginTop: 30, fontFamily: 'PingFang SC', fontSize: 66, fontWeight: 'bold', color: '#173A63', lineHeight: 1.2 }}>
+        把确定的事，<br />做成复利
+      </Text>
+      <Text style={{ marginTop: 28, fontFamily: 'PingFang SC', fontSize: 22, color: '#3D4C5E', lineHeight: 1.5 }}>
+        2026 年度总结 ｜ 个人 / 团队
+      </Text>
+    </Box>
+    <Box style={{ flexDirection: 'column', gap: 16 }}>
+      <Box style={{ width: 420, height: 1, background: '#D8E0EA' }} />
+      <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: 560 }}>
+        <Text style={{ fontFamily: 'PingFang SC', fontSize: 17, color: '#1E2A38', lineHeight: 1.5 }}>汇报人：[姓名] ｜ [部门 / 团队]</Text>
+        <Text style={{ fontFamily: 'Arial', fontSize: 16, color: '#6B7A8C', lineHeight: 1.5 }}>2026.12</Text>
+      </Box>
+    </Box>
+  </Box>
+  <Box style={{ width: 420, height: 720, background: '#173A63', position: 'relative', overflow: 'hidden' }}>
+    <Box style={{ position: 'absolute', top: 64, left: 56, width: 48, height: 4, background: '#F08A4B' }} />
+    <Text style={{ position: 'absolute', top: 88, left: 56, fontFamily: 'Arial', fontSize: 15, color: '#9DB8D6', letterSpacing: 2.4, lineHeight: 1.6 }}>
+      ANNUAL<br />REVIEW
+    </Text>
+    <Box style={{ position: 'absolute', top: 290, left: 56, width: 300, height: 1, background: '#3D6594' }} />
+    <Box style={{ position: 'absolute', top: 290, left: 56, width: 76, height: 3, background: '#F08A4B' }} />
+    <Text style={{ position: 'absolute', top: 312, left: 56, fontFamily: 'Arial', fontSize: 14, color: '#8FB0D3', letterSpacing: 1.8 }}>
+      Q1 — Q4
+    </Text>
+    <Text style={{ position: 'absolute', bottom: 18, right: 22, fontFamily: 'Arial', fontSize: 150, fontWeight: 'bold', color: '#4F7CAD', letterSpacing: -6, lineHeight: 1 }}>
+      2026
+    </Text>
+  </Box>
+</Slide>
