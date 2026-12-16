@@ -260,6 +260,9 @@ export interface DuplicateGroup {
   minSimilarity: number;
 }
 
+/** 重复照片结果列表的排序方式；只影响展示顺序，不影响分组与批量作用域 */
+export type DuplicateSortMode = 'default' | 'space' | 'similarity' | 'oldest';
+
 /**
  * 上次检测结果的快照（config 顶层 `duplicateScan`）。
  *

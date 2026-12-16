@@ -8,6 +8,8 @@ interface ModalShellProps {
   panelClassName: string;
   /** 遮罩层级：确认类 60 / 功能类 70 / 设置与资产 80 */
   zIndex?: 60 | 70 | 80;
+  /** 面板落位：默认居中弹窗；right 为贴右侧的抽屉（参数 / 报告等窄窗面板） */
+  placement?: 'center' | 'right';
   ariaLabel?: string;
   /** 批量操作进行中：Esc 不关闭 */
   a11yDisabled?: boolean;
@@ -24,10 +26,15 @@ interface ModalShellProps {
  * 而面板自己已经带玻璃模糊 —— 两层模糊叠起来既看不出差别，又把网格糊成一片灰。
  * macOS 的 sheet 也是这个做法：背后压暗，玻璃只属于面板本身。
  */
-const OVERLAY_CLASS: Record<60 | 70 | 80, string> = {
-  60: 'fixed inset-0 z-[60] flex items-center justify-center bg-[var(--bg-overlay)] animate-overlayIn',
-  70: 'fixed inset-0 z-[70] flex items-center justify-center bg-[var(--bg-overlay)] animate-overlayIn',
-  80: 'fixed inset-0 z-[80] flex items-center justify-center bg-[var(--bg-overlay)] animate-overlayIn',
+const OVERLAY_Z: Record<60 | 70 | 80, string> = {
+  60: 'z-[60]',
+  70: 'z-[70]',
+  80: 'z-[80]',
+};
+
+const OVERLAY_LAYOUT: Record<'center' | 'right', string> = {
+  center: 'items-center justify-center',
+  right: 'justify-end',
 };
 
 /**
@@ -40,6 +47,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
   onClose,
   panelClassName,
   zIndex = 60,
+  placement = 'center',
   ariaLabel,
   a11yDisabled = false,
   closeOnOverlayClick = false,
@@ -51,7 +59,10 @@ const ModalShell: React.FC<ModalShellProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className={OVERLAY_CLASS[zIndex]} onClick={closeOnOverlayClick ? onClose : undefined}>
+    <div
+      className={`fixed inset-0 ${OVERLAY_Z[zIndex]} flex ${OVERLAY_LAYOUT[placement]} bg-[var(--bg-overlay)] animate-overlayIn`}
+      onClick={closeOnOverlayClick ? onClose : undefined}
+    >
       <div
         className={panelClassName}
         role="dialog"

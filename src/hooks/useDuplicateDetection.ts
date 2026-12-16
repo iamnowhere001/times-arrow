@@ -50,6 +50,7 @@ import {
   normalizeScanSnapshot,
   rehydrateScanSnapshot,
 } from '@/lib/duplicate/snapshot';
+import { clearDecisionSession } from '@/lib/duplicate/decisionSession';
 import { logger } from '@/lib/logger';
 import { movePhotosToTrash } from '@/lib/fs/fileOperations';
 import { bridgeUnavailableText } from '@/lib/platform/runtime';
@@ -321,6 +322,8 @@ export function useDuplicateDetection(
       // 已有结果 + 明确要求重分组 → 走轻量路径：保留列表，只叠一条细进度。
       // 没有结果可保留时（首次扫描 / 上次无结果）仍按全量处理。
       const isRepartition = mode === 'repartition' && duplicateGroupsRef.current.length > 0;
+      // 新一轮全量检测 = 新的一批结果：上一轮留在页面外的标记 / 保留选择不再成立
+      if (!isRepartition) clearDecisionSession();
       setIsProcessingDuplicates(!isRepartition);
       setIsRepartitioningDuplicates(isRepartition);
       if (!isRepartition) setDuplicateGroups([]);
@@ -602,6 +605,7 @@ export function useDuplicateDetection(
       groupsFound: recovered + missing,
       skipStats: EMPTY_SKIP_STATS,
     };
+    clearDecisionSession();
     setDuplicateGroups(groups);
     setDuplicateProgress({
       processed: snapshot.scanned,

@@ -1,3 +1,4 @@
+import { memo, useCallback } from 'react';
 import { Photo, type DuplicateGroup } from '@/types';
 import { photoOriginalTime } from '@/utils';
 import { groupDisplayNameOf } from '@/lib/duplicate/groupTitle';
@@ -16,6 +17,8 @@ interface DuplicateGroupRowProps {
   index: number;
   totalGroups: number;
   expanded: boolean;
+  /** 键盘当前所在的组：给整行一个可见的高亮，J/K 移动时知道自己在哪 */
+  active: boolean;
   /** 是否渲染卡片：展开过（含当前展开）才挂载，避免打开页面就请求全部缩略图 */
   renderCards: boolean;
   markedIds: Set<string>;
@@ -59,11 +62,12 @@ interface DuplicateGroupRowProps {
  * 按产品要求收成一行 —— 组名允许省略（title 仍可看全名），一行放不下时
  * 让整组操作换行，而不是把按钮压扁或裁掉。
  */
-export default function DuplicateGroupRow({
+function DuplicateGroupRow({
   group,
   index,
   totalGroups,
   expanded,
+  active,
   renderCards,
   markedIds,
   markedCount,
@@ -82,6 +86,10 @@ export default function DuplicateGroupRow({
   onQuickLook,
 }: DuplicateGroupRowProps) {
   const groupKey = groupKeyOf(group);
+  const handleKeep = useCallback(
+    (target: Photo) => onKeepPhoto(group, target),
+    [group, onKeepPhoto]
+  );
   const allMarked = markedCount === group.photos.length;
   // 组内已按时间升序排列，第一张即最早的原始照片
   const original = meta?.original ?? group.photos[0];
@@ -141,8 +149,13 @@ export default function DuplicateGroupRow({
     // content-visibility：上百组常驻 DOM 时，跳过屏外组的布局与绘制，滚动更跟手。
     // 入场动画按组序错峰（封顶前 12 组），时间线自挂载起算，滚到屏外组时动画早已落位。
     <div
+      data-group-key={groupKey || undefined}
       style={{ animationDelay: `${Math.min(index, 11) * 28}ms` }}
-      className="group/row rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-glass)] overflow-hidden animate-fadeInUp [content-visibility:auto] [contain-intrinsic-size:auto_46px]"
+      className={`group/row rounded-xl border bg-[var(--bg-glass)] overflow-hidden animate-fadeInUp [content-visibility:auto] [contain-intrinsic-size:auto_46px] ${
+        active
+          ? 'border-[rgba(var(--accent-blue-rgb),0.55)] shadow-[0_0_0_1px_rgba(var(--accent-blue-rgb),0.22)]'
+          : 'border-[var(--border-subtle)]'
+      }`}
     >
       {/* Group header：身份、状态与操作同处一行；一行放不下时整组操作换行 */}
       <div className="w-full transition-colors duration-150 hover:bg-[var(--bg-glass-hover)]">
@@ -290,7 +303,7 @@ export default function DuplicateGroupRow({
                           (group.kind === 'similar' ? null : 100))
                     }
                     onToggle={onTogglePhoto}
-                    onKeep={(target) => onKeepPhoto(group, target)}
+                    onKeep={handleKeep}
                     onQuickLook={onQuickLook}
                   />
                 ))}
@@ -302,3 +315,39 @@ export default function DuplicateGroupRow({
     </div>
   );
 }
+
+/**
+ * 组行 memo：一次点选只重渲染真正变化的那一组与那一张卡片。
+ * 不直接比较 `markedIds` 的引用（每次点选都是新 Set），而是只比较本组照片的
+ * 标记归属 —— 其余组的标记变化与这一行无关。
+ */
+export default memo(DuplicateGroupRow, (prev, next) => {
+  if (
+    prev.group !== next.group ||
+    prev.index !== next.index ||
+    prev.totalGroups !== next.totalGroups ||
+    prev.expanded !== next.expanded ||
+    prev.active !== next.active ||
+    prev.renderCards !== next.renderCards ||
+    prev.markedCount !== next.markedCount ||
+    prev.decided !== next.decided ||
+    prev.keepId !== next.keepId ||
+    prev.keepDecided !== next.keepDecided ||
+    prev.meta !== next.meta ||
+    prev.onToggleGroup !== next.onToggleGroup ||
+    prev.onKeepOriginal !== next.onKeepOriginal ||
+    prev.onKeepGroup !== next.onKeepGroup ||
+    prev.onKeepPhoto !== next.onKeepPhoto ||
+    prev.onCompare !== next.onCompare ||
+    prev.onSelectAll !== next.onSelectAll ||
+    prev.onIgnore !== next.onIgnore ||
+    prev.onTogglePhoto !== next.onTogglePhoto ||
+    prev.onQuickLook !== next.onQuickLook
+  ) {
+    return false;
+  }
+  for (const photo of next.group.photos) {
+    if (prev.markedIds.has(photo.id) !== next.markedIds.has(photo.id)) return false;
+  }
+  return true;
+});

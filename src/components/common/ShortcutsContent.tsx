@@ -100,7 +100,17 @@ const GROUPS: ShortcutGroup[] = [
   },
   {
     title: '重复检测',
-    rows: [{ keys: [['Esc']], desc: '返回图库' }],
+    rows: [
+      { keys: [['J'], ['↓']], desc: '下一个组' },
+      { keys: [['K'], ['↑']], desc: '上一个组' },
+      { keys: [['Enter']], desc: '展开 / 收起当前组' },
+      { keys: [['L']], desc: '当前组保留建议原图，其余标为待删' },
+      { keys: [['C']], desc: '并排对比当前组' },
+      { keys: [['PgUp'], ['PgDn']], desc: '并排对比里切换上一组 / 下一组' },
+      { keys: [['Space']], desc: '并排对比里把当前焦点设为保留' },
+      { keys: [['+'], ['-'], ['0']], desc: '并排对比缩放 / 复位' },
+      { keys: [['Esc']], desc: '关闭对比或返回图库' },
+    ],
   },
   {
     title: '通用',

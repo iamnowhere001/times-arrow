@@ -8,6 +8,8 @@ interface DuplicateDetectorHeaderProps {
   isLeftPaneOpen: boolean;
   /** 检测或重新分组中：禁用「重新检测」 */
   busy: boolean;
+  /** 窄窗（lg 以下）打开参数 / 报告抽屉 */
+  onOpenSettings: () => void;
 }
 
 /**
@@ -24,6 +26,7 @@ export default function DuplicateDetectorHeader({
   onStartCulling,
   isLeftPaneOpen,
   busy,
+  onOpenSettings,
 }: DuplicateDetectorHeaderProps) {
   return (
     <div
@@ -49,6 +52,30 @@ export default function DuplicateDetectorHeader({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          {/* 窄窗右栏隐藏时的唯一入口：阈值 / 范围 / 排序 / 报告 / 已忽略都在抽屉里 */}
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            disabled={busy}
+            title="检测参数、排序与报告"
+            aria-label="打开检测参数与报告"
+            className="lg:hidden flex items-center gap-1.5 h-9 px-3 rounded-xl text-body font-medium text-[var(--text-secondary)] border border-[var(--border-default)] bg-[var(--bg-glass)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98]"
+          >
+            <svg
+              className="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+              <circle cx="16" cy="7" r="2" />
+              <circle cx="8" cy="17" r="2" />
+            </svg>
+            参数
+          </button>
           <button
             type="button"
             onClick={onRecheck}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { DuplicateGroup, Photo } from '@/types';
 import { formatBytes } from '@/utils';
 import { useCompareViewport } from '@/hooks/useCompareViewport';
@@ -17,6 +17,11 @@ interface DuplicateCompareViewProps {
   keepDecided: boolean;
   onKeep: (photo: Photo) => void;
   onClose: () => void;
+  /** 不关对比、直接切到相邻一组继续核实；到边界时不传 */
+  onPrevGroup?: () => void;
+  onNextGroup?: () => void;
+  /** 对比后确认这组并不是重复：忽略并关闭 */
+  onIgnore?: () => void;
 }
 
 /** 并排最多几张：2–4 张开在一屏里仍能看清细节；再多就该回列表分批处理 */
@@ -61,6 +66,9 @@ export default function DuplicateCompareView({
   keepDecided,
   onKeep,
   onClose,
+  onPrevGroup,
+  onNextGroup,
+  onIgnore,
 }: DuplicateCompareViewProps) {
   /**
    * 切片结果：保留项一定在画面里。
@@ -127,6 +135,24 @@ export default function DuplicateCompareView({
   const focused = photos[focusIndex];
   const truncated = (group?.photos.length ?? 0) > MAX_PANES;
 
+  /** PageUp / PageDown 在相邻组之间切换，其余按键仍交给共享的对比视口 */
+  const handlePanelKeyDown = (event: ReactKeyboardEvent) => {
+    const target = event.target as HTMLElement | null;
+    if (event.key === 'PageUp' && onPrevGroup) {
+      event.preventDefault();
+      onPrevGroup();
+      return;
+    }
+    if (event.key === 'PageDown' && onNextGroup) {
+      event.preventDefault();
+      onNextGroup();
+      return;
+    }
+    // 焦点在按钮 / 输入控件上时，空格与回车属于该控件，不能抢走
+    if (target?.closest('button, a, input, select, textarea, [contenteditable="true"]')) return;
+    handleKeyDown(event);
+  };
+
   /** 每行值先算一次：同时给「是否有差异」与单元格渲染用，避免 7 × N 次重复计算 */
   const tableRows = useMemo(() => {
     const values = photos.map(rowOf);
@@ -144,7 +170,12 @@ export default function DuplicateCompareView({
       ariaLabel="并排对比重复照片"
       panelClassName="glass-surface glass-surface--strong rounded-2xl w-[min(1180px,95vw)] h-[min(780px,92vh)] animate-scaleIn flex flex-col overflow-hidden"
     >
-      <div ref={panelRef} tabIndex={-1} onKeyDown={handleKeyDown} className="flex flex-col h-full">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        onKeyDown={handlePanelKeyDown}
+        className="flex flex-col h-full"
+      >
         <header className="flex items-center justify-between gap-3 px-4 h-[52px] border-b border-[var(--border-subtle)] shrink-0">
           <div className="min-w-0">
             <h2 className="text-body-lg font-semibold text-[var(--text-primary)] truncate">
@@ -167,11 +198,53 @@ export default function DuplicateCompareView({
             </h2>
             <p className="text-caption text-[var(--text-tertiary)] truncate">
               {truncated
-                ? `只并排显示前 ${MAX_PANES} 张（当前保留项一定在内）`
-                : '←/→ 切换焦点 · 空格键把当前这张设为保留 · +/- 缩放 · Esc 关闭'}
+                ? `只并排显示前 ${MAX_PANES} 张（当前保留项一定在内）· PageUp/PageDown 换组`
+                : '←/→ 切换焦点 · 空格键把当前这张设为保留 · PageUp/PageDown 换组 · +/- 缩放 · Esc 关闭'}
             </p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onPrevGroup}
+              disabled={!onPrevGroup}
+              title="上一组（PageUp）"
+              aria-label="上一组"
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            >
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={onNextGroup}
+              disabled={!onNextGroup}
+              title="下一组（PageDown）"
+              aria-label="下一组"
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            >
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 18l6-6-6-6" />
+              </svg>
+            </button>
             <button
               onClick={resetZoom}
               className="px-2.5 py-1.5 text-caption rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
@@ -197,6 +270,16 @@ export default function DuplicateCompareView({
             >
               +
             </button>
+            {onIgnore && (
+              <button
+                type="button"
+                onClick={onIgnore}
+                title="这组不是重复：忽略它，之后不再显示（可在提示里撤销）"
+                className="px-2.5 py-1.5 text-caption rounded-lg text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
+              >
+                不是重复
+              </button>
+            )}
             <button
               onClick={onClose}
               className="ml-1 px-2.5 py-1.5 text-caption rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
@@ -282,7 +365,11 @@ export default function DuplicateCompareView({
                 zoom={zoom}
                 offset={offset}
                 dragHandlers={dragHandlers}
-                onFocus={() => setFocusIndex(index)}
+                onFocus={() => {
+                  setFocusIndex(index);
+                  // 点过画面后把键盘焦点留在面板上，方向键 / 空格仍然可用
+                  panelRef.current?.focus({ preventScroll: true });
+                }}
                 footer={
                   <div className="shrink-0 px-3 py-2 border-t border-[var(--border-subtle)] flex items-center gap-2">
                     <div className="min-w-0 flex-1">

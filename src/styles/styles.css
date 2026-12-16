@@ -69,6 +69,8 @@
   --animate-toastIn: toastIn 320ms var(--ease-spring) both;
   /* 全屏遮罩只做透明度：它铺满视口，一旦带上位移，开场 200ms 会从边缘漏出一条缝 */
   --animate-overlayIn: overlayIn 180ms ease-out both;
+  /* 右侧抽屉（窄窗参数面板）：短距离从右滑入，不做长距离甩动 */
+  --animate-drawerIn: drawerIn 240ms var(--ease-entrance) both;
   /* 空状态插画的呼吸：位移只有 3px、周期 6s，用来证明界面「醒着」而不是在催促 */
   --animate-float: float 6s ease-in-out infinite;
 
@@ -736,6 +738,18 @@ html[data-reduce-transparency] .sidebar-aura {
   }
   to {
     opacity: 1;
+  }
+}
+
+/* 右侧抽屉：只走 16px，贴近边缘但不甩出去 */
+@keyframes drawerIn {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
   }
 }
 

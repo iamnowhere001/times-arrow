@@ -24,6 +24,9 @@ interface DuplicateContextBarProps {
   pendingOnly: boolean;
   onTogglePendingOnly: () => void;
   allExpanded: boolean;
+  /** 本地决策撤销栈非空：撤销上一次标记 / 保留动作 */
+  canUndo: boolean;
+  onUndo: () => void;
   onClearSelection: () => void;
   onConfirmDelete: () => void;
   onExpandAll: () => void;
@@ -76,6 +79,8 @@ export default function DuplicateContextBar({
   pendingOnly,
   onTogglePendingOnly,
   allExpanded,
+  canUndo,
+  onUndo,
   onClearSelection,
   onConfirmDelete,
   onExpandAll,
@@ -118,9 +123,18 @@ export default function DuplicateContextBar({
                 onToggle={onTogglePendingOnly}
               />
             )}
+            {canUndo && (
+              <button
+                onClick={onUndo}
+                title="撤销上一步标记或保留操作（已移至废纸篓的照片请用删除提示里的撤销）"
+                className="ml-1 text-caption font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-hover)] transition-colors whitespace-nowrap"
+              >
+                ↶ 撤销上一步
+              </button>
+            )}
             <button
               onClick={onClearSelection}
-              className="ml-1 text-caption font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)] px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-hover)] transition-all duration-200 whitespace-nowrap"
+              className="text-caption font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)] px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-hover)] transition-all duration-200 whitespace-nowrap"
             >
               ✕ 清空
             </button>
@@ -187,6 +201,15 @@ export default function DuplicateContextBar({
           <div className="flex-1" />
 
           <div className="flex items-center gap-1 shrink-0">
+            {canUndo && (
+              <button
+                onClick={onUndo}
+                title="撤销上一步标记或保留操作"
+                className="text-caption text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-glass-hover)] whitespace-nowrap"
+              >
+                ↶ 撤销上一步
+              </button>
+            )}
             <button
               onClick={onExpandAll}
               disabled={groupCount === 0}

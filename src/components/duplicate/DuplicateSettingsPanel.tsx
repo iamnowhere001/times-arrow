@@ -1,7 +1,8 @@
-import type { Photo, DuplicateScope } from '@/types';
+import type { Photo, DuplicateScope, DuplicateSortMode } from '@/types';
 import DuplicateReportPanel from '@/components/duplicate/DuplicateReportPanel';
 import { DUPLICATE_SIMILARITY_MAX, DUPLICATE_SIMILARITY_MIN } from '@/lib/duplicate/constants';
 import type { DuplicateScanReport, IgnoredDuplicateGroup } from '@/lib/duplicate/ignoredGroups';
+import { DUPLICATE_SORT_OPTIONS } from './duplicateModel';
 
 interface DuplicateSettingsPanelProps {
   similarity: number;
@@ -16,9 +17,13 @@ interface DuplicateSettingsPanelProps {
   ignoredGroups: IgnoredDuplicateGroup[];
   onRestoreIgnored: (key: string) => void;
   photos: Photo[];
+  sortMode: DuplicateSortMode;
+  onSortModeChange: (mode: DuplicateSortMode) => void;
+  /** sidebar = 宽窗右栏；drawer = 窄窗抽屉里嵌入（宽度与滚动由外层给） */
+  variant?: 'sidebar' | 'drawer';
 }
 
-/** 右侧检测面板：与图库的详情面板同位，承载参数与概况 */
+/** 右侧检测面板：与图库的详情面板同位，承载参数、排序与概况 */
 export default function DuplicateSettingsPanel({
   similarity,
   onSimilarityChange,
@@ -31,12 +36,15 @@ export default function DuplicateSettingsPanel({
   ignoredGroups,
   onRestoreIgnored,
   photos,
+  sortMode,
+  onSortModeChange,
+  variant = 'sidebar',
 }: DuplicateSettingsPanelProps) {
-  return (
-    // 低于 lg 时收起：960 宽再扣掉 288px 面板，组头会挤到组名只剩省略号、
-    // 徽章互相重叠（实测）。参数入口让位给内容可读性 —— 这是已知取舍；
-    // 若要在窄窗调阈值，应另做一个参数 sheet，而不是把面板硬塞回来。
-    <aside className="hidden lg:flex w-72 xl:w-80 shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-elevated)] overflow-y-auto custom-scrollbar">
+  const activeSortHint =
+    DUPLICATE_SORT_OPTIONS.find((option) => option.value === sortMode)?.hint ?? '';
+
+  const content = (
+    <>
       <section className="px-4 py-4 border-b border-[var(--border-subtle)]">
         <h2 className="text-micro font-semibold uppercase tracking-wider text-[var(--text-quaternary)] mb-3">
           检测参数
@@ -127,12 +135,51 @@ export default function DuplicateSettingsPanel({
         </div>
       </section>
 
+      <section className="px-4 py-4 border-b border-[var(--border-subtle)]">
+        <h2 className="text-micro font-semibold uppercase tracking-wider text-[var(--text-quaternary)] mb-3">
+          结果排序
+        </h2>
+        <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="结果排序">
+          {DUPLICATE_SORT_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => onSortModeChange(option.value)}
+              aria-pressed={sortMode === option.value}
+              title={option.hint}
+              className={`rounded-lg border px-2 py-1.5 text-caption font-medium text-left truncate transition-colors ${
+                sortMode === option.value
+                  ? 'border-[rgba(var(--accent-blue-rgb),0.35)] bg-[rgba(var(--accent-blue-rgb),0.12)] text-[var(--accent-blue)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)]'
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-micro leading-relaxed text-[var(--text-quaternary)]">
+          {activeSortHint}；排序只改列表顺序，不影响分组与「只留每组原图」的作用范围。
+        </p>
+      </section>
+
       <DuplicateReportPanel
         report={scanReport}
         ignoredGroups={ignoredGroups}
         onRestoreIgnored={onRestoreIgnored}
         photos={photos}
       />
+    </>
+  );
+
+  if (variant === 'drawer') {
+    return <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">{content}</div>;
+  }
+
+  return (
+    // 低于 lg 时收起：960 宽再扣掉 288px 面板，组头会挤到组名只剩省略号、
+    // 徽章互相重叠（实测）。窄窗改用顶栏「参数」按钮打开 DuplicateSettingsDrawer。
+    <aside className="hidden lg:flex w-72 xl:w-80 shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-elevated)] overflow-y-auto custom-scrollbar">
+      {content}
     </aside>
   );
 }

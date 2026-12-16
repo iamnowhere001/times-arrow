@@ -1,6 +1,10 @@
-import type { DuplicateGroup, DuplicateGroupKind, Photo } from '@/types';
-import { hammingDistance } from '@/utils';
+import type { DuplicateGroup, DuplicateGroupKind, DuplicateSortMode, Photo } from '@/types';
+import { hammingDistance, photoOriginalTime } from '@/utils';
 import { formatBytes } from '@/lib/format/format';
+import { groupKeyOf } from '@/lib/duplicate/groupKey';
+
+export { groupKeyOf };
+export type { DuplicateSortMode } from '@/types';
 
 /**
  * 检测完成后默认展开的组数。
@@ -71,9 +75,8 @@ export const similarityVs = (photo: Photo, base: Photo): number | null => {
 
 /**
  * 组的稳定身份：组内按时间升序，第一张即最早的原图。
- * 用照片 id 而非数组下标 —— 删除整组后，后面的组不会因下标前移而「替位继承」展开态。
+ * 实现下沉在 `@/lib/duplicate/groupKey`，这里重导出以保持组件侧原有导入路径不变。
  */
-export const groupKeyOf = (group: DuplicateGroup): string => group.photos[0]?.id ?? '';
 
 const areaOf = (photo: Photo): number =>
   photo.dimensions ? photo.dimensions.width * photo.dimensions.height : 0;
@@ -407,4 +410,116 @@ export const groupConfidenceOf = (group: DuplicateGroup): string => {
   if (group.kind === 'identical') return '内容指纹一致（大小 + 头尾各 64KB）· 删除前会逐字节核对';
   if (group.kind === 'exact') return '画面完全一致 · 像素几乎相同';
   return `组内最低相似 ${group.minSimilarity}%`;
+};
+
+/**
+ * 结果列表的排序方式（类型定义在 `@/types`，会话仓库也要用它）。
+ *
+ * `default` 保留检测管线的顺序（指纹一致 → 几乎相同 → 相似，大组优先，再按最早时间）；
+ * 其余三档是「按你现在最想先处理哪一组」重排 —— 排序只影响展示顺序，
+ * 不影响分组、可释放统计与批量动作的作用域。
+ */
+export const DUPLICATE_SORT_OPTIONS: ReadonlyArray<{
+  value: DuplicateSortMode;
+  label: string;
+  hint: string;
+}> = [
+  { value: 'default', label: '默认', hint: '指纹一致 → 几乎相同 → 相似；大组优先，再按最早时间' },
+  { value: 'space', label: '可释放最多', hint: '先处理能腾出最多空间的组' },
+  { value: 'similarity', label: '相似度最低', hint: '先看最不确定的相似组' },
+  { value: 'oldest', label: '时间最早', hint: '按原图时间从早到晚，顺着相册时间线清理' },
+];
+
+/** 一组里除保留项外可释放的体积；保留项缺失时按组首算 */
+const releasableBytesOfGroup = (group: DuplicateGroup): number => {
+  const original = recommendedOf(group.photos) ?? group.photos[0];
+  return group.photos.reduce(
+    (sum, photo) => (photo.id === original?.id ? sum : sum + (photo.size || 0)),
+    0
+  );
+};
+
+const similarityScoreOf = (group: DuplicateGroup): number =>
+  group.kind === 'similar' ? group.minSimilarity : 100;
+
+const originalTimeOf = (group: DuplicateGroup): number => {
+  const original = recommendedOf(group.photos) ?? group.photos[0];
+  return original ? photoOriginalTime(original) || 0 : 0;
+};
+
+/** 按指定方式重排分组；同值时保持原顺序（稳定排序），不改变入参数组 */
+export const sortDuplicateGroups = (
+  groups: readonly DuplicateGroup[],
+  mode: DuplicateSortMode
+): DuplicateGroup[] => {
+  if (mode === 'default') return [...groups];
+  const indexed = groups.map((group, index) => ({ group, index }));
+  indexed.sort((a, b) => {
+    let diff = 0;
+    if (mode === 'space') {
+      diff = releasableBytesOfGroup(b.group) - releasableBytesOfGroup(a.group);
+    } else if (mode === 'similarity') {
+      diff = similarityScoreOf(a.group) - similarityScoreOf(b.group);
+    } else if (mode === 'oldest') {
+      const ta = originalTimeOf(a.group);
+      const tb = originalTimeOf(b.group);
+      // 时间缺失的组排在最后，不冒充「最早」
+      if (ta === 0 && tb !== 0) diff = 1;
+      else if (tb === 0 && ta !== 0) diff = -1;
+      else diff = ta - tb;
+    }
+    return diff || a.index - b.index;
+  });
+  return indexed.map((item) => item.group);
+};
+
+export interface BulkKeepPlan {
+  markedIds: Set<string>;
+  keepIds: Map<string, string>;
+  /** 因存在更大副本而跳过的组数（这些组保持原样，交给用户逐组确认） */
+  skippedGroups: number;
+  /** 沿用用户已显式选定的保留项的组数（不覆盖用户的手动决定） */
+  respectedGroups: number;
+}
+
+/**
+ * 「只留每组原图」的完整计划：一次算清新的待删集与保留集。
+ *
+ * 三条口径，都是为了避免一键动作把用户已经做好的判断覆盖掉：
+ *   1. **用户显式选过保留项就沿用** —— 他可能正是对比后改留了另一张，不能被批量动作改回推荐项；
+ *   2. **有更大副本且用户没表过态的组跳过** —— 保持原有标记，避免把真正的高分辨率原图删掉；
+ *   3. **被跳过的组保留原有待删标记** —— 批量动作只处理它真正处理的组，不顺手抹掉别的决定。
+ */
+export const planKeepAllOriginals = (
+  groups: readonly DuplicateGroup[],
+  markedIds: ReadonlySet<string>,
+  explicitKeepIds: ReadonlyMap<string, string>
+): BulkKeepPlan => {
+  const nextMarked = new Set(markedIds);
+  const nextKeep = new Map(explicitKeepIds);
+  let skippedGroups = 0;
+  let respectedGroups = 0;
+
+  for (const group of groups) {
+    const key = groupKeyOf(group);
+    if (!key) continue;
+    const explicitId = explicitKeepIds.get(key);
+    const explicitPhoto = explicitId
+      ? group.photos.find((photo) => photo.id === explicitId)
+      : undefined;
+    if (!explicitPhoto && recommendationCaveatOf(group)) {
+      skippedGroups += 1;
+      continue;
+    }
+    const keep = explicitPhoto ?? recommendedOf(group.photos) ?? group.photos[0];
+    if (!keep) continue;
+    if (explicitPhoto) respectedGroups += 1;
+    nextKeep.set(key, keep.id);
+    group.photos.forEach((photo) => nextMarked.delete(photo.id));
+    group.photos.forEach((photo) => {
+      if (photo.id !== keep.id) nextMarked.add(photo.id);
+    });
+  }
+
+  return { markedIds: nextMarked, keepIds: nextKeep, skippedGroups, respectedGroups };
 };
