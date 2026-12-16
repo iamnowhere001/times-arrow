@@ -26,7 +26,7 @@ interface DetailsPaneProps {
   onRenamePhoto?: (id: string, newName: string) => void;
   /** 通知回调（替代 alert） */
   onNotify?: (message: string, type: 'success' | 'info' | 'error' | 'warning') => void;
-  /** 打开「AI 分析设置」弹窗（配置 DeepSeek API Key 等） */
+  /** 打开「AI 分析设置」弹窗（配置 API Key 等） */
   onOpenAiSettings?: () => void;
   /** v0.7.0：多选时的批量标签能力；不传则保持只读 */
   batchTags?: Omit<BatchTagsPanelProps, 'selectedPhotos'>;

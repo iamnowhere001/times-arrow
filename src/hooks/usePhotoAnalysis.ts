@@ -50,7 +50,7 @@ export function usePhotoAnalysis({
       try {
         const configRes = await getAiConfig();
         if (configRes.ok && !configRes.data.hasApiKey) {
-          onNotify?.('尚未配置 DeepSeek API Key，请在「AI 设置」中填写。', 'warning');
+          onNotify?.('尚未配置 AI 接口的 API Key，请在「AI 设置」中填写。', 'warning');
           onOpenAiSettings?.();
           return;
         }
@@ -62,7 +62,7 @@ export function usePhotoAnalysis({
     setIsAnalyzing(true);
     try {
       // 优先走磁盘路径（Photo.file 已不再填充）：
-      // 主进程读出 base64 后代理请求 DeepSeek，避免渲染进程持有 File 对象
+      // 主进程读出 base64 后代理请求 AI 接口，避免渲染进程持有 File 对象
       let result;
       if (photo.path && hasAiConfigApi()) {
         const readRes = await readFileAsBase64(photo.path);
@@ -92,7 +92,7 @@ export function usePhotoAnalysis({
       logger.error('AI分析失败:', e);
       const detail = e instanceof Error && e.message ? e.message : '';
       onNotify?.(
-        detail || 'AI 分析失败，请检查「AI 设置」中的 DeepSeek 配置与图片格式是否受支持。',
+        detail || 'AI 分析失败，请检查「AI 设置」中的接口配置与图片格式是否受支持。',
         'error'
       );
     } finally {

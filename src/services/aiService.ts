@@ -8,7 +8,7 @@ export interface ImageAnalysis {
 }
 
 /**
- * 走主进程代理调用 DeepSeek 视觉模型。
+ * 走主进程代理调用兼容 OpenAI 协议的视觉模型接口。
  * 渲染进程只负责提供 base64：API Key 保留在主进程，
  * 同时规避渲染进程直连第三方接口时的 CORS 限制。
  */
@@ -23,7 +23,7 @@ export const analyzeImageFromBase64 = async (
 
   const response = await api.analyzeImage({ base64: base64Data, mimeType });
   if (!response.ok) {
-    logger.error('DeepSeek 分析失败:', response.error);
+    logger.error('AI 分析请求失败:', response.error);
     throw new Error(response.error);
   }
   const result = response.data;

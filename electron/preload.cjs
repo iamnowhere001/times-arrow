@@ -192,7 +192,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   /** 导出脱敏诊断包；不含照片与密钥。用户取消时 data 为 null */
   exportDiagnostics: () => ipcRenderer.invoke('export-diagnostics'),
 
-  // AI 图片分析：主进程代理 DeepSeek，密钥不出主进程
+  // AI 图片分析：主进程代理兼容 OpenAI 协议的接口，密钥不出主进程
   /** 单张图片分析 */
   analyzeImage: (payload) => ipcRenderer.invoke('ai-analyze', payload),
   /** 读取当前生效的 AI 配置；密钥只回 hasApiKey + 尾号掩码，不回明文 */

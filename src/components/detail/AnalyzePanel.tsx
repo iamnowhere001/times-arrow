@@ -5,12 +5,12 @@ export interface AnalyzePanelProps {
   photo: Photo;
   isAnalyzing: boolean;
   onAnalyze: () => void;
-  /** 打开「AI 分析设置」弹窗（配置 DeepSeek API Key 等） */
+  /** 打开「AI 分析设置」弹窗（配置 API Key 等） */
   onOpenAiSettings?: () => void;
 }
 
 /**
- * DeepSeek AI 分析区块：设置入口 + 分析按钮 + 结果展示。
+ * AI 分析区块（兼容 OpenAI 协议的接口）：设置入口 + 分析按钮 + 结果展示。
  * 分析本身的状态与请求流程在 `usePhotoAnalysis` 里。
  */
 export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
@@ -24,7 +24,7 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
       <div className="flex items-center justify-between mb-3">
         <label className="section-label flex items-center gap-1.5">
           <span aria-hidden="true" className="h-1 w-1 rounded-full bg-[var(--accent-blue)]" />
-          DeepSeek AI 分析
+          AI 分析
         </label>
         <button
           type="button"

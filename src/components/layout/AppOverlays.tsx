@@ -289,7 +289,7 @@ export default function AppOverlays({
         onConfirm={onClearListConfirm}
       />
 
-      {/* AI 分析设置：应用内配置 DeepSeek API Key / 接口地址 / 模型 */}
+      {/* AI 分析设置：应用内配置接口地址 / 模型 / API Key */}
       {modals.aiSettings.isOpen && (
         <Deferred>
           <AiSettingsModal

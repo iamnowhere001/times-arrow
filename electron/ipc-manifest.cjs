@@ -576,7 +576,7 @@ const INVOKE = [
   },
 
   {
-    group: 'AI 图片分析：主进程代理 DeepSeek，密钥不出主进程',
+    group: 'AI 图片分析：主进程代理兼容 OpenAI 协议的接口，密钥不出主进程',
     method: 'analyzeImage',
     channel: 'ai-analyze',
     params: [{ name: 'payload', type: '{ base64: string; mimeType: string }' }],

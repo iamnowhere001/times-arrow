@@ -330,11 +330,11 @@ export type AiKeyStorage = 'encrypted' | 'plaintext' | 'unreadable' | 'env' | 'n
 
 /** AI 服务配置（可由应用内「AI 设置」写入 `userData/ai-config.json`）—— 仅写入方向 */
 export interface AiConfigPatch {
-  /** DeepSeek API Key；留空表示清除覆盖、回退到环境变量。不传该字段表示保持现有值不变 */
+  /** API Key；留空表示清除覆盖、回退到环境变量。不传该字段表示保持现有值不变 */
   apiKey?: string;
-  /** 接口地址；留空使用默认值 `https://api.deepseek.com` */
+  /** 接口地址；留空回退到环境变量或内置默认值，需兼容 OpenAI /chat/completions 协议 */
   baseUrl?: string;
-  /** 模型名；留空使用默认值 `deepseek-flash` */
+  /** 模型名；留空回退到环境变量或内置默认值 */
   model?: string;
 }
 

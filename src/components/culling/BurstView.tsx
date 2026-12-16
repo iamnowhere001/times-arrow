@@ -302,9 +302,6 @@ const BurstView: React.FC<BurstViewProps> = ({
           <h1 className="truncate text-heading font-semibold leading-tight tracking-[-0.02em] text-[var(--text-primary)]">
             连拍挑选
           </h1>
-          <p className="truncate text-micro text-[var(--text-tertiary)]">
-            按拍摄间隔与画面相似度分组，组内比较清晰度与曝光
-          </p>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <span

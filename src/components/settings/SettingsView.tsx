@@ -135,8 +135,8 @@ const SEARCH_ENTRIES: SearchEntry[] = [
   {
     tab: 'general',
     label: 'AI 分析',
-    meta: 'DeepSeek 接口 · API Key',
-    keywords: 'ai 分析 密钥 key 配置 deepseek 接口 联网 描述 标签 模型',
+    meta: 'AI 接口 · API Key',
+    keywords: 'ai 分析 密钥 key 配置 openai 兼容 接口 联网 描述 标签 模型',
   },
   {
     tab: 'general',

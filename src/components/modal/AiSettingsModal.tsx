@@ -36,7 +36,7 @@ const describeIpcError = (error: unknown): string => {
 };
 
 /**
- * AI 分析设置：在应用内配置 DeepSeek 的 API Key / 接口地址 / 模型。
+ * AI 分析设置：在应用内配置兼容 OpenAI 协议的接口地址 / 模型 / API Key。
  *
  * 配置由主进程读取并代理请求；密钥用系统密钥串（safeStorage）加密后
  * 写入 userData/ai-config.json，磁盘上没有明文。
@@ -214,7 +214,7 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
       <div className="px-6 py-5 border-b border-[var(--border-subtle)]">
         <h3 className="text-lg font-semibold text-[var(--text-primary)]">AI 分析设置</h3>
         <p className="text-body-lg text-[var(--text-tertiary)] mt-1">
-          配置 DeepSeek 视觉模型，用于生成图片描述与标签。
+          配置兼容 OpenAI 协议的视觉模型接口，用于生成图片描述与标签。
         </p>
       </div>
 
@@ -223,7 +223,7 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
           <div className="rounded-xl border border-[rgba(var(--accent-pink-rgb),0.3)] bg-[rgba(var(--accent-pink-rgb),0.1)] px-4 py-3">
             <p className="text-caption leading-relaxed text-[var(--accent-pink)]">
               当前环境无法读写配置（仅 Electron 桌面端支持）。请通过{' '}
-              <code className="font-mono">.env.local</code> 配置 DEEPSEEK_API_KEY。
+              <code className="font-mono">.env.local</code> 配置 API Key（变量名见 README）。
             </p>
           </div>
         )}
@@ -319,7 +319,7 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
               setBaseUrl(e.target.value);
               setTestResult(null);
             }}
-            placeholder={defaults.baseUrl}
+            placeholder="留空使用内置默认接口（兼容 OpenAI 协议）"
             autoComplete="off"
             spellCheck={false}
             className="w-full px-4 py-2.5 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-xl text-body-lg font-mono text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all disabled:opacity-60"
@@ -338,13 +338,13 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
               setModel(e.target.value);
               setTestResult(null);
             }}
-            placeholder={defaults.model}
+            placeholder="留空使用内置默认模型"
             autoComplete="off"
             spellCheck={false}
             className="w-full px-4 py-2.5 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-xl text-body-lg font-mono text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all disabled:opacity-60"
           />
           <p className="mt-1.5 text-micro text-[var(--text-quaternary)]">
-            需要支持图像输入的模型，默认 {defaults.model}。
+            需要支持图像输入的模型；留空使用内置默认值。
           </p>
         </div>
 

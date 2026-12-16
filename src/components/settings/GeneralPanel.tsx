@@ -429,7 +429,7 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({
                 )
               ) : undefined
             }
-            desc="DeepSeek 接口与 API Key，密钥只留本机，仅主动分析时联网。"
+            desc="兼容 OpenAI 协议的接口与 API Key，密钥只留本机，仅主动分析时联网。"
             meta={aiFacts ? <Facts items={aiFacts} /> : loading ? <Fact>正在读取配置…</Fact> : null}
             action={
               <button

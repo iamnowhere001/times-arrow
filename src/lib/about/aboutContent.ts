@@ -115,7 +115,7 @@ export const ABOUT_CONTENT: AboutContent = {
     {
       title: 'AI 分析（可选）',
       description:
-        '自行配置 DeepSeek 后可为照片生成描述与标签；没有配置就完全不联网，也不会偷偷降级成别的服务。',
+        '自行配置兼容 OpenAI 协议的 AI 接口后，可为照片生成描述与标签；没有配置就完全不联网，也不会偷偷降级成别的服务。',
     },
   ],
   highlights: [

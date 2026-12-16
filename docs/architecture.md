@@ -114,7 +114,7 @@ electron/main.cjs ──→ electron/main/*.cjs ──→ electron/lib/*.cjs
 | 元数据 | exifreader（只读前 512KB） | `electron/main/media-pipeline.cjs` |
 | 图片格式 | HEIC/HEIF：渲染层自解析容器 + WebCodecs（VideoToolbox 硬解，`src/lib/heic/`）；heic-convert 仅兜底，且必须跑在 worker 线程 | `src/lib/heic/`、`electron/lib/heic-converter.cjs` |
 | 内容指纹 | `sha256(size + 头尾各 64KB)` 截 128 bit | `electron/lib/fingerprint.cjs` |
-| AI | DeepSeek 视觉模型，无第三方 SDK，主进程代理 | `electron/main/ai.cjs` |
+| AI | 兼容 OpenAI 协议的视觉模型接口，无第三方 SDK，主进程代理 | `electron/main/ai.cjs` |
 | 人脸识别 | onnxruntime-node + InsightFace buffalo_sc（SCRFD + ArcFace），前后处理在 JS 中实现；模型首次按需下载 | `electron/main/face/` |
 | 测试 | Vitest + 自建主进程 runner + Electron 冒烟 | `tests/` |
 
@@ -140,7 +140,7 @@ electron/
 │   ├── watch.cjs             目录监听（扩展名过滤 + 防抖聚合）
 │   ├── fs-ops.cjs            落盘：不覆盖 / 原子占位 / 跨卷移动
 │   ├── memory-watchdog.cjs   内存看门狗（两级回收 + 广播冷却）
-│   ├── ai.cjs                DeepSeek 代理 / AI 配置 / 密钥掩码
+│   ├── ai.cjs                AI 接口代理 / AI 配置 / 密钥掩码
 │   ├── authorization.cjs     会话级路径白名单
 │   ├── crash-report.cjs      异常落盘与下次启动提示
 │   ├── data-assets.cjs       指纹 / 导入导出 / 重连 / 日志 / 备份

@@ -25,7 +25,7 @@
 
 | 面 | 触发 | 出站目标 | 限额 / 约束 | 失败语义 | 落点 |
 | --- | --- | --- | --- | --- | --- |
-| AI 分析 | 用户点击「分析图片」/ 配置测试 | DeepSeek API（默认 `https://api.deepseek.com`，可配 Base URL） | 主进程代理；密钥只在主进程；`ai-analyze` 20MB base64 闸门 | 逐张报错，不阻塞图库；缓存成功结果 | `electron/main/ai.cjs` |
+| AI 分析 | 用户点击「分析图片」/ 配置测试 | 兼容 OpenAI 协议的视觉模型接口（默认内置，可配 Base URL / 模型） | 主进程代理；密钥只在主进程；`ai-analyze` 20MB base64 闸门 | 逐张报错，不阻塞图库；缓存成功结果 | `electron/main/ai.cjs` |
 | 更新检查 | 启动后静默一次 + 手动检查 | GitHub Releases API | 只读 Release 元数据；下载 URL 必须来自 API 且 host 白名单内 | 失败静默（手动检查时提示）；不视为应用错误 | `electron/main/updater.cjs` |
 | 人脸模型下载 | 首次进入「人像」页并确认 | GitHub 加速镜像（`ghproxy.net` / `ghfast.top`）→ InsightFace 官方 Release 回落 | 仅主进程；大小上限 80MB，30 秒空闲超时；无论哪条线路都必须通过写死的 SHA256 才解压 | 可取消；某条线路失败自动换下一条；全部失败时显示中文提示并可重试 | `electron/main/face/model-store.cjs` |
 | 本地系统能力 | 用户操作 | 无网络（`shell.trashItem`、访达定位、剪贴板） | — | 逐项报错可重试 | 主进程各模块 |

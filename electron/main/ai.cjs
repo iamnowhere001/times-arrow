@@ -71,12 +71,12 @@ function createAiService({ store, logger, appPath, userDataDir, secretStore }) {
   }
 
   // ---------------------------------------------------------------------------
-  // AI 图片分析（DeepSeek 视觉模型）
+  // AI 图片分析（兼容 OpenAI 协议的视觉模型接口）
   // 由主进程代理：渲染进程只发送 base64，API Key 不出主进程，
   // 同时规避渲染进程直连第三方接口时的 CORS 限制。
   // ---------------------------------------------------------------------------
-  const DEEPSEEK_DEFAULT_BASE_URL = 'https://api.deepseek.com';
-  const DEEPSEEK_DEFAULT_MODEL = 'deepseek-flash';
+  const DEFAULT_BASE_URL = 'https://api.deepseek.com';
+  const DEFAULT_MODEL = 'deepseek-flash';
   /** 单次分析超时（毫秒） */
   const AI_REQUEST_TIMEOUT = 60_000;
   /** 「测试连接」的超时：只是校验密钥 / 地址，不必等满整轮分析 */
@@ -121,12 +121,11 @@ function createAiService({ store, logger, appPath, userDataDir, secretStore }) {
 
     return {
       apiKey: storedKey || envKey,
-      baseUrl: (
-        storedBaseUrl ||
-        process.env.DEEPSEEK_BASE_URL ||
-        DEEPSEEK_DEFAULT_BASE_URL
-      ).replace(/\/+$/, ''),
-      model: storedModel || process.env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL,
+      baseUrl: (storedBaseUrl || process.env.DEEPSEEK_BASE_URL || DEFAULT_BASE_URL).replace(
+        /\/+$/,
+        ''
+      ),
+      model: storedModel || process.env.DEEPSEEK_MODEL || DEFAULT_MODEL,
       /** 密钥来源：应用内设置 / 环境变量 / 未配置 */
       keySource: storedKey ? 'settings' : envKey ? 'env' : 'none',
       /**
@@ -236,11 +235,11 @@ function createAiService({ store, logger, appPath, userDataDir, secretStore }) {
     return { description, tags };
   }
 
-  async function analyzeImageWithDeepSeek(base64, mimeType) {
+  async function analyzeImageWithVisionApi(base64, mimeType) {
     const { apiKey, baseUrl, model } = resolveAiConfig();
     if (!apiKey) {
       throw new Error(
-        '未配置 DeepSeek API Key。请在详情面板「AI 设置」中填写，或通过 .env.local / 系统环境变量配置。'
+        '未配置 AI 接口的 API Key。请在详情面板「AI 设置」中填写，或通过 .env.local / 系统环境变量配置。'
       );
     }
 
@@ -275,17 +274,17 @@ function createAiService({ store, logger, appPath, userDataDir, secretStore }) {
 
       if (!response.ok) {
         const detail = await response.text().catch(() => '');
-        throw new Error(`DeepSeek 请求失败（${response.status}）：${detail.slice(0, 300)}`);
+        throw new Error(`AI 接口请求失败（${response.status}）：${detail.slice(0, 300)}`);
       }
 
       const payload = await response.json();
       const content = payload?.choices?.[0]?.message?.content;
-      if (!content) throw new Error('DeepSeek 返回空内容');
+      if (!content) throw new Error('AI 接口返回空内容');
       return parseAnalysisContent(content);
     } catch (error) {
       // 超时换成对用户更明确的文案，但保留原始错误作为 cause ——
       // 否则排查时只能看到「请求超时」，丢掉了是 AbortError 还是网络错误的线索
-      if (error.name === 'AbortError') throw new Error('DeepSeek 请求超时', { cause: error });
+      if (error.name === 'AbortError') throw new Error('AI 接口请求超时', { cause: error });
       throw error;
     } finally {
       clearTimeout(timer);
@@ -316,7 +315,7 @@ function createAiService({ store, logger, appPath, userDataDir, secretStore }) {
         );
       }
 
-      const result = await analyzeImageWithDeepSeek(
+      const result = await analyzeImageWithVisionApi(
         base64,
         typeof mimeType === 'string' && mimeType ? mimeType : 'image/jpeg'
       );
@@ -334,7 +333,7 @@ function createAiService({ store, logger, appPath, userDataDir, secretStore }) {
         model,
         keySource,
         keyStorage,
-        defaults: { baseUrl: DEEPSEEK_DEFAULT_BASE_URL, model: DEEPSEEK_DEFAULT_MODEL },
+        defaults: { baseUrl: DEFAULT_BASE_URL, model: DEFAULT_MODEL },
       });
     });
 
