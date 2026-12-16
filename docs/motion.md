@@ -1,6 +1,6 @@
 # 交互与动效编排
 
-> **最后更新**：2026-12-14 · **适用版本**：0.7.8
+> **最后更新**：2026-12-14 · **适用版本**：0.7.9
 > **事实源**：`src/styles/styles.css`（令牌与关键帧）、`src/components/detail/DetailsPane.tsx`、`src/components/detail/DetailsSectionNav.tsx`、`src/lib/ui/sectionScroll.ts`、`src/App.tsx`
 > 本文不回答：具体时长 / 曲线的取值（→ 令牌与组件类名）、组件样式细节（→ 各组件）、排期与优先级（→ [`ROADMAP.md`](../ROADMAP.md) §4）。
 
