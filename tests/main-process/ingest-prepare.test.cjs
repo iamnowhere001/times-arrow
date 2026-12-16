@@ -261,7 +261,9 @@ function countOpens(targetPath) {
   check('不存在的文件不出现在结果里', !res.data[missingPath]);
 
   section('3. 头部足够时不再打开文件');
-  check('JPEG 只被打开一次（指纹那次）', jpegOpens.count === 1, String(jpegOpens.count));
+  // 第 1 节已准备过 jpegPath：内容指纹缓存（file-ids.json）与派生元数据缓存都命中，
+  // 本次 prepare-ingest 一次文件都不用打开。
+  check('JPEG 命中指纹与元数据缓存后不再打开文件', jpegOpens.count === 0, String(jpegOpens.count));
   check(
     '无 EXIF 的 PNG 也能给出尺寸',
     png?.dimensions?.width === 1024 && png?.dimensions?.height === 768,

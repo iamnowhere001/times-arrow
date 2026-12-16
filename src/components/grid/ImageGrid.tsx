@@ -24,6 +24,7 @@ import {
 } from '@/lib/grid/listColumns';
 import { CARD_PADDING, photoAspect } from '@/lib/grid/justifiedLayout';
 import { prefetchThumbnails, thumbRequestSize } from '@/lib/cache/thumbCache';
+import { recordStartupFirstScreen } from '@/lib/perf/perfMetrics';
 import { isImagePhoto } from '@/utils';
 // 空状态：首屏单独设计，其余五种共用模板但区分语气
 import { EmptyKind, QuietEmptyState, WelcomeEmptyState } from '@/components/grid/EmptyStates';
@@ -327,6 +328,20 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
     const [isFastScrolling, setIsFastScrolling] = useState(false);
     const virtualListRef = useRef<VirtualListHandle>(null);
     const virtualGridRef = useRef<VirtualGridHandle>(null);
+    /** 首次有照片进入网格后，等两帧确认绘制完成再记「启动 → 首屏可见」样本 */
+    const firstScreenRecordedRef = useRef(false);
+    useEffect(() => {
+      if (firstScreenRecordedRef.current || photos.length === 0) return;
+      firstScreenRecordedRef.current = true;
+      let secondFrame = 0;
+      const firstFrame = requestAnimationFrame(() => {
+        secondFrame = requestAnimationFrame(() => recordStartupFirstScreen());
+      });
+      return () => {
+        cancelAnimationFrame(firstFrame);
+        cancelAnimationFrame(secondFrame);
+      };
+    }, [photos.length]);
 
     /**
      * 列表列宽：日期 / 大小列可拖拽并记住偏好，名称列始终吃剩余空间。

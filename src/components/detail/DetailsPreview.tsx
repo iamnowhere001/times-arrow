@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { Photo } from '@/types';
 import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
+import { recordPerfSample } from '@/lib/perf/perfMetrics';
 
 /**
  * 详情预览图：只取磁盘缩略图的中间档。
@@ -19,5 +20,23 @@ export const PREVIEW_IMG_CLASS = 'w-full h-auto max-h-[34vh] object-contain';
 
 export const DetailsPreview: React.FC<{ photo: Photo; alt: string }> = ({ photo, alt }) => {
   const src = useThumbnailSrc(photo, DETAIL_PREVIEW_SIZE);
-  return src ? <img src={src} alt={alt} className={PREVIEW_IMG_CLASS} /> : null;
+  /** 选中 → 预览图加载完成：布局阶段起表，img onLoad 收表（只留本机样本） */
+  const startedAtRef = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    startedAtRef.current = performance.now();
+  }, [photo.id]);
+  return src ? (
+    <img
+      key={photo.id}
+      src={src}
+      alt={alt}
+      className={PREVIEW_IMG_CLASS}
+      onLoad={() => {
+        const startedAt = startedAtRef.current;
+        if (startedAt === null) return;
+        startedAtRef.current = null;
+        recordPerfSample('details', performance.now() - startedAt);
+      }}
+    />
+  ) : null;
 };

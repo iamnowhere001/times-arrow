@@ -1,6 +1,6 @@
 # 架构说明
 
-> **最后更新**：2026-12-15 · **适用版本**：0.7.9
+> **最后更新**：2026-12-16 · **适用版本**：0.7.9
 > **事实源**：`electron/main.cjs`、`electron/main/`、`electron/lib/`、`src/`（分层与依赖方向由 `tests/main-process/layering.test.cjs` 断言）
 >
 > 这是「系统怎么分层、依赖往哪走、改一处要动哪些地方」的唯一技术地图。
@@ -147,7 +147,8 @@ electron/
 │   ├── health.cjs            数据健康检查与迁移报告
 │   ├── secret-store.cjs      safeStorage 封装（可用性 / 加解密；不碰文件）
 │   ├── config-backup.cjs     升级前快照 / 列表 / 恢复 / 运行版本记录
-│   ├── diagnostics.cjs       诊断包：脱敏汇总环境 / 配置规模 / 健康 / 崩溃 / 下一步
+│   ├── diagnostics.cjs       诊断包：脱敏汇总环境 / 配置规模 / 健康 / 性能汇总 / 崩溃 / 下一步
+│   ├── perf.cjs              本地性能计量：阶段分位数 / 命中计数 / 读写字节 / 事件循环延迟（纯内存）
 │   ├── media-pipeline.cjs    媒体管线组合根（缓存 / 限流器 / 两服务装配 + IPC 注册）
 │   ├── livp.cjs              .livp 实况照片包解析（主图 / 视频条目偏移，不解压落盘）
 │   ├── migrations.cjs        config / ai-cache 的版本迁移
@@ -182,7 +183,7 @@ src/
 ├── services/                 aiService（分析 + 配置）· fileService（读写 / 选目录 / 访达定位）·
 │                             dataAssetsService（日志 / 重连 / 导入导出 / 备份）——均经 IPC 走主进程
 ├── lib/                      领域与基础设施：about/ album/ cache/ culling/ dataAssets/ drag/ duplicate/ filter/
-│                             format/ fs/ geo/ grid/ heic/ media/ people/ persistence/ platform/ state/ tags/ ui/
+│                             format/ fs/ geo/ grid/ heic/ media/ people/ perf/ persistence/ platform/ state/ tags/ ui/
 │                             watcher/ + concurrency.ts / contextMenuActions.ts / logger.ts
 ├── types/                    index.ts（领域类型）+ global.d.ts（共享契约类型）+ ipc-api.generated.d.ts（IPC 类型面，生成）
 ├── utils/index.ts            纯再导出 barrel（不得加实现）
@@ -293,9 +294,11 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 
 | 约定 | 做法 | 落点 |
 | --- | --- | --- |
-| 缩略图 | 按需生成（卡片进视口才请求），不在导入时批量预生成；并发上限 + 同 key 去重 + 先解码后替换避免闪烁；请求尺寸按**渲染盒最长边 × DPR** 计算并**向上取档**（不放大显示，DPR 变化随窗口重算）；磁盘缓存按**字节预算**淘汰（普通 1 GiB / 整图预览 1.5 GiB），落盘 5 档（320 / 640 / 1024 / 1600 / 2560，后两档只给 Retina 宽图 / 4K 全景）；缩放用 `best` 重采样、JPEG 88，文件名带代际前缀 `t3-`，旧代际启动即清 | `src/lib/cache/thumbCache.ts`、`src/components/grid/ThumbnailImage.tsx`、`electron/main/media-pipeline.cjs` |
+| 缩略图 | 按需生成（卡片进视口才请求），不在导入时批量预生成；并发上限 + 同 key 去重 + 先解码后替换避免闪烁；请求尺寸按**渲染盒最长边 × DPR** 计算并**向上取档**（不放大显示，DPR 变化随窗口重算）；磁盘缓存按**字节预算**淘汰（普通 1 GiB / 整图预览 1.5 GiB），落盘 5 档（320 / 640 / 1024 / 1600 / 2560，后两档只给 Retina 宽图 / 4K 全景）；缩放用 `best` 重采样、JPEG 88，文件名带代际前缀 `t4-`，key 按内容指纹 `fileId`（重命名 / 移动不重建、重复照片共用一份）；旧代际在首屏后空闲清理时按名字删除 | `src/lib/cache/thumbCache.ts`、`src/components/grid/ThumbnailImage.tsx`、`electron/main/media-pipeline.cjs` |
 | 详情预览 | 面板只取 1024 档缩略图，「看」与「放大」解耦；全尺寸解码只发生在 QuickLook | `src/components/detail/DetailsPreview.tsx`、`src/components/detail/QuickLook.tsx` |
-| 整图预览 | HEIC / `.livp` 转码按显示上限编码（最长边 2560、q0.82），不再按原分辨率落盘；缓存文件名带**代际前缀**（`full-v2-…` / `livp-v2-…`），旧代际在启动与定时清理时按名字删除、后续按需重建 | `electron/main/media/full-preview.cjs`、`electron/main/media-pipeline.cjs` |
+| 整图预览 | HEIC / `.livp` 转码按显示上限编码（最长边 2560、q0.82），不再按原分辨率落盘；缓存文件名带**代际前缀**（`full-v3-…` / `livp-v3-…`），key 按内容指纹 `fileId`；旧代际在首屏后空闲清理与定时清理时按名字删除、后续按需重建 | `electron/main/media/full-preview.cjs`、`electron/main/media-pipeline.cjs` |
+| 性能读数 | 主进程把阶段耗时（扫描 / 元数据 / 导入准备 / 缩略图生成 / 整图预览 / 清理）、缓存命中计数、读写字节与事件循环延迟只留在内存环形缓冲；渲染层用 `performance` 采样启动首屏 / 搜索 / 详情首帧 / QuickLook 首帧。只读展示在「数据与备份 · 健康检查」折叠区，诊断包只带汇总数字，不带路径 | `electron/main/perf.cjs`、`src/lib/perf/perfMetrics.ts`、`src/components/modal/DataAssetsModal.tsx` |
+| 启动与恢复 | 首屏前不做全目录缩略图 stat：把强制清理延到窗口可见后空闲 30 秒；派生缓存异步懒加载（加载期间同步查询按未命中处理，退出仍同步落盘）；恢复图库多来源并发受控扫描（共享 `statLimiter`），导入准备先命中 `file-ids.json` + 元数据缓存再决定是否读盘 | `electron/main.cjs`、`electron/main/media/derived-cache.cjs`、`src/hooks/useLibraryImport.ts`、`electron/main/media/index-service.cjs` |
 | HEIC 解码 | 渲染层解析 HEIC 容器后交给 WebCodecs 硬解；缩略图优先解内嵌 `thmb` 小图（约 5–60ms）；失败回退主进程 worker 里的 libheif | `src/lib/heic/`、`electron/lib/heic-converter.cjs` |
 | 虚拟化 | 网格与列表只渲染视口内元素（含 overscan），滚动事件 rAF 节流 | `src/components/grid/ImageGrid.tsx`、`src/hooks/useVirtualViewport.ts` |
 | 内存治理 | 真 LRU（命中刷新 + 逐项淘汰）+ `volatile` / `sticky` 分级；主进程按 RSS 广播内存压力，渲染进程另有堆占用巡检 | `src/lib/cache/cacheManager.ts` |

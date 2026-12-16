@@ -9,9 +9,10 @@
  * 集中后依赖链一眼可见；对外仍是逐项 useMemo，等价于拆分前 App 中的各段计算。
  */
 
-import { useDeferredValue, useMemo, useRef } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef } from 'react';
 import { LibraryLocation, ManualAlbum, Photo, PhotoFilters, SmartAlbum, SortConfig } from '@/types';
 import { computeAlbumCounts, type AlbumCountCache } from '@/lib/album/albumCounts';
+import { recordPerfSample } from '@/lib/perf/perfMetrics';
 import { photosInAlbum } from '@/lib/album/manualAlbums';
 import { groupPhotos, sortPhotosByTimeline } from '@/lib/media/photoGrouping';
 import { buildLivePairs, isSelfiePhoto, isScreenshotPhoto } from '@/lib/media/mediaTypes';
@@ -192,6 +193,25 @@ export function useLibraryDerived({
     () => applyPhotoFilters(sortedPhotos, filters, deferredSearchQuery, { livePhotoIds }),
     [sortedPhotos, filters, deferredSearchQuery, livePhotoIds]
   );
+
+  /**
+   * 搜索耗时采样：搜索词变化 → 结果绘制完成（性能折叠区只录样本，不参与业务）。
+   * 没有搜索词 / 输入框还在等 deferred 值追平时不记，避免把空输入也算一次延迟。
+   */
+  const searchStartedAtRef = useRef(0);
+  useEffect(() => {
+    searchStartedAtRef.current = searchQuery.trim() ? performance.now() : 0;
+  }, [searchQuery]);
+  useEffect(() => {
+    if (!searchQuery.trim() || deferredSearchQuery !== searchQuery) return;
+    const startedAt = searchStartedAtRef.current;
+    if (!startedAt) return;
+    searchStartedAtRef.current = 0;
+    const frame = requestAnimationFrame(() => {
+      recordPerfSample('search', performance.now() - startedAt);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [deferredSearchQuery, filteredPhotos, searchQuery]);
 
   const locatedPhotos = useMemo(
     () => applyLocationScope(filteredPhotos, location),

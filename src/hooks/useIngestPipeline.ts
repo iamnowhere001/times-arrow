@@ -60,6 +60,11 @@ export interface IngestPipelineResult {
   setLoadingKind: Dispatch<SetStateAction<'import' | 'restore'>>;
   /** 进行中的目录扫描 id（主进程侧取消用） */
   activeScanIdRef: RefObject<string | null>;
+  /**
+   * 登记一个并发扫描 id，返回释放函数。
+   * 恢复图库会并发扫描多个来源，取消时必须把每一个都通知主进程停下。
+   */
+  trackScan: (scanId: string) => () => void;
   /** 用户是否请求取消：分批入库在各批边界据此停下 */
   cancelRequestedRef: RefObject<boolean>;
   /** 延迟显示 loading 遮罩（避免小文件夹「闪一下」） */
@@ -132,6 +137,8 @@ export function useIngestPipeline({
 
   // 导入取消：目录扫描（主进程 scanId）与分批入库（AbortController）都可中断
   const activeScanIdRef = useRef<string | null>(null);
+  /** 并发扫描期间的多个 scanId（恢复图库并发扫描各来源时用）；单扫描场景只有一条 */
+  const activeScanIdsRef = useRef<Set<string>>(new Set());
   const importAbortRef = useRef<AbortController | null>(null);
   const cancelRequestedRef = useRef(false);
 
@@ -205,14 +212,36 @@ export function useIngestPipeline({
     flushIngestReport();
   }, [cancelShowLoading, clearLoading, flushIngestReport]);
 
+  /**
+   * 登记并发扫描 id：恢复图库会同时扫描多个来源，取消时每个都要通知主进程。
+   * 同时维护 activeScanIdRef（最近一个）兼容既有单扫描链路的判断。
+   */
+  const trackScan = useCallback(
+    (scanId: string) => {
+      activeScanIdsRef.current.add(scanId);
+      activeScanIdRef.current = scanId;
+      return () => {
+        activeScanIdsRef.current.delete(scanId);
+        if (activeScanIdRef.current === scanId) {
+          const rest = [...activeScanIdsRef.current];
+          activeScanIdRef.current = rest.length > 0 ? rest[rest.length - 1] : null;
+        }
+      };
+    },
+    [activeScanIdRef]
+  );
+
   /** 中断进行中的「扫描 + 入库」：主进程停止扫描，渲染进程停止分批提交 */
   const handleCancelLoading = useCallback(() => {
     cancelRequestedRef.current = true;
 
+    const scanIds = new Set(activeScanIdsRef.current);
     const scanId = activeScanIdRef.current;
+    if (scanId) scanIds.add(scanId);
+    activeScanIdsRef.current.clear();
     activeScanIdRef.current = null;
-    if (scanId && window.electronAPI) {
-      window.electronAPI.cancelScan(scanId);
+    if (window.electronAPI) {
+      for (const id of scanIds) window.electronAPI.cancelScan(id);
     }
 
     importAbortRef.current?.abort();
@@ -524,6 +553,7 @@ export function useIngestPipeline({
     setLoadingCurrentFile,
     setLoadingKind,
     activeScanIdRef,
+    trackScan,
     cancelRequestedRef,
     showLoadingSoon,
     cancelShowLoading,

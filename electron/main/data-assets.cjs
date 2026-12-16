@@ -77,17 +77,28 @@ function createDataAssets({
   userDataDir,
   send,
   onOperationLogged,
+  computeFileIds,
+  flushFileIds,
 }) {
   const { readStore, mergeStore } = store;
   const logPath = path.join(userDataDir, LOG_FILE);
   /**
    * 内容指纹的持久缓存：启动恢复图库时，绝大多数文件上次已经算过且体积 / mtime 未变，
    * 命中即跳过读盘。它只是派生缓存，不参与持久化身份（见 media/identity-cache.cjs）。
+   *
+   * 生产入口由媒体管线注入同一份实例（缩略图 / 预览 key 也在用）；只有单测直接构造
+   * data-assets 时才按需自建一份，避免同一文件出现两份内存快照互相覆盖。
    */
-  const fileIdCache = createFileIdCache({
-    filePath: path.join(userDataDir, 'file-ids.json'),
-    logger,
-  });
+  let localFileIdCache = null;
+  const getLocalFileIdCache = () => {
+    if (!localFileIdCache) {
+      localFileIdCache = createFileIdCache({
+        filePath: path.join(userDataDir, 'file-ids.json'),
+        logger,
+      });
+    }
+    return localFileIdCache;
+  };
 
   // -------------------------------------------------------------------------
   // 操作日志：追加式 jsonl，撤销另写一行而不是改写历史
@@ -427,7 +438,10 @@ function createDataAssets({
     if (!Array.isArray(paths)) return fail('无效的路径列表');
     const allowed = paths.filter((p) => typeof p === 'string' && p && isPathAuthorized(p));
     if (allowed.length === 0) return ok({});
-    return ok(await fileIdCache.computeIds(allowed));
+    const ids = computeFileIds
+      ? await computeFileIds(allowed)
+      : await getLocalFileIdCache().computeIds(allowed);
+    return ok(ids);
   });
 
   /** 导出配置：只带用户数据，刻意不含 ai-config.json（含密钥密文，导出即脱离本机保护边界） */
@@ -734,7 +748,7 @@ function createDataAssets({
     recordOperation,
     getUndoState,
     /** 退出前同步落盘指纹缓存（异步 flush 可能来不及跑完） */
-    flushCaches: () => fileIdCache.flushSync(),
+    flushCaches: () => (flushFileIds ? flushFileIds() : getLocalFileIdCache().flushSync()),
   };
 }
 

@@ -23,6 +23,8 @@ import {
   undoOperation,
 } from '@/services/dataAssetsService';
 import { chooseDirectory } from '@/services/fileService';
+import { loadPerfSnapshot } from '@/lib/dataAssets/perf';
+import { getRendererPerfReport } from '@/lib/perf/perfMetrics';
 
 export type DataAssetsTab = 'operations' | 'relink' | 'backup' | 'config' | 'health';
 type Notify = (message: string, type: 'success' | 'info' | 'error' | 'warning') => void;
@@ -44,6 +46,16 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 const fmtTime = (ts: number): string => new Date(ts).toLocaleString('zh-CN', { hour12: false });
+const fmtPerfStats = (stats: PerfStatsSummary | undefined): string =>
+  stats && stats.count > 0
+    ? `p50 ${stats.p50} ms · p95 ${stats.p95} ms · max ${stats.max} ms（${stats.count} 次）`
+    : '暂无样本';
+const PERF_PATH_LABEL: Record<string, string> = {
+  startup: '启动 → 首屏可见',
+  search: '搜索词变化 → 结果绘制',
+  details: '选中 → 详情预览出图',
+  quicklook: 'QuickLook 首帧',
+};
 
 const card = 'rounded-xl border border-[var(--border-default)] bg-[var(--bg-input)] px-4 py-3';
 const smallBtn =
@@ -108,6 +120,9 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
   const [healthLoading, setHealthLoading] = useState(false);
   const [clearingCache, setClearingCache] = useState<'all' | 'corrupt' | null>(null);
   const [clearingRuntime, setClearingRuntime] = useState(false);
+  // ---- 本地性能读数（只读） ----
+  const [perfSnapshot, setPerfSnapshot] = useState<PerfMetricsPayload | null>(null);
+  const [perfLoading, setPerfLoading] = useState(false);
 
   // ---- 配置备份与恢复与诊断包----
   const [backups, setBackups] = useState<ConfigBackupItem[]>([]);
@@ -135,6 +150,16 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
       else setHealthError(res.error);
     } finally {
       setHealthLoading(false);
+    }
+  }, []);
+
+  const loadPerf = useCallback(async () => {
+    setPerfLoading(true);
+    try {
+      const res = await loadPerfSnapshot();
+      if (res.ok) setPerfSnapshot(res.data);
+    } finally {
+      setPerfLoading(false);
     }
   }, []);
 
@@ -194,9 +219,14 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
     if (!isOpen) return;
     if (tab === 'operations') void loadLog();
     if (tab === 'relink') void loadCandidates();
-    if (tab === 'health') void loadHealth();
+    if (tab === 'health') {
+      void loadHealth();
+      void loadPerf();
+    }
     if (tab === 'config') void loadBackups();
-  }, [isOpen, tab, loadLog, loadCandidates, loadHealth, loadBackups]);
+  }, [isOpen, tab, loadLog, loadCandidates, loadHealth, loadPerf, loadBackups]);
+
+  const rendererPerf = getRendererPerfReport();
 
   if (!isOpen) return null;
 
@@ -546,7 +576,10 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
               <button
                 className={smallBtn}
                 disabled={healthLoading}
-                onClick={() => void loadHealth()}
+                onClick={() => {
+                  void loadHealth();
+                  void loadPerf();
+                }}
               >
                 {healthLoading ? '检查中…' : '重新检查'}
               </button>
@@ -835,6 +868,63 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                     <p className="mt-2 text-micro text-[var(--text-tertiary)]">还没有迁移记录。</p>
                   )}
                 </div>
+
+                <details className={card}>
+                  <summary className="cursor-pointer text-caption font-medium text-[var(--text-secondary)]">
+                    性能读数（本机，只读）
+                  </summary>
+                  <div className="mt-2 space-y-2 text-micro leading-relaxed text-[var(--text-tertiary)]">
+                    <p className="text-[var(--text-quaternary)]">
+                      只统计本机内存里的耗时 / 命中 / 读写字节与事件循环延迟，不含路径、不上传。
+                      {perfLoading && !perfSnapshot ? ' 正在读取…' : ''}
+                    </p>
+                    <div>
+                      <p className="text-[var(--text-quaternary)]">界面路径（渲染层，本次会话）</p>
+                      {Object.entries(rendererPerf.paths).map(([key, stats]) => (
+                        <p key={key} className="tabular-nums">
+                          {PERF_PATH_LABEL[key] ?? key}：{fmtPerfStats(stats)}
+                        </p>
+                      ))}
+                    </div>
+                    {perfSnapshot && (
+                      <>
+                        <div>
+                          <p className="text-[var(--text-quaternary)]">
+                            主进程阶段（自启动累计，毫秒）
+                          </p>
+                          {Object.entries(perfSnapshot.main.phases)
+                            .sort((a, b) => b[1].p95 - a[1].p95)
+                            .slice(0, 8)
+                            .map(([name, stats]) => (
+                              <p key={name} className="tabular-nums">
+                                {name}：p50 {stats.p50} · p95 {stats.p95} · max {stats.max}（
+                                {stats.total} 次）
+                              </p>
+                            ))}
+                          {Object.keys(perfSnapshot.main.phases).length === 0 && (
+                            <p>还没有阶段样本。</p>
+                          )}
+                        </div>
+                        <div>
+                          <p className="text-[var(--text-quaternary)]">缓存与计数</p>
+                          <p className="tabular-nums">
+                            读盘 {perfSnapshot.main.bytes.readMB} MB · 写盘{' '}
+                            {perfSnapshot.main.bytes.writtenMB} MB · 事件循环延迟 p95{' '}
+                            {perfSnapshot.main.eventLoopDelayMs.p95} ms · 已运行{' '}
+                            {Math.round(perfSnapshot.main.uptimeMs / 1000)} s
+                          </p>
+                          {Object.entries(perfSnapshot.main.counters).length > 0 && (
+                            <p className="break-words tabular-nums text-[var(--text-quaternary)]">
+                              {Object.entries(perfSnapshot.main.counters)
+                                .map(([key, value]) => `${key}=${value}`)
+                                .join(' · ')}
+                            </p>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </details>
               </>
             )}
           </>

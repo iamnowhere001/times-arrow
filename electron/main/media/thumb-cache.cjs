@@ -1,11 +1,12 @@
 'use strict';
 
+const crypto = require('crypto');
 const { FULL_PREVIEW_PREFIXES } = require('./full-preview.cjs');
 
 /**
  * 缩略图磁盘缓存的纯函数与预算常量。
  *
- * 缓存目录的 IO、访问索引（thumbAccess）与清理流程仍留在 media-pipeline.cjs 的工厂闭包内；
+ * 缓存目录的 IO、访问索引（thumbAccess）与清理流程仍留在媒体管线的工厂闭包内；
  * 这里只放不依赖管线状态、可被主进程测试直接喂数据的那部分。
  */
 
@@ -28,10 +29,41 @@ const { FULL_PREVIEW_PREFIXES } = require('./full-preview.cjs');
  * 缩略图渲染管线版本。
  * 改变像素处理方式（缩放算法、JPEG 质量）或尺寸口径时必须自增：
  * 文件名前缀会跟着换代号，旧文件在启动清理时按名字删除，后续按需重建。
+ *
+ * 第 4 代起缓存 key 从「路径 + 体积 + mtime」改为**内容指纹 `fileId`**：
+ * 重命名 / 移动不重建，完全重复的照片共用一份；key 里仍带 `size`（与身份口径一致，
+ * 缓存是可重建的派生数据，最坏情况是显示错图，清理时按代际重建）。
  */
-const THUMB_RENDER_VERSION = 3;
-/** 当前代际的缓存文件名前缀：`t3-<sha1>.jpg` */
+const THUMB_RENDER_VERSION = 4;
+/** 当前代际的缓存文件名前缀：`t4-<sha1>.jpg` */
 const thumbGenerationPrefix = () => `t${THUMB_RENDER_VERSION}`;
+
+/**
+ * 按内容指纹生成缓存 key（正式路径）。
+ * digest 输入包含渲染代际、fileId、体积与档位：`fileId` 本身已由体积 + 头尾各 64KB 得出，
+ * 这里再带一次 `size` 是防御性口径，不影响重命名 / 移动（两者跨重命名保持不变）。
+ */
+function thumbCacheKeyForFile(fileId, size, maxSize) {
+  const digest = crypto
+    .createHash('sha1')
+    .update(`${THUMB_RENDER_VERSION}|f:${fileId}|${size}|${maxSize}`)
+    .digest('hex');
+  return `${thumbGenerationPrefix()}-${digest}`;
+}
+
+/**
+ * 路径 key：只给「指纹尚未就绪 / 读不到文件」的极少数路径兜底。
+ * 用 `t4tmp-` 标记为临时命名，代际清理规则把它们与旧代际一样按名字处理。
+ */
+function thumbCacheKeyForPath(filePath, stats, maxSize) {
+  const digest = crypto
+    .createHash('sha1')
+    .update(
+      `${THUMB_RENDER_VERSION}|path:${filePath}|${stats.size}|${Math.floor(stats.mtimeMs)}|${maxSize}`
+    )
+    .digest('hex');
+  return `${thumbGenerationPrefix()}tmp-${digest}`;
+}
 
 /** 该缓存文件名属于哪一类（整图预览 / 普通缩略图） */
 function thumbEntryKind(name) {
@@ -42,16 +74,21 @@ function thumbEntryKind(name) {
  * 是否是上一代（或更早）的普通缩略图缓存文件。
  *
  * 与整图预览同一口径：代际写进文件名前缀，旧文件既不会被命中、也能被认出并删掉。
- * 旧实现是**纯 40 位 sha1** 文件名；只认这种形态，避免把目录里其它来源的文件
- * （健康检查样本、手工放进去的图片等）误当旧缓存删掉。
- * 整图预览（`full-*` / `livp-*`）交给 `isLegacyFullPreviewName`，这里一律跳过。
+ * 认三种形态：
+ *   1. 早期纯 40 位 sha1 文件名；
+ *   2. 带代际的 `t<N>-<digest>` / `t<N>tmp-<digest>`，只要版本不是当前代际；
+ * 非这两种形态的文件（健康检查样本、手工放进去的图片等）一律不算旧缓存。
  */
 const LEGACY_THUMB_NAME_RE = /^[0-9a-f]{40}$/;
+const GENERATION_THUMB_NAME_RE = /^t(\d+)(?:tmp)?-[0-9a-f]{40}$/;
 
 function isLegacyThumbName(name) {
   const base = name.endsWith('.jpg') ? name.slice(0, -4) : name;
   if (FULL_PREVIEW_PREFIXES.some((prefix) => base.startsWith(prefix))) return false;
-  return LEGACY_THUMB_NAME_RE.test(base);
+  if (LEGACY_THUMB_NAME_RE.test(base)) return true;
+  const generation = GENERATION_THUMB_NAME_RE.exec(base);
+  if (!generation) return false;
+  return Number(generation[1]) !== THUMB_RENDER_VERSION;
 }
 
 /**
@@ -93,6 +130,8 @@ module.exports = {
   thumbEntryKind,
   chooseThumbPruneTargets,
   thumbUrlForKey,
+  thumbCacheKeyForFile,
+  thumbCacheKeyForPath,
   THUMB_RENDER_VERSION,
   thumbGenerationPrefix,
   isLegacyThumbName,

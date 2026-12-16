@@ -2,14 +2,14 @@
 
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
 const { promisify } = require('util');
 // dHash 算法本体：与渲染层共用，避免同一算法两份实现互相漂移
 const { dHashFromBGRA, HASH_WIDTH, HASH_HEIGHT } = require('../../lib/dhash.cjs');
 // 整图预览的编码口径（最长边上限 + 质量）与缓存代际规则，见 full-preview.cjs
 const {
   encodeFullPreview,
-  fullPreviewCachePrefix,
+  fullPreviewCacheKey,
+  fullPreviewPathKey,
   isLegacyFullPreviewName,
   FULL_PREVIEW_MAX_EDGE,
 } = require('./full-preview.cjs');
@@ -24,8 +24,8 @@ const {
   thumbEntryKind,
   chooseThumbPruneTargets,
   thumbUrlForKey,
-  THUMB_RENDER_VERSION,
-  thumbGenerationPrefix,
+  thumbCacheKeyForFile,
+  thumbCacheKeyForPath,
   isLegacyThumbName,
   THUMB_BUDGET_BYTES,
   FULL_PREVIEW_BUDGET_BYTES,
@@ -56,7 +56,10 @@ function createThumbnailService({
   thumbLimiter,
   heicLimiter,
   statLimiter,
+  resolveFileId,
+  metrics,
 }) {
+  const now = () => performance.now();
   /**
    * 缩略图渲染管线版本由 `thumb-cache.cjs` 统一管理（文件名代际前缀与缓存 key
    * 都依赖它）：改变像素处理方式时必须自增，旧代际文件会在清理时按名字删除。
@@ -112,6 +115,7 @@ function createThumbnailService({
    *    会把几十 KB 的小图按同一权重挤出去，而它自己才是占用大头。
    */
   async function pruneThumbCache({ force = false } = {}) {
+    const pruneStartedAt = now();
     try {
       const dir = getThumbDir();
       const entries = await readdir(dir);
@@ -186,11 +190,15 @@ function createThumbnailService({
       }
       await Promise.all(toDelete.map((name) => unlink(path.join(dir, name)).catch(() => {})));
       thumbBytesTotal = Math.max(0, thumbBytesTotal - freedBytes);
+      metrics?.count?.('thumb.pruned', toDelete.length);
+      metrics?.count?.('thumb.pruned.legacy', legacyNames.length);
       logger.info?.(
         `[thumb] 按字节预算清理 ${toDelete.length} 个缓存文件，释放 ${Math.round(freedBytes / (1024 * 1024))} MB`
       );
     } catch (error) {
       logger.warn('Failed to prune thumbnail cache:', error.message);
+    } finally {
+      metrics?.timing?.('thumb.prune', now() - pruneStartedAt);
     }
   }
 
@@ -211,15 +219,49 @@ function createThumbnailService({
   }
 
   /**
+   * 解析内容指纹作为缓存键的输入。
+   *
+   * 缓存身份跟着 `fileId`（内容）走，而不是路径：重命名 / 移动后只要文件内容没变，
+   * 同一张图继续命中同一份缩略图与整图预览；两份完全相同的文件也只占一份缓存。
+   * 指纹算不出来（读失败 / 尚未就绪）时返回 null，由调用方退回路径 key 兜底。
+   */
+  async function resolveIdentity(filePath, stats) {
+    if (typeof resolveFileId !== 'function') return null;
+    try {
+      const resolved = await resolveFileId(filePath, stats);
+      return resolved?.id || null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** 按内容指纹拼缩略图 key；指纹缺失时退回路径 key（`tmp-` 标记） */
+  function thumbKeyWithIdentity(fileId, filePath, stats, maxSize) {
+    return fileId
+      ? thumbCacheKeyForFile(fileId, stats.size, maxSize)
+      : thumbCacheKeyForPath(filePath, stats, maxSize);
+  }
+
+  /** 缩略图缓存的 key（与 ensureThumbnail / 感知哈希复用同一套命名） */
+  async function thumbCacheKey(filePath, stats, maxSize) {
+    const fileId = await resolveIdentity(filePath, stats);
+    return thumbKeyWithIdentity(fileId, filePath, stats, maxSize);
+  }
+
+  /** 整图预览的 key：同样按内容指纹，指纹缺失时退回路径 key */
+  function fullPreviewKey(kind, fileId, filePath, stats) {
+    return fileId
+      ? fullPreviewCacheKey(kind, fileId, stats.size)
+      : fullPreviewPathKey(kind, filePath, stats);
+  }
+
+  /**
    * 读取 HEIC/HEIF 并转成 JPEG，转换结果落盘缓存。
    * HEIC 解码成本极高，没有缓存时每次打开大图都要重新转一次。
    */
   async function readHeicAsJpeg(filePath) {
     const stats = await stat(filePath);
-    const key = `${fullPreviewCachePrefix('full')}-${crypto
-      .createHash('sha1')
-      .update(`${filePath}|${stats.size}|${Math.floor(stats.mtimeMs)}`)
-      .digest('hex')}`;
+    const key = fullPreviewKey('full', await resolveIdentity(filePath, stats), filePath, stats);
     const cachePath = path.join(getThumbDir(), `${key}.jpg`);
 
     const readCache = async () => {
@@ -232,6 +274,7 @@ function createThumbnailService({
 
     const cached = await readCache();
     if (cached) {
+      metrics?.count?.('full.heic.cacheHit');
       // 整图预览走 pm://file，不经过 pm://thumb 的访问记账；不在这里补一笔，
       // 淘汰时只能拿 mtime 兜底 —— 常看的大图会被当成「最久未访问」删掉。
       noteThumbAccess(key);
@@ -242,16 +285,22 @@ function createThumbnailService({
       // 排队期间可能已被其它任务转换完成
       const hit = await readCache();
       if (hit) {
+        metrics?.count?.('full.heic.cacheHit');
         noteThumbAccess(key);
         return hit;
       }
 
+      const generateStartedAt = now();
       const raw = await readFile(filePath);
+      metrics?.recordBytes?.('read', raw.length);
       // 走 worker 线程：同步 WASM 留在主线程会把 IPC 与窗口消息一起卡住
       const converted = await heicConverter.convert(raw);
       // 预览只按显示上限转码：原分辨率会让磁盘与渲染进程内存同时失控
       const buffer = shrinkFullPreview(converted);
       await writeFile(cachePath, buffer);
+      metrics?.timing?.('full.heic.generate', now() - generateStartedAt);
+      metrics?.count?.('full.heic.generated');
+      metrics?.recordBytes?.('written', buffer.length);
       thumbBytesTotal += buffer.length;
       noteThumbAccess(key);
       return buffer;
@@ -267,10 +316,7 @@ function createThumbnailService({
    */
   async function readLivpAsJpeg(filePath) {
     const stats = await stat(filePath);
-    const key = `${fullPreviewCachePrefix('livp')}-${crypto
-      .createHash('sha1')
-      .update(`${filePath}|${stats.size}|${Math.floor(stats.mtimeMs)}`)
-      .digest('hex')}`;
+    const key = fullPreviewKey('livp', await resolveIdentity(filePath, stats), filePath, stats);
     const cachePath = path.join(getThumbDir(), `${key}.jpg`);
 
     const readCache = async () => {
@@ -290,10 +336,12 @@ function createThumbnailService({
     return heicLimiter(async () => {
       const hit = await readCache();
       if (hit) {
+        metrics?.count?.('full.livp.cacheHit');
         noteThumbAccess(key);
         return hit;
       }
 
+      const generateStartedAt = now();
       const extracted = await livp.readImageBuffer(filePath);
       if (!extracted) throw new Error(`未能读取 .livp 主图: ${filePath}`);
 
@@ -309,6 +357,9 @@ function createThumbnailService({
         buffer = encodeFullPreview(image);
       }
       await writeFile(cachePath, buffer);
+      metrics?.timing?.('full.livp.generate', now() - generateStartedAt);
+      metrics?.count?.('full.livp.generated');
+      metrics?.recordBytes?.('written', buffer.length);
       thumbBytesTotal += buffer.length;
       noteThumbAccess(key);
       return buffer;
@@ -558,18 +609,6 @@ function createThumbnailService({
     return { buffer: resized.toJPEG(88), hash: hashDecodedImage(resized) };
   }
 
-  /** 缩略图缓存的 key（与 ensureThumbnail / 感知哈希复用同一套命名） */
-  function thumbCacheKey(filePath, stats, maxSize) {
-    const digest = crypto
-      .createHash('sha1')
-      .update(
-        `${THUMB_RENDER_VERSION}|${filePath}|${stats.size}|${Math.floor(stats.mtimeMs)}|${maxSize}`
-      )
-      .digest('hex');
-    // 代际写进文件名前缀：旧代际按名字即可识别并清理，不必逐个解码
-    return `${thumbGenerationPrefix()}-${digest}`;
-  }
-
   /**
    * 已落盘的缩略图 key 集合。
    * 感知哈希优先复用这些小图，避免为检测重复项再解码一次整张原图；
@@ -610,8 +649,9 @@ function createThumbnailService({
   }
 
   async function ensureThumbnail(filePath, maxSize = 320) {
+    const requestedAt = now();
     const stats = await stat(filePath);
-    const key = thumbCacheKey(filePath, stats, maxSize);
+    const key = await thumbCacheKey(filePath, stats, maxSize);
     const outPath = path.join(getThumbDir(), `${key}.jpg`);
 
     const exists = async () => {
@@ -624,6 +664,8 @@ function createThumbnailService({
     };
 
     if (await exists()) {
+      metrics?.count?.('thumb.cacheHit');
+      metrics?.timing?.('thumb.ensure', now() - requestedAt);
       rememberThumbKey(key);
       return thumbUrlForKey(key);
     }
@@ -643,6 +685,8 @@ function createThumbnailService({
         const cover = await buildAudioCoverBuffer(filePath, maxSize);
         if (!cover) return null;
         await writeFile(outPath, cover);
+        metrics?.count?.('thumb.generated');
+        metrics?.recordBytes?.('written', cover.length);
         thumbBytesTotal += cover.length;
         rememberThumbKey(key);
         noteThumbWrite();
@@ -653,11 +697,17 @@ function createThumbnailService({
     return thumbLimiter(async () => {
       // 排队期间可能已被其它任务生成
       if (await exists()) {
+        metrics?.count?.('thumb.cacheHit');
         rememberThumbKey(key);
         return thumbUrlForKey(key);
       }
+      const generateStartedAt = now();
       const built = await buildThumbBuffer(filePath, maxSize, stats);
       await writeFile(outPath, built.buffer);
+      metrics?.timing?.('thumb.generate', now() - generateStartedAt);
+      metrics?.timing?.('thumb.ensure', now() - requestedAt);
+      metrics?.count?.('thumb.generated');
+      metrics?.recordBytes?.('written', built.buffer.length);
       thumbBytesTotal += built.buffer.length;
       if (built.hash) {
         // 缩略图刚解过这张图：把哈希留在内存与派生缓存里，重复检测直接命中
@@ -706,12 +756,14 @@ function createThumbnailService({
   async function peekThumbnail(filePath, maxSize = 320) {
     try {
       const stats = await stat(filePath);
-      const key = thumbCacheKey(filePath, stats, maxSize);
+      const key = await thumbCacheKey(filePath, stats, maxSize);
       const outPath = path.join(getThumbDir(), `${key}.jpg`);
       await fs.promises.access(outPath, fs.constants.R_OK);
+      metrics?.count?.('thumb.peek.hit');
       rememberThumbKey(key);
       return thumbUrlForKey(key);
     } catch {
+      metrics?.count?.('thumb.peek.miss');
       return null;
     }
   }
@@ -726,13 +778,15 @@ function createThumbnailService({
   async function peekAnyThumbnail(filePath) {
     try {
       const stats = await stat(filePath);
+      const fileId = await resolveIdentity(filePath, stats);
+      const keyFor = (size) => thumbKeyWithIdentity(fileId, filePath, stats, size);
 
       // 集合已就绪：按档位从小到大算 key，命中即返回。
       // 这一步把每张图的「7 次 sha1 + 7 次 access」降到「1 次 sha1」——
       // 万级库上能省掉几万次系统调用，而它们只是为回答「缩略图在不在」。
       if (thumbKeysReady) {
         for (const size of THUMB_SIZE_STEPS) {
-          const key = thumbCacheKey(filePath, stats, size);
+          const key = keyFor(size);
           if (!thumbKeySet.has(key)) continue;
           rememberThumbKey(key);
           return thumbUrlForKey(key);
@@ -741,7 +795,7 @@ function createThumbnailService({
       }
 
       // 集合尚未就绪（刚启动 / 正在重建）：退回逐档探测，宁可慢也不误报
-      const keys = THUMB_SIZE_STEPS.map((size) => thumbCacheKey(filePath, stats, size));
+      const keys = THUMB_SIZE_STEPS.map(keyFor);
       const hits = await Promise.all(
         keys.map(async (key) => {
           try {
@@ -767,10 +821,12 @@ function createThumbnailService({
    */
   async function cacheThumbnail(filePath, maxSize, base64) {
     const stats = await stat(filePath);
-    const key = thumbCacheKey(filePath, stats, maxSize);
+    const key = await thumbCacheKey(filePath, stats, maxSize);
     const outPath = path.join(getThumbDir(), `${key}.jpg`);
     const data = Buffer.from(base64, 'base64');
     await writeFile(outPath, data);
+    metrics?.count?.('thumb.cacheWrite');
+    metrics?.recordBytes?.('written', data.length);
     thumbBytesTotal += data.length;
     rememberThumbKey(key);
     noteThumbWrite();
@@ -780,10 +836,11 @@ function createThumbnailService({
    * 某张图已落盘的缩略图路径（按档位从小到大）。
    * 感知哈希优先解码这些小图而不是原图；只查 key 集合，不碰磁盘。
    */
-  function cachedThumbPaths(filePath, stats) {
+  async function cachedThumbPaths(filePath, stats) {
+    const fileId = await resolveIdentity(filePath, stats);
     const paths = [];
     for (const size of THUMB_SIZE_STEPS) {
-      const key = thumbCacheKey(filePath, stats, size);
+      const key = thumbKeyWithIdentity(fileId, filePath, stats, size);
       if (!thumbKeySet.has(key)) continue;
       paths.push(path.join(getThumbDir(), `${key}.jpg`));
     }

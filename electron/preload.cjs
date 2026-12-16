@@ -131,6 +131,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   clearAiCache: () => ipcRenderer.invoke('clear-ai-cache'),
   /** 清理 Chromium 运行缓存（网页 / 脚本缓存）；用户取消时 data 为 null */
   clearRuntimeCache: () => ipcRenderer.invoke('clear-runtime-cache'),
+  /** 本地性能汇总：主进程内存中的阶段耗时分位数 / 命中计数 / 读写字节 / 事件循环延迟；只读、不含路径与照片内容 */
+  getPerfSnapshot: () => ipcRenderer.invoke('perf-snapshot'),
   /**
    * 同步菜单上下文：渲染层只报告「是否有选中 / 是否有照片」。
    * 「能否撤销 / 撤销什么」由主进程从操作日志推导，避免两份状态漂移。

@@ -396,6 +396,13 @@ const INVOKE = [
     doc: '清理 Chromium 运行缓存（网页 / 脚本缓存）；用户取消时 data 为 null',
   },
   {
+    method: 'getPerfSnapshot',
+    channel: 'perf-snapshot',
+    params: [],
+    ret: 'PerfMetricsPayload',
+    doc: '本地性能汇总：主进程内存中的阶段耗时分位数 / 命中计数 / 读写字节 / 事件循环延迟；只读、不含路径与照片内容',
+  },
+  {
     method: 'updateMenuState',
     channel: 'update-menu-state',
     params: [{ name: 'state', type: '{ hasSelection: boolean; hasPhotos: boolean }' }],

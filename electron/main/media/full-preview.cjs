@@ -1,5 +1,7 @@
 'use strict';
 
+const crypto = require('crypto');
+
 /**
  * 整图预览（HEIC / .livp 转出的 `full-*` / `livp-*`）的编码口径。
  *
@@ -17,8 +19,11 @@ const FULL_PREVIEW_QUALITY = 82;
 /**
  * 编码口径版本：改变上限 / 质量时必须自增，缓存 key 会跟着变，
  * 旧的超大 `full-*` 会自然失效并被按需重新生成。
+ *
+ * 第 3 代起 key 从「路径 + 体积 + mtime」改为**内容指纹 `fileId`**：
+ * 重命名 / 移动后整图预览不重建，重复照片共用一份。版本仍写进文件名前缀。
  */
-const FULL_PREVIEW_VERSION = 2;
+const FULL_PREVIEW_VERSION = 3;
 
 /**
  * 整图预览的两类来源：HEIC 转码与 `.livp` 包内主图。
@@ -29,7 +34,7 @@ const FULL_PREVIEW_PREFIXES = ['full-', 'livp-'];
 const FULL_PREVIEW_KINDS = ['full', 'livp'];
 
 /**
- * 当前代际的缓存文件名前缀（不含连字符）：`full-v2` / `livp-v2`。
+ * 当前代际的缓存文件名前缀（不含连字符）：`full-v3` / `livp-v3`。
  *
  * 版本必须出现在**文件名**里，而不能只混进哈希：只有混进哈希时，旧档位文件
  * 既不会被命中（键变了），也无法被认出（名字还是 `full-<hash>.jpg`），
@@ -37,16 +42,40 @@ const FULL_PREVIEW_KINDS = ['full', 'livp'];
  */
 const fullPreviewCachePrefix = (kind) => `${kind}-v${FULL_PREVIEW_VERSION}`;
 
+/** 按内容指纹生成整图预览缓存 key（正式路径） */
+function fullPreviewCacheKey(kind, fileId, size) {
+  const digest = crypto
+    .createHash('sha1')
+    .update(`${kind}|v${FULL_PREVIEW_VERSION}|f:${fileId}|${size}`)
+    .digest('hex');
+  return `${fullPreviewCachePrefix(kind)}-${digest}`;
+}
+
+/** 指纹不可用时的路径兜底 key（`tmp-` 标记，随旧代际一起清理） */
+function fullPreviewPathKey(kind, filePath, stats) {
+  const digest = crypto
+    .createHash('sha1')
+    .update(
+      `${kind}|v${FULL_PREVIEW_VERSION}|path:${filePath}|${stats.size}|${Math.floor(stats.mtimeMs)}`
+    )
+    .digest('hex');
+  return `${fullPreviewCachePrefix(kind)}tmp-${digest}`;
+}
+
 /**
  * 是否是上一代（或更早）的整图预览缓存文件。
  *
  * 只按名字判断，不 stat、不读盘：启动清理要能在上万个缓存文件里一眼挑出它们。
- * 普通缩略图（纯 sha1 文件名）一律返回 false —— 它们的预算与淘汰规则另算。
+ * 普通缩略图（`t*` 文件名）一律返回 false —— 它们的预算与淘汰规则另算。
  */
 function isLegacyFullPreviewName(name) {
   const base = name.endsWith('.jpg') ? name.slice(0, -4) : name;
-  if (!FULL_PREVIEW_PREFIXES.some((prefix) => base.startsWith(prefix))) return false;
-  return !FULL_PREVIEW_KINDS.some((kind) => base.startsWith(`${fullPreviewCachePrefix(kind)}-`));
+  const kind = FULL_PREVIEW_KINDS.find((candidate) => base.startsWith(`${candidate}-`));
+  if (!kind) return false;
+  const rest = base.slice(kind.length + 1);
+  const versionMatch = /^v(\d+)(?:tmp)?-/.exec(rest);
+  if (!versionMatch) return true;
+  return Number(versionMatch[1]) !== FULL_PREVIEW_VERSION;
 }
 
 /**
@@ -75,6 +104,8 @@ function encodeFullPreview(image, options = {}) {
 module.exports = {
   encodeFullPreview,
   fullPreviewCachePrefix,
+  fullPreviewCacheKey,
+  fullPreviewPathKey,
   isLegacyFullPreviewName,
   FULL_PREVIEW_MAX_EDGE,
   FULL_PREVIEW_PREFIXES,

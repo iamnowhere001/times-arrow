@@ -17,6 +17,7 @@ import { usePhotoZoom } from '@/hooks/usePhotoZoom';
 import { useSlideshow } from '@/hooks/useSlideshow';
 import { cullingProgress } from '@/lib/culling/culling';
 import { peekAnyThumbUrl } from '@/lib/cache/thumbCache';
+import { recordPerfSample } from '@/lib/perf/perfMetrics';
 import { revealInFolder } from '@/services/fileService';
 
 interface QuickLookProps {
@@ -126,6 +127,18 @@ const QuickLook: React.FC<QuickLookProps> = ({
 
   const imageReady = mediaStatus?.id === photo.id && mediaStatus.state === 'ready';
   const imageFailed = mediaStatus?.id === photo.id && mediaStatus.state === 'error';
+  /** QuickLook 首帧采样：进入 / 翻到这张 → 当前图片 ready（只留本机样本） */
+  const perfFrameAtRef = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    perfFrameAtRef.current = performance.now();
+  }, [photo.id]);
+  useEffect(() => {
+    if (mediaStatus?.id !== photo.id || mediaStatus.state !== 'ready') return;
+    const startedAt = perfFrameAtRef.current;
+    if (startedAt === null) return;
+    perfFrameAtRef.current = null;
+    recordPerfSample('quicklook', performance.now() - startedAt);
+  }, [mediaStatus, photo.id]);
   /**
    * 缩略图占位：先铺一层模糊小图，原图解码完成后再无缝替换。
    *

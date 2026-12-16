@@ -5,8 +5,6 @@ const path = require('path');
 const { promisify } = require('util');
 // dHash 算法本体：与渲染层共用，避免同一算法两份实现互相漂移
 const { dHashFromBGRA } = require('../../lib/dhash.cjs');
-// 内容指纹：与 data-assets 的 compute-file-ids 共用同一份实现
-const { computeFileFingerprintWithSample } = require('../../lib/fingerprint.cjs');
 // EXIF / 图片尺寸解析：纯 Buffer 逻辑，单独维护（改字段解析不必翻整条管线）
 const { parseExifBuffer, readImageSize, hasExifMarker, hasExifContent } = require('./exif.cjs');
 // 媒体类型表与判定（主进程侧唯一来源）
@@ -36,11 +34,14 @@ function createIndexService({
   sizeCache,
   exifCache,
   hashCache,
+  fileIdCache,
   thumbnail,
   prepareLimiter,
   hashLimiter,
   statLimiter,
+  metrics,
 }) {
+  const now = () => performance.now();
   /** 目录递归深度上限：超过即视为异常结构，跳过并计入 skippedDeepDirs */
   const MAX_SCAN_DEPTH = 12;
 
@@ -73,7 +74,7 @@ function createIndexService({
    */
   const SCAN_STAT_BATCH = 256;
 
-  async function scanDirectory(rootPath, scanId) {
+  async function scanDirectoryInner(rootPath, scanId) {
     const tracked = typeof scanId === 'string' && scanId.length > 0;
     if (tracked) activeScans.add(scanId);
     const isCancelled = () => tracked && !activeScans.has(scanId);
@@ -203,6 +204,19 @@ function createIndexService({
     }
   }
 
+  async function scanDirectory(rootPath, scanId) {
+    const startedAt = now();
+    try {
+      const result = await scanDirectoryInner(rootPath, scanId);
+      if (result && !result.cancelled && Array.isArray(result.files)) {
+        metrics?.count?.('scan.files', result.files.length);
+      }
+      return result;
+    } finally {
+      metrics?.timing?.('scan.directory', now() - startedAt);
+    }
+  }
+
   // EXIF / 图片尺寸解析见 ./media/exif.cjs（纯 Buffer 逻辑，单独维护）
 
   /**
@@ -213,7 +227,9 @@ function createIndexService({
    *
    * @param {{ stats?: import('fs').Stats, head?: Buffer }} [preloaded]
    */
-  async function readMetadata(filePath, preloaded) {
+  async function readMetadataInner(filePath, preloaded) {
+    // 派生缓存异步懒加载：要拿到确定命中，先等磁盘缓存读完（加载完成后 O(1) 直接跳过）
+    await Promise.all([sizeCache.ready?.(), exifCache.ready?.()]);
     // .livp 是压缩包：元数据在包内主图上，按条目偏移取出后复用同一套解析
     if (livp.isLivpFile(filePath)) {
       let statistics = preloaded?.stats;
@@ -327,7 +343,8 @@ function createIndexService({
           const stats = fileStats ?? (await handle.stat());
           if (!cacheKey) cacheKey = sizeCache.keyOf(filePath, stats);
           chunk = Buffer.alloc(Math.min(512 * 1024, stats.size));
-          await handle.read(chunk, 0, chunk.length, 0);
+          const { bytesRead } = await handle.read(chunk, 0, chunk.length, 0);
+          metrics?.recordBytes?.('read', bytesRead);
           if (!dimensions) dimensions = readImageSize(chunk) || undefined;
           if (!meta || metaIncompleteFromHead) {
             meta = parseExifBuffer(chunk);
@@ -341,6 +358,7 @@ function createIndexService({
         // 缓存已给出答案就不再重读。
         if (!metaFromCache && chunk && hasExifMarker(chunk) && !hasExifContent(meta)) {
           const full = await readFile(filePath);
+          metrics?.recordBytes?.('read', full.length);
           if (!dimensions) dimensions = readImageSize(full) || undefined;
           meta = parseExifBuffer(full);
         }
@@ -381,6 +399,15 @@ function createIndexService({
     return { dimensions, dateTaken: meta?.dateTaken, exif: meta?.exif };
   }
 
+  async function readMetadata(filePath, preloaded) {
+    const startedAt = now();
+    try {
+      return await readMetadataInner(filePath, preloaded);
+    } finally {
+      metrics?.timing?.('metadata.read', now() - startedAt);
+    }
+  }
+
   /** 这些扩展名的尺寸 / EXIF 都在头部 64 KB 内，能直接复用指纹读到的文件头 */
   const SIMPLE_HEADER_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp']);
 
@@ -396,10 +423,15 @@ function createIndexService({
    * 读不到指纹的文件不出现在结果里（与 compute-file-ids 的降级口径一致）。
    */
   async function prepareIngestEntry(filePath) {
-    const sample = await computeFileFingerprintWithSample(filePath);
-    if (!sample) return null;
+    /**
+     * 先查内容指纹持久缓存（file-ids.json）：上次启动算过、体积与 mtime 没变的文件
+     * 直接返回 fileId，不再读 128 KB 文件头；命中缓存时 identityCache 也不会给出 head。
+     * 只有真正需要读盘的文件才在下一步读元数据（缓存齐全时 readMetadata 同样不打开文件）。
+     */
+    const resolved = await fileIdCache.resolve(filePath);
+    if (!resolved) return null;
 
-    const entry = { fileId: sample.id, metadataComplete: true };
+    const entry = { fileId: resolved.id, metadataComplete: true };
     if (isVideoFile(filePath) || isAudioFile(filePath)) return entry;
 
     const ext = path.extname(filePath).toLowerCase();
@@ -407,8 +439,8 @@ function createIndexService({
     // 头部解析不到尺寸，或 EXIF 段被 64 KB 头截断时，readMetadata 内部会自己补读
     // 512 KB / 全文件并给出最终结果 —— 这里不再二次调用（第二次只会命中刚写入的派生缓存）。
     const meta = await readMetadata(filePath, {
-      stats: sample.stats,
-      head: useHeader ? sample.head : undefined,
+      stats: resolved.stats,
+      head: useHeader && resolved.head ? resolved.head : undefined,
     });
 
     if (meta.dimensions) entry.dimensions = meta.dimensions;
@@ -422,6 +454,7 @@ function createIndexService({
     const list = Array.isArray(filePaths) ? filePaths : [];
     const allowed = list.filter((p) => typeof p === 'string' && p && isPathAuthorized(p));
     const result = {};
+    const startedAt = now();
     await Promise.all(
       allowed.map((filePath) =>
         prepareLimiter(async () => {
@@ -434,6 +467,9 @@ function createIndexService({
         })
       )
     );
+    metrics?.timing?.('ingest.prepare', now() - startedAt);
+    metrics?.count?.('ingest.items', allowed.length);
+    metrics?.count?.('ingest.prepared', Object.keys(result).length);
     return result;
   }
 
@@ -453,9 +489,10 @@ function createIndexService({
     return dHashFromBGRA(bitmap, width, height);
   }
 
-  async function computeImageHash(filePath) {
+  async function computeImageHashInner(filePath) {
     // 重复检测只针对图片：视频逐帧比对既慢又无意义，音频没有可比对的画面
     if (isVideoFile(filePath) || isAudioFile(filePath)) return null;
+    await hashCache.ready?.();
 
     let stats;
     try {
@@ -479,7 +516,7 @@ function createIndexService({
       try {
         // 优先用已落盘的缩略图（解码成本远低于整张原图，HEIC 尤其明显）
         let image = null;
-        for (const thumbPath of thumbnail.cachedThumbPaths(filePath, stats)) {
+        for (const thumbPath of await thumbnail.cachedThumbPaths(filePath, stats)) {
           const candidate = nativeImage.createFromPath(thumbPath);
           if (!candidate.isEmpty()) {
             image = candidate;
@@ -512,6 +549,15 @@ function createIndexService({
     });
   }
 
+  async function computeImageHash(filePath) {
+    const startedAt = now();
+    try {
+      return await computeImageHashInner(filePath);
+    } finally {
+      metrics?.timing?.('hash.compute', now() - startedAt);
+    }
+  }
+
   /**
    * 只查指纹缓存，**不解码**。
    *
@@ -521,6 +567,7 @@ function createIndexService({
    */
   async function lookupImageHashes(filePaths) {
     const list = Array.isArray(filePaths) ? filePaths : [];
+    await hashCache.ready?.();
     // 缓存整体为空时不必逐张 stat：首轮检测在没浏览过的库上就是这样
     if (hashCache.isEmpty()) return list.map(() => null);
     const hashes = await Promise.all(

@@ -470,6 +470,7 @@ const App: React.FC = () => {
     setLoadingCurrentFile,
     setLoadingKind,
     activeScanIdRef,
+    trackScan,
     cancelRequestedRef,
     showLoadingSoon,
     cancelShowLoading,
@@ -890,6 +891,7 @@ const App: React.FC = () => {
   } = useLibraryImport({
     ingestFiles,
     activeScanIdRef,
+    trackScan,
     cancelRequestedRef,
     showLoadingSoon,
     cancelShowLoading,

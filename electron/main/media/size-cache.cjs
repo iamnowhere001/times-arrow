@@ -22,12 +22,20 @@ const MAX_CACHE_ENTRIES = DEFAULT_MAX_ENTRIES;
 /**
  * @param {{ filePath: string, logger?: { warn: Function }, maxEntries?: number }} options
  */
-function createSizeCache({ filePath, logger, maxEntries = MAX_CACHE_ENTRIES }) {
+function createSizeCache({
+  filePath,
+  logger,
+  maxEntries = MAX_CACHE_ENTRIES,
+  metrics,
+  label = 'sizeCache',
+}) {
   const store = createDerivedCache({
     filePath,
     logger,
     version: CACHE_VERSION,
     maxEntries,
+    metrics,
+    label,
     isValidValue: (value) =>
       Array.isArray(value) &&
       value.length === 2 &&
@@ -39,6 +47,8 @@ function createSizeCache({ filePath, logger, maxEntries = MAX_CACHE_ENTRIES }) {
 
   return {
     keyOf: store.keyOf,
+    /** 等待异步加载完成（异步调用方想要确定命中时用） */
+    ready: store.ready,
     get: (key) => {
       const hit = store.get(key);
       return hit ? { width: hit[0], height: hit[1] } : null;

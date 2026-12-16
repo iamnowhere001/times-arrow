@@ -78,7 +78,10 @@ function createHashCache({ hashMemo }) {
     }
   }
 
-  return { keyOf, memoKeyOf, cacheGet, cacheSet, remember, lookup, isEmpty, trim };
+  /** 等待派生缓存异步加载完成：首轮查找想命中时先 await 一次 */
+  const ready = () => hashMemo.ready?.() ?? Promise.resolve();
+
+  return { keyOf, memoKeyOf, cacheGet, cacheSet, remember, lookup, isEmpty, trim, ready };
 }
 
 module.exports = { createHashCache };

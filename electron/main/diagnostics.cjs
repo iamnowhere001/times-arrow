@@ -115,6 +115,7 @@ function createDiagnostics({
   logger,
   dialog,
   resolveAiConfig,
+  perf,
 }) {
   const redact = makeRedactor(os.homedir());
 
@@ -222,6 +223,8 @@ function createDiagnostics({
         telemetry: false,
       },
       health: healthReport ? redactDeep(healthReport, redact) : null,
+      // 本地性能汇总：只有阶段分位数 / 计数 / 字节数，没有任何路径或文件名
+      performance: perf?.snapshot ? perf.snapshot() : null,
       crashes: crashEntries.slice(-CRASH_TAIL).map((entry) => ({
         at: entry.at,
         kind: entry.kind,

@@ -26,6 +26,8 @@ export interface UseLibraryImportParams {
     options?: { countAsImport?: boolean }
   ) => Promise<number>;
   activeScanIdRef: RefObject<string | null>;
+  /** 登记并发扫描 id，返回释放函数（取消时主进程会把每个都停掉） */
+  trackScan: (scanId: string) => () => void;
   cancelRequestedRef: RefObject<boolean>;
   showLoadingSoon: () => void;
   cancelShowLoading: () => void;
@@ -78,6 +80,7 @@ export interface LibraryImportResult {
 export function useLibraryImport({
   ingestFiles,
   activeScanIdRef,
+  trackScan,
   cancelRequestedRef,
   showLoadingSoon,
   cancelShowLoading,
@@ -251,48 +254,78 @@ export function useLibraryImport({
       setLoadingTotal(0); // 0 = 扫描阶段（不确定态）
       setLoadingCurrentFile('正在准备恢复…');
 
-      try {
-        for (const source of dirs) {
-          if (cancelRequestedRef.current) break;
-          step += 1;
-          const name = basenameOfPath(source.path);
-          setLoadingTotal(0);
-          setLoadingProgress(0);
-          setLoadingCurrentFile(`正在扫描「${name}」（${step}/${totalSteps}）…`);
+      /** 并发扫描上限：共享主进程 statLimiter（16 并发），这里只压请求数量与进度噪声 */
+      const SCAN_CONCURRENCY = 2;
+      let nextDirIndex = 0;
+      /** 入库仍串行：setPhotos / 进度回调与「先扫完的目录先上屏」保持确定性 */
+      let ingestChain: Promise<void> = Promise.resolve();
 
-          const scanId = `restore-${Date.now()}-${step}`;
-          activeScanIdRef.current = scanId;
-          try {
-            const scanRes = await api.scanDirectory(source.path, scanId);
-            if (activeScanIdRef.current !== scanId || cancelRequestedRef.current) break;
-            if (!scanRes.ok) {
-              // 目录不存在 / 卷未挂载：标注不可用，但来源本身保留
-              logger.warn(`恢复来源失败「${source.path}」:`, scanRes.error);
+      try {
+        /**
+         * 来源扫描并发化：旧实现逐目录 await scanDirectory + ingestFiles，
+         * 多个来源时第一次上屏要等前面目录全部入库完成。现在目录扫描按 2 路并发
+         * （每个扫描自己共享主进程 statLimiter，不会放大磁盘队列），扫描结果按完成顺序
+         * 进入同一条入库链 —— 首个目录扫完即可开始入库，其余目录的 stat 与之并行。
+         */
+        const scanWorker = async () => {
+          while (!cancelRequestedRef.current) {
+            const index = nextDirIndex;
+            nextDirIndex += 1;
+            if (index >= dirs.length) return;
+            const source = dirs[index];
+            const name = basenameOfPath(source.path);
+            const scanId = `restore-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}`;
+            const release = trackScan(scanId);
+            setLoadingCurrentFile(`正在扫描「${name}」（${index + 1}/${totalSteps}）…`);
+            try {
+              const scanRes = await api.scanDirectory(source.path, scanId);
+              if (cancelRequestedRef.current) return;
+              if (!scanRes.ok) {
+                // 目录不存在 / 卷未挂载：标注不可用，但来源本身保留
+                logger.warn(`恢复来源失败「${source.path}」:`, scanRes.error);
+                failedPaths.add(source.path);
+                continue;
+              }
+              const scan = scanRes.data;
+              if (scan.cancelled) continue;
+              if (scan.files.length > 0) {
+                step += 1;
+                const seq = step;
+                ingestChain = ingestChain
+                  .then(async () => {
+                    if (cancelRequestedRef.current) return;
+                    setLoadingTotal(scan.files.length);
+                    setLoadingProgress(0);
+                    setLoadingCurrentFile(`正在恢复「${name}」（${seq}/${totalSteps}）…`);
+                    addedTotal += await ingestFiles(
+                      scan.files,
+                      (done, total) => {
+                        if (total > 0) setLoadingProgress(Math.min(done, total));
+                      },
+                      undefined,
+                      // 恢复不是一次新的导入：不回执「已加入 N 项」
+                      { countAsImport: false }
+                    );
+                  })
+                  // 单个目录入库异常不应卡死后续目录的恢复
+                  .catch((error) => {
+                    logger.warn(`恢复来源入库失败「${source.path}」:`, error);
+                    failedPaths.add(source.path);
+                  });
+              }
+            } catch (error) {
+              logger.warn(`恢复来源失败「${source.path}」:`, error);
               failedPaths.add(source.path);
-              continue;
+            } finally {
+              release();
             }
-            const scan = scanRes.data;
-            if (scan.cancelled) break;
-            if (scan.files.length > 0) {
-              setLoadingTotal(scan.files.length);
-              setLoadingCurrentFile(`正在恢复「${name}」（${step}/${totalSteps}）…`);
-              addedTotal += await ingestFiles(
-                scan.files,
-                (done, total) => {
-                  if (total > 0) setLoadingProgress(Math.min(done, total));
-                },
-                undefined,
-                // 恢复不是一次新的导入：不回执「已加入 N 项」
-                { countAsImport: false }
-              );
-            }
-          } catch (error) {
-            logger.warn(`恢复来源失败「${source.path}」:`, error);
-            failedPaths.add(source.path);
-          } finally {
-            if (activeScanIdRef.current === scanId) activeScanIdRef.current = null;
           }
-        }
+        };
+
+        await Promise.all(
+          Array.from({ length: Math.min(SCAN_CONCURRENCY, dirs.length) }, () => scanWorker())
+        );
+        await ingestChain;
 
         // 单独添加的文件：一次 stat 补齐后走同一入库管线
         if (files.length > 0 && !cancelRequestedRef.current) {
@@ -361,7 +394,6 @@ export function useLibraryImport({
       }
     },
     [
-      activeScanIdRef,
       cancelRequestedRef,
       cancelShowLoading,
       clearLoading,
@@ -374,6 +406,7 @@ export function useLibraryImport({
       showLoadingSoon,
       showToast,
       sourcesRef,
+      trackScan,
       watchCurrentDir,
     ]
   );

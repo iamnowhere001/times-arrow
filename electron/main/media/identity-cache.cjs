@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const { createDerivedCache } = require('./derived-cache.cjs');
-const { computeFileFingerprint } = require('../../lib/fingerprint.cjs');
+const { computeFileFingerprintWithSample } = require('../../lib/fingerprint.cjs');
 
 /**
  * 内容指纹的持久缓存（路径 + 体积 + mtime → fileId）。
@@ -35,15 +35,62 @@ function createFileIdCache({
   logger,
   maxEntries,
   concurrency = 8,
-  computeFingerprint = computeFileFingerprint,
+  computeFingerprint,
+  metrics,
+  label = 'fileIds',
 }) {
   const cache = createDerivedCache({
     filePath,
     logger,
     version: FILE_ID_CACHE_VERSION,
     maxEntries,
+    metrics,
+    label,
     isValidValue: (value) => typeof value === 'string' && value.length > 0,
   });
+
+  /**
+   * 解析单个文件的内容指纹。
+   *
+   * 返回 `{ id, stats, head }`：
+   * - `head` 只在这次真的读盘算了指纹时才有值（最多 64KB）；命中缓存时为 null，
+   *   调用方（导入准备）可据此决定是否还要为元数据再读一次文件头；
+   * - 算不出返回 null（读失败 / 不是文件），口径与 computeFileFingerprint 一致。
+   */
+  async function resolve(targetPath, knownStats) {
+    if (typeof targetPath !== 'string' || !targetPath) return null;
+    await cache.ready();
+    let stats = knownStats;
+    if (!stats) {
+      try {
+        stats = await fs.promises.stat(targetPath);
+      } catch {
+        return null;
+      }
+    }
+    if (!stats.isFile()) return null;
+
+    const key = cache.keyOf(targetPath, stats);
+    const cached = cache.get(key);
+    if (cached) return { id: cached, stats, head: null };
+
+    if (typeof computeFingerprint === 'function') {
+      const id = await computeFingerprint(targetPath, stats);
+      if (!id) return null;
+      cache.set(key, id);
+      return { id, stats, head: null };
+    }
+
+    const startedAt = process.hrtime.bigint();
+    const sample = await computeFileFingerprintWithSample(targetPath, stats);
+    metrics?.timing?.('fingerprint.compute', Number(process.hrtime.bigint() - startedAt) / 1e6);
+    if (!sample) return null;
+    metrics?.count?.('fingerprint.computed');
+    // 读盘量口径：小文件全读，大文件读头尾各 64KB
+    metrics?.recordBytes?.('read', stats.size <= 128 * 1024 ? stats.size : 128 * 1024);
+    cache.set(key, sample.id);
+    return { id: sample.id, stats: sample.stats ?? stats, head: sample.head ?? null };
+  }
 
   /**
    * 批量取指纹：命中缓存即跳过读盘，未命中照旧算。
@@ -60,26 +107,9 @@ function createFileIdCache({
         const index = cursor;
         cursor += 1;
         const targetPath = queue[index];
-        let stats;
-        try {
-          // eslint-disable-next-line no-await-in-loop
-          stats = await fs.promises.stat(targetPath);
-        } catch {
-          continue;
-        }
-        if (!stats.isFile()) continue;
-
-        const key = cache.keyOf(targetPath, stats);
-        const cached = cache.get(key);
-        if (cached) {
-          result[targetPath] = cached;
-          continue;
-        }
         // eslint-disable-next-line no-await-in-loop
-        const id = await computeFingerprint(targetPath, stats);
-        if (!id) continue;
-        result[targetPath] = id;
-        cache.set(key, id);
+        const resolved = await resolve(targetPath);
+        if (resolved) result[targetPath] = resolved.id;
       }
     };
     await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, worker));
@@ -87,8 +117,10 @@ function createFileIdCache({
   }
 
   return {
+    resolve,
     computeIds,
     keyOf: cache.keyOf,
+    ready: cache.ready,
     flush: cache.flush,
     flushSync: cache.flushSync,
     /** 已缓存条数（诊断 / 测试用） */

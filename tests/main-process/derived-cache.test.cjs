@@ -55,6 +55,9 @@ async function withReadonlyDir(run) {
 
     const reopened = createDerivedCache({ filePath, logger: { warn: () => {} } });
     const key = reopened.keyOf('/photos/a.jpg', stats);
+    // 懒加载：get 同步返回未命中并发起异步读盘，await ready() 后才可见到内容
+    check('首次同步 get 按未命中处理', reopened.get(key) === null, String(reopened.get(key)));
+    await reopened.ready();
     check(
       '补写的内容能被重新读回（脏标记没有丢）',
       reopened.get(key) === 'value-a',
@@ -98,8 +101,37 @@ async function withReadonlyDir(run) {
     await cache.flush();
 
     const reopened = createDerivedCache({ filePath, logger: { warn: () => {} } });
+    await reopened.ready();
     check('先写入的条目已落盘', reopened.get(k1) === 'first', String(reopened.get(k1)));
     check('写盘期间到达的条目也落盘', reopened.get(k2) === 'second', String(reopened.get(k2)));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+
+  section('4. 懒加载：加载期间 sync get 返回 null，先到的写入不丢，加载完成后可命中');
+  {
+    const dir = tempDir('pm-derived-lazy-');
+    const filePath = path.join(dir, 'cache.json');
+    const seed = createDerivedCache({ filePath, logger: { warn: () => {} } });
+    const kOld = seed.keyOf('/photos/e.jpg', { size: 50, mtimeMs: 1 });
+    seed.set(kOld, 'old');
+    seed.flushSync();
+
+    const lazy = createDerivedCache({ filePath, logger: { warn: () => {} } });
+    const kNew = lazy.keyOf('/photos/f.jpg', { size: 60, mtimeMs: 2 });
+    check('加载前同步 get 返回 null（按未命中处理）', lazy.get(kOld) === null);
+    // 读取还在路上时先写一条：加载完成后必须与磁盘旧条目合并，而不是被覆盖丢掉
+    lazy.set(kNew, 'new-during-load');
+    await lazy.ready();
+    check('加载完成后读到磁盘旧条目', lazy.get(kOld) === 'old', String(lazy.get(kOld)));
+    check('加载期间写入的条目也保留', lazy.get(kNew) === 'new-during-load', String(lazy.get(kNew)));
+    await lazy.flush();
+    const reopened = createDerivedCache({ filePath, logger: { warn: () => {} } });
+    await reopened.ready();
+    check(
+      '合并且落盘后两条都能读回',
+      reopened.get(kOld) === 'old' && reopened.get(kNew) === 'new-during-load',
+      `${reopened.get(kOld)} / ${reopened.get(kNew)}`
+    );
     fs.rmSync(dir, { recursive: true, force: true });
   }
 

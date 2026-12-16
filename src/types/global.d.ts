@@ -240,6 +240,29 @@ declare global {
   }
 
   /** 数据健康检查报告（只读统计，不上传） */
+  /** 本地性能汇总中的一组统计值（毫秒 / 计数） */
+  interface PerfStatsSummary {
+    count: number;
+    p50: number;
+    p95: number;
+    max: number;
+  }
+
+  /** 主进程本地性能快照：只有数字，没有任何路径或文件名 */
+  interface PerfMainSnapshot {
+    collectedAt: number;
+    uptimeMs: number;
+    phases: Record<string, PerfStatsSummary & { total: number }>;
+    counters: Record<string, number>;
+    bytes: { read: number; written: number; readMB: number; writtenMB: number };
+    eventLoopDelayMs: PerfStatsSummary;
+  }
+
+  interface PerfMetricsPayload {
+    main: PerfMainSnapshot;
+    collectedAt: string;
+  }
+
   interface DataHealthReport {
     checkedAt: number;
     config: {

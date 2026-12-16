@@ -39,6 +39,10 @@ const { createHashCache } = require('./media/hash-cache.cjs');
 const { createThumbnailService } = require('./media/thumbnail-service.cjs');
 // 索引服务：目录扫描 / 元数据 / 导入准备 / 感知哈希（见 media/index-service.cjs）
 const { createIndexService } = require('./media/index-service.cjs');
+// 内容指纹持久缓存（路径 + 体积 + mtime → fileId）：缩略图 / 预览缓存键与导入准备共用
+const { createFileIdCache } = require('./media/identity-cache.cjs');
+// 本地性能计量：阶段耗时 / 命中计数 / 读写字节 / 事件循环延迟（只留内存，不落盘）
+const { createPerfMetrics } = require('./perf.cjs');
 
 const stat = promisify(fs.stat);
 
@@ -56,7 +60,11 @@ function createMediaPipeline({
   authorizeRoot,
   isPathAuthorized,
   UNAUTHORIZED_ERROR,
+  perf,
 }) {
+  // 主进程传入同一份实例；单测直接构造管线时用轻量实例（不装事件循环监视器）
+  const metrics = perf ?? createPerfMetrics({ monitorEventLoop: false });
+
   // ---------------------------------------------------------------------------
   // 并发控制：所有磁盘/解码密集型任务都必须限流，避免 EMFILE 与内存尖峰
   // ---------------------------------------------------------------------------
@@ -80,6 +88,8 @@ function createMediaPipeline({
   const sizeCache = createSizeCache({
     filePath: path.join(userDataDir, 'metadata-size-cache.json'),
     logger,
+    metrics,
+    label: 'sizeCache',
   });
 
   /**
@@ -95,6 +105,8 @@ function createMediaPipeline({
     filePath: path.join(userDataDir, 'metadata-exif.json'),
     logger,
     version: 1,
+    metrics,
+    label: 'exifCache',
     isValidValue: (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value),
   });
 
@@ -109,11 +121,27 @@ function createMediaPipeline({
     filePath: path.join(userDataDir, 'metadata-hash.json'),
     logger,
     version: 1,
+    metrics,
+    label: 'hashMemo',
     isValidValue: (value) => typeof value === 'string' && /^[0-9a-f]{16}$/i.test(value),
   });
 
   // 两层感知哈希缓存：进程内 LRU（缩略图 / 索引共用）+ 跨会话派生缓存
   const hashCache = createHashCache({ hashMemo });
+
+  /**
+   * 内容指纹持久缓存：整个主进程只此一份。
+   *
+   * 三处共用它：compute-file-ids（数据资产 IPC）、prepare-ingest（导入准备）、
+   * 缩略图 / 预览缓存 key（按内容而非路径计费）。分成两份实例会各自持有内存快照、
+   * 互相覆盖 file-ids.json。
+   */
+  const fileIdCache = createFileIdCache({
+    filePath: path.join(userDataDir, 'file-ids.json'),
+    logger,
+    metrics,
+    label: 'fileIds',
+  });
 
   const thumbnailService = createThumbnailService({
     userDataDir,
@@ -125,6 +153,8 @@ function createMediaPipeline({
     thumbLimiter,
     heicLimiter,
     statLimiter,
+    resolveFileId: (filePath, stats) => fileIdCache.resolve(filePath, stats),
+    metrics,
   });
 
   const indexService = createIndexService({
@@ -133,10 +163,12 @@ function createMediaPipeline({
     sizeCache,
     exifCache,
     hashCache,
+    fileIdCache,
     thumbnail: thumbnailService,
     prepareLimiter,
     hashLimiter,
     statLimiter,
+    metrics,
   });
 
   const {
@@ -287,6 +319,7 @@ function createMediaPipeline({
   }
 
   return {
+    perf: metrics,
     IMAGE_EXTENSIONS,
     VIDEO_EXTENSIONS,
     AUDIO_EXTENSIONS,
@@ -322,6 +355,11 @@ function createMediaPipeline({
     readMetadata,
     prepareIngest,
     lookupImageHashes,
+    /** 内容指纹持久缓存（与 data-assets 的 compute-file-ids 共用同一份实例） */
+    computeFileIds: (paths) => fileIdCache.computeIds(paths),
+    resolveFileId: (filePath, stats) => fileIdCache.resolve(filePath, stats),
+    /** 退出前同步落盘内容指纹缓存（与 data-assets 共用） */
+    flushFileIds: () => fileIdCache.flushSync(),
     /** 退出前同步落盘图片尺寸缓存（异步 flush 可能来不及跑完） */
     flushSizeCache: () => sizeCache.flushSync(),
     /** 退出前同步落盘 EXIF 派生缓存：丢了下次启动要重读一整库的文件头 */

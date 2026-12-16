@@ -77,6 +77,7 @@ const { createSecretStore } = require('./main/secret-store.cjs');
 const { createConfigBackup } = require('./main/config-backup.cjs');
 const { createDiagnostics } = require('./main/diagnostics.cjs');
 const { createIpcRegistry } = require('./main/ipc/registry.cjs');
+const { createPerfMetrics } = require('./main/perf.cjs');
 
 const { UNAUTHORIZED_ERROR, authorizeRoot, authorizePaths, isPathAuthorized } =
   createAuthorization();
@@ -150,6 +151,8 @@ const configBackup = createConfigBackup({
   dialog,
 });
 
+/** 本机性能计量：只留内存汇总，供「数据与备份 · 健康检查」与诊断包读取 */
+const perf = createPerfMetrics();
 const media = createMediaPipeline({
   userDataDir: app.getPath('userData'),
   nativeImage,
@@ -157,6 +160,7 @@ const media = createMediaPipeline({
   authorizeRoot,
   isPathAuthorized,
   UNAUTHORIZED_ERROR,
+  perf,
 });
 const {
   IMAGE_EXTENSIONS,
@@ -328,6 +332,14 @@ const health = createHealthCheck({
 health.registerIpc({ handle, ok, fail });
 
 /**
+ * 本地性能读数：只回当前进程内存里的汇总数字（阶段耗时分位数 / 计数 / 读写字节 /
+ * 事件循环延迟），不含任何路径、文件名或照片内容。只读、无参数。
+ */
+handle('perf-snapshot', async () =>
+  ok({ main: perf.snapshot(), collectedAt: new Date().toISOString() })
+);
+
+/**
  * 配置备份与恢复。
  *
  * 恢复写的是磁盘，内存里的 storeCache 不会自动更新 —— 清掉它，
@@ -351,6 +363,7 @@ const diagnostics = createDiagnostics({
   logger,
   dialog,
   resolveAiConfig,
+  perf,
 });
 diagnostics.registerIpc({ handle, ok, fail });
 
@@ -402,6 +415,8 @@ const dataAssets = createDataAssets({
   dialog,
   store,
   userDataDir: app.getPath('userData'),
+  computeFileIds: media.computeFileIds,
+  flushFileIds: media.flushFileIds,
   send: (channel, payload) => win.send(channel, payload),
   // 操作日志一变，菜单的「撤销」可用性/标题立即跟上
   onOperationLogged: () => {
@@ -435,13 +450,12 @@ createFileIpc({
 });
 
 app.on('ready', () => {
+  perf.timing('startup.appReady', process.uptime() * 1000);
   // 写盘中遗留的临时文件（进程在 write 与 rename 之间被杀会留下）：只清自己的一天前旧文件
   void cleanupStaleTemps();
   pmProtocol.register();
   // CSP 必须在创建窗口之前装好：晚于首次导航就会漏掉第一个文档
   cspInstaller.install();
-  // 启动时强制扫一次：旧版本可能已经把缓存撑到几个 GB（数量口径从未触发过清理）
-  pruneThumbCache({ force: true }).then(loadThumbKeys);
   appMenu = installAppMenu({ win, openImportDialog });
   void refreshMenuState();
   startMemoryWatchdog({ logger, win, trimHashCache, scheduleThumbPrune });
@@ -541,8 +555,48 @@ app.on('ready', () => {
         logger.warn('[store] videoMeta 拆分失败，继续按旧布局启动:', error?.message || error);
       }
     })
-    .then(() => win.create());
+    .then(() => {
+      win.create();
+      perf.timing('startup.windowCreate', process.uptime() * 1000);
+      scheduleStartupMaintenance();
+    });
 });
+
+/**
+ * 首屏之后再做缩略图缓存的强制清理。
+ *
+ * 旧实现在 `ready` 里立刻 `pruneThumbCache({ force: true })` + `loadThumbKeys()`：
+ * 本机 1.8 万个缩略图文件要逐个 stat，这些 IO 与首次扫描 / 恢复图库抢同一块磁盘，
+ * 冷启动首屏被拖慢。清理本身不是紧急任务 —— 延到窗口首屏可见后再空闲 30 秒执行，
+ * 期间正常访问照常按需生成；旧代际文件与超预算缓存只是晚一点回收。
+ */
+const STARTUP_PRUNE_IDLE_MS = 30_000;
+let startupMaintenanceDone = false;
+function scheduleStartupMaintenance() {
+  if (startupMaintenanceDone) return;
+  const window = win.get();
+  const runLater = () => {
+    if (startupMaintenanceDone) return;
+    startupMaintenanceDone = true;
+    const timer = setTimeout(() => {
+      pruneThumbCache({ force: true })
+        .then(loadThumbKeys)
+        .catch((error) => logger.warn('[thumb] 启动后空闲清理失败:', error?.message || error));
+    }, STARTUP_PRUNE_IDLE_MS);
+    timer.unref?.();
+  };
+  if (!window) {
+    runLater();
+    return;
+  }
+  // 窗口本来可见（激活 / 第二实例）就直接等空闲；隐藏窗口等首帧绘制出来再排期
+  if (window.isVisible()) {
+    runLater();
+    return;
+  }
+  // ready-to-show 后窗口才显示（见 window.cjs）：以「首屏可见」为起点再等 30 秒空闲
+  window.once('show', runLater);
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
