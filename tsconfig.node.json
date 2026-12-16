@@ -4,6 +4,13 @@
     "incremental": true,
     "target": "ES2022",
     "strict": true,
+    // 与 tsconfig.app.json 同口径：漏写 return / switch 贯穿 / 未使用变量 / 不可达代码都要报错
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
     "module": "ESNext",
     "lib": ["ES2022"],
     "skipLibCheck": true,

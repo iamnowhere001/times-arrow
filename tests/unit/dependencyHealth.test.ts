@@ -71,6 +71,18 @@ describe('依赖健康', () => {
     return seen;
   };
 
+  it('运行时直接依赖保持最小集合', () => {
+    // 打包时 electron-builder 只带 dependencies，每加一个都会直接进 DMG，
+    // 也会扩大「纯本地」的审计面（AGENTS.md §4.8）。新增前先评估能否复用现有实现，
+    // 并同步更新这条清单，让改动在评审里显式可见。
+    expect(Object.keys(pkg.dependencies ?? {}).sort()).toEqual([
+      'adm-zip',
+      'exifreader',
+      'heic-convert',
+      'onnxruntime-node',
+    ]);
+  });
+
   it('运行时依赖树里不出现已知脆弱包', () => {
     const runtime = runtimeClosure();
     // 防止解析逻辑失效导致遍历出空集、用例变成空转。

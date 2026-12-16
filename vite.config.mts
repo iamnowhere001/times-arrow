@@ -124,11 +124,11 @@ export default defineConfig({
   },
   // 渲染层只跑在 Electron 里，不需要为旧浏览器降级。默认 target 会按
   // 「广泛可用浏览器」把可选链、类字段等降级成更长的写法，白付体积与解析成本。
-  // 这里的版本必须跟 Electron 内置 Chromium 对齐（Electron 44.10.2 → Chromium 152）。
+  // 这里的版本必须跟 Electron 内置 Chromium 对齐（Electron 45.7.0 → Chromium 156）。
   // 升级 Electron 后同步改这两行；`npx electron -e "console.log(process.versions.chrome)"` 可查。
   build: {
-    target: 'chrome152',
-    cssTarget: 'chrome152',
+    target: 'chrome156',
+    cssTarget: 'chrome156',
     // 压缩体积统计要对整包跑一遍 gzip，本地应用不需要这份报表；关掉省一次全量压缩。
     reportCompressedSize: false,
     // 拆包口径见下：入口只带首屏必需的代码，整页视图与重弹层各自成 chunk

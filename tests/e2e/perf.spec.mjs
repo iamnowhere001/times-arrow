@@ -20,10 +20,15 @@ import {
   waitForLoadingGone,
 } from './helpers/workspace.mjs';
 
-/** 冷启动（进程启动 → 首屏出现照片）上限；本机实测远低于此 */
-const STARTUP_BUDGET_MS = 12_000;
-/** 选中一张 → 详情面板画出预览图的上限（首帧口径，命中缓存时只会更快） */
-const DETAILS_BUDGET_MS = 5_000;
+/**
+ * 冷启动（进程启动 → 首屏出现照片）上限。
+ *
+ * 本机实测约 0.6s、CI 机器更慢，留约 8 倍余量：只拦「明显变坏」的改动，
+ * 又不给慢机器制造随机红。
+ */
+const STARTUP_BUDGET_MS = 5_000;
+/** 选中一张 → 详情面板画出预览图的上限（首帧口径，命中缓存时只会更快；本机实测约 0.3s） */
+const DETAILS_BUDGET_MS = 2_500;
 
 let library;
 

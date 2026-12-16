@@ -9,6 +9,14 @@
     // 此前文档写「strictNullChecks 代价集中在 null 收窄」，那是旧快照；
     // 现在把它变成机器约束，防止后续改动悄悄退回去。
     "strict": true,
+    // 补充检查（三个 project 实测均为 0 错误）：漏写 return / switch 贯穿 /
+    // 未使用的局部变量与参数 / 不可达代码在 strict 下仍不会被拦住，全部交给 tsc 守。
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
     "experimentalDecorators": true,
     "useDefineForClassFields": false,
     "module": "ESNext",
