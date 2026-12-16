@@ -12,7 +12,7 @@
  * - **低优先级取缩略图**：后台评分与视口内卡片共用缩略图队列，评分若按 high 入队，
  *   会把用户正在看的卡片挤到后面。默认走 low，卡片加载优先，评分吃剩余产能。
  * - **可取消**：离开连拍页 / 重新识别时 `AbortSignal` 会摘掉还没开始的缩略图请求，
- *   并停止后续解码。
+ *   并停止后续解码；调用方按当前可见组控制评分范围，不再对整库一次性铺开。
  * - **失败短期记忆**：同一张图在同一轮会话里反复解不出来（损坏 / 无缩略图），
  *   不再每次重扫都重试；显式「重新识别」会清空失败记忆。
  */
@@ -98,6 +98,9 @@ function decodePixels(url: string, signal?: AbortSignal): Promise<DecodedPixels 
       return;
     }
     const img = new Image();
+    // 必须声明匿名 CORS：缩略图与页面不同源（pm://），不声明时 drawImage 会把画布
+    // 标记为 tainted，随后 getImageData 抛 SecurityError，所有照片都会被判为「无法评分」。
+    img.crossOrigin = 'Anonymous';
     img.decoding = 'async';
     let settled = false;
 
@@ -186,8 +189,16 @@ export async function qualityOfPhoto(
     return null;
   }
 
-  const pixels = await decodePixels(url, signal);
+  let pixels = await decodePixels(url, signal);
   if (signal?.aborted) return null;
+  if (!pixels) {
+    // 磁盘缩略图可能已被清理或损坏：再试一次原图 / 内嵌缩略图地址，成功仍可评分
+    const fallback = photo.thumbnail || photo.url || null;
+    if (fallback && fallback !== url) {
+      pixels = await decodePixels(fallback, signal);
+      if (signal?.aborted) return null;
+    }
+  }
   if (!pixels) {
     failedQuality.set(key, true);
     return null;

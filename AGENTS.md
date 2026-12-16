@@ -17,7 +17,7 @@
 
 **三条红线**（其余约束见 §4）：
 
-- **纯本地**：除 AI 分析、可关闭的更新检查、人像模型首次下载外，不新增任何网络请求、SDK、遥测或云服务。
+- **纯本地**：除 AI 分析、可关闭的更新检查、人物模型首次下载外，不新增任何网络请求、SDK、遥测或云服务。
 - **路径先授权**：任何接收渲染层路径的 handler，入口先 `isPathAuthorized()`；不要新增「隐式信任」入口。
 - **持久化只认内容**：收藏 / 标签 / 时间修正 / 相簿 / AI 结果按 `fileId` 记录；`Photo.id` 只是会话内 id。
 
@@ -29,7 +29,7 @@
 | --- | --- |
 | 产品 | 界面显示名「显影」，英文名 `Proof`（本地照片整理工作台）；仓库 / `productName` / `appId` / 数据目录 / DMG 文件名 / 导出格式标识保留 `PhotoMinder` |
 | 定位 | **MIT 许可、开源**、可公开下载的 macOS arm64 **本地**照片整理工作台；公开测试分发（ad-hoc 签名 + SHA256 + DMG 内放行说明）；不做云同步、账号、遥测、静默自动更新 |
-| 核心承诺 | 文件操作直接作用于磁盘；除显式触发的 AI 分析、可关闭的更新检查、人像模型首次下载外不发起网络请求 |
+| 核心承诺 | 文件操作直接作用于磁盘；除显式触发的 AI 分析、可关闭的更新检查、人物模型首次下载外不发起网络请求 |
 | 技术栈 | Electron 45 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4；主进程 CommonJS（`electron/**/*.cjs`），渲染进程 TS ESM（`src/`） |
 | 数据目录 | macOS：`~/Library/Application Support/PhotoMinder/` |
 | 当前版本 | `0.7.9`（2026-12-16 发布，tag `v0.7.9`） |
@@ -75,7 +75,7 @@
 
 ### 4.1 本地与隐私
 
-- 除显式 AI 分析、可关闭的更新检查、人像模型首次下载外**不引入任何网络请求**：不上报、不拉配置、不接第三方 SDK、不做遥测 / 崩溃上报 / 云同步。三条通道的完整口径以 [`docs/privacy.md`](./docs/privacy.md) 为准；新增第四条属于 §9「先问」。
+- 除显式 AI 分析、可关闭的更新检查、人物模型首次下载外**不引入任何网络请求**：不上报、不拉配置、不接第三方 SDK、不做遥测 / 崩溃上报 / 云同步。三条通道的完整口径以 [`docs/privacy.md`](./docs/privacy.md) 为准；新增第四条属于 §9「先问」。
 - 更新检查只由主进程请求 GitHub Releases（`electron/main/updater.cjs`）；下载地址必须来自 API 且 host 在 `github.com` / `objects.githubusercontent.com` / `release-assets.githubusercontent.com` 白名单内；只下载 `.app.zip` / DMG；zip 必须 SHA256 校验通过且**用户显式点「立即更新」**才下载并替换，不静默覆盖 `/Applications`；更新包只落到应用内部缓存（`userData/update-cache/`），安装完成后由 helper 清理，不进入用户的「下载」文件夹，也不向渲染层回传路径；渲染层不得直连 GitHub。
 - 替换运行中的应用由 `electron/main/update-helper.cjs` 生成脱离父进程的 shell helper 完成：退出 → 备份 → 替换 → 重启，失败回滚并写 `userData/update-helper-error.txt`。helper 路径全部由主进程推导，**不接收渲染层路径**，写脚本前必须过 `shellQuote()`。
 - 人脸模型只由主进程下载（加速镜像 → InsightFace 官方，**任何线路都必须过写死的 SHA256**）；模型、特征向量、封面只留本机，渲染层只拿人物摘要与 `fileId`。
@@ -152,7 +152,7 @@
 - **基础色只在 `src/styles/styles.css` 的 `@theme` 声明**；`:root` / `.light-theme` / `.darkroom-surface` 只做语义映射并引用 `var(--color-*)`，不要在组件里写十六进制色值。`tests/unit/designTokens.test.ts` 会守住 hex 与 rgb 通道值的一致性。
 - **字号只用令牌阶梯**：`text-micro` / `text-caption` / `text-body` / `text-body-lg` / `text-subhead` / `text-title` / `text-heading` / `text-display-*`；不要再用 Tailwind 默认的 `text-xs` / `text-sm`。未分层的旧排版类不得声明 `font-size`（会压过令牌，ADR-038）。
 - **布局偏好与可见性分离**：窄窗侧栏自动让位是按窗口宽派生的（`src/lib/state/effectiveLayout.ts`），**不要写回 `leftPaneOpen`**；侧栏开关统一走 `useEffectiveLayout()`（ADR-037）。
-- **沉浸态不等于深色**：浏览类整页视图（时光画廊 / 按地点 / 人像 / 连拍 / 重复检测）跟随主题，只有逐张查看（QuickLook / 幻灯片）用 `.darkroom-surface` 固定深底。不要为了「让照片更突出」把整窗钉成黑色——浅色主题下那不是界面退后，是一次整窗色相反转。
+- **沉浸态不等于深色**：浏览类整页视图（时光画廊 / 按地点 / 人物 / 连拍 / 重复检测）跟随主题，只有逐张查看（QuickLook / 幻灯片）用 `.darkroom-surface` 固定深底。不要为了「让照片更突出」把整窗钉成黑色——浅色主题下那不是界面退后，是一次整窗色相反转。
 - Tailwind v4：基础规则放 `@layer base`；不要把 `--blur-*` 令牌命名成 `--blur-sm`（会与 v4 的 blur 工具类冲突），模糊值用 `--blur-soft` 这类名字。
 - 通用图标只收「图形相同且被两处以上使用」的，尺寸 / 线宽由调用点传参。
 - `src/components/grid/EmptyStates.tsx`、`src/components/common/Stat.tsx`、`DotField.tsx` **不是死代码**（为后续视图预留的设计资产，当前没有调用点），不要删除。
@@ -268,7 +268,7 @@
 | 搜索 / 筛选 / 位置 | `src/lib/filter/filters.ts`、`src/lib/filter/location.ts`、`src/components/filter/FilterPanel.tsx` |
 | 虚拟网格 / 列表 / 卡片 | `src/components/grid/ImageGrid.tsx`、`VirtualGrid.tsx`、`VirtualList.tsx`、`ImageCard.tsx`、`src/hooks/useVirtualViewport.ts` |
 | QuickLook / 视频 | `src/components/detail/QuickLook.tsx`、`VideoPlayer.tsx`、`src/hooks/useQuickLook.ts` |
-| 时光画廊 / 地图 / 人像 | `src/components/timeline/TimelineGallery.tsx`、`src/components/map/LocationMap.tsx`、`src/components/people/PeopleView.tsx`、`src/lib/geo/`、`electron/main/face/` |
+| 时光画廊 / 地图 / 人物 | `src/components/timeline/TimelineGallery.tsx`、`src/components/map/LocationMap.tsx`、`src/components/people/PeopleView.tsx`、`src/lib/geo/`、`src/lib/people/`、`electron/main/face/` |
 | 重复检测 | `src/components/duplicate/DuplicateDetector.tsx`、`src/lib/duplicate/duplicateDetection.ts`、`electron/lib/dhash.cjs` |
 | 连拍挑选 / 画质 | `src/components/culling/BurstView.tsx`、`src/lib/culling/burst.ts`、`src/lib/culling/quality.ts` |
 | AI / 检查更新 | `electron/main/ai.cjs`、`updater.cjs`、`src/services/aiService.ts`、`src/hooks/useUpdateChecker.ts`、`src/components/modal/AiSettingsModal.tsx` / `src/components/about/AboutView.tsx`（设置 · 关于） |

@@ -87,7 +87,7 @@ type Busy = 'corrupt' | 'all' | 'ai' | 'runtime' | null;
 /**
  * 缓存面板：三类**可再生**数据。
  *
- * 人像索引、人像模型与配置不在这里 —— 删掉要么得重扫全库，要么直接丢数据。
+ * 人物索引、人物模型与配置不在这里 —— 删掉要么得重扫全库，要么直接丢数据。
  * 「能不能清」的唯一判据是「清了会不会比不清理更麻烦」，不是「它占不占空间」。
  *
  * 所有删除都由主进程再弹一次系统确认框；渲染层拿到的 `data: null` 是「用户取消」，
@@ -501,7 +501,7 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({
             text-pretty 避免最后一行只剩「求。」这样的孤字 */}
         <p className="text-micro leading-relaxed text-pretty text-[var(--text-secondary)]">
           照片、标签与人脸特征只留在本机。联网只出现在三处：你主动触发的 AI
-          分析、可关闭的更新检查，以及人像模型首次下载。
+          分析、可关闭的更新检查，以及人物模型首次下载。
         </p>
       </div>
     </div>

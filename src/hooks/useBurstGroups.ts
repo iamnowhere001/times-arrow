@@ -5,11 +5,13 @@
  * 已经像连拍」的候选照片，交给 `resolveBurstHashes` 走缩略图 / 主进程缓存的批量
  * 哈希管线并发计算 —— 不为识别连拍把整个图库的原图解码一遍。
  *
- * 评分随后在 320px 缩略图上后台进行（4 路并发、low 优先级），分数按时间片批量
- * 合并进状态，不阻塞分组结果先展示，也不会每出一张分就重渲染整页。
+ * 评分拆成独立 hook，只评当前已渲染出来的连拍组（4 路并发、low 优先级），
+ * 分数按时间片批量合并进状态；用户往下滚、加载更多组时再继续评下一批。
+ * 这样 1500 组的大库不会在进入页面时把几千张缩略图一次性塞进队列，
+ * 也不会出现「前 1200 张评完了、后面的永远显示未评分」的半截状态。
  */
 
-import { startTransition, useCallback, useEffect, useMemo, useState } from 'react';
+import { startTransition, useCallback, useEffect, useState } from 'react';
 import type { Photo } from '@/types';
 import { logger } from '@/lib/logger';
 import { loadHashIndex, seedHashesFromIndex } from '@/lib/media/photoHash';
@@ -20,11 +22,6 @@ import type { QualityScore } from '@/lib/culling/quality';
 
 /** 评分并发：解码在浏览器工作线程，4 路足够吃满且不会把界面挤出帧 */
 const SCORE_CONCURRENCY = 4;
-/**
- * 单轮评分的上限：连拍集中在少数会话里，1200 张已覆盖真实场景；
- * 超出部分退回「文件更大 → 更早」的推荐规则，不把后台解码变成电池负担。
- */
-const MAX_SCORE_TARGETS = 1200;
 /** 评分状态合并间隔：每出一张分就 setState 会让整页每秒重渲染几十次 */
 const SCORE_FLUSH_INTERVAL_MS = 100;
 /** 连拍识别进度最多每 8 张汇报一次，避免进度条更新本身成为渲染负担 */
@@ -43,13 +40,6 @@ export interface UseBurstGroupsResult {
   groupingProgress: BurstGroupingProgress | null;
   /** 分组失败时的提示文案（成功 / 空结果时为 null） */
   error: string | null;
-  /** 正在后台计算画质分 */
-  isScoring: boolean;
-  /** 已完成的评分数 / 需要评分的总数 */
-  scored: number;
-  scoreTotal: number;
-  /** 照片 id → 画质分（未算完的条目不在 Map 里） */
-  scores: ReadonlyMap<string, QualityScore>;
   /** 重新分组（哈希索引已有缓存，通常很快） */
   rescan: () => void;
 }
@@ -60,13 +50,9 @@ export function useBurstGroups(photos: Photo[], active: boolean): UseBurstGroups
   const [groupingProgress, setGroupingProgress] = useState<BurstGroupingProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
-  const [scores, setScores] = useState<Map<string, QualityScore>>(() => new Map());
-  const [scored, setScored] = useState(0);
-  const [scoreTotal, setScoreTotal] = useState(0);
-  const [isScoring, setIsScoring] = useState(false);
 
   const rescan = useCallback(() => {
-    // 显式重试：清掉上一轮的失败记忆，之前解不出来的照片再试一次
+    // 显式重新识别也清掉评分失败记忆：分组重算后评分范围会再次排队，失败的照片可顺带重试
     clearQualityFailures();
     setRevision((value) => value + 1);
   }, []);
@@ -120,38 +106,75 @@ export function useBurstGroups(photos: Photo[], active: boolean): UseBurstGroups
     };
   }, [active, photos, revision]);
 
-  const scoreTargets = useMemo(() => {
-    const targets: Photo[] = [];
-    for (const group of groups) {
-      for (const photo of group.photos) {
-        if (targets.length >= MAX_SCORE_TARGETS) return targets;
-        targets.push(photo);
-      }
-    }
-    return targets;
-  }, [groups]);
+  return { groups, isGrouping, groupingProgress, error, rescan };
+}
 
-  // 分组变化：重置本轮评分状态（模块级评分缓存仍然保留，命中时下面会立刻填回）
+export interface UseBurstScoresResult {
+  /** 照片 id → 画质分（当前评分范围内已出分的条目） */
+  scores: ReadonlyMap<string, QualityScore>;
+  /** 正在后台计算画质分 */
+  isScoring: boolean;
+  /** 已处理（成功或失败）的评分数 / 本轮评分总数 */
+  scored: number;
+  scoreTotal: number;
+  /** 无法解码评分的照片 id，用于卡片显示「无法评分」与顶部重试入口 */
+  failedIds: ReadonlySet<string>;
+  /** 清空失败记忆并重试当前范围内失败的条目 */
+  retryFailed: () => void;
+}
+
+/**
+ * 连拍画质评分：只处理传入的照片（视图层传当前可见组展开后的照片）。
+ * 范围变化时从模块级缓存恢复已有分数，只对还没分的新照片排队，不会重复解码。
+ */
+export function useBurstScores(
+  scopePhotos: readonly Photo[],
+  active: boolean
+): UseBurstScoresResult {
+  const [scores, setScores] = useState<Map<string, QualityScore>>(() => new Map());
+  const [failedIds, setFailedIds] = useState<Set<string>>(() => new Set());
+  const [scored, setScored] = useState(0);
+  const [scoreTotal, setScoreTotal] = useState(0);
+  const [isScoring, setIsScoring] = useState(false);
+  const [revision, setRevision] = useState(0);
+
+  const retryFailed = useCallback(() => {
+    // 显式重试：清掉失败记忆，让之前解不出来的照片再试一次
+    clearQualityFailures();
+    setRevision((value) => value + 1);
+  }, []);
+
   useEffect(() => {
-    if (!active || scoreTargets.length === 0) {
+    if (!active || scopePhotos.length === 0) {
       setScores(new Map());
+      setFailedIds(new Set());
       setScored(0);
       setScoreTotal(0);
       setIsScoring(false);
       return;
     }
 
+    const unique: Photo[] = [];
+    const seen = new Set<string>();
+    for (const photo of scopePhotos) {
+      if (seen.has(photo.id)) continue;
+      seen.add(photo.id);
+      unique.push(photo);
+    }
+
     const initial = new Map<string, QualityScore>();
     const pending: Photo[] = [];
-    for (const photo of scoreTargets) {
+    for (const photo of unique) {
       const cached = peekQuality(photo);
       if (cached) initial.set(photo.id, cached);
       else pending.push(photo);
     }
+
     // 已命中缓存的分数一次性同步填回，避免最佳推荐要等后台跑完才出现
     setScores(initial);
+    setFailedIds(new Set());
     setScored(initial.size);
-    setScoreTotal(scoreTargets.length);
+    setScoreTotal(unique.length);
     if (pending.length === 0) {
       setIsScoring(false);
       return;
@@ -161,6 +184,7 @@ export function useBurstGroups(photos: Photo[], active: boolean): UseBurstGroups
     let cancelled = false;
     const controller = new AbortController();
     const batch = new Map<string, QualityScore>();
+    const failedBatch = new Set<string>();
     let done = 0;
     let flushTimer: ReturnType<typeof setTimeout> | null = null;
     let lastFlush = 0;
@@ -172,14 +196,21 @@ export function useBurstGroups(photos: Photo[], active: boolean): UseBurstGroups
       }
       if (cancelled) return;
       lastFlush = Date.now();
-      if (batch.size > 0) {
+      if (batch.size > 0 || failedBatch.size > 0) {
         const entries = new Map(batch);
         batch.clear();
+        const failures = new Set(failedBatch);
+        failedBatch.clear();
         // 分数更新不是紧急渲染：用 transition 让用户滚动 / 点击仍能插队
         startTransition(() => {
           setScores((previous) => {
             const next = new Map(previous);
             entries.forEach((value, id) => next.set(id, value));
+            return next;
+          });
+          setFailedIds((previous) => {
+            const next = new Set(previous);
+            failures.forEach((id) => next.add(id));
             return next;
           });
         });
@@ -209,6 +240,7 @@ export function useBurstGroups(photos: Photo[], active: boolean): UseBurstGroups
         if (cancelled) return;
         done += 1;
         if (score) batch.set(photo.id, score);
+        else failedBatch.add(photo.id);
         scheduleFlush(done === pending.length);
       }
     };
@@ -229,17 +261,7 @@ export function useBurstGroups(photos: Photo[], active: boolean): UseBurstGroups
         flushTimer = null;
       }
     };
-  }, [active, scoreTargets]);
+  }, [active, scopePhotos, revision]);
 
-  return {
-    groups,
-    isGrouping,
-    groupingProgress,
-    error,
-    isScoring,
-    scored,
-    scoreTotal,
-    scores,
-    rescan,
-  };
+  return { scores, isScoring, scored, scoreTotal, failedIds, retryFailed };
 }

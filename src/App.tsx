@@ -541,7 +541,7 @@ const App: React.FC = () => {
   const isTimelineOpen = mainView === 'timeline';
   /** 「按地点浏览」是否在前台 */
   const isMapOpen = mainView === 'map';
-  /** 「人像」是否在前台（本地人脸识别后按人物浏览） */
+  /** 「人物」是否在前台（本地人脸识别后按人物浏览） */
   const isPeopleOpen = mainView === 'people';
   /** 「连拍挑选」是否在前台：QuickLook 翻页与快捷键据此换作用域 */
   const isBurstsOpen = mainView === 'bursts';
@@ -1264,6 +1264,14 @@ const App: React.FC = () => {
     setQuickLookPhoto(photo);
     // oxlint-disable-next-line react-hooks/exhaustive-deps — 只调用两个稳定 setter，空依赖可保持回调身份稳定
   }, []);
+  /** 人物详情 → QuickLook：翻页范围限定在该人物的照片内 */
+  const handlePeopleQuickLook = useCallback(
+    (photo: Photo, scope?: Photo[]) => {
+      setQuickLookScope(scope ?? null);
+      setQuickLookPhoto(photo);
+    },
+    [setQuickLookPhoto, setQuickLookScope]
+  );
   const handleOpenAiSettings = modals.aiSettings.open;
   const handleCheckDuplicatesClick = useCallback(() => {
     // 已经在重复照片页时，点击当前模块不重新开扫（避免清掉本轮的保留 / 标记决策）
@@ -1474,7 +1482,7 @@ const App: React.FC = () => {
     >
       {/* Drag and Drop Overlay */}
       <DragOverlay mounted={isDragOverlayMounted} active={isDragOverlayActive} />
-      {/* 侧栏是全部视图的共用导航：在时光画廊 / 按地点 / 人像 / 连拍 / 重复照片里
+      {/* 侧栏是全部视图的共用导航：在时光画廊 / 按地点 / 人物 / 连拍 / 重复照片里
           依然保留，只把图库侧的筛选高亮收起、改为高亮当前模块。 */}
       <Sidebar
         isLibraryView={mainView === 'library'}
@@ -1597,7 +1605,11 @@ const App: React.FC = () => {
               timelinePhotos={timelinePhotos}
               onTimelineQuickLook={setQuickLookPhoto}
               onMapQuickLook={handleMapQuickLook}
-              people={{ photos: timelinePhotos, onQuickLook: setQuickLookPhoto }}
+              people={{
+                photos: timelinePhotos,
+                onQuickLook: handlePeopleQuickLook,
+                quickLookOpen: Boolean(quickLookPhoto),
+              }}
             />
           ) : isBootstrapping ? (
             // 启动 / 恢复窗口期：只留一块与主内容同底色的中性占位，

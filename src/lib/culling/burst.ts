@@ -309,26 +309,72 @@ export function pickBurstBest(
 }
 
 /**
- * 并排对比要摆哪几张。
- *
- * 组内超过上限时不能简单截前几张：建议保留项可能排在很后面，而「拿它的邻居跟它比」
- * 才是这个视图唯一的用途。所以超限时保留推荐项与最早的那张（通常是参照基准），
- * 其余按拍摄顺序补足 —— 顺序保持时间升序，避免每次打开面板位置都在跳。
+ * 组内首选：用户显式指定优先，否则按画质分 / 体积 / 时间推荐。
+ * 指定的照片已不在组内（例如刚被删除）时自动退回推荐项，不留空答案。
  */
-export function selectComparePhotos(
+export function resolveBurstBest(
+  photos: readonly Photo[],
+  scores: ReadonlyMap<string, BurstQualityLike> | undefined,
+  preferredId: string | null | undefined
+): Photo | null {
+  if (preferredId) {
+    const picked = photos.find((photo) => photo.id === preferredId);
+    if (picked) return picked;
+  }
+  return pickBurstBest(photos, scores);
+}
+
+/**
+ * 并排对比分页：组内照片按拍摄顺序切成每页 `max` 张。
+ *
+ * 旧实现为了把建议保留项塞进前 4 张，会直接丢掉组里其余照片 —— 长连拍里
+ * 压根没法比对中间那几张。分页保证每一张都能被摆上来，顺序也保持时间升序。
+ */
+export function buildComparePages(photos: readonly Photo[], max: number): Photo[][] {
+  const size = Math.max(1, Math.floor(max));
+  const pages: Photo[][] = [];
+  for (let start = 0; start < photos.length; start += size) {
+    pages.push(photos.slice(start, start + size));
+  }
+  return pages;
+}
+
+/** 首次打开对比时落在「建议保留项所在的那一页」，不让人先翻页找它 */
+export function comparePageOfBest(
   photos: readonly Photo[],
   bestId: string | null,
   max: number
-): Photo[] {
-  if (photos.length <= max) return [...photos];
-  const limit = Math.max(1, max);
-  const picked = new Set<string>();
-  if (bestId) picked.add(bestId);
-  for (const photo of photos) {
-    if (picked.size >= limit) break;
-    picked.add(photo.id);
+): number {
+  if (!bestId) return 0;
+  const index = photos.findIndex((photo) => photo.id === bestId);
+  if (index < 0) return 0;
+  const size = Math.max(1, Math.floor(max));
+  return Math.floor(index / size);
+}
+
+export type BurstSortMode = 'newest' | 'oldest' | 'largest';
+
+/** 连拍组排序（返回新数组，不改输入）：默认最新在前，也可按张数找最长连拍 */
+export function sortBurstGroups(groups: readonly BurstGroup[], mode: BurstSortMode): BurstGroup[] {
+  const byId = (a: BurstGroup, b: BurstGroup): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const sorted = [...groups];
+  if (mode === 'largest') {
+    sorted.sort(
+      (a, b) => b.photos.length - a.photos.length || b.startTime - a.startTime || byId(a, b)
+    );
+  } else if (mode === 'newest') {
+    sorted.sort((a, b) => b.startTime - a.startTime || byId(a, b));
+  } else {
+    sorted.sort((a, b) => a.startTime - b.startTime || byId(a, b));
   }
-  return photos.filter((photo) => picked.has(photo.id));
+  return sorted;
+}
+
+/** 按组内张数筛选：`minPhotos <= 2` 视为不筛选（连拍组本身至少 2 张） */
+export function filterBurstGroups(groups: readonly BurstGroup[], minPhotos: number): BurstGroup[] {
+  const min = Math.max(2, Math.floor(minPhotos) || 0);
+  if (min <= 2) return [...groups];
+  return groups.filter((group) => group.photos.length >= min);
 }
 
 const pad2 = (value: number) => String(value).padStart(2, '0');

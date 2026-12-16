@@ -125,3 +125,18 @@ export function scoreImageData(
     score: sharpness * SHARP_WEIGHT + exposure * EXPOSURE_WEIGHT,
   };
 }
+
+/** 低于这两个阈值时给用户一句能看懂的提示，而不是只给一个综合分 */
+const SOFT_SHARPNESS = 0.25;
+const BAD_EXPOSURE = 0.5;
+
+/**
+ * 画质问题标签：卡片与并排对比共用同一套口径。
+ * 返回给用户看的短标签（偏糊 / 曝光欠佳），没有问题时返回空数组。
+ */
+export function qualityIssues(score: QualityScore): string[] {
+  const issues: string[] = [];
+  if (score.sharpness < SOFT_SHARPNESS) issues.push('偏糊');
+  if (score.exposure < BAD_EXPOSURE) issues.push('曝光欠佳');
+  return issues;
+}

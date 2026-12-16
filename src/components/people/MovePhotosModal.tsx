@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import ModalShell from '@/components/common/ModalShell';
 import type { FacePerson } from '@/types';
+import { displayPersonName } from '@/lib/people/peopleList';
 
 interface MovePhotosModalProps {
   isOpen: boolean;
@@ -29,10 +30,15 @@ const MovePhotosModal: React.FC<MovePhotosModalProps> = ({
 }) => {
   const [query, setQuery] = useState('');
 
+  // 每次打开都回到空搜索，避免上次筛选条件残留让目标人物「不见了」
+  useEffect(() => {
+    if (isOpen) setQuery('');
+  }, [isOpen]);
+
   const filtered = useMemo(() => {
     const keyword = query.trim().toLowerCase();
     if (!keyword) return people;
-    return people.filter((person) => (person.name || '未命名').toLowerCase().includes(keyword));
+    return people.filter((person) => displayPersonName(person).toLowerCase().includes(keyword));
   }, [people, query]);
 
   return (
@@ -72,7 +78,7 @@ const MovePhotosModal: React.FC<MovePhotosModalProps> = ({
                   type="button"
                   disabled={busy}
                   onClick={() => onMove(person)}
-                  title={`移动到「${person.name || '未命名'}」`}
+                  title={`移动到「${displayPersonName(person)}」`}
                   className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)] disabled:opacity-50"
                 >
                   <span className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[var(--bg-card)]">
@@ -91,10 +97,11 @@ const MovePhotosModal: React.FC<MovePhotosModalProps> = ({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-body font-medium text-[var(--text-primary)]">
-                      {person.name || '未命名'}
+                      {displayPersonName(person)}
                     </span>
                     <span className="block text-micro text-[var(--text-tertiary)]">
-                      {person.photoCount} 张照片 · {person.faceCount} 张人脸
+                      {person.photoCount} 张照片
+                      {person.faceCount > person.photoCount ? ` · ${person.faceCount} 张人脸` : ''}
                     </span>
                   </span>
                 </button>

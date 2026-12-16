@@ -26,7 +26,7 @@ function errorOf(result: { ok: boolean; error?: string }): string | null {
 }
 
 /**
- * 人像识别视图的状态与动作。
+ * 人物视图的状态与动作。
  *
  * 特征向量只存在主进程的 faces.json 里，渲染层只拿「人物摘要 + fileId」，
  * 因此这里永远不需要把几百 KB 的向量塞进 React state。
@@ -36,6 +36,10 @@ export function useFaceRecognition(photos: Photo[]) {
   const [people, setPeople] = useState<FacePerson[]>([]);
   const [personPhotos, setPersonPhotos] = useState<Photo[]>([]);
   const [selectedPerson, setSelectedPerson] = useState<FacePerson | null>(null);
+  /** 人物详情照片是否仍在读取：与「照片已不在图库」区分开，避免打开瞬间闪空态 */
+  const [personLoading, setPersonLoading] = useState(false);
+  /** 连点不同人物时只接受最后一次请求的结果，避免照片串到别人身上 */
+  const personRequestRef = useRef(0);
   const [model, setModel] = useState<FaceModelStatus | null>(null);
   const [scan, setScan] = useState<FaceScanState>(IDLE_SCAN);
   const [loading, setLoading] = useState(true);
@@ -190,10 +194,12 @@ export function useFaceRecognition(photos: Photo[]) {
         setError(failure);
         return;
       }
+      personRequestRef.current += 1;
+      setPersonLoading(false);
       setSelectedPerson(null);
       setPersonPhotos([]);
       setPeople([]);
-      setNotice('已清空人像数据，原照片不受影响');
+      setNotice('已清空人物数据，原照片不受影响');
       await refreshStatus();
     } finally {
       setBusy(false);
@@ -240,7 +246,7 @@ export function useFaceRecognition(photos: Photo[]) {
   );
 
   /**
-   * 拆回合并：把合并结果恢复成合并前的各位人物（F91）。
+   * 拆回合并：把合并结果恢复成合并前的各位人物。
    * 只改 faces.json 的归属；当前正看这位人物时同步刷新照片墙。
    */
   const splitPerson = useCallback(
@@ -255,7 +261,7 @@ export function useFaceRecognition(photos: Photo[]) {
         const { restored, targetId } = result.data;
         setNotice(
           restored > 0
-            ? `已拆回 ${restored} 位人物；只改人像归属，照片未动`
+            ? `已拆回 ${restored} 位人物；只改人物归属，照片未动`
             : '合并记录已失效，没有可拆回的人物'
         );
         const listResult = await window.electronAPI.listFacePeople();
@@ -323,7 +329,11 @@ export function useFaceRecognition(photos: Photo[]) {
           if (personRemoved) return null;
           return { ...prev, photoCount: Math.max(0, prev.photoCount - fileIds.length) };
         });
-        if (personRemoved) setPersonPhotos([]);
+        if (personRemoved) {
+          personRequestRef.current += 1;
+          setPersonLoading(false);
+          setPersonPhotos([]);
+        }
         await Promise.all([refreshPeople(), refreshStatus()]);
         return result.data;
       } finally {
@@ -333,7 +343,7 @@ export function useFaceRecognition(photos: Photo[]) {
     [people, refreshPeople, refreshStatus]
   );
 
-  /** 相似人物建议：只在用户点开面板时计算，避免每次进入人像页都解码全部特征 */
+  /** 相似人物建议：只在用户点开面板时计算，避免每次进入人物页都解码全部特征 */
   const findSimilarPeople = useCallback(async () => {
     const result = await window.electronAPI.findSimilarFacePeople();
     if (!result.ok) {
@@ -345,23 +355,32 @@ export function useFaceRecognition(photos: Photo[]) {
 
   const openPerson = useCallback(
     async (person: FacePerson) => {
+      const requestId = ++personRequestRef.current;
       setSelectedPerson(person);
       setPersonPhotos([]);
-      const result = await window.electronAPI.getFacePersonPhotos(person.id);
-      if (!result.ok) {
-        setError(result.error);
-        return;
+      setPersonLoading(true);
+      try {
+        const result = await window.electronAPI.getFacePersonPhotos(person.id);
+        if (requestId !== personRequestRef.current) return;
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        const matched = result.data
+          .map((ref: FacePersonPhotoRef) => photoByFileId.get(ref.fileId))
+          .filter((photo): photo is Photo => Boolean(photo));
+        matched.sort((a, b) => photoTakenTime(b) - photoTakenTime(a));
+        setPersonPhotos(matched);
+      } finally {
+        if (requestId === personRequestRef.current) setPersonLoading(false);
       }
-      const matched = result.data
-        .map((ref: FacePersonPhotoRef) => photoByFileId.get(ref.fileId))
-        .filter((photo): photo is Photo => Boolean(photo));
-      matched.sort((a, b) => photoTakenTime(b) - photoTakenTime(a));
-      setPersonPhotos(matched);
     },
     [photoByFileId]
   );
 
   const closePerson = useCallback(() => {
+    personRequestRef.current += 1;
+    setPersonLoading(false);
     setSelectedPerson(null);
     setPersonPhotos([]);
   }, []);
@@ -372,6 +391,7 @@ export function useFaceRecognition(photos: Photo[]) {
     scan,
     people,
     personPhotos,
+    personLoading,
     selectedPerson,
     loading,
     busy,

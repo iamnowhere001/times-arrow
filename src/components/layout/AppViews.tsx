@@ -5,7 +5,7 @@ import ErrorBoundary from '@/components/common/ErrorBoundary';
 import ViewErrorFallback from '@/components/common/ViewErrorFallback';
 
 /**
- * 整页视图路由：重复检测 / 时光画廊 / 按地点浏览 / 人像。
+ * 整页视图路由：重复检测 / 时光画廊 / 按地点浏览 / 人物。
  *
  * ## 为什么只包含这四个
  *
@@ -23,7 +23,7 @@ import ViewErrorFallback from '@/components/common/ViewErrorFallback';
  * ## 为什么它们按需加载
  *
  * 四个视图合计约占渲染层代码的三成：相似检测要带上 dhHash 比对与整条检测
- * 状态机，地图要带上地名索引与陆地遮罩，时光画廊与人像各有一套自己的
+ * 状态机，地图要带上地名索引与陆地遮罩，时光画廊与人物各有一套自己的
  * 分组 / 扫脸逻辑。大多数会话只用到其中一个，甚至一个都不用。
  * 放在入口包里意味着每次启动都要解析、编译这三十万字符，只为可能不发生的点击。
  *
@@ -186,15 +186,15 @@ export default function AppViews({
     );
   }
 
-  // 人像是最后一个整页视图；FullPageView 的联合类型到此穷尽。
+  // 人物是最后一个整页视图；FullPageView 的联合类型到此穷尽。
   // 「关于与更新」已收口到「设置 · 关于」，不再是整页视图。
   return (
     <ErrorBoundary
-      label="人像"
+      label="人物"
       fallback={
         <ViewErrorFallback
-          title="人像暂时无法显示"
-          description="图库内容仍然完好，可返回图库继续浏览。人像索引不会因此丢失。"
+          title="人物暂时无法显示"
+          description="图库内容仍然完好，可返回图库继续浏览。人物索引不会因此丢失。"
           onAction={onBackToLibrary}
         />
       }

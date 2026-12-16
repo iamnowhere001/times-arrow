@@ -643,12 +643,12 @@ const INVOKE = [
   },
 
   {
-    group: '本地人像识别：模型首次使用时由主进程下载，推理与聚类全程在本机完成',
+    group: '本地人物识别：模型首次使用时由主进程下载，推理与聚类全程在本机完成',
     method: 'getFaceStatus',
     channel: 'face-status',
     params: [],
     ret: "import('@/types').FaceStatus",
-    doc: '人像识别：模型 / 扫描 / 索引状态（首次进入人像页时调用）',
+    doc: '人物识别：模型 / 扫描 / 索引状态（首次进入人物页时调用）',
   },
   {
     method: 'downloadFaceModel',
@@ -680,7 +680,7 @@ const INVOKE = [
     channel: 'face-scan-cancel',
     params: [],
     ret: '{ cancelled: boolean }',
-    doc: '取消进行中的人像扫描',
+    doc: '取消进行中的人物扫描',
   },
   {
     method: 'listFacePeople',
@@ -724,7 +724,7 @@ const INVOKE = [
     params: [{ name: 'personId', type: 'string' }],
     ret: '{ targetId: string; restored: number; moved: number; people: { id: string; name: string }[] }',
     preloadArgs: '{ personId }',
-    doc: '把合并后的人物拆回合并前的各位人物；只改人像归属，不动照片',
+    doc: '把合并后的人物拆回合并前的各位人物；只改人物归属，不动照片',
   },
   {
     method: 'reassignFacePhotos',
@@ -904,7 +904,7 @@ const EVENTS = [
     method: 'onFaceStatusChanged',
     channel: 'face-status-changed',
     payload: null,
-    doc: '人像状态变化；返回取消订阅函数',
+    doc: '人物状态变化；返回取消订阅函数',
   },
   {
     method: 'onImportPaths',

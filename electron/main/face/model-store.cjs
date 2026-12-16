@@ -4,7 +4,7 @@
  * 人脸模型的下载、校验与安装。
  *
  * 取舍（v0.6.6 拍板）：DMG 里只带 onnxruntime-node 运行时，模型不进安装包，
- * 由用户在「人像」页显式点击后从 InsightFace 官方 GitHub Release 下载
+ * 由用户在「人物」页显式点击后从 InsightFace 官方 GitHub Release 下载
  * （buffalo_sc，约 15MB 压缩包 / 约 16MB 磁盘）。这样安装包保持干净，
  * 模型以后也能单独替换。
  *

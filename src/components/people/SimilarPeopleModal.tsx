@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import ModalShell from '@/components/common/ModalShell';
 import type { FacePerson, FaceSimilarPair } from '@/types';
+import { displayPersonName } from '@/lib/people/peopleList';
 
 interface SimilarPeopleModalProps {
   isOpen: boolean;
@@ -87,6 +88,7 @@ const SimilarPeopleModal: React.FC<SimilarPeopleModalProps> = ({
         {checked > 0 && (
           <p className="mt-1 text-micro text-[var(--text-quaternary)]">
             已比较 {checked} 位人物
+            {pairs.length > 0 ? ` · 找到 ${pairs.length} 组相似建议` : ''}
             {truncated ? '（人物较多，仅检查人脸最多的一部分）' : ''}
           </p>
         )}
@@ -117,7 +119,7 @@ const SimilarPeopleModal: React.FC<SimilarPeopleModalProps> = ({
                 <Cover person={b} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-body font-medium text-[var(--text-primary)]">
-                    {a.name || '未命名'} · {b.name || '未命名'}
+                    {displayPersonName(a)} · {displayPersonName(b)}
                   </p>
                   <p className="text-micro text-[var(--text-tertiary)]">
                     {a.photoCount} 张 / {b.photoCount} 张照片 · 相似度{' '}
@@ -138,7 +140,7 @@ const SimilarPeopleModal: React.FC<SimilarPeopleModalProps> = ({
                   type="button"
                   onClick={() => dismiss(pair)}
                   title="忽略这组建议（本次会话）"
-                  aria-label={`忽略 ${a.name || '未命名'} 与 ${b.name || '未命名'} 的合并建议`}
+                  aria-label={`忽略 ${displayPersonName(a)} 与 ${displayPersonName(b)} 的合并建议`}
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-primary)]"
                 >
                   ×
@@ -152,7 +154,11 @@ const SimilarPeopleModal: React.FC<SimilarPeopleModalProps> = ({
       <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-6 py-4">
         <button
           type="button"
-          onClick={onRefresh}
+          onClick={() => {
+            // 「重新查找」同时恢复被忽略的建议，与空态里「重新查找可恢复」的承诺保持一致
+            setDismissed(new Set());
+            onRefresh();
+          }}
           disabled={loading || busy}
           className="rounded-lg px-2.5 py-1.5 text-body font-medium text-[var(--accent-blue)] transition-colors hover:bg-[rgba(var(--accent-blue-rgb),0.14)] disabled:opacity-40"
         >

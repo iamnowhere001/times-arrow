@@ -103,7 +103,7 @@ export const TimelineIcon = () => (
   </Glyph>
 );
 
-/** 人像：两个人物轮廓，表达「按人物聚照片」 */
+/** 人物：两个人物轮廓，表达「按人物聚照片」 */
 export const PeopleIcon = () => (
   <Glyph size={18} strokeWidth={1.7}>
     <circle cx="9" cy="8" r="3.2"></circle>

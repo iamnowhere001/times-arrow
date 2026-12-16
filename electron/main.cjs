@@ -184,7 +184,7 @@ const pmProtocol = createPmProtocol({
   logger,
   getThumbDir,
   noteThumbAccess: media.noteThumbAccess,
-  // 人像封面目录由人像服务创建，但协议注册早于服务装配，这里只做路径推导
+  // 人物封面目录由人物服务创建，但协议注册早于服务装配，这里只做路径推导
   getFaceDir: () => path.join(app.getPath('userData'), 'faces', 'covers'),
   isPathAuthorized,
   isHeicFile,
@@ -271,7 +271,7 @@ registerMediaPipelineIpc({ handle, ok, fail });
 // 三个 JSON 存储的读写通道由 ./main/store.cjs 提供
 registerStoreIpc({ handle, ok, fail });
 
-// 人像识别：ONNX 运行时与模型只在用户进入「人像」页时才加载，
+// 人物识别：ONNX 运行时与模型只在用户进入「人物」页时才加载，
 // 扫描结果按 fileId 存入 faces.json（与收藏 / 标签同一套身份口径）。
 const faces = createFaceService({
   userDataDir: app.getPath('userData'),

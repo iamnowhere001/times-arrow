@@ -51,7 +51,7 @@ const ViewSection: React.FC<ViewSectionProps> = ({
           />
           <NavRow
             icon={<PeopleIcon />}
-            label="人像"
+            label="人物"
             onClick={onSelectPeople}
             active={isPeopleActive}
             title="本地识别照片里的人物并按人物浏览；照片不会上传"
@@ -65,11 +65,11 @@ const ViewSection: React.FC<ViewSectionProps> = ({
           />
         </>
       ) : (
-        // 两行显式分段：244px 侧栏里「添加照片后解锁：地点 · 人像 · 连拍挑选」会被自动
+        // 两行显式分段：244px 侧栏里「添加照片后解锁：地点 · 人物 · 连拍挑选」会被自动
         // 断在「连拍挑 / 选」中间（孤字）。把解锁项整体下移一行，三项刚好一行放得下
         <p className="px-2 pb-1 pt-0.5 text-body leading-relaxed text-[var(--text-secondary)]">
           <span className="block">添加照片后解锁</span>
-          <span className="mt-0.5 block">地点 · 人像 · 连拍挑选</span>
+          <span className="mt-0.5 block">地点 · 人物 · 连拍挑选</span>
         </p>
       )}
     </div>

@@ -67,9 +67,9 @@
 | `migration-report.json` | 最近一次结构迁移的结果 / 错误 | `health.cjs` | 供健康检查与诊断包读取 |
 | `ai.env` | 环境变量兜底文件 | 用户手写 | 优先级最低 |
 | `thumbnails/` | 磁盘缩略图缓存（普通缩略图 + HEIC / `.livp` 的整图预览） | `media-pipeline.cjs` | 可整体删除，按需重建；按**字节预算**淘汰（普通 1 GiB / 整图预览 1.5 GiB，超出时砍到 80%）；整图预览最长边压到 2560 px、质量 0.82 |
-| `faces.json` | 人像索引：人脸框、特征向量、人物分组与命名 | `face/service.cjs`（走 `store.cjs`） | 解析失败按空索引处理并提示重新扫描；重扫可重建 |
-| `faces/covers/` | 人像封面（160×160 JPEG） | `face/service.cjs` | 可整体删除；缺图时显示占位，重扫补齐 |
-| `models/buffalo_sc/` | 人脸模型（SCRFD + ArcFace onnx） | `face/model-store.cjs` | 缺失时人像页引导重新下载；下载先校验 SHA256 再解压 |
+| `faces.json` | 人物索引：人脸框、特征向量、人物分组与命名 | `face/service.cjs`（走 `store.cjs`） | 解析失败按空索引处理并提示重新扫描；重扫可重建 |
+| `faces/covers/` | 人物封面（160×160 JPEG） | `face/service.cjs` | 可整体删除；缺图时显示占位，重扫补齐 |
+| `models/buffalo_sc/` | 人脸模型（SCRFD + ArcFace onnx） | `face/model-store.cjs` | 缺失时人物页引导重新下载；下载先校验 SHA256 再解压 |
 | `hash-index.json` | `fileId → 64 bit 感知哈希`（重复检测的跨会话索引） | `store.cjs`（渲染层经 `load-hash-index` / `save-hash-index` 提交） | 可再生：损坏 / 缺失都当空表，重算一遍即可；写盘前丢弃 `path:` 开头的键与非法哈希，超上限保留最新；**不进备份、不进诊断包** |
 | `metadata-size-cache.json` | 图片宽高（按路径 + 体积 + 修改时间缓存） | `media/size-cache.cjs` | 可再生：损坏即当空缓存，最多回到「慢」 |
 | `metadata-exif.json` | 拍摄时间 / 机型 / GPS / 方向摘要（同一套键与失效规则） | `media-pipeline.cjs`（`media/derived-cache.cjs` 落盘） | 可再生；**不是身份**，不进配置 / 备份 / 诊断包 |

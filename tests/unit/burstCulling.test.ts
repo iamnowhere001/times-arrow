@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { Photo } from '@/types';
 import {
+  buildComparePages,
+  comparePageOfBest,
+  filterBurstGroups,
   formatBurstOffset,
   groupBursts,
   pickBurstBest,
-  selectComparePhotos,
+  resolveBurstBest,
+  sortBurstGroups,
+  type BurstGroup,
 } from '@/lib/culling/burst';
-import { scoreImageData } from '@/lib/culling/quality';
+import { qualityIssues, scoreImageData } from '@/lib/culling/quality';
 import { localTime } from './fixtures';
 
 /**
@@ -226,37 +231,106 @@ describe('scoreImageData', () => {
   });
 });
 
-describe('selectComparePhotos', () => {
+describe('resolveBurstBest', () => {
+  it('手动指定优先于画质推荐', () => {
+    const early = burstPhoto({ dateTaken: localTime(2024, 6, 12) });
+    const sharp = burstPhoto({ dateTaken: localTime(2024, 6, 12, 10, 0, 1) });
+    const scores = new Map([
+      [early.id, { score: 0.4 }],
+      [sharp.id, { score: 0.9 }],
+    ]);
+    expect(resolveBurstBest([early, sharp], scores, null)?.id).toBe(sharp.id);
+    expect(resolveBurstBest([early, sharp], scores, early.id)?.id).toBe(early.id);
+  });
+
+  it('指定的照片不在组内时退回系统推荐，不返回 null', () => {
+    const first = burstPhoto({ dateTaken: localTime(2024, 6, 12), size: 100 });
+    const second = burstPhoto({ dateTaken: localTime(2024, 6, 12, 10, 0, 1), size: 200 });
+    expect(resolveBurstBest([first, second], new Map(), 'gone-id')?.id).toBe(second.id);
+  });
+
+  it('空组返回 null', () => {
+    expect(resolveBurstBest([], new Map(), 'x')).toBeNull();
+  });
+});
+
+describe('buildComparePages / comparePageOfBest', () => {
   const photos = [0, 1, 2, 3, 4, 5].map((index) => burstPhoto({ name: `IMG_${index}.JPG` }));
 
-  it('不超过上限时原样返回（顺序即拍摄顺序）', () => {
-    const picked = selectComparePhotos(photos.slice(0, 3), photos[0].id, 4);
-    expect(picked.map((photo) => photo.id)).toEqual(photos.slice(0, 3).map((photo) => photo.id));
+  it('不超过上限时为一页并按拍摄顺序排列', () => {
+    const pages = buildComparePages(photos.slice(0, 3), 4);
+    expect(pages).toHaveLength(1);
+    expect(pages[0].map((photo) => photo.id)).toEqual(photos.slice(0, 3).map((photo) => photo.id));
   });
 
-  it('超过上限时一定包含建议保留项，即使它排在最后', () => {
-    const picked = selectComparePhotos(photos, photos[5].id, 4);
-    expect(picked).toHaveLength(4);
-    expect(picked.map((photo) => photo.id)).toContain(photos[5].id);
+  it('超过上限时覆盖每一张，不丢中间照片也不重复', () => {
+    const pages = buildComparePages(photos, 4);
+    expect(pages.map((page) => page.length)).toEqual([4, 2]);
+    const flat = pages.flat().map((photo) => photo.id);
+    expect(flat).toEqual(photos.map((photo) => photo.id));
+    expect(new Set(flat).size).toBe(photos.length);
   });
 
-  it('结果仍按原顺序（时间升序），不因补入推荐项而重排', () => {
-    const picked = selectComparePhotos(photos, photos[5].id, 4);
-    const indexes = picked.map((photo) => photos.indexOf(photo));
-    expect(indexes).toEqual([...indexes].sort((a, b) => a - b));
+  it('初始页落在建议保留项所在页；空组 / 无推荐返回第 0 页', () => {
+    expect(comparePageOfBest(photos, photos[5].id, 4)).toBe(1);
+    expect(comparePageOfBest(photos, photos[0].id, 4)).toBe(0);
+    expect(comparePageOfBest(photos, null, 4)).toBe(0);
+    expect(comparePageOfBest(photos, 'missing', 4)).toBe(0);
+    expect(comparePageOfBest([], null, 4)).toBe(0);
   });
 
-  it('上限为 1 时只留建议保留项；空组返回空', () => {
-    expect(selectComparePhotos(photos, photos[2].id, 1).map((photo) => photo.id)).toEqual([
-      photos[2].id,
+  it('空组返回空页数组；上限非法时至少每页一张', () => {
+    expect(buildComparePages([], 4)).toEqual([]);
+    expect(buildComparePages(photos.slice(0, 2), 0).map((page) => page.length)).toEqual([1, 1]);
+  });
+});
+
+describe('sortBurstGroups / filterBurstGroups', () => {
+  const makeGroup = (id: string, startTime: number, count: number): BurstGroup => {
+    const photos = Array.from({ length: count }, (_, index) =>
+      burstPhoto({ dateTaken: startTime + index * 500 })
+    );
+    return { id, photos, startTime, endTime: startTime + (count - 1) * 500 };
+  };
+  const groups = [
+    makeGroup('a', localTime(2024, 6, 12, 10, 0, 0), 2),
+    makeGroup('b', localTime(2024, 6, 13, 10, 0, 0), 5),
+    makeGroup('c', localTime(2024, 6, 14, 10, 0, 0), 3),
+  ];
+
+  it('默认排序：最新在前，最早在前与之相反', () => {
+    expect(sortBurstGroups(groups, 'newest').map((g) => g.id)).toEqual(['c', 'b', 'a']);
+    expect(sortBurstGroups(groups, 'oldest').map((g) => g.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('按张数最多排序，同张数时新的在前', () => {
+    const tied = [...groups, makeGroup('d', localTime(2024, 6, 15, 10, 0, 0), 5)];
+    expect(sortBurstGroups(tied, 'largest').map((g) => g.id)).toEqual(['d', 'b', 'c', 'a']);
+  });
+
+  it('排序不修改原数组', () => {
+    const before = groups.map((g) => g.id);
+    sortBurstGroups(groups, 'largest');
+    expect(groups.map((g) => g.id)).toEqual(before);
+  });
+
+  it('按张数筛选：2 张以下视为不筛选，其余只留满足下限的组', () => {
+    expect(filterBurstGroups(groups, 0).map((g) => g.id)).toEqual(['a', 'b', 'c']);
+    expect(filterBurstGroups(groups, 2).map((g) => g.id)).toEqual(['a', 'b', 'c']);
+    expect(filterBurstGroups(groups, 3).map((g) => g.id)).toEqual(['b', 'c']);
+    expect(filterBurstGroups(groups, 5).map((g) => g.id)).toEqual(['b']);
+  });
+});
+
+describe('qualityIssues', () => {
+  it('模糊与曝光欠佳分别给出短标签，正常图没有标签', () => {
+    expect(qualityIssues({ sharpness: 0.9, exposure: 0.9, score: 0.9 })).toEqual([]);
+    expect(qualityIssues({ sharpness: 0.1, exposure: 0.9, score: 0.37 })).toEqual(['偏糊']);
+    expect(qualityIssues({ sharpness: 0.9, exposure: 0.2, score: 0.7 })).toEqual(['曝光欠佳']);
+    expect(qualityIssues({ sharpness: 0.1, exposure: 0.2, score: 0.13 })).toEqual([
+      '偏糊',
+      '曝光欠佳',
     ]);
-    expect(selectComparePhotos([], null, 4)).toEqual([]);
-  });
-
-  it('没有建议保留项时按顺序补足，不重复', () => {
-    const picked = selectComparePhotos(photos, null, 3);
-    expect(picked).toHaveLength(3);
-    expect(new Set(picked.map((photo) => photo.id)).size).toBe(3);
   });
 });
 

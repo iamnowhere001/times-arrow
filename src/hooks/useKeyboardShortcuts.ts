@@ -53,7 +53,7 @@ export interface UseKeyboardShortcutsParams {
   isDuplicateDetectorOpen: boolean;
   isTimelineOpen: boolean;
   isMapOpen: boolean;
-  /** 人像页在前台：Esc 返回图库，其余按键让行 */
+  /** 人物页在前台：Esc 返回图库，其余按键让行 */
   isPeopleOpen: boolean;
   /** 连拍挑选页在前台：Esc 返回图库，其余按键让行 */
   isBurstsOpen: boolean;
@@ -276,7 +276,7 @@ export function useKeyboardShortcuts({
         }
         return;
       }
-      // 人像：Esc 返回图库（人物详情页内部的返回交给页面按钮）
+      // 人物：Esc 返回图库（详情 / 多选等逐级返回由人物页在捕获阶段先接管）
       if (isPeopleOpen) {
         if (e.key === 'Escape' && !quickLookPhoto) {
           e.preventDefault();

@@ -763,7 +763,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                     </p>
                   </div>
                   <p className="mt-1 text-micro text-[var(--text-quaternary)]">
-                    统计应用自己的数据目录（配置、缓存、人像模型），不含你的照片。
+                    统计应用自己的数据目录（配置、缓存、人物模型），不含你的照片。
                   </p>
                   {health.storage.items.length === 0 ? (
                     <p className="mt-2 text-micro text-[var(--text-tertiary)]">
@@ -814,7 +814,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                     </div>
                   )}
                   <p className="mt-2 text-micro leading-relaxed text-[var(--text-quaternary)]">
-                    可回收的只有缩略图缓存与运行缓存。配置、人像索引与人像模型请通过备份或重新扫描找回，不要直接删除。
+                    可回收的只有缩略图缓存与运行缓存。配置、人物索引与人物模型请通过备份或重新扫描找回，不要直接删除。
                   </p>
                 </div>
 

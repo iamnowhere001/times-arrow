@@ -15,7 +15,7 @@ interface DuplicateDetectorHeaderProps {
 }
 
 /**
- * 顶栏：与时光画廊 / 按地点 / 人像 / 连拍共用 `ViewHeader`（44px、侧栏开关 + 标题）。
+ * 顶栏：与时光画廊 / 按地点 / 人物 / 连拍共用 `ViewHeader`（44px、侧栏开关 + 标题）。
  *
  * 侧栏在重复照片页依然可见；窄窗下右栏收起时由「参数」按钮打开抽屉。
  */

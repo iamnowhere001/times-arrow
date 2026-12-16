@@ -97,7 +97,7 @@ function canParse(filePath) {
  *
  * `corruptCheck` 只对当前层生效：缩略图目录是平的，定义为 0 字节或非 `.jpg` 文件 ——
  * 这是不读文件内容就能断定的「不可用」，不把健康检查变成一次全量解码。
- * `recursive` 用于人像封面 / 模型这类有子目录的数据，深度有上限。
+ * `recursive` 用于人物封面 / 模型这类有子目录的数据，深度有上限。
  */
 async function dirUsage(dirPath, { recursive = false, corruptCheck = false } = {}, depth = 0) {
   let names;
@@ -211,10 +211,10 @@ async function storageBreakdown(userDataDir, thumbUsage) {
     { key: 'backups', label: '配置快照', paths: [path.join(userDataDir, 'backups')] },
     {
       key: 'faces',
-      label: '人像索引与封面',
+      label: '人物索引与封面',
       paths: [path.join(userDataDir, 'faces.json'), path.join(userDataDir, 'faces')],
     },
-    { key: 'models', label: '人像模型', paths: [path.join(userDataDir, 'models')] },
+    { key: 'models', label: '人物模型', paths: [path.join(userDataDir, 'models')] },
     { key: 'aiCache', label: 'AI 分析缓存', paths: [path.join(userDataDir, AI_CACHE_FILE)] },
     { key: 'aiConfig', label: 'AI 配置', paths: [path.join(userDataDir, 'ai-config.json')] },
     {

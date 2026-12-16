@@ -138,7 +138,7 @@ function createFaceService({
     }
     if (!sessionLoading) {
       sessionLoading = (async () => {
-        // onnxruntime-node 是原生模块：懒加载，缺失或 ABI 不匹配时只影响人像功能
+        // onnxruntime-node 是原生模块：懒加载，缺失或 ABI 不匹配时只影响人物功能
         const ort = require('onnxruntime-node');
         const options = {
           executionProviders: ['cpu'],
@@ -565,7 +565,7 @@ function createFaceService({
   async function startScan(payload) {
     if (scanState.isScanning) throw new Error('正在识别中，请稍候');
     const candidates = normalizeCandidates(payload?.photos);
-    if (candidates.length === 0) throw new Error('没有可识别的人像照片');
+    if (candidates.length === 0) throw new Error('没有可识别的人物照片');
 
     const token = { aborted: false };
     scanToken = token;

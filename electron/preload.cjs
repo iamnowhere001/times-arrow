@@ -214,8 +214,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   /** 用系统浏览器打开发布页（仅允许 GitHub 域名） */
   updateOpenRelease: () => ipcRenderer.invoke('update-open-release'),
 
-  // 本地人像识别：模型首次使用时由主进程下载，推理与聚类全程在本机完成
-  /** 人像识别：模型 / 扫描 / 索引状态（首次进入人像页时调用） */
+  // 本地人物识别：模型首次使用时由主进程下载，推理与聚类全程在本机完成
+  /** 人物识别：模型 / 扫描 / 索引状态（首次进入人物页时调用） */
   getFaceStatus: () => ipcRenderer.invoke('face-status'),
   /** 下载人脸模型（约 15MB，仅用户显式触发时联网）；进度走 onFaceModelProgress */
   downloadFaceModel: () => ipcRenderer.invoke('face-model-download'),
@@ -223,7 +223,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   cancelFaceModelDownload: () => ipcRenderer.invoke('face-model-cancel'),
   /** 开始扫描；photos 必须来自当前图库（path + fileId），force 时忽略已扫描记录 */
   startFaceScan: (photos, options) => ipcRenderer.invoke('face-scan-start', { photos, ...(options || {}) }),
-  /** 取消进行中的人像扫描 */
+  /** 取消进行中的人物扫描 */
   cancelFaceScan: () => ipcRenderer.invoke('face-scan-cancel'),
   /** 列出人物 */
   listFacePeople: () => ipcRenderer.invoke('face-people-list'),
@@ -233,7 +233,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   renameFacePerson: (personId, name) => ipcRenderer.invoke('face-person-rename', { personId, name }),
   /** 把若干人物合并进目标人物（记录合并来源，可再用 splitFacePerson 拆回） */
   mergeFacePeople: (targetId, sourceIds) => ipcRenderer.invoke('face-person-merge', { targetId, sourceIds }),
-  /** 把合并后的人物拆回合并前的各位人物；只改人像归属，不动照片 */
+  /** 把合并后的人物拆回合并前的各位人物；只改人物归属，不动照片 */
   splitFacePerson: (personId) => ipcRenderer.invoke('face-person-split', { personId }),
   /** 照片级纠正：targetId 为 null 表示从该人物移除，否则移动到目标人物 */
   reassignFacePhotos: (payload) => ipcRenderer.invoke('face-person-reassign', payload),
@@ -366,7 +366,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('face-scan-error', listener);
     return () => ipcRenderer.removeListener('face-scan-error', listener);
   },
-  /** 人像状态变化；返回取消订阅函数 */
+  /** 人物状态变化；返回取消订阅函数 */
   onFaceStatusChanged: (callback) => {
     const listener = () => callback();
     ipcRenderer.on('face-status-changed', listener);

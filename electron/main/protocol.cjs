@@ -49,7 +49,7 @@ function registerPmScheme() {
  * @param {object} deps.logger
  * @param {() => string} deps.getThumbDir 缩略图缓存目录
  * @param {(key: string) => void} deps.noteThumbAccess 记录一次缩略图访问（LRU 排序依据）
- * @param {() => string} deps.getFaceDir 人像封面目录
+ * @param {() => string} deps.getFaceDir 人物封面目录
  * @param {(p: string) => boolean} deps.isPathAuthorized
  * @param {(p: string) => boolean} deps.isHeicFile
  * @param {(p: string) => Promise<Buffer>} deps.readHeicAsJpeg
@@ -192,7 +192,7 @@ function createPmProtocol({
           });
         }
 
-        // 人像封面是主进程裁好的小方图，内容由本机生成，不含用户路径
+        // 人物封面是主进程裁好的小方图，内容由本机生成，不含用户路径
         if (kind === 'face' && payload) {
           const filePath = path.join(getFaceDir(), path.basename(payload));
           const data = await readFile(filePath);

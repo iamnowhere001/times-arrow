@@ -121,8 +121,8 @@ const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClose, onPi
               desc="只向 GitHub 请求公开的版本信息，不上报任何使用数据。"
             />
             <Item
-              title="人像模型首次下载"
-              desc="首次启用本地人像时需联网下载模型（约 15MB），下载后校验文件完整性；之后识别全在本机。"
+              title="人物模型首次下载"
+              desc="首次启用本地人物识别时需联网下载模型（约 15MB），下载后校验文件完整性；之后识别全在本机。"
             />
             <p className="text-micro leading-relaxed text-[var(--text-quaternary)]">
               照片本身永远不会被上传 —— 这是「纯本地」的定义。

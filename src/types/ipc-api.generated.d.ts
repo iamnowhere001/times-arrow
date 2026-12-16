@@ -218,7 +218,7 @@ declare global {
     updateCancelDownload: () => Promise<IpcResult<{ cancelled: boolean }>>;
     /** 用系统浏览器打开发布页（仅允许 GitHub 域名） */
     updateOpenRelease: () => Promise<IpcResult<boolean>>;
-    /** 人像识别：模型 / 扫描 / 索引状态（首次进入人像页时调用） */
+    /** 人物识别：模型 / 扫描 / 索引状态（首次进入人物页时调用） */
     getFaceStatus: () => Promise<IpcResult<import('@/types').FaceStatus>>;
     /** 下载人脸模型（约 15MB，仅用户显式触发时联网）；进度走 onFaceModelProgress */
     downloadFaceModel: () => Promise<IpcResult<{ started: boolean; reason?: string }>>;
@@ -226,7 +226,7 @@ declare global {
     cancelFaceModelDownload: () => Promise<IpcResult<{ cancelled: boolean }>>;
     /** 开始扫描；photos 必须来自当前图库（path + fileId），force 时忽略已扫描记录 */
     startFaceScan: (photos: { path: string; fileId: string }[], options?: { force?: boolean }) => Promise<IpcResult<{ started: boolean; total: number }>>;
-    /** 取消进行中的人像扫描 */
+    /** 取消进行中的人物扫描 */
     cancelFaceScan: () => Promise<IpcResult<{ cancelled: boolean }>>;
     /** 列出人物 */
     listFacePeople: () => Promise<IpcResult<import('@/types').FacePerson[]>>;
@@ -236,7 +236,7 @@ declare global {
     renameFacePerson: (personId: string, name: string) => Promise<IpcResult<{ id: string; name: string }>>;
     /** 把若干人物合并进目标人物（记录合并来源，可再用 splitFacePerson 拆回） */
     mergeFacePeople: (targetId: string, sourceIds: string[]) => Promise<IpcResult<{ moved: number; targetId: string }>>;
-    /** 把合并后的人物拆回合并前的各位人物；只改人像归属，不动照片 */
+    /** 把合并后的人物拆回合并前的各位人物；只改人物归属，不动照片 */
     splitFacePerson: (personId: string) => Promise<IpcResult<{ targetId: string; restored: number; moved: number; people: { id: string; name: string }[] }>>;
     /** 照片级纠正：targetId 为 null 表示从该人物移除，否则移动到目标人物 */
     reassignFacePhotos: (payload: { personId: string; targetId: string | null; fileIds: string[] }) => Promise<IpcResult<import('@/types').FaceReassignResult>>;
@@ -289,7 +289,7 @@ declare global {
     onFaceScanDone: (callback: (summary: import('@/types').FaceScanDone) => void) => () => void;
     /** 扫描失败；返回取消订阅函数 */
     onFaceScanError: (callback: (payload: { message: string }) => void) => () => void;
-    /** 人像状态变化；返回取消订阅函数 */
+    /** 人物状态变化；返回取消订阅函数 */
     onFaceStatusChanged: (callback: () => void) => () => void;
     /** ⌘O 应用菜单「导入」：主进程完成选择后回传分类好的路径 */
     onImportPaths: (callback: (picked: PickedPaths) => void) => () => void;

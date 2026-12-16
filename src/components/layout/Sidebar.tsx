@@ -85,9 +85,9 @@ interface SidebarProps extends LocationSectionProps {
   onSelectMap: () => void;
   /** 当前是否处于按地点浏览视图 */
   isMapActive: boolean;
-  /** 打开人像（整页视图）：本地人脸识别后按人物浏览 */
+  /** 打开人物（整页视图）：本地人脸识别后按人物浏览 */
   onSelectPeople: () => void;
-  /** 当前是否处于人像视图 */
+  /** 当前是否处于人物视图 */
   isPeopleActive: boolean;
   /** 打开连拍挑选（整页视图）：连拍分组 + 画质建议保留 */
   onSelectBursts: () => void;
@@ -201,7 +201,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   const hasMacTrafficLights = isElectronRuntime();
   /**
    * 位置生效时「所有照片」不再高亮（它此刻名不副实），见 viewContext.navItemActive。
-   * 整页视图（时光画廊 / 按地点 / 人像 / 连拍 / 重复照片）下只有当前模块高亮，
+   * 整页视图（时光画廊 / 按地点 / 人物 / 连拍 / 重复照片）下只有当前模块高亮，
    * 图库的分类 / 位置 / 标签 / 相簿一律取消选中态，避免两处同时亮起。
    */
   const isLocationActive = isLibraryView && hasLocation(location);
