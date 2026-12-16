@@ -164,10 +164,10 @@ export default function AppViews({
   if (view === 'map') {
     return (
       <ErrorBoundary
-        label="按地点浏览"
+        label="地点"
         fallback={
           <ViewErrorFallback
-            title="按地点暂时无法显示"
+            title="地点暂时无法显示"
             description="图库内容仍然完好，可返回图库继续浏览。"
             onAction={onBackToLibrary}
           />

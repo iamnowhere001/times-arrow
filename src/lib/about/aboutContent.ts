@@ -93,7 +93,7 @@ export const ABOUT_CONTENT: AboutContent = {
       description: '按拍摄时间线沉浸式回顾，年份跳转与密度切换随手可用；视频直接内嵌播放。',
     },
     {
-      title: '按地点浏览',
+      title: '地点',
       description:
         '把带 GPS 的照片落到地图上，按拍摄地点聚合成条；旅行与出差拍的照片可以按地点集中回看。',
     },

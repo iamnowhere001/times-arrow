@@ -89,7 +89,7 @@ const GROUPS: ShortcutGroup[] = [
     ],
   },
   {
-    title: '按地点',
+    title: '地点',
     rows: [
       { keys: [['方向键']], desc: '平移地图' },
       { keys: [['+'], ['-'], ['0']], desc: '缩放 / 复位视野' },

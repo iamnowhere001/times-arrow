@@ -25,7 +25,7 @@ export default function LocationMapHeader({
     <ViewHeader updatePill={updatePill}>
       <div className="flex min-w-0 items-center gap-2.5">
         <h1 className="truncate text-heading font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
-          按地点浏览
+          地点
         </h1>
         {!isEmpty && (
           <div className="hidden items-center gap-2 xl:flex">
