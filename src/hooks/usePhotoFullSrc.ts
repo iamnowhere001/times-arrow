@@ -18,22 +18,27 @@ import { isHeicPhoto, peekHeicDisplayUrl, resolveHeicDisplayUrl } from '@/lib/he
 export interface UsePhotoFullSrcOptions {
   /** 只复用已解码结果，不启动新的解码 */
   passive?: boolean;
+  /**
+   * 是否真的需要原图（QuickLook 两段式取图：未放大到阈值前为 false）。
+   * 关闭时不解码、不读盘，返回 null；打开后才按原有归属逻辑加载。
+   */
+  enabled?: boolean;
 }
 
 export function usePhotoFullSrc(
   photo: Photo | null,
   options: UsePhotoFullSrcOptions = {}
 ): string | null {
-  const { passive = false } = options;
+  const { passive = false, enabled = true } = options;
   const [state, setState] = useState<{ id: string | null; src: string | null }>(() => ({
     id: photo?.id ?? null,
-    src: peekHeicDisplayUrl(photo),
+    src: enabled ? peekHeicDisplayUrl(photo) : null,
   }));
 
   useEffect(() => {
     const id = photo?.id ?? null;
-    if (!photo || !id) {
-      setState({ id: null, src: null });
+    if (!photo || !id || !enabled) {
+      setState({ id: enabled ? null : id, src: null });
       return;
     }
 
@@ -61,8 +66,9 @@ export function usePhotoFullSrc(
     return () => {
       cancelled = true;
     };
-  }, [photo, passive]);
+  }, [photo, passive, enabled]);
 
+  if (!enabled) return null;
   const currentId = photo?.id ?? null;
   // 渲染期直接判定归属：effect 要等绘制之后才跑，不能靠它兜住「上一张的地址」
   if (state.id !== currentId) return peekHeicDisplayUrl(photo);

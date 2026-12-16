@@ -133,6 +133,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   clearRuntimeCache: () => ipcRenderer.invoke('clear-runtime-cache'),
   /** 本地性能汇总：主进程内存中的阶段耗时分位数 / 命中计数 / 读写字节 / 事件循环延迟；只读、不含路径与照片内容 */
   getPerfSnapshot: () => ipcRenderer.invoke('perf-snapshot'),
+  /** 上报长任务平台反馈（Dock 进度条 / 窗口不在前台时的完成本地通知）；只接收任务名、0–1 进度与摘要，不接收路径 */
+  reportActivity: (activity) => ipcRenderer.invoke('activity-report', activity),
   /**
    * 同步菜单上下文：渲染层只报告「是否有选中 / 是否有照片」。
    * 「能否撤销 / 撤销什么」由主进程从操作日志推导，避免两份状态漂移。

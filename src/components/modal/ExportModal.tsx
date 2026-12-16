@@ -5,6 +5,7 @@ import { logger } from '@/lib/logger';
 import { humanizeFsError, isFileGoneError } from '@/lib/fs/fileOperations';
 import { chooseDirectory, copyFileUnique, writeFileUnique } from '@/services/fileService';
 import { extractExifTiff, preserveExif } from '@/lib/export/exifPreserve';
+import { finishActivity, reportActivity } from '@/lib/state/activity';
 
 export type ExportFormat = 'original' | 'image/jpeg' | 'image/png' | 'image/webp';
 
@@ -186,6 +187,16 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
     setIsExporting(true);
     setProgress(0);
     cancelRef.current = false;
+    reportActivity({
+      id: 'export',
+      kind: 'export',
+      label: '导出照片',
+      detail: photos[0]?.name,
+      progress: 0,
+      cancel: () => {
+        cancelRef.current = true;
+      },
+    });
 
     let succeeded = 0;
     let failed = 0;
@@ -216,6 +227,30 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
         firstError ??= describeExportError(err);
       }
       setProgress(i + 1);
+      reportActivity({
+        id: 'export',
+        kind: 'export',
+        label: '导出照片',
+        detail: photos[i + 1]?.name ?? photos[i].name,
+        progress: (i + 1) / photos.length,
+        cancel: () => {
+          cancelRef.current = true;
+        },
+      });
+    }
+
+    if (cancelled) {
+      finishActivity('export', { state: 'cancelled' });
+    } else if (succeeded === 0 && failed > 0) {
+      finishActivity('export', { state: 'failed' });
+    } else {
+      finishActivity('export', {
+        state: 'done',
+        summary:
+          failed > 0
+            ? `导出完成：已导出 ${succeeded} 张，${failed} 张失败`
+            : `已导出 ${succeeded} 张照片`,
+      });
     }
 
     let exifNote: string | undefined;

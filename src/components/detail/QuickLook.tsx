@@ -13,11 +13,13 @@ import { useAdjacentPreload } from '@/hooks/useAdjacentPreload';
 import { useModalA11y } from '@/hooks/useModalA11y';
 import { usePhotoCrossfade } from '@/hooks/usePhotoCrossfade';
 import { usePhotoFullSrc } from '@/hooks/usePhotoFullSrc';
+import { useQuickLookPreviewSrc } from '@/hooks/useQuickLookPreviewSrc';
 import { usePhotoZoom } from '@/hooks/usePhotoZoom';
 import { useSlideshow } from '@/hooks/useSlideshow';
 import { cullingProgress } from '@/lib/culling/culling';
 import { peekAnyThumbUrl } from '@/lib/cache/thumbCache';
 import { recordPerfSample } from '@/lib/perf/perfMetrics';
+import { shouldLoadFullOriginal } from '@/lib/media/quickLookPreview';
 import { revealInFolder } from '@/services/fileService';
 
 interface QuickLookProps {
@@ -110,9 +112,6 @@ const QuickLook: React.FC<QuickLookProps> = ({
     setIsLivePlaying(false);
   }, [photo.id]);
   const showingVideo = isVideo || (isLivePlaying && Boolean(liveVideo));
-  // HEIC 由渲染层 WebCodecs 硬解成 blob: 地址（失败自动回退 pm:// 主进程转码）；
-  // 其余格式就是 pm:// 原图地址，行为与之前一致。
-  const fullSrc = usePhotoFullSrc(photo);
   /** 容器层面的可播性预期：非 native 时给一次性提示（而非长期占据画面） */
   const playbackOutlook = isVideo ? videoPlaybackOutlook(photo.name) : 'native';
   const [showCodecHint, setShowCodecHint] = useState(playbackOutlook !== 'native');
@@ -170,6 +169,18 @@ const QuickLook: React.FC<QuickLookProps> = ({
     handleMouseUp,
   } = usePhotoZoom({ photoId: photo.id, isVideo });
 
+  /**
+   * 两段式取图：
+   * - 第一段（首帧）：2560 档预览，命中磁盘缓存零解码，未命中由主进程 / WebCodecs 生成；
+   * - 第二段（放大后）：缩放进入 `shouldLoadFullOriginal` 区间才加载原图
+   *   （HEIC 走 WebCodecs 硬解成 blob，其余就是 pm:// 原图）。
+   * 原图未就绪时继续显示预览，不出现空帧；退回 1x 后立刻回到预览。
+   */
+  const zoomed = isImage && shouldLoadFullOriginal(scale);
+  const { previewSrc } = useQuickLookPreviewSrc(photo, isImage);
+  const fullSrc = usePhotoFullSrc(photo, { enabled: zoomed });
+  const imageSrc = zoomed && fullSrc ? fullSrc : previewSrc;
+
   const {
     isSlideshow,
     toggleSlideshow,
@@ -183,6 +194,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
   const { outgoing, outgoingSrc, outgoingBoxed, outgoingRatio } = usePhotoCrossfade({
     photo,
     readTransform,
+    currentSrc: imageSrc,
     imageReady,
     imageFailed,
   });
@@ -626,7 +638,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
 
             <QuickLookImageLayer
               photoName={photo.name}
-              fullSrc={fullSrc}
+              fullSrc={imageSrc}
               placeholderSrc={placeholderSrc}
               aspectRatio={aspectRatio}
               imageReady={imageReady}

@@ -30,6 +30,7 @@ import {
 } from '@/lib/ui/ingestSummary';
 import { AiCacheEntry, Photo } from '@/types';
 import type { ToastAction, ToastType } from '@/types/toast';
+import { finishActivity, reportActivity } from '@/lib/state/activity';
 import { mapWithConcurrency, mediaKindOf, mediaMimeType, pmFileUrl } from '@/utils';
 
 export interface UseIngestPipelineParams {
@@ -179,6 +180,8 @@ export function useIngestPipeline({
    */
   const gestureDepthRef = useRef(0);
   const outcomeRef = useRef<IngestOutcome>(EMPTY_INGEST_OUTCOME);
+  /** 最近一次汇总提示文案：完成时作为平台通知的正文（如「已加入 12 项」） */
+  const lastIngestSummaryRef = useRef('');
 
   /** 把累加结果压成一条提示（或什么都不发）；无论发不发都清空累加器 */
   const flushIngestReport = useCallback(() => {
@@ -187,6 +190,7 @@ export function useIngestPipeline({
     // 用户主动取消：遮罩收起就是反馈，这批的统计不再有意义
     if (cancelRequestedRef.current) return;
     const summary = summarizeIngest(outcome);
+    lastIngestSummaryRef.current = summary?.message ?? '';
     if (summary) showToast(summary.message, summary.type);
   }, [showToast]);
 
@@ -251,6 +255,45 @@ export function useIngestPipeline({
     clearLoading();
     // 取消是用户自己点的，遮罩收起就是反馈，不再补一条「已取消添加」
   }, [cancelShowLoading, clearLoading]);
+
+  /**
+   * 把导入 / 恢复遮罩的进度同步到统一活动状态（顶栏指示器 + Dock 进度条 + 完成通知）。
+   * detail 只用于本机弹层展示；主进程只收到任务名、0–1 进度与完成摘要。
+   */
+  const ingestActivityRef = useRef(false);
+  useEffect(() => {
+    if (loading) {
+      ingestActivityRef.current = true;
+      lastIngestSummaryRef.current = '';
+      reportActivity({
+        id: 'ingest',
+        kind: 'ingest',
+        label: loadingKind === 'restore' ? '恢复图库' : '导入照片',
+        detail: loadingCurrentFile || undefined,
+        progress: loadingTotal > 0 ? loadingProgress / loadingTotal : null,
+        cancel: () => handleCancelLoading(),
+      });
+      return;
+    }
+    if (!ingestActivityRef.current) return;
+    ingestActivityRef.current = false;
+    if (cancelRequestedRef.current) {
+      finishActivity('ingest', { state: 'cancelled' });
+      return;
+    }
+    finishActivity('ingest', {
+      state: 'done',
+      summary:
+        lastIngestSummaryRef.current || (loadingKind === 'restore' ? '图库恢复完成' : '导入完成'),
+    });
+  }, [
+    loading,
+    loadingKind,
+    loadingCurrentFile,
+    loadingProgress,
+    loadingTotal,
+    handleCancelLoading,
+  ]);
 
   // 元数据（尺寸 / EXIF / 拍摄时间）批量补齐：
   // 主进程一次读取返回全部信息，渲染层按批合并成一次 setState

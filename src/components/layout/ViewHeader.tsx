@@ -3,6 +3,7 @@ import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill
 import { isElectronRuntime } from '@/lib/platform/runtime';
 import { useEffectiveLayout } from '@/hooks/useEffectiveLayout';
 import SidebarToggleButton from './SidebarToggleButton';
+import ActivityIndicator from '@/components/common/ActivityIndicator';
 
 interface ViewHeaderProps {
   /** 侧栏收起时在左侧补位的更新胶囊，与图库工具栏同一语义 */
@@ -35,6 +36,7 @@ export default function ViewHeader({ updatePill, progress, children }: ViewHeade
         <SidebarToggleButton isOpen={sidebarVisible} onToggle={toggleSidebar} />
         {!sidebarVisible && updatePill && <UpdatePill {...updatePill} />}
         <div className="flex min-w-0 flex-1 items-center gap-3">{children}</div>
+        <ActivityIndicator />
       </div>
       {typeof progress === 'number' && (
         <div

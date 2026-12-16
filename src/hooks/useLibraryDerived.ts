@@ -20,6 +20,7 @@ import { isAudioPhoto, isVideoPhoto } from '@/utils';
 import {
   applyPhotoFilters,
   buildFilterFacets,
+  describePinyinMatch,
   filtersEqual,
   hasAdvancedFilters,
 } from '@/lib/filter/filters';
@@ -100,6 +101,8 @@ export interface LibraryDerivedResult {
   isEmptyLibrary: boolean;
   /** 有关键词但无匹配 */
   isSearchEmpty: boolean;
+  /** 结果里有靠拼音命中的中文词时的解释（如「按拼音匹配：旅行」）；无则 null */
+  searchPinyinHint: string | null;
   /** 高级筛选条件下无匹配 */
   isFilterEmpty: boolean;
   /** 收藏夹为空 */
@@ -212,6 +215,12 @@ export function useLibraryDerived({
     });
     return () => cancelAnimationFrame(frame);
   }, [deferredSearchQuery, filteredPhotos, searchQuery]);
+
+  // 拼音命中解释：只扫前 200 条，无拼音命中时返回 null（不新增面板，条件条旁边一句说明）
+  const searchPinyinHint = useMemo(
+    () => describePinyinMatch(filteredPhotos, deferredSearchQuery),
+    [filteredPhotos, deferredSearchQuery]
+  );
 
   const locatedPhotos = useMemo(
     () => applyLocationScope(filteredPhotos, location),
@@ -371,5 +380,6 @@ export function useLibraryDerived({
     gridViewTitle: manualAlbum?.name ?? viewState.gridViewTitle,
     emptyCopy,
     libraryViewLabel,
+    searchPinyinHint,
   };
 }

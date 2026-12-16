@@ -38,7 +38,7 @@ export interface QuickLookResult {
   quickLookList: Photo[];
   /** 当前索引；不在范围内时为 -1 */
   quickLookIndex: number;
-  /** 前后各一张的预加载源（视频由播放器自行管理，不预热） */
+  /** 前后各一张的预加载源（磁盘路径，取 2560 档预览；视频不预热） */
   quickLookPreloadSources: string[];
   handleQuickLookNext: () => void;
   handleQuickLookPrev: () => void;
@@ -95,20 +95,22 @@ export function useQuickLook({
 
   /**
    * 预览层的前后预加载源：只预热紧邻的图片（视频由播放器自行管理），
-   * 翻页时直接命中已解码的位图，避免每张都出现「黑屏 → 亮起」。
+   * 预加载的是 2560 档预览而不是原图（见 `hooks/useAdjacentPreload`）。
+   * 这里传磁盘路径，由预加载 Hook 统一走缩略图请求队列（low 优先级）。
    *
-   * HEIC 刻意排除：它的 `<img src="pm://file/...">` 会触发主进程 libheif 转码，
-   * 预加载等于替用户白付一次几百毫秒的软解成本；相邻 HEIC 改由翻页时的
-   * WebCodecs 硬解接管（见 `lib/heic/heicDisplay.ts`）。
+   * HEIC 刻意排除：2560 档需要渲染层 WebCodecs 做一次完整硬解，
+   * 预加载等于替用户白付相邻两张的解码成本；相邻 HEIC 改由翻页时按需解
+   * （见 `lib/heic/heicThumbnail.ts`）。
    */
   const quickLookPreloadSources = useMemo(() => {
     if (quickLookIndex < 0) return [];
     const neighbors = [quickLookList[quickLookIndex - 1], quickLookList[quickLookIndex + 1]];
     return neighbors
       .filter(
-        (item): item is Photo => Boolean(item) && isImagePhoto(item) && !isHeicPath(item.path ?? '')
+        (item): item is Photo =>
+          Boolean(item) && isImagePhoto(item) && Boolean(item.path) && !isHeicPath(item.path ?? '')
       )
-      .map((item) => item.url);
+      .map((item) => item.path as string);
   }, [quickLookIndex, quickLookList]);
 
   // 翻页范围跟随「当前可见列表」（收藏夹内只翻收藏），不会跳到分类之外；

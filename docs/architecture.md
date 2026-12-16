@@ -149,6 +149,7 @@ electron/
 │   ├── config-backup.cjs     升级前快照 / 列表 / 恢复 / 运行版本记录
 │   ├── diagnostics.cjs       诊断包：脱敏汇总环境 / 配置规模 / 健康 / 性能汇总 / 崩溃 / 下一步
 │   ├── perf.cjs              本地性能计量：阶段分位数 / 命中计数 / 读写字节 / 事件循环延迟（纯内存）
+│   ├── activity.cjs          长任务平台反馈：Dock 进度条 / 窗口不在前台时的完成本地通知
 │   ├── media-pipeline.cjs    媒体管线组合根（缓存 / 限流器 / 两服务装配 + IPC 注册）
 │   ├── livp.cjs              .livp 实况照片包解析（主图 / 视频条目偏移，不解压落盘）
 │   ├── migrations.cjs        config / ai-cache 的版本迁移
@@ -299,6 +300,10 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 整图预览 | HEIC / `.livp` 转码按显示上限编码（最长边 2560、q0.82），不再按原分辨率落盘；缓存文件名带**代际前缀**（`full-v3-…` / `livp-v3-…`），key 按内容指纹 `fileId`；旧代际在首屏后空闲清理与定时清理时按名字删除、后续按需重建 | `electron/main/media/full-preview.cjs`、`electron/main/media-pipeline.cjs` |
 | 性能读数 | 主进程把阶段耗时（扫描 / 元数据 / 导入准备 / 缩略图生成 / 整图预览 / 清理）、缓存命中计数、读写字节与事件循环延迟只留在内存环形缓冲；渲染层用 `performance` 采样启动首屏 / 搜索 / 详情首帧 / QuickLook 首帧。只读展示在「数据与备份 · 健康检查」折叠区，诊断包只带汇总数字，不带路径 | `electron/main/perf.cjs`、`src/lib/perf/perfMetrics.ts`、`src/components/modal/DataAssetsModal.tsx` |
 | 启动与恢复 | 首屏前不做全目录缩略图 stat：把强制清理延到窗口可见后空闲 30 秒；派生缓存异步懒加载（加载期间同步查询按未命中处理，退出仍同步落盘）；恢复图库多来源并发受控扫描（共享 `statLimiter`），导入准备先命中 `file-ids.json` + 元数据缓存再决定是否读盘 | `electron/main.cjs`、`electron/main/media/derived-cache.cjs`、`src/hooks/useLibraryImport.ts`、`electron/main/media/index-service.cjs` |
+| 派生缓存写盘 | 增量日志 `<cache>.journal`（每行 `[key, value]`）：首次写入与累计 2000 条时压缩成主文件并清空日志，其余只追加；加载 = 主文件 + 回放日志（坏行跳过），损坏主文件按空缓存处理；写盘失败保留脏标记，退出 `flushSync` 同步落盘 | `electron/main/media/derived-cache.cjs` |
+| QuickLook 取图 | 首帧只取 2560 档预览（`requestThumbnail`，复用缩略图队列 / 磁盘缓存 / HEIC 硬解），放大到 1.25x 以上才按需加载原图；相邻预加载改为 2560 档 low 优先级路径；翻页淡出层复用上一张已解码地址；缩放状态按 `photoId` 归属，翻页首帧直接回到 1x | `src/hooks/useQuickLookPreviewSrc.ts`、`src/hooks/useAdjacentPreload.ts`、`src/hooks/usePhotoZoom.ts`、`src/lib/media/quickLookPreview.ts` |
+| 拼音搜索 | 内置系统音译生成的汉字拼音表（U+4E00–U+9FFF，411 个音节，约 55 KB base64），搜索索引 WeakMap 多存全拼与首字母串；`lvxing` / `lx` 等纯字母词命中中文文件名 / 标签 / 描述，原文命中仍排在拼音命中之前；条件条显示「按拼音匹配：旅行」 | `src/lib/filter/pinyin.ts`、`src/lib/filter/pinyinData.ts`、`src/lib/filter/filters.ts`、`src/hooks/useLibraryDerived.ts` |
+| 长任务平台反馈 | 各长任务（导入 / 恢复 / 重复检测 / 人物识别 / 导出）把进度报进活动 store，顶栏统一指示器可展开取消；主进程用 `setProgressBar` 显示 Dock 进度，任务完成且窗口不在前台时发本地 `Notification`（点击恢复窗口）；只传任务名 / 0–1 进度 / 摘要，不传路径与文件名 | `src/lib/state/activity.ts`、`src/components/common/ActivityIndicator.tsx`、`electron/main/activity.cjs` |
 | HEIC 解码 | 渲染层解析 HEIC 容器后交给 WebCodecs 硬解；缩略图优先解内嵌 `thmb` 小图（约 5–60ms）；失败回退主进程 worker 里的 libheif | `src/lib/heic/`、`electron/lib/heic-converter.cjs` |
 | 虚拟化 | 网格与列表只渲染视口内元素（含 overscan），滚动事件 rAF 节流 | `src/components/grid/ImageGrid.tsx`、`src/hooks/useVirtualViewport.ts` |
 | 内存治理 | 真 LRU（命中刷新 + 逐项淘汰）+ `volatile` / `sticky` 分级；主进程按 RSS 广播内存压力，渲染进程另有堆占用巡检 | `src/lib/cache/cacheManager.ts` |

@@ -36,6 +36,8 @@ interface ContextBarProps {
   filters: PhotoFilters;
   /** 搜索词也要进条件条，否则「收藏夹里还叠着搜索」看不见 */
   searchQuery: string;
+  /** 结果里有拼音命中的中文词时的解释（如「按拼音匹配：旅行」）；无则不显示 */
+  searchHint?: string | null;
   /** 当前筛选恰好等于某智能相簿的条件时，显示相簿名 */
   activeAlbumName?: string;
   /** 单条筛选条件的清除补丁 */
@@ -320,6 +322,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
   onClearLocation,
   filters,
   searchQuery,
+  searchHint,
   activeAlbumName,
   onPatch,
   onResetFilters,
@@ -465,6 +468,14 @@ const ContextBar: React.FC<ContextBarProps> = ({
                   </span>
                 </button>
               ))}
+              {searchHint && (
+                <span
+                  className="hidden shrink-0 items-center rounded-md bg-[var(--bg-input)] px-1.5 py-1 text-micro text-[var(--text-tertiary)] md:inline-flex"
+                  title="当前结果里有按拼音命中的照片"
+                >
+                  {searchHint}
+                </span>
+              )}
             </>
           )}
         </div>

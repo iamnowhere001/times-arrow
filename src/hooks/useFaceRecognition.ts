@@ -10,6 +10,7 @@ import {
 } from '@/types';
 import { photoTakenTime } from '@/lib/media/photoTime';
 import { isImagePhoto } from '@/utils';
+import { finishActivity, reportActivity } from '@/lib/state/activity';
 
 const IDLE_SCAN: FaceScanState = {
   isScanning: false,
@@ -42,6 +43,10 @@ export function useFaceRecognition(photos: Photo[]) {
   const personRequestRef = useRef(0);
   const [model, setModel] = useState<FaceModelStatus | null>(null);
   const [scan, setScan] = useState<FaceScanState>(IDLE_SCAN);
+  /** 扫描活动上报：开始 / 结束 / 是否由用户取消 / 完成摘要 */
+  const scanActiveRef = useRef(false);
+  const scanCancelledRef = useRef(false);
+  const scanDoneSummaryRef = useRef('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,14 +105,15 @@ export function useFaceRecognition(photos: Photo[]) {
       setScan(progress);
     });
     const offDone = window.electronAPI.onFaceScanDone((summary: FaceScanDone) => {
-      setScan((prev) => ({ ...prev, isScanning: false, phase: 'done' }));
-      setNotice(
+      const message =
         summary.faces > 0
           ? `识别完成：${summary.faces} 张人脸，${summary.people} 位人物${
               summary.failed > 0 ? `，${summary.failed} 张失败` : ''
             }`
-          : '识别完成：这批照片里没有找到人脸'
-      );
+          : '识别完成：这批照片里没有找到人脸';
+      scanDoneSummaryRef.current = message;
+      setScan((prev) => ({ ...prev, isScanning: false, phase: 'done' }));
+      setNotice(message);
       void refreshPeople();
       void refreshStatus();
     });
@@ -170,6 +176,8 @@ export function useFaceRecognition(photos: Photo[]) {
       setError(result.error);
       return;
     }
+    scanCancelledRef.current = false;
+    scanDoneSummaryRef.current = '';
     setScan({
       isScanning: true,
       phase: 'preparing',
@@ -182,6 +190,7 @@ export function useFaceRecognition(photos: Photo[]) {
   }, []);
 
   const cancelScan = useCallback(() => {
+    scanCancelledRef.current = true;
     void window.electronAPI.cancelFaceScan();
   }, []);
 
@@ -384,6 +393,41 @@ export function useFaceRecognition(photos: Photo[]) {
     setSelectedPerson(null);
     setPersonPhotos([]);
   }, []);
+
+  /** 人物扫描同步到统一活动状态（顶栏指示器 / Dock 进度 / 完成通知） */
+  const {
+    isScanning: scanIsRunning,
+    current: scanCurrent,
+    done: scanDone,
+    total: scanTotal,
+    phase: scanPhase,
+  } = scan;
+  useEffect(() => {
+    if (scanIsRunning) {
+      scanActiveRef.current = true;
+      reportActivity({
+        id: 'face-scan',
+        kind: 'faces',
+        label: '识别人物',
+        detail: scanCurrent || undefined,
+        progress: scanTotal > 0 ? Math.min(1, scanDone / scanTotal) : null,
+        cancel: cancelScan,
+      });
+      return;
+    }
+    if (!scanActiveRef.current) return;
+    scanActiveRef.current = false;
+    if (scanCancelledRef.current) {
+      finishActivity('face-scan', { state: 'cancelled' });
+    } else if (scanPhase === 'error') {
+      finishActivity('face-scan', { state: 'failed' });
+    } else {
+      finishActivity('face-scan', {
+        state: 'done',
+        summary: scanDoneSummaryRef.current || '人物识别完成',
+      });
+    }
+  }, [scanIsRunning, scanCurrent, scanDone, scanTotal, scanPhase, cancelScan]);
 
   return {
     status,

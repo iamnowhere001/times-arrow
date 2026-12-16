@@ -6,7 +6,9 @@
  * - 位移约束：画面边缘不越过视口，避免把照片拖出屏幕；
  * - 双击在 1x / 2x 之间切换（Photos.app 习惯）。
  *
- * 容器与媒体层的 ref 也在这里产生，保证 `clampPosition` 读到的永远是同一对节点。
+ * 视图状态按 photoId 归属：翻页后的第一帧渲染直接读回 1x，不经过 effect 重置。
+ * 这一点是 QuickLook 两段式取图的前提 —— 上一张放大在 2x 时翻到下一张，
+ * 第一帧不能把「2x」当成新照片的缩放去触发原图解码。
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -57,76 +59,57 @@ export interface UsePhotoZoomResult {
   handleMouseUp: () => void;
 }
 
+interface ZoomView {
+  photoId: string;
+  scale: number;
+  rotation: number;
+  position: PhotoPanPosition;
+}
+
+const viewFor = (photoId: string): ZoomView => ({
+  photoId,
+  scale: 1,
+  rotation: 0,
+  position: { x: 0, y: 0 },
+});
+
 export function usePhotoZoom({ photoId, isVideo }: UsePhotoZoomParams): UsePhotoZoomResult {
-  const [scale, setScale] = useState(1);
-  const [rotation, setRotation] = useState(0);
-  const [position, setPosition] = useState<PhotoPanPosition>({ x: 0, y: 0 });
+  const [view, setView] = useState<ZoomView>(() => viewFor(photoId));
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+
+  // 渲染期直接按 photoId 归属：翻页首帧立即回到 1x / 0°，不等 effect
+  const active = view.photoId === photoId ? view : viewFor(photoId);
+  const { scale, rotation, position } = active;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const mediaRef = useRef<HTMLDivElement>(null);
 
+  /** 写入当前照片的视图：上一张遗留的状态一律丢弃（按 photoId 归属） */
+  const updateView = useCallback(
+    (updater: (base: ZoomView) => ZoomView) => {
+      setView((previous) => updater(previous.photoId === photoId ? previous : viewFor(photoId)));
+    },
+    [photoId]
+  );
+
   useEffect(() => {
-    setScale(1);
-    setRotation(0);
-    setPosition({ x: 0, y: 0 });
+    setIsDragging(false);
   }, [photoId]);
 
   /**
-   * 以某个屏幕点为中心缩放：该点下方的画面内容保持不动。
-   * 这是图片查看器最关键的「手感」——只做中心缩放时，放大人脸需要反复来回拖。
+   * 把位移约束在「画面边缘不越过视口」的范围内，避免把照片拖出屏幕再也找不回来。
+   * 读取当前 DOM 尺寸（含 transform），传入确定的 scale / rotation 以避开闭包陈旧值。
    */
-  const zoomTo = useCallback(
-    (next: number, clientX?: number, clientY?: number) => {
-      const target = clampScale(next);
-      const container = containerRef.current;
-      if (!container || target <= 1 || scale <= 0) {
-        setScale(target);
-        if (target <= 1) setPosition({ x: 0, y: 0 });
-        return;
-      }
-
-      const rect = container.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const px = clientX ?? cx;
-      const py = clientY ?? cy;
-      // 光标下的内容在「未缩放坐标系」中的位置
-      const ux = (px - cx - position.x) / scale;
-      const uy = (py - cy - position.y) / scale;
-
-      setScale(target);
-      setPosition({
-        x: px - cx - ux * target,
-        y: py - cy - uy * target,
-      });
-    },
-    [position.x, position.y, scale]
-  );
-
-  const handleZoom = useCallback((delta: number) => zoomTo(scale + delta), [scale, zoomTo]);
-
-  /** 双击在 1x 与 2x 之间切换（Photos.app 习惯） */
-  const handleToggleZoom = useCallback(() => {
-    if (scale > 1) {
-      setScale(1);
-      setPosition({ x: 0, y: 0 });
-    } else {
-      setScale(2);
-    }
-  }, [scale]);
-
-  /** 把位移约束在「画面边缘不越过视口」的范围内，避免把照片拖出屏幕再也找不回来 */
-  const clampPosition = useCallback(
-    (pos: PhotoPanPosition, s: number, rot: number) => {
+  const clampPositionFor = useCallback(
+    (pos: PhotoPanPosition, s: number, rot: number): PhotoPanPosition => {
       const container = containerRef.current;
       const media = mediaRef.current;
       if (!container || !media) return pos;
 
       const cRect = container.getBoundingClientRect();
       const mRect = media.getBoundingClientRect();
-      const current = scale || 1;
+      const current = s || 1;
       let baseW = mRect.width / current;
       let baseH = mRect.height / current;
       // 旋转 90° / 270° 时长宽互换
@@ -143,14 +126,65 @@ export function usePhotoZoom({ photoId, isVideo }: UsePhotoZoomParams): UsePhoto
         y: Math.min(maxY, Math.max(-maxY, pos.y)),
       };
     },
-    [scale]
+    []
   );
 
-  // 缩放 / 旋转后重新约束位置
+  /**
+   * 以某个屏幕点为中心缩放：该点下方的画面内容保持不动。
+   * 这是图片查看器最关键的「手感」—— 只做中心缩放时，放大人脸需要反复来回拖。
+   */
+  const zoomTo = useCallback(
+    (next: number, clientX?: number, clientY?: number) => {
+      const target = clampScale(next);
+      const container = containerRef.current;
+      if (!container || target <= 1 || scale <= 0) {
+        updateView((base) => ({
+          ...base,
+          scale: target,
+          position: target <= 1 ? { x: 0, y: 0 } : base.position,
+        }));
+        return;
+      }
+
+      const rect = container.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const px = clientX ?? cx;
+      const py = clientY ?? cy;
+      // 光标下的内容在「未缩放坐标系」中的位置
+      const ux = (px - cx - position.x) / scale;
+      const uy = (py - cy - position.y) / scale;
+
+      updateView((base) => ({
+        ...base,
+        scale: target,
+        position: {
+          x: px - cx - ux * target,
+          y: py - cy - uy * target,
+        },
+      }));
+    },
+    [position.x, position.y, scale, updateView]
+  );
+
+  const handleZoom = useCallback((delta: number) => zoomTo(scale + delta), [scale, zoomTo]);
+
+  /** 双击在 1x 与 2x 之间切换（Photos.app 习惯） */
+  const handleToggleZoom = useCallback(() => {
+    updateView((base) =>
+      base.scale > 1 ? { ...base, scale: 1, position: { x: 0, y: 0 } } : { ...base, scale: 2 }
+    );
+  }, [updateView]);
+
+  // 缩放 / 旋转后重新约束位置（位移未变化时不替换快照，避免无意义重渲染）
   useEffect(() => {
     if (isVideo) return;
-    setPosition((prev) => clampPosition(prev, scale, rotation));
-  }, [scale, rotation, isVideo, clampPosition]);
+    updateView((base) => {
+      const clamped = clampPositionFor(base.position, base.scale, base.rotation);
+      if (clamped.x === base.position.x && clamped.y === base.position.y) return base;
+      return { ...base, position: clamped };
+    });
+  }, [scale, rotation, isVideo, updateView, clampPositionFor]);
 
   // 滚轮 / 触控板捏合缩放：必须用非 passive 监听才能 preventDefault（否则会触发整页缩放）
   useEffect(() => {
@@ -165,15 +199,16 @@ export function usePhotoZoom({ photoId, isVideo }: UsePhotoZoomParams): UsePhoto
     return () => el.removeEventListener('wheel', onWheel);
   }, [isVideo, scale, zoomTo]);
 
-  const handleRotate = useCallback((deg: number) => {
-    setRotation((prev) => prev + deg);
-  }, []);
+  const handleRotate = useCallback(
+    (deg: number) => {
+      updateView((base) => ({ ...base, rotation: base.rotation + deg }));
+    },
+    [updateView]
+  );
 
   const resetView = useCallback(() => {
-    setScale(1);
-    setRotation(0);
-    setPosition({ x: 0, y: 0 });
-  }, []);
+    updateView((base) => ({ ...base, scale: 1, rotation: 0, position: { x: 0, y: 0 } }));
+  }, [updateView]);
 
   const readTransform = useCallback(() => mediaRef.current?.style.transform ?? '', []);
 
@@ -187,9 +222,14 @@ export function usePhotoZoom({ photoId, isVideo }: UsePhotoZoomParams): UsePhoto
 
   const handleMouseMove = (e: ReactMouseEvent) => {
     if (!isDragging) return;
-    setPosition(
-      clampPosition({ x: e.clientX - dragStart.x, y: e.clientY - dragStart.y }, scale, rotation)
-    );
+    updateView((base) => ({
+      ...base,
+      position: clampPositionFor(
+        { x: e.clientX - dragStart.x, y: e.clientY - dragStart.y },
+        base.scale,
+        base.rotation
+      ),
+    }));
   };
 
   const handleMouseUp = () => setIsDragging(false);

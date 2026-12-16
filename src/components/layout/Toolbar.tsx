@@ -16,6 +16,7 @@ import FilterPanel from '@/components/filter/FilterPanel';
 import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill';
 import { FunnelIcon } from '@/components/icons';
 import Glyph from '@/components/common/Glyph';
+import ActivityIndicator from '@/components/common/ActivityIndicator';
 import SidebarToggleButton from '@/components/layout/SidebarToggleButton';
 
 interface ToolbarProps {
@@ -467,6 +468,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
             排序 / 缩放 / 网格与列表切换已下沉到情境条（视图条），
             顶栏只保留「作用于整个应用」的动作：搜索、筛选与详情面板。 */}
         <div className="flex shrink-0 items-center gap-1">
+          <ActivityIndicator />
           {hasPhotos && (
             <ToolButton
               onClick={() => layoutActions.setDetailsPaneOpen(!isDetailsPaneOpen)}

@@ -17,6 +17,7 @@ import {
   endOfDayFromInput,
   toggleInList,
   buildFilterChips,
+  describePinyinMatch,
   type FilterContext,
 } from '@/lib/filter/filters';
 import { makePhoto, localTime } from './fixtures';
@@ -222,6 +223,63 @@ describe('matchesSearch（含索引缓存）', () => {
     mutable.aiDescription = 'dog on a sofa';
     expect(matchesSearch(mutable, 'cat')).toBe(false);
     expect(matchesSearch(mutable, 'dog')).toBe(true);
+  });
+});
+
+describe('拼音搜索（全拼 / 首字母，2026-12-16 P1）', () => {
+  const travel = makePhoto({
+    id: 'py-1',
+    name: '2024-旅行.jpg',
+    tags: ['西湖'],
+  });
+  const plain = makePhoto({ id: 'py-2', name: 'README.md', tags: ['notes'] });
+
+  it('全拼命中中文文件名 / 标签（lvxing 与 luxing 都命中「旅行」）', () => {
+    expect(matchesSearch(travel, 'lvxing')).toBe(true);
+    expect(matchesSearch(travel, 'luxing')).toBe(true);
+    expect(matchesSearch(travel, 'xihu')).toBe(true);
+    expect(matchesSearch(travel, 'LVXING')).toBe(true);
+  });
+
+  it('首字母命中（lx / xh），单字母不走拼音避免过宽', () => {
+    expect(matchesSearch(travel, 'lx')).toBe(true);
+    expect(matchesSearch(travel, 'xh')).toBe(true);
+    expect(matchesSearch(travel, 'l')).toBe(false);
+    expect(matchesSearch(travel, 'lv')).toBe(true);
+  });
+
+  it('中英混合词：每个 token 独立判断（2024 走原文、lvxing 走拼音）', () => {
+    expect(matchesSearch(travel, '2024 lvxing')).toBe(true);
+    expect(matchesSearch(travel, '2024 xh')).toBe(true);
+    expect(matchesSearch(travel, '2025 lvxing')).toBe(false);
+  });
+
+  it('纯英文条目不会被拼音串误伤', () => {
+    expect(matchesSearch(plain, 'lvxing')).toBe(false);
+    expect(matchesSearch(plain, 'readme')).toBe(true);
+  });
+
+  it('原文命中排在拼音命中之前（拼音分更低）', () => {
+    const direct = makePhoto({ id: 'py-3', name: 'xing.jpg' });
+    const pinyinHit = makePhoto({ id: 'py-4', name: '旅行.jpg' });
+    const ordered = applyPhotoFilters([pinyinHit, direct], createEmptyFilters(), 'xing');
+    expect(ordered.map((p) => p.id)).toEqual(['py-3', 'py-4']);
+  });
+
+  it('可解释提示：说明命中词与方式，直接命中原文时不显示', () => {
+    expect(describePinyinMatch([travel], 'lvxing')).toBe('按拼音匹配：旅行');
+    expect(describePinyinMatch([travel], 'lx')).toBe('按拼音首字母匹配：旅行');
+    expect(describePinyinMatch([travel], '2024')).toBeNull();
+    expect(describePinyinMatch([], 'lvxing')).toBeNull();
+    expect(describePinyinMatch([plain], 'lvxing')).toBeNull();
+  });
+
+  it('索引缓存对拼音同样生效：改名后旧拼音不再命中', () => {
+    const mutable = makePhoto({ id: 'py-5', name: '旅行.jpg' });
+    expect(matchesSearch(mutable, 'lvxing')).toBe(true);
+    mutable.name = '花园.jpg';
+    expect(matchesSearch(mutable, 'lvxing')).toBe(false);
+    expect(matchesSearch(mutable, 'huayuan')).toBe(true);
   });
 });
 

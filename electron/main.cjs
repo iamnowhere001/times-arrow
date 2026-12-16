@@ -7,6 +7,7 @@ const {
   nativeTheme,
   safeStorage,
   session,
+  Notification,
 } = require('electron');
 
 // 协议特权标记必须在 app ready 之前注册，因此协议模块要在顶层立即加载。
@@ -76,6 +77,7 @@ const { createHealthCheck, writeMigrationReport } = require('./main/health.cjs')
 const { createSecretStore } = require('./main/secret-store.cjs');
 const { createConfigBackup } = require('./main/config-backup.cjs');
 const { createDiagnostics } = require('./main/diagnostics.cjs');
+const { createActivityBridge } = require('./main/activity.cjs');
 const { createIpcRegistry } = require('./main/ipc/registry.cjs');
 const { createPerfMetrics } = require('./main/perf.cjs');
 
@@ -225,6 +227,13 @@ const win = createWindowManager({
   saveWindowState,
 });
 
+/** 长任务平台反馈：Dock 进度条 + 完成本地通知（见 main/activity.cjs） */
+const activityBridge = createActivityBridge({
+  windowManager: win,
+  logger,
+  NotificationClass: Notification,
+});
+
 /**
  * 第二个实例被单实例锁挡下后，把用户意图接回到已有窗口：
  * 还原最小化、提到最前。没有窗口时（窗口已关闭但进程还在）重建一个 ——
@@ -338,6 +347,12 @@ health.registerIpc({ handle, ok, fail });
 handle('perf-snapshot', async () =>
   ok({ main: perf.snapshot(), collectedAt: new Date().toISOString() })
 );
+
+/**
+ * 长任务平台反馈入口：渲染层上报当前长任务状态（任务名 / 0–1 进度 / 完成摘要），
+ * 主进程只用于 Dock 进度条与「窗口不在前台时」的本地通知，不接收任何路径或文件名。
+ */
+handle('activity-report', async (activity) => ok(activityBridge.apply(activity)));
 
 /**
  * 配置备份与恢复。

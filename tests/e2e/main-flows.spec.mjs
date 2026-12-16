@@ -72,6 +72,32 @@ test('双击打开 QuickLook，Esc 关闭', async () => {
   await expect(preview).toBeHidden();
 });
 
+test('QuickLook 首帧取 2560 预览，放大后切原图，翻页回到预览', async () => {
+  const card = page.getByTestId('photo-card').first();
+  const name = await card.getAttribute('data-photo-name');
+  expect(name).toBeTruthy();
+
+  await card.dblclick();
+  const preview = page.getByRole('dialog', { name: `预览 ${name}` });
+  await expect(preview).toBeVisible();
+  const mainImg = preview.locator('img[alt]:not([alt=""])');
+  await expect(mainImg).toHaveAttribute('src', /^pm:\/\/local\/thumb\//);
+
+  // 放大到 2x（超过 1.25x 阈值）才切原图
+  await mainImg.dblclick();
+  await expect(mainImg).toHaveAttribute('src', /^pm:\/\/local\/file\//, { timeout: 8000 });
+
+  // 翻到下一张：缩放按 photoId 回到 1x，首帧应重新是预览档而不是沿用上一张的原图
+  const dialog = page.locator('[role="dialog"][aria-modal="true"]');
+  await page.keyboard.press('ArrowRight');
+  await expect(dialog).not.toHaveAttribute('aria-label', `预览 ${name}`);
+  await expect(dialog.locator('img[alt]:not([alt=""])')).toHaveAttribute(
+    'src',
+    /^pm:\/\/local\/thumb\//
+  );
+  await page.keyboard.press('Escape');
+});
+
 test('选中后批量重命名，磁盘文件名真的改变', async () => {
   const card = page.getByTestId('photo-card').first();
   const originalName = await card.getAttribute('data-photo-name');

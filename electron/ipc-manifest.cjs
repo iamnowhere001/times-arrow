@@ -403,6 +403,13 @@ const INVOKE = [
     doc: '本地性能汇总：主进程内存中的阶段耗时分位数 / 命中计数 / 读写字节 / 事件循环延迟；只读、不含路径与照片内容',
   },
   {
+    method: 'reportActivity',
+    channel: 'activity-report',
+    params: [{ name: 'activity', type: 'ActivityReportPayload' }],
+    ret: 'boolean',
+    doc: '上报长任务平台反馈（Dock 进度条 / 窗口不在前台时的完成本地通知）；只接收任务名、0–1 进度与摘要，不接收路径',
+  },
+  {
     method: 'updateMenuState',
     channel: 'update-menu-state',
     params: [{ name: 'state', type: '{ hasSelection: boolean; hasPhotos: boolean }' }],

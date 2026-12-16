@@ -9,7 +9,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Photo } from '@/types';
 import { isVideoPhoto } from '@/utils';
-import { usePhotoFullSrc } from '@/hooks/usePhotoFullSrc';
 
 /** 图片交叉淡入的过渡时长；与舞台层 CSS duration 保持一致 */
 const MEDIA_CROSSFADE_MS = 500;
@@ -20,12 +19,16 @@ export interface PhotoCrossfadeSnapshot {
   photo: Photo;
   /** 快照读到的当时变换（缩放 / 平移） */
   transform: string;
+  /** 快照读到的当时画面地址（预览档 / 原图）；不重新解码上一张的原图 */
+  src: string | null;
 }
 
 export interface UsePhotoCrossfadeParams {
   photo: Photo;
   /** 读主图层此刻的 transform：快照要连读它当时的缩放 / 平移 */
   readTransform: () => string;
+  /** 当前实际显示的地址（QuickLook 两段式取图的第一段 / 第二段） */
+  currentSrc: string | null;
   imageReady: boolean;
   imageFailed: boolean;
 }
@@ -43,12 +46,13 @@ export interface UsePhotoCrossfadeResult {
 export function usePhotoCrossfade({
   photo,
   readTransform,
+  currentSrc,
   imageReady,
   imageFailed,
 }: UsePhotoCrossfadeParams): UsePhotoCrossfadeResult {
-  const prevPhotoRef = useRef(photo);
+  const prevRef = useRef<{ photo: Photo; src: string | null }>({ photo, src: currentSrc });
   const [outgoing, setOutgoing] = useState<PhotoCrossfadeSnapshot | null>(null);
-  const outgoingSrc = usePhotoFullSrc(outgoing?.photo ?? null, { passive: true });
+  const outgoingSrc = outgoing?.src ?? null;
 
   // 快照层的尺寸规则：与它当时在主层里的呈现方式保持一致（占位分支 / 自适应分支），
   // 否则过渡的瞬间会看到一次尺寸跳动
@@ -58,17 +62,18 @@ export function usePhotoCrossfade({
   const outgoingBoxed = Boolean(outgoing?.photo.thumbnail) && outgoingRatio > 0;
 
   useLayoutEffect(() => {
-    const prev = prevPhotoRef.current;
-    if (prev.id === photo.id) return;
-    prevPhotoRef.current = photo;
+    const prev = prevRef.current;
+    prevRef.current = { photo, src: currentSrc };
+    if (prev.photo.id === photo.id) return;
 
-    if (isVideoPhoto(prev) || isVideoPhoto(photo)) {
+    if (isVideoPhoto(prev.photo) || isVideoPhoto(photo)) {
       setOutgoing(null);
       return;
     }
-    // 此时 DOM 上仍是上一张的变换（缩放重置发生在 passive effect 里，晚于这里）
-    setOutgoing({ photo: prev, transform: readTransform() });
-  }, [photo, readTransform]);
+    // 此时 DOM 上仍是上一张的变换（缩放重置发生在 passive effect 里，晚于这里）；
+    // 快照只复用上一张已经解码的预览地址，不再为淡出层加载原图。
+    setOutgoing({ photo: prev.photo, transform: readTransform(), src: prev.src });
+  }, [photo, currentSrc, readTransform]);
 
   useEffect(() => {
     if (!outgoing) return;

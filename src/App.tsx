@@ -364,6 +364,7 @@ const App: React.FC = () => {
     emptyKind,
     emptyCopy,
     libraryViewLabel,
+    searchPinyinHint,
     liveVideoOfImage,
     displayPhotos,
   } = useLibraryDerived({
@@ -1674,6 +1675,7 @@ const App: React.FC = () => {
                 onClearLocation={handleClearLocation}
                 filters={filters}
                 searchQuery={searchQuery}
+                searchHint={searchPinyinHint}
                 activeAlbumName={
                   activeManualAlbum?.name ??
                   albums.find((album) => album.id === activeAlbumId)?.name

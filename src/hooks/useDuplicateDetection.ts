@@ -54,6 +54,8 @@ import { clearDecisionSession } from '@/lib/duplicate/decisionSession';
 import { logger } from '@/lib/logger';
 import { movePhotosToTrash } from '@/lib/fs/fileOperations';
 import { bridgeUnavailableText } from '@/lib/platform/runtime';
+import { finishActivity, reportActivity } from '@/lib/state/activity';
+import { scanOverallPercentOf } from '@/lib/duplicate/scanProgress';
 import { markTrashExplained, shouldExplainTrash } from '@/lib/fs/trashNotice';
 import { ToastAction, type ToastType } from '@/types/toast';
 
@@ -166,6 +168,8 @@ export function useDuplicateDetection(
   const duplicateRecheckTimerRef = useRef<number | null>(null);
   /** 进行中的重复检测：取消时 abort，检测管线会在下一个分片边界停下并释放 */
   const duplicateAbortRef = useRef<AbortController | null>(null);
+  /** 活动指示器的取消入口在 handleCheckDuplicates 之后定义：用 ref 转发，避免循环依赖 */
+  const cancelDuplicatesRef = useRef<() => void>(() => {});
   /** 检测页是否在前台：后台完成时用它决定「是否需要一条完成提示」 */
   const isOpenRef = useRef(isDuplicateDetectorOpen);
   isOpenRef.current = isDuplicateDetectorOpen;
@@ -337,8 +341,18 @@ export function useDuplicateDetection(
         phase: 'exact',
       });
 
+      const activityLabel = isRepartition ? '重新分组重复照片' : '检测重复照片';
+      reportActivity({
+        id: 'duplicates',
+        kind: 'duplicates',
+        label: activityLabel,
+        progress: 0,
+        cancel: () => cancelDuplicatesRef.current(),
+      });
+
       /** 本轮找到的可见组数：收尾提示要读它，不能读尚未提交的 state ref */
       let foundGroups = 0;
+      let failed = false;
       try {
         /** 收尾时要读的跳过统计：只有最后一帧进度里带着完整分布。
          *  用对象持有而不是裸变量 —— 闭包里赋值的变量在 TS 的控制流分析里永远是初始值 */
@@ -356,6 +370,14 @@ export function useDuplicateDetection(
           (progress) => {
             latestProgress.current = progress;
             setDuplicateProgress(progress);
+            reportActivity({
+              id: 'duplicates',
+              kind: 'duplicates',
+              label: activityLabel,
+              detail: `${progress.processed}/${progress.total}`,
+              progress: scanOverallPercentOf(progress) / 100,
+              cancel: () => cancelDuplicatesRef.current(),
+            });
           }
         );
         const { visible } = filterIgnoredGroups(detectedDuplicates, ignoredGroupsRef.current);
@@ -389,6 +411,7 @@ export function useDuplicateDetection(
           }
           return;
         }
+        failed = true;
         logger.error('Error detecting duplicates:', error);
         showToast('检测重复照片失败', 'error');
       } finally {
@@ -421,6 +444,20 @@ export function useDuplicateDetection(
         if (!wasSuperseded) {
           setIsProcessingDuplicates(false);
           setIsRepartitioningDuplicates(false);
+          if (controller.signal.aborted) {
+            finishActivity('duplicates', { state: 'cancelled' });
+          } else if (failed) {
+            finishActivity('duplicates', { state: 'failed', label: activityLabel });
+          } else {
+            finishActivity('duplicates', {
+              state: 'done',
+              label: activityLabel,
+              summary:
+                foundGroups > 0
+                  ? `重复检测完成：发现 ${foundGroups} 组`
+                  : '重复检测完成：未发现重复',
+            });
+          }
         }
         // 检测结束（或取消）后回收易失缓存，把峰值内存还回去
         releaseMemory('soft', 'duplicate-scan-done');
@@ -461,6 +498,7 @@ export function useDuplicateDetection(
     setDuplicateProgress(null);
     // 用户自己点的取消，进度条消失就是反馈，不必再弹一条「已取消」
   }, []);
+  cancelDuplicatesRef.current = handleCancelDuplicates;
 
   /**
    * 离开重复检测页：**不取消扫描**（v0.8.0）。

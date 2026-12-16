@@ -17,6 +17,7 @@ import {
 } from '@/lib/media/mediaTypes';
 // 时间语义统一入口：本文件原先内联了 `dateTaken || lastModified`
 import { photoTakenTime } from '@/lib/media/photoTime';
+import { buildPinyinIndex, isPinyinTerm, normalizePinyinQuery, type PinyinIndex } from './pinyin';
 
 /** 空筛选（默认视图：全部媒体、不限定任何条件） */
 export const EMPTY_FILTERS: PhotoFilters = {
@@ -230,24 +231,27 @@ const searchParts = (photo: Photo): string[] => [
  * 拼接，等于只省下了 `toLowerCase`，输入框仍然发涩。现在命中缓存时只做几次引用 / 字符串
  * 比较，零分配；字段被原地修改（改名、换标签数组、追加标签、改 AI 描述）时依旧能失效。
  */
-const searchIndexCache = new WeakMap<
-  Photo,
-  {
-    name: string;
-    type: string;
-    make: string | undefined;
-    model: string | undefined;
-    tags: string[] | undefined;
-    tagsLength: number;
-    aiTags: string[] | undefined;
-    aiTagsLength: number;
-    aiDescription: string | undefined;
-    haystack: string;
-  }
->();
+interface SearchIndexEntry {
+  name: string;
+  type: string;
+  make: string | undefined;
+  model: string | undefined;
+  tags: string[] | undefined;
+  tagsLength: number;
+  aiTags: string[] | undefined;
+  aiTagsLength: number;
+  aiDescription: string | undefined;
+  haystack: string;
+  /** 中文拼音索引；整条文本无汉字时为 null（避免为纯英文条目白建一份） */
+  pinyin: PinyinIndex | null;
+}
 
-/** 取（或建立）照片的搜索用 haystack —— 已小写、可直接 includes */
-const searchHaystack = (photo: Photo): string => {
+const searchIndexCache = new WeakMap<Photo, SearchIndexEntry>();
+
+const CJK_RE = /[\u4e00-\u9fff]/;
+
+/** 取（或建立）照片的搜索索引条目 —— 字段未变时直接复用缓存 */
+const searchIndexEntry = (photo: Photo): SearchIndexEntry => {
   const tags = photo.tags;
   const aiTags = photo.aiTags;
   const cached = searchIndexCache.get(photo);
@@ -263,11 +267,13 @@ const searchHaystack = (photo: Photo): string => {
     cached.aiTagsLength === (aiTags?.length ?? 0) &&
     cached.aiDescription === photo.aiDescription
   ) {
-    return cached.haystack;
+    return cached;
   }
 
-  const haystack = searchParts(photo).join('\u0000').toLowerCase();
-  searchIndexCache.set(photo, {
+  const parts = searchParts(photo);
+  const joined = parts.join('\u0000');
+  const haystack = joined.toLowerCase();
+  const entry: SearchIndexEntry = {
     name: photo.name,
     type: photo.type,
     make: photo.exif?.make,
@@ -278,13 +284,29 @@ const searchHaystack = (photo: Photo): string => {
     aiTagsLength: aiTags?.length ?? 0,
     aiDescription: photo.aiDescription,
     haystack,
-  });
-  return haystack;
+    pinyin: CJK_RE.test(joined) ? buildPinyinIndex(joined) : null,
+  };
+  searchIndexCache.set(photo, entry);
+  return entry;
+};
+
+/** 取（或建立）照片的搜索用 haystack —— 已小写、可直接 includes */
+const searchHaystack = (photo: Photo): string => searchIndexEntry(photo).haystack;
+
+/** 拼音匹配：仅用于纯字母词（>= 2 字符），原 haystack 命中优先由调用方判断 */
+const matchesPinyinSearch = (entry: SearchIndexEntry, term: string): boolean => {
+  if (!entry.pinyin || !isPinyinTerm(term)) return false;
+  const query = normalizePinyinQuery(term);
+  return entry.pinyin.full.includes(query) || entry.pinyin.initials.includes(query);
 };
 
 /** 已归一化（trim + 小写）的关键词是否命中；空关键词一律通过 */
-const matchesNormalizedSearch = (photo: Photo, normalizedQuery: string): boolean =>
-  !normalizedQuery || searchHaystack(photo).includes(normalizedQuery);
+const matchesNormalizedSearch = (photo: Photo, normalizedQuery: string): boolean => {
+  if (!normalizedQuery) return true;
+  const entry = searchIndexEntry(photo);
+  if (entry.haystack.includes(normalizedQuery)) return true;
+  return matchesPinyinSearch(entry, normalizedQuery);
+};
 
 /**
  * 结构化搜索条件。
@@ -391,15 +413,49 @@ const searchScoreOf = (photo: Photo, parsed: ParsedSearchQuery): number => {
   let score = parsed.cameras.length * 8 + parsed.dates.length * 4;
   const nameLength = photo.name.length;
 
+  const pinyin = searchIndexEntry(photo).pinyin;
   for (const term of parsed.terms) {
     const position = haystack.indexOf(term);
-    if (position < 0) continue;
-    if (position === 0) score += haystack.startsWith(`${term}\u0000`) ? 100 : 60;
-    else if (position < nameLength) score += 40;
-    else score += 10;
+    if (position >= 0) {
+      if (position === 0) score += haystack.startsWith(`${term}\u0000`) ? 100 : 60;
+      else if (position < nameLength) score += 40;
+      else score += 10;
+      continue;
+    }
+    // 拼音命中给较低分：原 haystack 命中（哪怕只在 AI 描述里）始终排在拼音匹配之前
+    if (!pinyin || !isPinyinTerm(term)) continue;
+    const query = normalizePinyinQuery(term);
+    if (pinyin.full.includes(query)) score += 8;
+    else if (pinyin.initials.includes(query)) score += 4;
   }
   return score;
 };
+
+/**
+ * 解释「按拼音匹配了哪个中文词」。
+ *
+ * 只扫描前 200 条结果：提示只是解释，不值得为它遍历整库；返回 null 表示当前结果
+ * 没有任何一条是靠拼音命中的（例如直接命中了文件名里的英文），界面不必显示提示。
+ */
+export function describePinyinMatch(photos: Photo[], rawQuery: string): string | null {
+  const terms = parseSearchQuery(rawQuery).terms.filter(isPinyinTerm);
+  if (terms.length === 0) return null;
+  for (const photo of photos.slice(0, 200)) {
+    const entry = searchIndexEntry(photo);
+    const pinyin = entry.pinyin;
+    if (!pinyin) continue;
+    for (const term of terms) {
+      // 直接命中原文的条目不归功于拼音
+      if (entry.haystack.includes(term)) continue;
+      const query = normalizePinyinQuery(term);
+      const full = pinyin.segments.find((segment) => segment.full.includes(query));
+      if (full) return `按拼音匹配：${full.text}`;
+      const initials = pinyin.segments.find((segment) => segment.initials.includes(query));
+      if (initials) return `按拼音首字母匹配：${initials.text}`;
+    }
+  }
+  return null;
+}
 
 /**
  * 关键词匹配：文件名 / MIME / 相机机型 / 用户标签 / AI 标签与描述。

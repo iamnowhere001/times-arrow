@@ -258,6 +258,15 @@ declare global {
     eventLoopDelayMs: PerfStatsSummary;
   }
 
+  /** 长任务平台反馈上报（主进程只用于 Dock 进度条与本地通知，不含路径） */
+  interface ActivityReportPayload {
+    taskId: string;
+    label: string;
+    progress: number | null;
+    state: 'running' | 'done' | 'cancelled' | 'failed';
+    summary?: string;
+  }
+
   interface PerfMetricsPayload {
     main: PerfMainSnapshot;
     collectedAt: string;

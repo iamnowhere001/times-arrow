@@ -135,6 +135,81 @@ async function withReadonlyDir(run) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 
+  section('5. 增量日志：追加不改主文件，日志可回放，压缩前坏行不拖垮整份缓存');
+  {
+    const dir = tempDir('pm-derived-journal-');
+    const filePath = path.join(dir, 'cache.json');
+    const journalPath = `${filePath}.journal`;
+    const written = [];
+    const metrics = {
+      recordBytes: (kind, bytes) => {
+        if (kind === 'written') written.push(bytes);
+      },
+      count: () => {},
+      timing: () => {},
+    };
+    const cache = createDerivedCache({ filePath, logger: { warn: () => {} }, metrics });
+    const k1 = cache.keyOf('/photos/j1.jpg', { size: 1, mtimeMs: 10 });
+    const k2 = cache.keyOf('/photos/j2.jpg', { size: 2, mtimeMs: 20 });
+    const k3 = cache.keyOf('/photos/j3.jpg', { size: 3, mtimeMs: 30 });
+
+    cache.set(k1, 'one');
+    await cache.flush();
+    check('首次落盘生成主文件（压缩写）', fs.existsSync(filePath), filePath);
+    const mainAfterFirst = fs.readFileSync(filePath, 'utf8');
+    const firstBytes = written.reduce((sum, n) => sum + n, 0);
+    check('日志此时为空（已随压缩清空）', fs.readFileSync(journalPath, 'utf8') === '');
+
+    written.length = 0;
+    cache.set(k2, 'two');
+    await cache.flush();
+    const appendBytes = written.reduce((sum, n) => sum + n, 0);
+    check('追加写不再重写主文件', fs.readFileSync(filePath, 'utf8') === mainAfterFirst);
+    check(
+      '增量只追加一条日志，字节数远小于整份压缩',
+      appendBytes > 0 && appendBytes < firstBytes,
+      `${appendBytes} < ${firstBytes}`
+    );
+    check('日志里有新条目', fs.readFileSync(journalPath, 'utf8').includes('two'));
+
+    // 半行 / 坏行只跳过那一条，不影响其它日志与主文件
+    fs.appendFileSync(journalPath, '{"broken":\nnot-json\n');
+    const reopened = createDerivedCache({ filePath, logger: { warn: () => {} } });
+    await reopened.ready();
+    check(
+      '重开后主文件 + 日志合并命中',
+      reopened.get(k1) === 'one' && reopened.get(k2) === 'two',
+      `${reopened.get(k1)} / ${reopened.get(k2)}`
+    );
+
+    // 退出路径 flushSync 同样走增量追加；到阈值后压缩回主文件并清空日志
+    const small = createDerivedCache({
+      filePath: path.join(dir, 'small.json'),
+      logger: { warn: () => {} },
+      compactEntries: 3,
+    });
+    small.set(k1, 'one');
+    small.flushSync(); // 首次压缩
+    small.set(k2, 'two');
+    small.flushSync(); // 追加 1 条
+    small.set(k3, 'three');
+    small.flushSync(); // 追加 2 条（日志累计 2）
+    const smallJournal = `${path.join(dir, 'small.json')}.journal`;
+    const beforeCompact = fs.readFileSync(smallJournal, 'utf8').trim().split('\n').length;
+    check('未到阈值前只追加日志（2 条）', beforeCompact === 2, String(beforeCompact));
+
+    const k4 = small.keyOf('/photos/j4.jpg', { size: 4, mtimeMs: 40 });
+    small.set(k4, 'four');
+    small.flushSync(); // 2 + 1 >= 3 → 压缩
+    const main = JSON.parse(fs.readFileSync(path.join(dir, 'small.json'), 'utf8'));
+    check(
+      '达到阈值后压缩：主文件含全部条目、日志清空',
+      Object.keys(main.entries).length === 4 && fs.readFileSync(smallJournal, 'utf8') === '',
+      `${Object.keys(main.entries).length} 条`
+    );
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+
   summary();
 })().catch((error) => {
   console.error(error);
