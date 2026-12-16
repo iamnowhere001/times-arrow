@@ -301,7 +301,8 @@ describe('侧栏跨模块常驻（静态断言）', () => {
     for (const name of ['navSelect', 'tagSelect', 'folderSelect', 'smartAlbumSelect']) {
       const start = app.indexOf(`const ${name} = useCallback(`);
       expect(start, `${name} 未找到`).toBeGreaterThan(-1);
-      const body = app.slice(start, app.indexOf(');', start));
+      // 结束边界取 useCallback 的收尾 `  );`，不能用第一个 `);` —— 那会停在函数体第一条语句的末尾
+      const body = app.slice(start, app.indexOf('\n  );', start));
       expect(body, `${name} 应先调用 backToLibrary()`).toContain('backToLibrary();');
     }
   });

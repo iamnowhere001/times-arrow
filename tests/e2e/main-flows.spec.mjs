@@ -52,7 +52,7 @@ test('导入目录后首屏出现照片', async () => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
   }, library.dir);
 
-  await page.getByRole('button', { name: '导入图片或文件夹' }).click();
+  await page.getByRole('button', { name: '导入文件或文件夹' }).click();
 
   await waitForLoadingGone(page);
   const count = await waitForFirstScreen(page, { min: 10 });
