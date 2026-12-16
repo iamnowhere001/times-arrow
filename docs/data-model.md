@@ -1,6 +1,6 @@
 # 数据模型与持久化
 
-> **最后更新**：2026-12-13 · **适用版本**：0.7.9
+> **最后更新**：2026-12-16 · **适用版本**：0.7.9
 > **事实源**：`src/types/index.ts`（领域类型）、`electron/lib/fingerprint.cjs`（指纹算法）、`electron/main/store.cjs`（写盘）、`electron/main/migrations.cjs`（迁移）
 
 ## 本文负责什么
@@ -76,7 +76,7 @@
 | `metadata-hash.json` | 路径 + 体积 + mtime → 64 bit 感知哈希（生成缩略图时顺手算出） | `media-pipeline.cjs`（`media/derived-cache.cjs` 落盘） | 可再生；只为「重复检测不必重新解码」服务，丢了只是重算；不进配置 / 备份 / 诊断包 |
 | `file-ids.json` | 路径 + 体积 + mtime → 内容指纹（启动免重算） | `media/identity-cache.cjs` | 可再生；只是备忘录，标注仍只认内容指纹（ADR-032） |
 
-**渲染层的 `localStorage` 只装「开关与视图偏好」**：主题镜像、网格密度、时光画廊布局、幻灯片间隔、视频预取开关、废纸篓提示已读。
+**渲染层的 `localStorage` 只装「开关与视图偏好」**：主题镜像、网格密度、时光画廊布局 / 密度 / 上次停留月份（`pm:timeline-anchor`）、幻灯片间隔、视频预取开关、废纸篓提示已读。
 它们**不参与备份 / 迁移 / 诊断**，原因是三条都成立：
 
 1. **不是用户数据**：丢了就是回到默认值，不会让任何整理成果消失；

@@ -1,14 +1,19 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Photo } from '@/types';
 import { DotGrid } from '@/components/common/DotField';
-import { buildGridLayout, CARD_PADDING } from '@/lib/grid/justifiedLayout';
+import { CARD_PADDING } from '@/lib/grid/justifiedLayout';
 import FilmStrip from './FilmStrip';
 import TimelineMosaic from './TimelineMosaic';
 import {
+  DAY_HEADING_GAP,
+  DAY_HEADING_HEIGHT,
+  DAY_SECTION_GAP,
   MONTH_DOT,
   MONTH_DOT_LEFT,
   MONTH_LABELS,
   MOSAIC_GAP,
+  buildDayMosaicLayout,
+  isMosaicRowCentered,
   monthRangeLabel,
   type MonthGroup,
   type TimelineLayout,
@@ -24,6 +29,8 @@ interface MonthBlockProps {
   width: number;
   layout: TimelineLayout;
   isActive: boolean;
+  /** 今天的本地日历日 key，传给日章节高亮「今天」 */
+  todayKey?: number;
   onQuickLook: (photo: Photo) => void;
   registerMonth: (key: string, el: HTMLElement | null) => void;
 }
@@ -44,6 +51,7 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
   width,
   layout,
   isActive,
+  todayKey,
   onQuickLook,
   registerMonth,
 }) => {
@@ -77,17 +85,19 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
     [registerMonth, month.key]
   );
 
-  // 只有长卷需要预跑行几何；胶片视图下方这块布局用不到，别为大月份白算一遍。
-  const mosaic = useMemo(
+  // 只有长卷需要预跑日章节几何；胶片视图下方这块布局用不到，别为大月份白算一遍。
+  // 骨架高度必须与 TimelineMosaic 的日章节布局同源（buildDayMosaicLayout），
+  // 否则未挂载月份与真实内容不等高，滚动条长度和恢复位置都会漂。
+  const dayLayout = useMemo(
     () =>
       layout === 'mosaic' && width > 0
-        ? buildGridLayout(month.photos, width, rowHeight, MOSAIC_GAP)
+        ? buildDayMosaicLayout(month.photos, width, rowHeight, MOSAIC_GAP)
         : null,
     [layout, month.photos, width, rowHeight]
   );
-  const placeholderHeight = mosaic ? mosaic.totalHeight : height;
+  const placeholderHeight = dayLayout ? dayLayout.totalHeight : height;
   const range = monthRangeLabel(month.photos);
-  const skeletonRows = mosaic ? mosaic.rows.slice(0, 6) : [];
+  const skeletonDays = dayLayout ? dayLayout.days.slice(0, 2) : [];
 
   return (
     <div
@@ -97,8 +107,11 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
       aria-current={isActive ? 'true' : undefined}
     >
       {/* 月份节点：吸附在顶部的「里程碑」胶囊，节点圆点始终落在时间脊上。
-          年份也写进胶囊 —— 滚到年中时，大年份标题早已离开视口，不能只剩一个「七月」 */}
-      <div className="sticky top-0 z-10 mb-2 flex items-center py-1.5">
+          年份也写进胶囊 —— 滚到年中时，大年份标题早已离开视口，不能只剩一个「七月」。
+
+          不透明整幅底 + 高于日标题的层级是必须的：上一章被推出视口的日标题会
+          从下方滑过这条 40px 的吸附带，若没有底色或层级相同，它会盖住月份胶囊。 */}
+      <div className="sticky top-0 z-30 mb-2 flex items-center bg-[var(--bg-primary)] py-1.5">
         <span
           aria-hidden
           className={`absolute rounded-full transition-all duration-300 ${
@@ -143,6 +156,7 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
             width={width}
             rowHeight={rowHeight}
             label={`${month.year}年${MONTH_LABELS[month.month]}`}
+            todayKey={todayKey}
             onQuickLook={onQuickLook}
           />
         ) : (
@@ -150,6 +164,7 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
             photos={month.photos}
             height={height}
             label={`${month.year}年${MONTH_LABELS[month.month]}`}
+            storageKey={month.key}
             onQuickLook={onQuickLook}
           />
         )
@@ -168,28 +183,43 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
             className="pointer-events-none absolute inset-0 h-full w-full text-[var(--text-quaternary)] opacity-[0.07]"
           />
           {layout === 'mosaic' ? (
-            <div className="flex flex-col" style={{ gap: MOSAIC_GAP }}>
-              {skeletonRows.map((row, rowIndex) => (
-                <div
-                  key={rowIndex}
-                  className="flex"
-                  style={{
-                    height: row.height + CARD_PADDING * 2,
-                    paddingTop: CARD_PADDING,
-                    paddingBottom: CARD_PADDING,
-                    gap: MOSAIC_GAP,
-                  }}
-                >
-                  {row.cells.map((cell) => (
-                    <div
-                      key={cell.photo.id}
-                      className="skeleton rounded-[6px] border border-[var(--border-subtle)]"
-                      style={{
-                        width: cell.width,
-                        height: row.height,
-                      }}
-                    />
-                  ))}
+            <div className="flex flex-col" style={{ gap: DAY_SECTION_GAP }}>
+              {skeletonDays.map((day) => (
+                <div key={day.dayKey}>
+                  <div
+                    className="flex items-center gap-2"
+                    style={{ height: DAY_HEADING_HEIGHT + DAY_HEADING_GAP }}
+                  >
+                    <div className="skeleton h-3 w-16 rounded-[3px]" />
+                    <div className="skeleton h-2.5 w-8 rounded-[3px]" />
+                    <div className="h-px flex-1 bg-gradient-to-r from-[var(--border-subtle)] to-transparent" />
+                  </div>
+                  <div className="flex flex-col" style={{ gap: MOSAIC_GAP }}>
+                    {day.layout.rows.slice(0, 6).map((row, rowIndex) => (
+                      <div
+                        key={rowIndex}
+                        className="flex"
+                        style={{
+                          height: row.height + CARD_PADDING * 2,
+                          paddingTop: CARD_PADDING,
+                          paddingBottom: CARD_PADDING,
+                          gap: MOSAIC_GAP,
+                          justifyContent: isMosaicRowCentered(row, width) ? 'center' : undefined,
+                        }}
+                      >
+                        {row.cells.map((cell) => (
+                          <div
+                            key={cell.photo.id}
+                            className="skeleton rounded-[6px] border border-[var(--border-subtle)]"
+                            style={{
+                              width: cell.width,
+                              height: row.height,
+                            }}
+                          />
+                        ))}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               ))}
             </div>

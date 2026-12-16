@@ -1,7 +1,19 @@
 import React, { memo, useMemo } from 'react';
 import { Photo } from '@/types';
-import { buildGridLayout, CARD_PADDING } from '@/lib/grid/justifiedLayout';
-import { buildDayStartLabels, MOSAIC_GAP } from './timelineModel';
+import { CARD_PADDING, type GridLayout } from '@/lib/grid/justifiedLayout';
+import {
+  DAY_HEADING_GAP,
+  DAY_HEADING_HEIGHT,
+  DAY_SECTION_GAP,
+  MONTH_HEADER_HEIGHT,
+  MOSAIC_GAP,
+  buildDayMosaicLayout,
+  buildMosaicLayout,
+  formatMonthDay,
+  formatWeekday,
+  isMosaicRowCentered,
+  type DayMosaicSection,
+} from './timelineModel';
 import TimelineCard from './TimelineCard';
 import { useCardVisibility } from './useCardVisibility';
 
@@ -13,6 +25,10 @@ interface TimelineMosaicProps {
   rowHeight: number;
   label: string;
   onQuickLook: (photo: Photo) => void;
+  /** 今天的本地日历日 key（`calendarDayKey`），命中时在日标题上点亮「今天」 */
+  todayKey?: number;
+  /** 是否按自然日切章；未知时间没有日期，按连续长卷铺排 */
+  groupByDay?: boolean;
 }
 
 /**
@@ -22,8 +38,9 @@ interface TimelineMosaicProps {
  * 而滚动方向又是纵向的 —— 两种滚动叠在一起，回顾会变成操作。
  * 长卷让「向下 = 沿着时间走」只有一种方向，一个月有多少张都能一眼看全。
  *
- * 日期胶囊只落在当天第一张：它们像胶卷边缘的日期码，提示时间在走，
- * 又不会给每张照片都加一块角标。
+ * 长卷内再按「天」切章：每天一条吸顶在月份胶囊正下方的日期标题
+ * （6月11日 · 周三 · 3 项），像胶卷边缘的日期码从角标升级成时间刻度——
+ * 滚到月中时，你同时知道自己走到了哪一天。
  */
 const TimelineMosaicBase: React.FC<TimelineMosaicProps> = ({
   photos,
@@ -31,19 +48,23 @@ const TimelineMosaicBase: React.FC<TimelineMosaicProps> = ({
   rowHeight,
   label,
   onQuickLook,
+  todayKey,
+  groupByDay = true,
 }) => {
-  const layout = useMemo(
-    () => buildGridLayout(photos, width, rowHeight, MOSAIC_GAP),
-    [photos, width, rowHeight]
+  const dayLayout = useMemo(
+    () => (groupByDay ? buildDayMosaicLayout(photos, width, rowHeight, MOSAIC_GAP) : null),
+    [groupByDay, photos, width, rowHeight]
   );
-  const dayLabels = useMemo(() => buildDayStartLabels(photos), [photos]);
+  // 未知时间不按日切章，沿用同一套长卷几何直接铺满
+  const flatLayout = useMemo(
+    () => (!groupByDay ? buildMosaicLayout(photos, width, rowHeight, MOSAIC_GAP) : null),
+    [groupByDay, photos, width, rowHeight]
+  );
   // 长卷的预载只发生在纵向：上下各多一屏，横向没有可滚内容
   const { activeIds, registerRef } = useCardVisibility('320px 0px');
 
-  if (layout.rows.length === 0) return null;
-
-  return (
-    <div role="group" aria-label={label} className="flex flex-col" style={{ gap: MOSAIC_GAP }}>
+  const renderRows = (layout: GridLayout) => (
+    <div className="flex flex-col" style={{ gap: MOSAIC_GAP }}>
       {layout.rows.map((row, rowIndex) => (
         <div
           key={rowIndex}
@@ -53,6 +74,7 @@ const TimelineMosaicBase: React.FC<TimelineMosaicProps> = ({
             paddingTop: CARD_PADDING,
             paddingBottom: CARD_PADDING,
             gap: MOSAIC_GAP,
+            justifyContent: isMosaicRowCentered(row, width) ? 'center' : undefined,
           }}
         >
           {row.cells.map((cell) => (
@@ -66,11 +88,78 @@ const TimelineMosaicBase: React.FC<TimelineMosaicProps> = ({
               active={activeIds.has(cell.photo.id)}
               onOpen={onQuickLook}
               registerRef={registerRef}
-              dayLabel={dayLabels.get(cell.photo.id)}
             />
           ))}
         </div>
       ))}
+    </div>
+  );
+
+  const renderDay = (day: DayMosaicSection) => {
+    const dayLabel = day.timestamp
+      ? `${formatMonthDay(day.timestamp)} ${formatWeekday(day.timestamp)}`
+      : '未知时间';
+    const isToday = Boolean(todayKey && day.dayKey === todayKey);
+    return (
+      <div
+        key={day.dayKey}
+        role="group"
+        aria-label={`${dayLabel}，${day.count} 项`}
+        data-day-key={day.dayKey}
+      >
+        {/* 日标题：吸附在月份胶囊（40px）正下方，整块背景盖住下方滚过的照片 */}
+        <div
+          className="sticky z-20 flex items-start bg-[var(--bg-primary)]"
+          style={{ top: MONTH_HEADER_HEIGHT, height: DAY_HEADING_HEIGHT + DAY_HEADING_GAP }}
+        >
+          <div className="flex h-7 w-full items-center gap-2">
+            <span className="flex items-baseline gap-1.5">
+              <span className="text-body-lg font-semibold leading-none text-[var(--text-primary)]">
+                {day.timestamp ? formatMonthDay(day.timestamp) : '未知时间'}
+              </span>
+              {day.timestamp > 0 && (
+                <span className="text-caption leading-none text-[var(--text-tertiary)]">
+                  {formatWeekday(day.timestamp)}
+                </span>
+              )}
+            </span>
+            {isToday && (
+              <span className="inline-flex h-4 items-center rounded-full bg-[rgba(var(--accent-blue-rgb),0.14)] px-1.5 text-micro font-medium leading-none text-[var(--accent-blue)]">
+                今天
+              </span>
+            )}
+            <span className="font-numeric text-caption tabular-nums leading-none text-[var(--text-quaternary)]">
+              {day.count} 项
+            </span>
+            <span
+              aria-hidden
+              className="h-px flex-1 bg-gradient-to-r from-[var(--border-default)] to-transparent"
+            />
+          </div>
+        </div>
+        {renderRows(day.layout)}
+      </div>
+    );
+  };
+
+  if (groupByDay) {
+    if (!dayLayout || dayLayout.days.length === 0) return null;
+    return (
+      <div
+        role="group"
+        aria-label={label}
+        className="flex flex-col"
+        style={{ gap: DAY_SECTION_GAP }}
+      >
+        {dayLayout.days.map(renderDay)}
+      </div>
+    );
+  }
+
+  if (!flatLayout || flatLayout.rows.length === 0) return null;
+  return (
+    <div role="group" aria-label={label}>
+      {renderRows(flatLayout)}
     </div>
   );
 };

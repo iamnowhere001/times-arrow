@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Photo } from '@/types';
+import { ThumbImage } from '@/components/grid/ThumbnailImage';
 import { useEffectiveLayout } from '@/hooks/useEffectiveLayout';
 import type { AtlasData } from './timelineModel';
 import { MONTH_LABELS, nearestAtlasIndex, stepAtlasIndex } from './timelineModel';
@@ -6,6 +8,8 @@ import { MONTH_LABELS, nearestAtlasIndex, stepAtlasIndex } from './timelineModel
 interface TimelineAtlasProps {
   data: AtlasData;
   activeMonthKey: string | null;
+  /** 月份 key → 封面缩略图（悬停停稳后给一点视觉预告，拖动扫过时不加载） */
+  covers?: Map<string, Photo>;
   onJumpMonth: (key: string) => void;
 }
 
@@ -24,7 +28,12 @@ const LABEL_AREA_HEIGHT = 14;
  * 指针位置换算成月份，拖拽时只更新预览，松手才跳转；方向键跳过空档，
  * 保证每一次停靠都落在有内容的月份上。
  */
-const TimelineAtlasBase: React.FC<TimelineAtlasProps> = ({ data, activeMonthKey, onJumpMonth }) => {
+const TimelineAtlasBase: React.FC<TimelineAtlasProps> = ({
+  data,
+  activeMonthKey,
+  covers,
+  onJumpMonth,
+}) => {
   const { sidebarVisible } = useEffectiveLayout(false);
   const datedMonths = useMemo(() => data.months.filter((month) => month.year !== null), [data]);
   const unknownMonth = data.months.find((month) => month.key === 'unknown') ?? null;
@@ -39,8 +48,25 @@ const TimelineAtlasBase: React.FC<TimelineAtlasProps> = ({ data, activeMonthKey,
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [trackWidth, setTrackWidth] = useState(0);
+  const [coverKey, setCoverKey] = useState<string | null>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+
+  // 缩略预览只在悬停停稳后出现：鼠标扫过整条罗盘时不该顺手请求一串缩略图
+  useEffect(() => {
+    if (dragging || hoverIndex === null) {
+      setCoverKey(null);
+      return;
+    }
+    const hovered = datedMonths[hoverIndex];
+    if (!hovered || hovered.count === 0) {
+      setCoverKey(null);
+      return;
+    }
+    const timer = window.setTimeout(() => setCoverKey(hovered.key), 140);
+    return () => window.clearTimeout(timer);
+  }, [datedMonths, dragging, hoverIndex]);
 
   useEffect(() => {
     const el = trackRef.current;
@@ -170,12 +196,19 @@ const TimelineAtlasBase: React.FC<TimelineAtlasProps> = ({ data, activeMonthKey,
   const clampLabelLeft = (left: number) =>
     Math.max(labelHalfWidth, Math.min(trackWidth - labelHalfWidth, left));
 
-  const tooltipLeft =
-    datedMonths.length > 0
-      ? `${Math.max(4, Math.min(96, ((displayIndex + 0.5) / datedMonths.length) * 100))}%`
-      : '50%';
-
-  const showTooltip = (dragging || hoverIndex !== null) && displayMonth;
+  const showTooltip =
+    (dragging || hoverIndex !== null || (focused && activeIndex >= 0)) && displayMonth;
+  const previewPhoto =
+    !dragging && hoverIndex !== null && coverKey === displayMonth?.key
+      ? covers?.get(displayMonth.key)
+      : undefined;
+  // 提示条变宽后按像素夹在轨道内，靠边月份不再被裁掉一半
+  const tooltipLeft = (() => {
+    if (datedMonths.length === 0 || trackWidth <= 0) return '50%';
+    const raw = ((displayIndex + 0.5) / datedMonths.length) * trackWidth;
+    const half = Math.min(previewPhoto ? 72 : 56, trackWidth / 2);
+    return Math.max(half, Math.min(trackWidth - half, raw));
+  })();
 
   const insetClass = sidebarVisible ? 'px-4' : 'pl-[var(--sidebar-safe-left)] pr-4';
 
@@ -188,13 +221,25 @@ const TimelineAtlasBase: React.FC<TimelineAtlasProps> = ({ data, activeMonthKey,
         <div className="relative min-w-0 flex-1">
           {showTooltip && displayMonth && (
             <div
-              className="pointer-events-none absolute z-20 -translate-x-1/2 whitespace-nowrap rounded-md border border-[var(--border-default)] bg-[var(--bg-overlay)] px-2 py-1 text-micro text-[var(--text-secondary)] shadow-[var(--shadow-md)]"
+              className={`animate-fadeIn pointer-events-none absolute z-20 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-default)] bg-[var(--bg-overlay)] text-micro text-[var(--text-secondary)] shadow-[var(--shadow-md)] ${
+                previewPhoto ? 'py-1 pl-1 pr-2' : 'px-2 py-1'
+              }`}
               style={{ left: tooltipLeft, top: 1 }}
             >
+              {previewPhoto && (
+                <span className="h-6 w-6 shrink-0 overflow-hidden rounded-[4px] bg-[var(--bg-secondary)]">
+                  <ThumbImage
+                    photo={previewPhoto}
+                    size={64}
+                    className="animate-fadeIn h-full w-full object-cover"
+                    alt=""
+                  />
+                </span>
+              )}
               <span className="font-medium text-[var(--text-primary)]">
                 {displayMonth.year} 年 {MONTH_LABELS[displayMonth.month as number]}
               </span>
-              <span className="ml-1.5 font-numeric tabular-nums text-[var(--text-tertiary)]">
+              <span className="font-numeric tabular-nums text-[var(--text-tertiary)]">
                 {displayMonth.count > 0 ? `${displayMonth.count} 项` : '空档'}
               </span>
             </div>
@@ -218,6 +263,8 @@ const TimelineAtlasBase: React.FC<TimelineAtlasProps> = ({ data, activeMonthKey,
             onPointerLeave={() => {
               if (!dragging) setHoverIndex(null);
             }}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             onKeyDown={handleKeyDown}
             className="group/atlas relative cursor-crosshair touch-none select-none rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-secondary)]"
             style={{ height: BAR_AREA_HEIGHT }}
@@ -270,6 +317,17 @@ const TimelineAtlasBase: React.FC<TimelineAtlasProps> = ({ data, activeMonthKey,
                 <span className="absolute -bottom-0.5 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[var(--accent-blue)]" />
               </div>
             )}
+            {/* 悬停 / 拖拽的预览线：比当前月份指针淡，松手前先看清自己要去哪个月 */}
+            {(dragging || hoverIndex !== null) &&
+              displayIndex >= 0 &&
+              displayIndex !== activeIndex &&
+              datedMonths.length > 0 && (
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute bottom-0 top-0 z-[5] w-px bg-[var(--accent-blue)] opacity-35"
+                  style={{ left: `${((displayIndex + 0.5) / datedMonths.length) * 100}%` }}
+                />
+              )}
           </div>
 
           {/* 年份刻度：位置按连续月份换算，太挤时自动抽稀（不旋转、不换行） */}

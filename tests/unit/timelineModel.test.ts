@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildAtlasData,
+  buildDayMosaicLayout,
   buildDayStartLabels,
+  buildMosaicLayout,
+  buildOnThisDay,
+  countPhotoDays,
+  daySectionOffset,
+  DAY_HEADING_GAP,
+  DAY_HEADING_HEIGHT,
+  DAY_SECTION_GAP,
   DENSITY_OPTIONS,
   formatDayTime,
+  formatWeekday,
   groupByTime,
+  groupPhotosByDay,
+  isMosaicRowCentered,
   mosaicRowHeight,
   nearestAtlasIndex,
   stepAtlasIndex,
@@ -168,6 +179,151 @@ describe('formatDayTime', () => {
 
   it('有具体时刻时补 HH:mm，个位数补零', () => {
     expect(formatDayTime(localTime(2024, 4, 12, 8, 5))).toBe('4月12日 08:05');
+  });
+});
+
+describe('groupPhotosByDay', () => {
+  it('按本地自然日切章，保留月内时间顺序与每天张数', () => {
+    const photos = [
+      makePhoto({ id: 'a', dateTaken: localTime(2024, 6, 11, 9) }),
+      makePhoto({ id: 'b', dateTaken: localTime(2024, 6, 11, 18) }),
+      makePhoto({ id: 'c', dateTaken: localTime(2024, 6, 25, 11) }),
+    ];
+    const days = groupPhotosByDay(photos);
+
+    expect(days.map((day) => day.count)).toEqual([2, 1]);
+    expect(days[0].photos.map((photo) => photo.id)).toEqual(['a', 'b']);
+    expect(days[1].photos.map((photo) => photo.id)).toEqual(['c']);
+  });
+
+  it('无时间条目归到最后，不抢月初的位置', () => {
+    const photos = [
+      makePhoto({ id: 'none', dateTaken: 0, lastModified: 0 }),
+      makePhoto({ id: 'a', dateTaken: localTime(2024, 6, 11) }),
+    ];
+    const days = groupPhotosByDay(photos);
+
+    expect(days.map((day) => day.dayKey)).toEqual([20240611, 0]);
+    expect(days[1].timestamp).toBe(0);
+  });
+});
+
+describe('formatWeekday', () => {
+  it('按本地日期返回星期几', () => {
+    expect(formatWeekday(localTime(2024, 4, 12))).toBe('周五');
+    expect(formatWeekday(localTime(2024, 4, 14))).toBe('周日');
+  });
+});
+
+describe('buildDayMosaicLayout', () => {
+  it('总高度等于各日章节高度之和再加章节间距（骨架与真实内容同源）', () => {
+    const photos = [
+      makePhoto({
+        id: 'a',
+        dateTaken: localTime(2024, 6, 11, 9),
+        dimensions: { width: 800, height: 600 },
+      }),
+      makePhoto({
+        id: 'b',
+        dateTaken: localTime(2024, 6, 11, 10),
+        dimensions: { width: 800, height: 600 },
+      }),
+      makePhoto({
+        id: 'c',
+        dateTaken: localTime(2024, 6, 25, 11),
+        dimensions: { width: 600, height: 900 },
+      }),
+    ];
+    const result = buildDayMosaicLayout(photos, 800, 120, 4);
+
+    expect(result.days).toHaveLength(2);
+    for (const day of result.days) {
+      expect(day.height).toBe(DAY_HEADING_HEIGHT + DAY_HEADING_GAP + day.layout.totalHeight);
+      expect(day.layout.rows.length).toBeGreaterThan(0);
+    }
+    expect(result.totalHeight).toBe(
+      result.days.reduce((sum, day) => sum + day.height, 0) +
+        DAY_SECTION_GAP * (result.days.length - 1)
+    );
+  });
+
+  it('日章节偏移等于前面各日高度与章节间距之和', () => {
+    const photos = [
+      makePhoto({ id: 'a', dateTaken: localTime(2024, 6, 11, 9) }),
+      makePhoto({ id: 'b', dateTaken: localTime(2024, 6, 25, 11) }),
+    ];
+    const result = buildDayMosaicLayout(photos, 800, 120, 4);
+
+    expect(daySectionOffset(result, result.days[0].dayKey)).toBe(0);
+    expect(daySectionOffset(result, result.days[1].dayKey)).toBe(
+      result.days[0].height + DAY_SECTION_GAP
+    );
+    expect(daySectionOffset(result, 99999999)).toBeNull();
+  });
+
+  it('宽度未测量或无照片时返回空布局', () => {
+    const photos = [makePhoto({ id: 'a', dateTaken: localTime(2024, 6, 11) })];
+    expect(buildDayMosaicLayout(photos, 0, 120)).toEqual({ days: [], totalHeight: 0 });
+    expect(buildDayMosaicLayout([], 800, 120)).toEqual({ days: [], totalHeight: 0 });
+  });
+});
+
+describe('buildMosaicLayout', () => {
+  it('未铺满的末行按上限放大并提示居中，满行不需要居中', () => {
+    const short = [
+      makePhoto({ id: 'a', dimensions: { width: 400, height: 300 } }),
+      makePhoto({ id: 'b', dimensions: { width: 400, height: 300 } }),
+      makePhoto({ id: 'c', dimensions: { width: 400, height: 300 } }),
+    ];
+    const layout = buildMosaicLayout(short, 600, 100, 4);
+    expect(layout.rows).toHaveLength(1);
+    expect(layout.rows[0].height).toBeGreaterThan(100);
+    expect(isMosaicRowCentered(layout.rows[0], 600)).toBe(true);
+
+    const full = Array.from({ length: 6 }, (_, i) =>
+      makePhoto({ id: `f${i}`, dimensions: { width: 400, height: 300 } })
+    );
+    const fullLayout = buildMosaicLayout(full, 600, 100, 4);
+    expect(fullLayout.rows.some((row) => !isMosaicRowCentered(row, 600))).toBe(true);
+  });
+});
+
+describe('countPhotoDays', () => {
+  it('同一自然日多张只算一天，无时间条目不计入', () => {
+    const photos = [
+      makePhoto({ id: 'a', dateTaken: localTime(2024, 6, 11, 9) }),
+      makePhoto({ id: 'b', dateTaken: localTime(2024, 6, 11, 20) }),
+      makePhoto({ id: 'c', dateTaken: localTime(2024, 6, 25) }),
+      makePhoto({ id: 'none', dateTaken: 0, lastModified: 0 }),
+    ];
+    expect(countPhotoDays(photos)).toBe(2);
+  });
+});
+
+describe('buildOnThisDay', () => {
+  it('只收往年同月同日，按年份由近到远、组内按时间升序', () => {
+    const now = new Date(2026, 5, 11, 12, 0, 0);
+    const photos = [
+      makePhoto({ id: 'y2023', dateTaken: localTime(2023, 6, 11, 9) }),
+      makePhoto({ id: 'y2024-b', dateTaken: localTime(2024, 6, 11, 18) }),
+      makePhoto({ id: 'y2024-a', dateTaken: localTime(2024, 6, 11, 8) }),
+      makePhoto({ id: 'today', dateTaken: localTime(2026, 6, 11, 10) }),
+      makePhoto({ id: 'other-day', dateTaken: localTime(2024, 6, 12, 10) }),
+      makePhoto({ id: 'other-month', dateTaken: localTime(2024, 5, 11, 10) }),
+      makePhoto({ id: 'none', dateTaken: 0, lastModified: 0 }),
+    ];
+    const groups = buildOnThisDay(photos, now);
+
+    expect(groups.map((group) => group.year)).toEqual([2024, 2023]);
+    expect(groups.map((group) => group.count)).toEqual([2, 1]);
+    expect(groups[0].photos.map((photo) => photo.id)).toEqual(['y2024-a', 'y2024-b']);
+    expect(groups[0].month).toBe(5);
+    expect(groups[0].day).toBe(11);
+  });
+
+  it('没有往年今天的照片时返回空数组', () => {
+    const photos = [makePhoto({ id: 'a', dateTaken: localTime(2024, 6, 12, 10) })];
+    expect(buildOnThisDay(photos, new Date(2026, 5, 11))).toEqual([]);
   });
 });
 

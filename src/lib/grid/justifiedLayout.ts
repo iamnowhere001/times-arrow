@@ -54,6 +54,16 @@ export interface GridLayout {
   totalHeight: number;
 }
 
+export interface GridLayoutOptions {
+  /**
+   * 末行也尝试铺满容器宽度。默认 false：图库末行保持目标行高，几张照片不被放大。
+   * 时间线的按日章节打开它——一天只有一两张时，小图缩在左边会像布局坏掉。
+   */
+  stretchLastRow?: boolean;
+  /** 末行拉伸的最大行高（像素）：超过后停在封顶高度，由调用方把未满行居中 */
+  lastRowMaxHeight?: number;
+}
+
 /**
  * 取照片的展示宽高比。
  * 手机截屏（约 9:19.5）、竖幅人像、全景都会被如实保留 —— 长图因此得到更高的卡片，
@@ -92,7 +102,8 @@ export function buildGridLayout(
   items: Photo[],
   containerWidth: number,
   targetRowHeight: number,
-  gap: number = GRID_GAP
+  gap: number = GRID_GAP,
+  options: GridLayoutOptions = {}
 ): GridLayout {
   const rows: GridRow[] = [];
   const rowOfItem: number[] = new Array(items.length);
@@ -104,13 +115,18 @@ export function buildGridLayout(
   let ratioSum = 0;
   let top = 0;
 
-  const flush = (stretch: boolean) => {
+  const flush = (completeRow: boolean) => {
     if (buffer.length === 0) return;
     // 解 sum(aspect) * h + 内边距 + 间距 = 容器宽度，得到「恰好铺满」的图片区高度
     const chrome = CARD_PADDING * 2 * buffer.length + gap * (buffer.length - 1);
     const fitHeight = Math.max(1, (containerWidth - chrome) / ratioSum);
-    // 末行不满时不做拉伸，避免寥寥几张被放大得离谱
-    let height = stretch ? fitHeight : Math.min(fitHeight, targetRowHeight);
+    // 末行默认不拉伸，避免寥寥几张被放大得离谱；
+    // 打开 stretchLastRow 时按 lastRowMaxHeight 封顶，仍保证行宽不越过容器。
+    const maxStretchHeight = completeRow ? Infinity : (options.lastRowMaxHeight ?? Infinity);
+    const canStretch = completeRow || options.stretchLastRow === true;
+    let height = canStretch
+      ? Math.min(fitHeight, maxStretchHeight)
+      : Math.min(fitHeight, targetRowHeight);
     // 单张极端竖图不该把行撑得比容器还高
     height = Math.min(height, containerWidth);
     // 下限不能反过来突破 fitHeight：窄窗口 + 超宽全景图时会让整行超宽
@@ -142,6 +158,12 @@ export function buildGridLayout(
   flush(false);
 
   return { rows, rowOfItem, totalHeight: rows.length > 0 ? top - gap : 0 };
+}
+
+/** 一行的实际内容宽度（最后一张卡片的右边缘）：用于判断未铺满的行是否需要居中 */
+export function gridRowWidth(row: GridRow): number {
+  const last = row.cells[row.cells.length - 1];
+  return last ? last.left + last.width : 0;
 }
 
 /** 二分查找：返回 top <= y 的最后一行下标 */

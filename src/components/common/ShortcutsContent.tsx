@@ -99,6 +99,17 @@ const GROUPS: ShortcutGroup[] = [
     ],
   },
   {
+    title: '时光画廊',
+    rows: [
+      { keys: [['↓'], ['J']], desc: '下一站（更早的月份）' },
+      { keys: [['↑'], ['K']], desc: '上一站（更新的月份）' },
+      { keys: [['Home']], desc: '回到最近' },
+      { keys: [['End']], desc: '去最早' },
+      { keys: [['Enter'], ['Space']], desc: '预览当前月份第一张' },
+      { keys: [['1'], ['2'], ['3']], desc: '卡片大小：紧凑 / 适中 / 沉浸' },
+    ],
+  },
+  {
     title: '重复检测',
     rows: [
       { keys: [['J'], ['↓']], desc: '下一个组' },

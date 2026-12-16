@@ -1264,6 +1264,14 @@ const App: React.FC = () => {
     setQuickLookPhoto(photo);
     // oxlint-disable-next-line react-hooks/exhaustive-deps — 只调用两个稳定 setter，空依赖可保持回调身份稳定
   }, []);
+  /** 时光画廊 → QuickLook：「那年今日」会带上当天一组作为翻页范围 */
+  const handleTimelineQuickLook = useCallback(
+    (photo: Photo, scope?: Photo[]) => {
+      setQuickLookScope(scope ?? null);
+      setQuickLookPhoto(photo);
+    },
+    [setQuickLookPhoto, setQuickLookScope]
+  );
   /** 人物详情 → QuickLook：翻页范围限定在该人物的照片内 */
   const handlePeopleQuickLook = useCallback(
     (photo: Photo, scope?: Photo[]) => {
@@ -1603,7 +1611,7 @@ const App: React.FC = () => {
                 onRestoreLastScan: handleRestoreLastScan,
               }}
               timelinePhotos={timelinePhotos}
-              onTimelineQuickLook={setQuickLookPhoto}
+              onTimelineQuickLook={handleTimelineQuickLook}
               onMapQuickLook={handleMapQuickLook}
               people={{
                 photos: timelinePhotos,

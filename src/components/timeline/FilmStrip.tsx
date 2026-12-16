@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Photo } from '@/types';
 import TimelineCard from './TimelineCard';
 import Glyph from '@/components/common/Glyph';
-import { buildDayStartLabels } from './timelineModel';
+import { buildDayStartLabels, prefersReducedMotion } from './timelineModel';
 import { useCardVisibility } from './useCardVisibility';
 
 const ChevronRightSmallIcon = () => (
@@ -21,8 +21,13 @@ interface FilmStripProps {
   photos: Photo[];
   height: number;
   label: string;
+  /** 记住每月横条的横向滚动位置：月份卸载再挂载（纵向滚回来）时不丢进度 */
+  storageKey?: string;
   onQuickLook: (photo: Photo) => void;
 }
+
+/** 会话级的胶片条横向位置缓存（按月 key；图库清空后旧值无碍，月份不存在就不会命中） */
+const stripScrollMemory = new Map<string, number>();
 
 /**
  * 单个月份的水平滚动胶片条（长卷之外的第二阅读姿势）。
@@ -32,9 +37,17 @@ interface FilmStripProps {
  * 所以关掉原生滚动条，用一条浮在卡片底边上的细条替代 —— 几何直接写进 DOM style，
  * 不走 state，滚动时不会牵动整条胶片条重渲染。
  */
-const FilmStrip: React.FC<FilmStripProps> = ({ photos, height, label, onQuickLook }) => {
+const FilmStrip: React.FC<FilmStripProps> = ({
+  photos,
+  height,
+  label,
+  storageKey,
+  onQuickLook,
+}) => {
   const stripRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<HTMLDivElement>(null);
+  const edgeRef = useRef({ left: false, right: false });
+  const rafRef = useRef(0);
   const [edge, setEdge] = useState({ left: false, right: false });
   // 纵向靠近屏幕 + 横向左右各预载 60%：横条可能很长，别等卡片真的进视口才开机
   const { activeIds, registerRef } = useCardVisibility('240px 60%');
@@ -44,13 +57,19 @@ const FilmStrip: React.FC<FilmStripProps> = ({ photos, height, label, onQuickLoo
     const el = stripRef.current;
     if (!el) return;
     const { scrollLeft, clientWidth, scrollWidth } = el;
-    setEdge({
-      left: scrollLeft > 4,
-      right: scrollLeft + clientWidth < scrollWidth - 4,
-    });
+    // 只在真正越过边缘阈值时才 setState：横向滚动每帧都会触发这里，
+    // 无脑 setEdge 会让整条胶片（含所有卡片）跟着重渲染。
+    const nextLeft = scrollLeft > 4;
+    const nextRight = scrollLeft + clientWidth < scrollWidth - 4;
+    if (nextLeft !== edgeRef.current.left || nextRight !== edgeRef.current.right) {
+      edgeRef.current = { left: nextLeft, right: nextRight };
+      setEdge(edgeRef.current);
+    }
 
     // overlay 滚动条几何：内容不溢出时整条隐藏（display，而不是 opacity ——
     // 否则会盖掉 CSS 里「悬停 / 滚动才显现」的 opacity 规则）
+    if (storageKey) stripScrollMemory.set(storageKey, el.scrollLeft);
+
     const thumb = thumbRef.current;
     if (!thumb) return;
     const maxScroll = scrollWidth - clientWidth;
@@ -63,25 +82,48 @@ const FilmStrip: React.FC<FilmStripProps> = ({ photos, height, label, onQuickLoo
     const offset = (scrollLeft / maxScroll) * (clientWidth - width);
     thumb.style.width = `${width}px`;
     thumb.style.transform = `translateX(${offset}px)`;
-  }, []);
+  }, [storageKey]);
+
+  // 恢复横向位置必须在首帧绘制前完成，否则会先闪一下条首再跳回来
+  useLayoutEffect(() => {
+    if (!storageKey) return;
+    const el = stripRef.current;
+    if (!el) return;
+    const saved = stripScrollMemory.get(storageKey);
+    if (saved && saved > 0) el.scrollLeft = saved;
+  }, [storageKey]);
 
   useEffect(() => {
     updateEdge();
     const el = stripRef.current;
     if (!el) return;
-    el.addEventListener('scroll', updateEdge, { passive: true });
+    const onScroll = () => {
+      if (rafRef.current) return;
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = 0;
+        updateEdge();
+      });
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
     const ro = new ResizeObserver(updateEdge);
     ro.observe(el);
     return () => {
-      el.removeEventListener('scroll', updateEdge);
+      el.removeEventListener('scroll', onScroll);
       ro.disconnect();
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+      }
     };
   }, [updateEdge, photos, height]);
 
   const scrollByPage = (dir: 1 | -1) => {
     const el = stripRef.current;
     if (!el) return;
-    el.scrollBy({ left: dir * el.clientWidth * 0.75, behavior: 'smooth' });
+    el.scrollBy({
+      left: dir * el.clientWidth * 0.75,
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    });
   };
 
   return (

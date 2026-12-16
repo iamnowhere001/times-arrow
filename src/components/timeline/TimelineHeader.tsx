@@ -39,6 +39,8 @@ interface TimelineHeaderProps {
   /** 侧栏收起时补位显示的更新胶囊 */
   updatePill?: UpdatePillState;
   total: number;
+  /** 有内容的自然日数量：同一日多张只算一天 */
+  days: number;
   yearsCount: number;
   rangeLabel: string;
   /** 视频数量，用于在统计里提示媒体构成 */
@@ -54,6 +56,7 @@ interface TimelineHeaderProps {
 const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
   updatePill,
   total,
+  days,
   yearsCount,
   rangeLabel,
   videos,
@@ -70,7 +73,7 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
       </h1>
       {total > 0 && (
         /* 一行散文式的统计，不加胶囊边框：标题区安静下来，年份与照片才立得住 */
-        <div className="hidden min-w-0 items-baseline gap-2 text-micro text-[var(--text-tertiary)] xl:flex">
+        <div className="hidden min-w-0 items-baseline gap-2 text-micro text-[var(--text-tertiary)] lg:flex">
           {yearsCount > 0 && (
             <>
               <Stat value={yearsCount} unit="年" emphasis="micro" />
@@ -78,17 +81,24 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
             </>
           )}
           <Stat value={total} unit="项" emphasis="micro" />
+          {days > 0 && (
+            <>
+              <Dot />
+              <Stat value={days} unit="天" emphasis="micro" />
+            </>
+          )}
           {videos > 0 && (
             <>
               <Dot />
               <Stat value={videos} unit="视频" emphasis="micro" />
             </>
           )}
+          {/* 时间范围文字最长，只在更宽的窗口里出现，避免 lg 断点下挤掉右侧动作 */}
           {rangeLabel && (
-            <>
+            <span className="hidden items-baseline gap-2 xl:inline-flex">
               <Dot />
               <span className="truncate font-numeric tabular-nums">{rangeLabel}</span>
-            </>
+            </span>
           )}
         </div>
       )}
@@ -102,7 +112,7 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
           <button
             type="button"
             onClick={onJumpToday}
-            title="跳到今天所在的月份"
+            title="跳到今天所在的位置"
             className="h-7 rounded-md border border-[var(--border-subtle)] px-2 text-body font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
           >
             这一天
@@ -147,7 +157,7 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
         aria-label="卡片大小"
         className="flex shrink-0 items-center gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] p-0.5"
       >
-        {DENSITY_OPTIONS.map((opt) => {
+        {DENSITY_OPTIONS.map((opt, index) => {
           const active = density === opt.key;
           return (
             <button
@@ -155,7 +165,7 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
               type="button"
               role="radio"
               aria-checked={active}
-              title={`${opt.label}显示 · ${opt.hint}`}
+              title={`${opt.label}显示 · ${opt.hint}（快捷键 ${index + 1}）`}
               onClick={() => onDensityChange(opt.key)}
               className={`h-7 rounded-md px-2.5 text-body font-medium transition-colors duration-150 ${
                 active

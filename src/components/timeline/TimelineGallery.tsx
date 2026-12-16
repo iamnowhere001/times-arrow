@@ -9,7 +9,9 @@ import FilmStrip from './FilmStrip';
 import TimelineMosaic from './TimelineMosaic';
 import TimelineHeader from './TimelineHeader';
 import TimelineAtlas from './TimelineAtlas';
+import TimelineMemories from './TimelineMemories';
 import Glyph from '@/components/common/Glyph';
+import { calendarDayKey } from '@/lib/media/photoTime';
 import {
   CONTENT_PAD,
   DEFAULT_CARD_HEIGHT,
@@ -18,15 +20,24 @@ import {
   MONTH_DOT_LEFT,
   MONTH_LABELS,
   MONTH_NODE_CENTER,
+  MOSAIC_GAP,
   SPINE_LEFT,
   SPINE_WIDTH,
   buildAtlasData,
+  buildDayMosaicLayout,
+  buildOnThisDay,
+  countPhotoDays,
+  daySectionOffset,
+  formatMonthDay,
   formatYearMonth,
   groupByTime,
   mosaicRowHeight,
+  persistTimelineAnchor,
   persistTimelineDensity,
   persistTimelineLayout,
   photoTimestamp,
+  prefersReducedMotion,
+  readTimelineAnchor,
   readTimelineDensity,
   readTimelineLayout,
   type DensityKey,
@@ -37,8 +48,8 @@ import {
 interface TimelineGalleryProps {
   /** 已按拍摄时间升序排列的照片 */
   photos: Photo[];
-  /** 点击照片打开 QuickLook */
-  onQuickLook: (photo: Photo) => void;
+  /** 点击照片打开 QuickLook；「那年今日」会带上一组范围把翻页收窄到当天 */
+  onQuickLook: (photo: Photo, scope?: Photo[]) => void;
   /** 返回图库 */
   onBack: () => void;
   /** 侧栏收起时补位显示的更新胶囊 */
@@ -95,10 +106,10 @@ const EmptyState: React.FC<{ onBack: () => void }> = ({ onBack }) => (
  * 结构分三层：
  * - 顶部「时间罗盘」——全库连续月份密度图，拖拽 / 键盘跳转；
  * - 左侧贯穿上下的「时间脊」——年份是大标题、月份是吸附节点，已走过的段落逐段点亮；
- * - 主内容「长卷」——每个月按原始比例铺满整幅，日期胶囊落在当天第一张；
- *   也可以切回「胶片」，用横向长条逐月左右翻。
+ * - 主内容「长卷」——月份之下按自然日切章，日期标题吸附在月份胶囊下，
+ *   照片按原始比例铺满、未满行居中；也可以切回「胶片」，用横向长条逐月左右翻。
  *
- * 纯本地视图：不联网、不写盘，只把阅读偏好（布局 / 密度）记在 localStorage。
+ * 纯本地视图：不联网、不写盘；阅读偏好（布局 / 密度 / 停留月份）只记在 localStorage。
  */
 const TimelineGallery: React.FC<TimelineGalleryProps> = ({
   photos,
@@ -161,6 +172,23 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
   );
 
   const atlasData = useMemo(() => buildAtlasData(years, unknown.length), [years, unknown.length]);
+  // 罗盘悬停预览用封面：只取每个月第一张，按需在停稳 140ms 后才请求缩略图
+  const atlasCovers = useMemo(() => {
+    const map = new Map<string, Photo>();
+    for (const yearGroup of years) {
+      for (const month of yearGroup.months) {
+        const cover = month.photos[0];
+        if (cover) map.set(month.key, cover);
+      }
+    }
+    return map;
+  }, [years]);
+  const dayCount = useMemo(() => countPhotoDays(photos), [photos]);
+  /** 今天的本地日历日 key：日章节标题据此点亮「今天」 */
+  const todayKey = useMemo(() => calendarDayKey(Date.now()), []);
+  const todayLabel = useMemo(() => formatMonthDay(Date.now()), []);
+  /** 往年同月同日的照片；没有就不渲染，不做空占位 */
+  const memories = useMemo(() => buildOnThisDay(photos), [photos]);
 
   /** 按时间顺序（新 → 旧、月倒序）展开的锚点 key；未知时间永远在末尾 */
   const orderedMonthKeys = useMemo(
@@ -179,34 +207,48 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
   }, [years]);
 
   /**
+   * 新开会话恢复上次停留的月份：
+   * 会话内切换视图仍按 savedScrollTop 精确恢复；应用重启后像素位置已无意义，
+   * 回到上次的月份就像重新书签翻到那一站。月份已被删除时自然忽略。
+   */
+  const restoredAnchorRef = useRef(false);
+  useLayoutEffect(() => {
+    if (restoredAnchorRef.current) return;
+    restoredAnchorRef.current = true;
+    if (savedScrollTop > 0) return;
+    const saved = readTimelineAnchor();
+    if (saved && orderedMonthKeys.includes(saved)) pendingAnchorRef.current = saved;
+  }, [orderedMonthKeys]);
+
+  /**
    * 「这一天」的锚点。
    *
    * 只做跳转，不新增一级入口：入口必须说得清它去哪，且库里确实有对应内容才出现，
    * 否则按钮会把用户带到一个空月份。入口只在这一处，刻意的：侧栏再放一个等于给「今天」造第二条路径。
+   * 带上 dayKey：长卷下可以直接落到今天所在的日章节，而不是只落到月首。
    */
   const todayTarget = useMemo(() => {
     const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth();
-    const day = now.getDate();
-    const monthKey = `${year}-${month}`;
+    const monthKey = `${now.getFullYear()}-${now.getMonth()}`;
     const group = monthByKey.get(monthKey);
     if (!group) return null;
+    const dayKey = calendarDayKey(now.getTime());
     const hasDay = group.photos.some((photo) => {
       const ts = photoTimestamp(photo);
-      if (!ts) return false;
-      const date = new Date(ts);
-      return date.getFullYear() === year && date.getMonth() === month && date.getDate() === day;
+      return ts > 0 && calendarDayKey(ts) === dayKey;
     });
-    return hasDay ? { monthKey } : null;
+    return hasDay ? { monthKey, dayKey } : null;
   }, [monthByKey]);
 
   // ---- 滚动状态：当前月份 / 时间脊进度、回到顶部 ----
-  /** 时间脊点亮到「当前月份节点」的比例（0-1）：读的是你走到哪个月，而不是整页滚动进度 */
-  const [spineAt, setSpineAt] = useState(0);
+  /**
+   * 时间脊点亮到「当前月份节点」的比例（0-1）：读的是你走到哪个月，而不是整页滚动进度。
+   * 直接写 DOM style 而不是走 state —— 滚动每帧都会变，state 会把整页重渲染一遍。
+   */
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [layoutWidth, setLayoutWidth] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const spineFillRef = useRef<HTMLDivElement>(null);
   /** 时间脊与年 / 月节点共同依附的内容列，用来把锚点位置换算成脊线比例 */
   const contentRef = useRef<HTMLDivElement>(null);
   const monthAnchorsRef = useRef<Map<string, HTMLElement>>(new Map());
@@ -215,6 +257,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
 
   useEffect(() => {
     activeMonthKeyRef.current = activeMonthKey;
+    if (activeMonthKey) persistTimelineAnchor(activeMonthKey);
   }, [activeMonthKey]);
 
   const registerMonth = useCallback((key: string, el: HTMLElement | null) => {
@@ -332,8 +375,8 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
         const centerY = node.getBoundingClientRect().top - contentRect.top + MONTH_NODE_CENTER;
         next = contentRect.height > 0 ? Math.min(1, Math.max(0, centerY / contentRect.height)) : 0;
       }
-      // 量化到 0.1%：滚动一帧就重渲染整页代价不小，这点误差肉眼不可见。
-      setSpineAt((prev) => (Math.abs(prev - next) < 0.001 ? prev : next));
+      const fill = spineFillRef.current;
+      if (fill) fill.style.height = `${next * 100}%`;
     };
     const onScroll = () => {
       if (raf) return;
@@ -381,7 +424,9 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
     // 跨越多屏时不做平滑滚动：几十屏的动画既慢又会一路触发月块挂载，
     // 反而比“直接到站”更像卡住。近距离保留平滑，远距离瞬移。
     const behavior: ScrollBehavior =
-      Math.abs(top - el.scrollTop) > el.clientHeight * 3 ? 'auto' : 'smooth';
+      prefersReducedMotion() || Math.abs(top - el.scrollTop) > el.clientHeight * 3
+        ? 'auto'
+        : 'smooth';
     el.scrollTo({ top: Math.max(0, top - 14), behavior });
   }, []);
 
@@ -395,8 +440,29 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
 
   /** 「这一天」的点击回调要保持稳定：否则每秒多帧的滚动重渲染会连带重渲染整个顶栏 */
   const jumpToToday = useCallback(() => {
-    if (todayTarget) scrollToMonth(todayTarget.monthKey);
-  }, [scrollToMonth, todayTarget]);
+    if (!todayTarget) return;
+    const el = scrollRef.current;
+    const monthNode = monthAnchorsRef.current.get(todayTarget.monthKey);
+    const month = monthByKey.get(todayTarget.monthKey);
+    if (layout === 'mosaic' && layoutWidth > 0 && el && monthNode && month) {
+      const dayLayout = buildDayMosaicLayout(month.photos, layoutWidth, rowHeight, MOSAIC_GAP);
+      const offset = daySectionOffset(dayLayout, todayTarget.dayKey);
+      if (offset !== null) {
+        const monthTop =
+          monthNode.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+        // 月块顶部先有 40px 吸附胶囊 + 8px 下间距，日章节的顶部在 48px 处；
+        // 把日章节顶滚到 48px 处，正好贴在胶囊下方，因此目标 = 月块顶 + 章内偏移。
+        const targetTop = Math.max(0, monthTop + offset);
+        const behavior: ScrollBehavior =
+          prefersReducedMotion() || Math.abs(targetTop - el.scrollTop) > el.clientHeight * 3
+            ? 'auto'
+            : 'smooth';
+        el.scrollTo({ top: targetTop, behavior });
+        return;
+      }
+    }
+    scrollToMonth(todayTarget.monthKey);
+  }, [scrollToMonth, todayTarget, layout, layoutWidth, rowHeight, monthByKey]);
 
   /** 键盘导航：在月份锚点间移动 / 打开当前月份首张（让整屏免鼠标浏览成为可能） */
   const jumpToMonthIndex = useCallback(
@@ -498,6 +564,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
         <TimelineHeader
           updatePill={updatePill}
           total={0}
+          days={0}
           yearsCount={0}
           rangeLabel=""
           videos={0}
@@ -516,6 +583,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
       <TimelineHeader
         updatePill={updatePill}
         total={totalPhotos}
+        days={dayCount}
         yearsCount={years.length}
         rangeLabel={rangeLabel}
         videos={videoCount}
@@ -526,7 +594,12 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
         onJumpToday={todayTarget ? jumpToToday : undefined}
       />
 
-      <TimelineAtlas data={atlasData} activeMonthKey={activeMonthKey} onJumpMonth={scrollToMonth} />
+      <TimelineAtlas
+        data={atlasData}
+        activeMonthKey={activeMonthKey}
+        covers={atlasCovers}
+        onJumpMonth={scrollToMonth}
+      />
 
       {/* 屏幕阅读器播报：当前浏览到的年月，配合键盘导航成为可感知的状态 */}
       <p className="sr-only" aria-live="polite">
@@ -537,6 +610,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
       <div className="relative flex-1 overflow-hidden">
         <div ref={scrollRef} className="custom-scrollbar h-full overflow-y-auto">
           <div className="mx-auto max-w-[1800px] px-4 py-4 sm:px-5 md:px-6">
+            <TimelineMemories groups={memories} todayLabel={todayLabel} onOpen={onQuickLook} />
             <div ref={contentRef} className="relative" style={{ paddingLeft: CONTENT_PAD }}>
               {/* 时间脊：一条贯穿上下的细线。未读的一段向时间深处渐隐，
                   已读的一段点亮为安全灯琥珀，并停在当前月份的节点上——
@@ -547,29 +621,48 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
                 style={{ left: SPINE_LEFT, width: SPINE_WIDTH }}
               />
               <div
+                ref={spineFillRef}
                 aria-hidden
-                className="pointer-events-none absolute top-0 rounded-full bg-gradient-to-b from-[var(--accent-blue)] to-[rgba(var(--accent-blue-rgb),0.35)] transition-[height] duration-300 ease-out"
-                style={{ left: SPINE_LEFT, width: SPINE_WIDTH, height: `${spineAt * 100}%` }}
+                className="pointer-events-none absolute top-0 rounded-full bg-gradient-to-b from-[var(--accent-blue)] to-[rgba(var(--accent-blue-rgb),0.35)] transition-[height] duration-300 ease-out motion-reduce:transition-none"
+                style={{ left: SPINE_LEFT, width: SPINE_WIDTH, height: '0%' }}
               />
 
-              {years.map((yearGroup) => (
-                <YearSection
-                  key={yearGroup.year}
-                  group={yearGroup}
-                  height={cardHeight}
-                  rowHeight={rowHeight}
-                  width={layoutWidth}
-                  layout={layout}
-                  /* 只把「属于这一年的当前月」传下去：跨年滚动时其余年份的 prop
-                     保持 null 不变，memo 才能跳过它们，不给每个月变化重排全库 */
-                  activeMonthKey={
-                    activeMonthKey?.startsWith(`${yearGroup.year}-`) ? activeMonthKey : null
-                  }
-                  onQuickLook={onQuickLook}
-                  onJumpMonth={scrollToMonth}
-                  registerMonth={registerMonth}
-                />
-              ))}
+              {years.map((yearGroup, index) => {
+                const nextYear = years[index + 1];
+                const gapYears = nextYear ? yearGroup.year - nextYear.year - 1 : 0;
+                return (
+                  <React.Fragment key={yearGroup.year}>
+                    <YearSection
+                      group={yearGroup}
+                      height={cardHeight}
+                      rowHeight={rowHeight}
+                      width={layoutWidth}
+                      layout={layout}
+                      /* 只把「属于这一年的当前月」传下去：跨年滚动时其余年份的 prop
+                         保持 null 不变，memo 才能跳过它们，不给每个月变化重排全库 */
+                      activeMonthKey={
+                        activeMonthKey?.startsWith(`${yearGroup.year}-`) ? activeMonthKey : null
+                      }
+                      todayKey={todayKey}
+                      onQuickLook={onQuickLook}
+                      onJumpMonth={scrollToMonth}
+                      registerMonth={registerMonth}
+                    />
+                    {gapYears > 0 && (
+                      /* 年份之间缺失的年份不假装连续：留一条克制的刻度，时间才显得真实 */
+                      <div
+                        className="relative -mt-1 mb-7 flex h-7 items-center"
+                        aria-label={`中间 ${gapYears} 年没有照片`}
+                      >
+                        <span className="inline-flex items-center gap-2 text-micro text-[var(--text-quaternary)]">
+                          <span aria-hidden className="h-px w-5 bg-[var(--border-default)]" />
+                          中间 {gapYears} 年没有照片
+                        </span>
+                      </div>
+                    )}
+                  </React.Fragment>
+                );
+              })}
 
               {/* 未知时间的照片：归到末尾，避免丢失 */}
               {unknown.length > 0 && (
@@ -580,7 +673,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
                   className="relative pb-2"
                   data-month-key="unknown"
                 >
-                  <div className="sticky top-0 z-10 mb-2 flex items-center py-1.5">
+                  <div className="sticky top-0 z-30 mb-2 flex items-center bg-[var(--bg-primary)] py-1.5">
                     <span
                       aria-hidden
                       className={`absolute rounded-full transition-all duration-300 ${
@@ -621,6 +714,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
                       width={layoutWidth}
                       rowHeight={rowHeight}
                       label="未知时间"
+                      groupByDay={false}
                       onQuickLook={onQuickLook}
                     />
                   ) : (
@@ -628,6 +722,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
                       photos={unknown}
                       height={cardHeight}
                       label="未知时间"
+                      storageKey="unknown"
                       onQuickLook={onQuickLook}
                     />
                   )}
@@ -647,7 +742,8 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
             if (!el) return;
             el.scrollTo({
               top: 0,
-              behavior: el.scrollTop > el.clientHeight * 3 ? 'auto' : 'smooth',
+              behavior:
+                prefersReducedMotion() || el.scrollTop > el.clientHeight * 3 ? 'auto' : 'smooth',
             });
           }}
           aria-hidden={!showBackToTop}

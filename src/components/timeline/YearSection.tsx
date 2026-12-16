@@ -5,6 +5,7 @@ import {
   MONTH_LABELS,
   YEAR_DOT,
   YEAR_DOT_LEFT,
+  countPhotoDays,
   type TimelineLayout,
   type YearGroup,
 } from './timelineModel';
@@ -16,6 +17,7 @@ interface YearSectionProps {
   width: number;
   layout: TimelineLayout;
   activeMonthKey: string | null;
+  todayKey?: number;
   onQuickLook: (photo: Photo) => void;
   onJumpMonth: (key: string) => void;
   registerMonth: (key: string, el: HTMLElement | null) => void;
@@ -35,6 +37,7 @@ const YearSectionBase: React.FC<YearSectionProps> = ({
   width,
   layout,
   activeMonthKey,
+  todayKey,
   onQuickLook,
   onJumpMonth,
   registerMonth,
@@ -54,6 +57,10 @@ const YearSectionBase: React.FC<YearSectionProps> = ({
     return counts;
   }, [group.months]);
   const maxMonthCount = useMemo(() => Math.max(1, ...monthCounts), [monthCounts]);
+  const dayCount = useMemo(
+    () => countPhotoDays(group.months.flatMap((month) => month.photos)),
+    [group.months]
+  );
 
   return (
     <section className="mb-6" aria-label={`${group.year} 年`}>
@@ -93,11 +100,11 @@ const YearSectionBase: React.FC<YearSectionProps> = ({
                 onClick={() => onJumpMonth(key)}
                 title={`${MONTH_LABELS[month]} · ${count > 0 ? `${count} 项` : '暂无内容'}`}
                 aria-label={`跳到 ${group.year} 年 ${MONTH_LABELS[month]}${count > 0 ? `，共 ${count} 项` : '，暂无内容'}`}
-                className={`w-[4px] rounded-t-[1px] transition-[height,background-color] duration-200 ${
+                className={`relative w-[4px] origin-bottom rounded-t-[1px] transition-[height,background-color,transform] duration-200 before:absolute before:inset-y-0 before:-inset-x-0.5 before:content-[''] ${
                   isCurrent
                     ? 'bg-[var(--accent-blue)]'
                     : count > 0
-                      ? 'bg-[var(--text-quaternary)] opacity-60 hover:bg-[var(--text-tertiary)] hover:opacity-100'
+                      ? 'bg-[var(--text-quaternary)] opacity-60 hover:scale-y-110 hover:bg-[var(--text-tertiary)] hover:opacity-100'
                       : 'cursor-default bg-[var(--border-subtle)]'
                 }`}
                 style={{ height: count === 0 ? 2 : 3 + Math.round(17 * Math.sqrt(ratio)) }}
@@ -111,7 +118,8 @@ const YearSectionBase: React.FC<YearSectionProps> = ({
             {monthSpan}
           </span>
           <span className="font-numeric text-body tabular-nums text-[var(--text-quaternary)]">
-            {group.total} 项{group.videos > 0 ? ` · 视频 ${group.videos}` : ''}
+            {group.total} 项{dayCount > 0 ? ` · ${dayCount} 天` : ''}
+            {group.videos > 0 ? ` · 视频 ${group.videos}` : ''}
           </span>
         </div>
         <span
@@ -130,6 +138,7 @@ const YearSectionBase: React.FC<YearSectionProps> = ({
             width={width}
             layout={layout}
             isActive={activeMonthKey === month.key}
+            todayKey={todayKey}
             onQuickLook={onQuickLook}
             registerMonth={registerMonth}
           />

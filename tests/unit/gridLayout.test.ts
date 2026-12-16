@@ -128,6 +128,20 @@ describe('justified 行布局几何', () => {
     expect(layout.totalHeight).toBeCloseTo(last.top + last.height + CARD_CHROME_HEIGHT, 5);
   });
 
+  it('末行拉伸按上限封顶，默认关闭时行为不变', () => {
+    const items = Array.from({ length: 3 }, (_, i) => photo(`s${i}`, 4, 3));
+    const plain = buildGridLayout(items, 600, 100, 4);
+    const stretched = buildGridLayout(items, 600, 100, 4, {
+      stretchLastRow: true,
+      lastRowMaxHeight: 125,
+    });
+
+    expect(plain.rows).toHaveLength(1);
+    expect(plain.rows[0].height).toBe(100);
+    expect(stretched.rows[0].height).toBeCloseTo(125, 5);
+    expect(rightEdge(stretched.rows[0])).toBeLessThanOrEqual(600.01);
+  });
+
   it('空输入 / 零宽度不产生行', () => {
     expect(buildGridLayout([], 900, 200).rows).toEqual([]);
     expect(buildGridLayout([photo('a')], 0, 200).rows).toEqual([]);

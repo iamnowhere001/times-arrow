@@ -2,6 +2,12 @@ import { Photo } from '@/types';
 import { isVideoPhoto } from '@/utils';
 // 时间语义统一入口：原先在主组件内联了 `dateTaken || lastModified || 0`
 import { calendarDayKey, photoTakenTime } from '@/lib/media/photoTime';
+import {
+  buildGridLayout,
+  gridRowWidth,
+  type GridLayout,
+  type GridRow,
+} from '@/lib/grid/justifiedLayout';
 
 /** 月份中文名 */
 export const MONTH_LABELS = [
@@ -90,6 +96,15 @@ export function persistTimelineLayout(layout: TimelineLayout): void {
   }
 }
 
+/** 是否开启「减少动态效果」：JS 发起的平滑滚动不受 CSS 规则约束，必须自己让步 */
+export function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
 /** 密度档位 → 长卷目标行高（唯一换算入口，避免组件里各自查表） */
 export function mosaicRowHeight(key: DensityKey): number {
   return DENSITY_OPTIONS.find((o) => o.key === key)?.rowHeight ?? DENSITY_OPTIONS[1].rowHeight;
@@ -111,6 +126,42 @@ export const MONTH_DOT_LEFT = SPINE_CENTER - CONTENT_PAD - MONTH_DOT / 2;
 export const YEAR_DOT_LEFT = SPINE_CENTER - CONTENT_PAD - YEAR_DOT / 2;
 /** 月份胶囊节点在月份块内的垂直偏移：sticky 容器的 py-1.5（6）+ 28px 胶囊的一半（14） */
 export const MONTH_NODE_CENTER = 20;
+
+/**
+ * 日章节的几何常量（长卷视图）。
+ *
+ * 日标题吸附在月份胶囊正下方：胶囊外层 py-1.5 + h-7 = 40px。
+ * 这三个数与 MonthBlock 的骨架预跑共用，改动时两边必须一起变 ——
+ * 否则未挂载的月份高度对不上真实内容，恢复滚动位置会漂移。
+ */
+export const MONTH_HEADER_HEIGHT = 40;
+export const DAY_HEADING_HEIGHT = 28;
+export const DAY_HEADING_GAP = 8;
+export const DAY_SECTION_GAP = 16;
+
+/** 星期几（周日开头，与日历一致） */
+export const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+/** 阅读位置（月份 key）在 localStorage 的键：重启后回到上次走过的那一站 */
+export const TIMELINE_ANCHOR_STORAGE_KEY = 'pm:timeline-anchor';
+
+export function readTimelineAnchor(): string | null {
+  try {
+    return localStorage.getItem(TIMELINE_ANCHOR_STORAGE_KEY);
+  } catch {
+    /* 隐私模式 / 存储被禁用时忽略 */
+    return null;
+  }
+}
+
+export function persistTimelineAnchor(key: string | null): void {
+  if (!key) return;
+  try {
+    localStorage.setItem(TIMELINE_ANCHOR_STORAGE_KEY, key);
+  } catch {
+    /* 忽略 */
+  }
+}
 
 /** 取照片的有效时间戳：拍摄时间优先，其次文件修改时间（语义见 @/lib/media/photoTime） */
 export const photoTimestamp = photoTakenTime;
@@ -174,6 +225,181 @@ export function groupByTime(photos: Photo[]): { years: YearGroup[]; unknown: Pho
   years.sort((a, b) => b.year - a.year); // 倒序：最近的年份在顶部
 
   return { years, unknown };
+}
+
+/** 统计有内容的自然日数量（同一日跨多张只算一天） */
+export function countPhotoDays(photos: Photo[]): number {
+  const days = new Set<number>();
+  for (const photo of photos) {
+    const ts = photoTimestamp(photo);
+    if (ts) days.add(calendarDayKey(ts));
+  }
+  return days.size;
+}
+
+export interface DayGroup {
+  /** 本地日历日 key（`calendarDayKey`）；无时间条目为 0 */
+  dayKey: number;
+  /** 当天第一张的有效时间戳，用作日期 / 星期格式化 */
+  timestamp: number;
+  photos: Photo[];
+  count: number;
+}
+
+/**
+ * 把一个月内的照片按「自然日」切章。
+ *
+ * 月份里的照片按时间升序排列，因此日章节天然也是升序：从上往下读，
+ * 就是这个月一天一天经过的样子。日标题与照片一起滚动（标题吸附在月份胶囊下），
+ * 让「某年某月」之下还有「哪一天」这一层时间刻度。
+ */
+export function groupPhotosByDay(photos: Photo[]): DayGroup[] {
+  const map = new Map<number, { timestamp: number; photos: Photo[] }>();
+  for (const photo of photos) {
+    const ts = photoTimestamp(photo);
+    const key = ts ? calendarDayKey(ts) : 0;
+    let entry = map.get(key);
+    if (!entry) {
+      entry = { timestamp: ts, photos: [] };
+      map.set(key, entry);
+    } else if (!entry.timestamp && ts) {
+      entry.timestamp = ts;
+    }
+    entry.photos.push(photo);
+  }
+  return (
+    [...map.entries()]
+      .map(([dayKey, entry]) => ({
+        dayKey,
+        timestamp: entry.timestamp,
+        photos: entry.photos,
+        count: entry.photos.length,
+      }))
+      // 无时间条目（key=0）排在最后，不让它抢到「月初」的位置
+      .sort(
+        (a, b) => (a.dayKey === 0 ? 1 : 0) - (b.dayKey === 0 ? 1 : 0) || a.timestamp - b.timestamp
+      )
+  );
+}
+
+export interface DayMosaicSection extends DayGroup {
+  layout: GridLayout;
+  /** 该日章节总高（含标题区与标题下间距，不含日章节之间的间距） */
+  height: number;
+}
+
+export interface DayMosaicLayout {
+  days: DayMosaicSection[];
+  totalHeight: number;
+}
+
+/**
+ * 末行最多放大到目标行高的 1.25 倍：只修掉「比目标行还小」的刺，
+ * 不把一天只有一两张照片的日子放大成整屏——长卷首先是一条能快速走过的长卷。
+ */
+export const MOSAIC_LAST_ROW_STRETCH = 1.25;
+
+/**
+ * 长卷的行几何：在图库 justified 布局之上打开「末行可拉伸 + 封顶」。
+ *
+ * 图库末行不拉伸是为了不让几张照片突然变大；但时间线按日切章后，
+ * 一天常常只有一两张——如果沿用原样，照片会缩在左边、右边空一大块。
+ * 这里让末行尽量铺满，超过封顶高度就停在封顶值，再由渲染层把未满行居中。
+ */
+export function buildMosaicLayout(
+  photos: Photo[],
+  width: number,
+  rowHeight: number,
+  gap: number = MOSAIC_GAP
+): GridLayout {
+  return buildGridLayout(photos, width, rowHeight, gap, {
+    stretchLastRow: true,
+    lastRowMaxHeight: Math.round(rowHeight * MOSAIC_LAST_ROW_STRETCH),
+  });
+}
+
+/** 未铺满的行是否应居中；满行返回 false，不做无意义的偏移 */
+export function isMosaicRowCentered(row: GridRow, width: number): boolean {
+  return gridRowWidth(row) < width - 1;
+}
+
+/**
+ * 长卷按日章节的几何预跑：每个月块未挂载时也用它算骨架高度，
+ * 保证滚动条长度与真实内容完全一致（否则恢复滚动位置会被浏览器夹回去）。
+ */
+export function buildDayMosaicLayout(
+  photos: Photo[],
+  width: number,
+  rowHeight: number,
+  gap: number = MOSAIC_GAP
+): DayMosaicLayout {
+  if (width <= 0 || photos.length === 0) return { days: [], totalHeight: 0 };
+  const days: DayMosaicSection[] = groupPhotosByDay(photos).map((group) => {
+    const layout = buildMosaicLayout(group.photos, width, rowHeight, gap);
+    return {
+      ...group,
+      layout,
+      height: DAY_HEADING_HEIGHT + DAY_HEADING_GAP + layout.totalHeight,
+    };
+  });
+  const totalHeight =
+    days.reduce((sum, day) => sum + day.height, 0) + DAY_SECTION_GAP * Math.max(0, days.length - 1);
+  return { days, totalHeight };
+}
+
+/** 某一天的章节在长卷内容中的顶部偏移（含前面每天的标题与间距）；找不到返回 null */
+export function daySectionOffset(layout: DayMosaicLayout, dayKey: number): number | null {
+  let offset = 0;
+  for (const day of layout.days) {
+    if (day.dayKey === dayKey) return offset;
+    offset += day.height + DAY_SECTION_GAP;
+  }
+  return null;
+}
+
+/** 星期几文案（用于日标题与回忆条） */
+export function formatWeekday(ts: number): string {
+  return WEEKDAY_LABELS[new Date(ts).getDay()];
+}
+
+/**
+ * 「那年今日」：往年同月同日的照片，按年份由近到远分组。
+ *
+ * 只收录早于今年的年份 —— 今年今天的照片由「这一天」入口负责，
+ * 两者说的是不同的事：一个是回到当下，一个是回望那年。
+ */
+export interface OnThisDayGroup {
+  year: number;
+  month: number;
+  day: number;
+  photos: Photo[];
+  count: number;
+}
+
+export function buildOnThisDay(photos: Photo[], now: Date = new Date()): OnThisDayGroup[] {
+  const nowYear = now.getFullYear();
+  const nowMonth = now.getMonth();
+  const nowDay = now.getDate();
+  const byYear = new Map<number, Photo[]>();
+
+  for (const photo of photos) {
+    const ts = photoTimestamp(photo);
+    if (!ts) continue;
+    const date = new Date(ts);
+    if (date.getMonth() !== nowMonth || date.getDate() !== nowDay) continue;
+    const year = date.getFullYear();
+    if (year >= nowYear) continue;
+    const list = byYear.get(year);
+    if (list) list.push(photo);
+    else byYear.set(year, [photo]);
+  }
+
+  return [...byYear.entries()]
+    .sort(([a], [b]) => b - a)
+    .map(([year, list]) => {
+      const sorted = [...list].sort((a, b) => photoTimestamp(a) - photoTimestamp(b));
+      return { year, month: nowMonth, day: nowDay, photos: sorted, count: sorted.length };
+    });
 }
 
 /**
