@@ -67,10 +67,19 @@ describe('窄窗布局派生（effectiveLayout）', () => {
     });
   });
 
-  it('整页视图（非图库）里两者都不占宽', () => {
+  it('整页视图（非图库）里侧栏仍可见，详情面板不占宽', () => {
     const result = resolveEffectiveLayout({ ...BASE, isLibraryView: false });
     expect(result).toEqual({
-      sidebarVisible: false,
+      sidebarVisible: true,
+      sidebarAutoHidden: false,
+      detailsVisible: false,
+    });
+  });
+
+  it('整页视图窄窗下不会因详情偏好自动收起侧栏', () => {
+    const result = resolveEffectiveLayout({ ...BASE, isLibraryView: false, viewportWidth: 960 });
+    expect(result).toEqual({
+      sidebarVisible: true,
       sidebarAutoHidden: false,
       detailsVisible: false,
     });
@@ -115,6 +124,17 @@ describe('窄窗布局派生（effectiveLayout）', () => {
           viewportWidth: 960,
           leftPaneOpen: false,
           detailsPaneOpen: false,
+        })
+      ).toEqual({ leftPaneOpen: true });
+    });
+
+    it('整页视图里窄窗打开侧栏不会改写详情偏好', () => {
+      expect(
+        sidebarTogglePatch({
+          ...toggleBase,
+          viewportWidth: 960,
+          leftPaneOpen: false,
+          isLibraryView: false,
         })
       ).toEqual({ leftPaneOpen: true });
     });

@@ -338,7 +338,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 提示停留时长 | `resolveToastDuration`（`src/lib/ui/toastPolicy.ts`） | `tests/unit/toastPolicy.test.ts` | 错误常驻、可撤回 5s、带重试 / 查看 8s、其余按类型；组件与调用点都不各自写死毫秒数（ADR-026） |
 | 导入结果汇总 | `mergeIngestOutcome` / `summarizeIngest`（`src/lib/ui/ingestSummary.ts`） | `tests/unit/ingestSummary.test.ts` | 一次手势（拖放 / 对话框导入 / 点来源）只出一条提示：几条异步分支往同一累加器加数，`endDropWork` 归零时才发声；干净的成功返回 null（网格就是回执）；新增 / 重复 / 无身份由 `ingestFiles` 唯一上报，调用方不自己减（ADR-026） |
 | 跨组件共享状态 | `src/lib/state/` 的领域 store（`layout` / `selection` / `view`） | `tests/unit/domainStore.test.ts` | 模块级快照 + `useSyncExternalStore`，不引第三方状态库、不新增 Context；快照只在字段真的变化时替换（否则无限重渲染）；一个域一个 store，不把照片集合等大体量数据塞进来 |
-| 窄窗布局派生 | `resolveEffectiveLayout` / `sidebarTogglePatch`（`src/lib/state/effectiveLayout.ts`） | `tests/unit/effectiveLayout.test.ts` + `tests/e2e/main-flows.spec.mjs` | 偏好只存用户意图（`leftPaneOpen` 等），可见性按窗口宽派生：装不下「侧栏 + 详情 + 最小网格」时侧栏让位，窗口拉宽自动恢复；窄窗点「显示侧栏」先收起详情让位，不把自动收起写回偏好 |
+| 窄窗布局派生 | `resolveEffectiveLayout` / `sidebarTogglePatch`（`src/lib/state/effectiveLayout.ts`） | `tests/unit/effectiveLayout.test.ts` + `tests/e2e/main-flows.spec.mjs` | 偏好只存用户意图（`leftPaneOpen` 等），可见性按窗口宽派生：侧栏是全部视图的共用导航，整页视图不渲染详情面板，不会因 `detailsPaneOpen` 偏好自动收起侧栏；图库视图里装不下「侧栏 + 详情 + 最小网格」时侧栏让位，窗口拉宽自动恢复；窄窗点「显示侧栏」先收起详情让位，不把自动收起写回偏好 |
 | 设置搜索结果键盘 | `resolveSearchResultIndex`（`src/lib/ui/searchResultNav.ts`） | `tests/unit/searchResultNav.test.ts` | 搜索态与非搜索态共用同一套上下键循环规则；结果为空不移动焦点 |
 | 撤销后的列表同步 | `src/lib/fs/undoSync.ts`（纯映射）+ `src/hooks/useUndoRestore.ts` | `tests/unit/undoSync.test.ts`、`tests/e2e/main-flows.spec.mjs` 的 ⌘Z 用例 | 撤销改了磁盘，列表必须跟着改：条目还在就换回路径 / 文件名 / `pm://` 地址，被摘除的从会话登记里放回；只调 IPC 不写回列表会让「可逆」只兑现一半 |
 
@@ -350,10 +350,11 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 
 1. 在 `src/components/<domain>/` 建视图组件，挂 `ErrorBoundary` + 共用 `ViewErrorFallback`。
 2. 在 `src/App.tsx` 的 `MainView` 联合类型加值，并接路由 / Esc 返回。
-3. 入口放 `Sidebar` 对应任务分组；按 `sidebarIA.test.ts` 的分组顺序。
-4. 需要数据时写 `hooks/use<Domain>.ts`，纯逻辑放 `lib/<domain>/`。
-5. 补空状态、加载态、失败态、窄窗口、深浅主题、键盘可达。
-6. 更新 `README.md` 功能一览 + `CHANGELOG.md`。
+3. 入口放 `Sidebar` 对应任务分组；按 `sidebarIA.test.ts` 的分组顺序。侧栏在整页视图里常驻，记得把当前视图的激活态传进侧栏（非图库视图下 Sidebar 会自动收起图库侧高亮）。
+4. 顶栏用 `src/components/layout/ViewHeader.tsx`（44px、侧栏开关 + 返回），不要各自手写 52px 顶栏；它内部按 `useEffectiveLayout(false)` 处理侧栏收起时的红绿灯安全区与更新胶囊。
+5. 需要数据时写 `hooks/use<Domain>.ts`，纯逻辑放 `lib/<domain>/`。
+6. 补空状态、加载态、失败态、窄窗口、深浅主题、键盘可达。
+7. 更新 `README.md` 功能一览 + `CHANGELOG.md`。
 
 ### 6.2 新增一个 hook
 

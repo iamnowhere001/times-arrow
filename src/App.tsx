@@ -161,8 +161,9 @@ const App: React.FC = () => {
 
   // 主内容区当前视图：重复检测是独立整页，而非弹窗。导航动作见 hooks/useMainViewNavigation
   const { mainView, goTo, backToLibrary } = useMainViewNavigation();
-  /** 侧栏实际可见性：窄窗装不下「侧栏 + 详情 + 最小网格」时自动让位（不写回偏好） */
-  const { sidebarVisible, toggleSidebar } = useEffectiveLayout(mainView === 'library');
+  /** 侧栏实际可见性：窄窗装不下「侧栏 + 详情 + 最小网格」时自动让位（不写回偏好）；
+   *  整页视图不渲染详情，侧栏仍按用户偏好可见（见 lib/state/effectiveLayout） */
+  const { toggleSidebar } = useEffectiveLayout(mainView === 'library');
 
   // 设置面板落点与首启向导状态（见 hooks/useAppSetup）
   const {
@@ -264,40 +265,47 @@ const App: React.FC = () => {
    */
   const handleSelectManualAlbum = useCallback(
     (album: ManualAlbum) => {
+      backToLibrary();
       setActiveManualAlbumId(album.id);
       resetViewContext();
     },
-    [resetViewContext]
+    [backToLibrary, resetViewContext]
   );
 
-  // 这一组包装只做「先退出相簿，再执行原导航」，参数类型跟随原函数，避免抄一遍签名
+  // 这一组包装只做「先退出相簿，再执行原导航」，参数类型跟随原函数，避免抄一遍签名。
+  // 侧栏在整页视图里依然存在：点图库的分类 / 位置 / 标签 / 相簿时先回到图库，
+  // 否则筛选变了但画面还停在时光画廊 / 重复照片里，看起来像点了没反应。
   const navSelect = useCallback(
     (...args: Parameters<typeof handleSelectNav>) => {
+      backToLibrary();
       exitManualAlbumView();
       handleSelectNav(...args);
     },
-    [exitManualAlbumView, handleSelectNav]
+    [backToLibrary, exitManualAlbumView, handleSelectNav]
   );
   const tagSelect = useCallback(
     (...args: Parameters<typeof handleSelectTag>) => {
+      backToLibrary();
       exitManualAlbumView();
       handleSelectTag(...args);
     },
-    [exitManualAlbumView, handleSelectTag]
+    [backToLibrary, exitManualAlbumView, handleSelectTag]
   );
   const folderSelect = useCallback(
     (...args: Parameters<typeof handleSelectFolder>) => {
+      backToLibrary();
       exitManualAlbumView();
       handleSelectFolder(...args);
     },
-    [exitManualAlbumView, handleSelectFolder]
+    [backToLibrary, exitManualAlbumView, handleSelectFolder]
   );
   const smartAlbumSelect = useCallback(
     (...args: Parameters<typeof handleSelectAlbum>) => {
+      backToLibrary();
       exitManualAlbumView();
       handleSelectAlbum(...args);
     },
-    [exitManualAlbumView, handleSelectAlbum]
+    [backToLibrary, exitManualAlbumView, handleSelectAlbum]
   );
   const filterByDateWithExit = useCallback(
     (...args: Parameters<typeof handleFilterByDate>) => {
@@ -539,18 +547,6 @@ const App: React.FC = () => {
   const isBurstsOpen = mainView === 'bursts';
   /** 设置面板是否打开：Esc 关闭，其余按键让行（面板盖在图上，不能让快捷键穿透） */
   const isSettingsOpen = settingsEntry.open;
-  /**
-   * 左栏（侧栏）是否真正占据左侧空间。
-   *
-   * 时光画廊 / 相似检测都是自带导航的「整页视图」，且它们的照片集合与图库不是同一份
-   * （时光画廊按时间线排列全部照片、相似检测只看检测结果）。左栏的分类 / 相簿入口
-   * 全部指向图库的那份数据，留在整页视图里既会「两个条目同时高亮」，点下去也只会
-   * 悄悄改掉回到图库后看到的筛选，因此这两个视图不渲染左栏。
-   * 左栏缺席后，左上角红绿灯直接压在内容上，两个整页视图的顶栏要自行留出空间
-   * ——这就是把 false 传下去的含义（见各自的 `isLeftPaneOpen ? 'px-4' : 'pl-[var(--sidebar-safe-left)] pr-4'`）。
-   */
-  const isLeftPaneVisible = mainView === 'library' && sidebarVisible;
-
   // 主视图切换回调需保持稳定：Hook 内 effect 依赖它，避免每次渲染重建导致防抖被反复重置
   const enterDuplicatesView = useCallback(() => goTo('duplicates'), [goTo]);
   const exitDuplicatesView = backToLibrary;
@@ -930,6 +926,12 @@ const App: React.FC = () => {
   // 按路径导入 / 统一导入对话框 / 来源交互（点击重扫、移除）
   // 与启动自动恢复均已迁至 hooks/useLibraryImport 与 hooks/useLibrarySources
 
+  /** 侧栏在整页视图里仍可操作：补回文件来源先回图库，落点与反馈才看得见 */
+  const handleSidebarSelectFileSources = useCallback(() => {
+    backToLibrary();
+    handleSelectFileSources();
+  }, [backToLibrary, handleSelectFileSources]);
+
   // 选择集的交互（单击 / Shift 连选 / 全选）与收敛逻辑见下方 hooks/useSelection 调用
 
   const handleSortChange = useCallback((key: SortKey) => {
@@ -1084,6 +1086,12 @@ const App: React.FC = () => {
   });
 
   // handleBatchRename（批量重命名）已迁至 hooks/useFileOperations
+
+  /** 侧栏「挑片」：从整页视图进入时先回到图库，再按图库可见列表开始过片 */
+  const handleSidebarStartCulling = useCallback(() => {
+    backToLibrary();
+    handleStartCulling();
+  }, [backToLibrary, handleStartCulling]);
 
   // runDelete（废纸篓删除与失败分流）与 handleConfirmDelete 已迁至 hooks/useFileOperations
 
@@ -1258,8 +1266,10 @@ const App: React.FC = () => {
   }, []);
   const handleOpenAiSettings = modals.aiSettings.open;
   const handleCheckDuplicatesClick = useCallback(() => {
+    // 已经在重复照片页时，点击当前模块不重新开扫（避免清掉本轮的保留 / 标记决策）
+    if (mainView === 'duplicates') return;
     void handleCheckDuplicates();
-  }, [handleCheckDuplicates]);
+  }, [mainView, handleCheckDuplicates]);
 
   /**
    * 更新胶囊：只在检查到新版本后才出现（已是最新 / 检查中都不占位）。
@@ -1470,62 +1480,62 @@ const App: React.FC = () => {
     >
       {/* Drag and Drop Overlay */}
       <DragOverlay mounted={isDragOverlayMounted} active={isDragOverlayActive} />
-      {/* 左栏只在图库视图出现：时光画廊 / 相似照片是自带导航的整页视图，
-          它们的照片集合与图库不同一份，保留左栏会同时高亮两个条目并误导点击 */}
-      {mainView === 'library' && (
-        <Sidebar
-          onImport={handleImport}
-          counts={counts}
-          activeCategory={activeCategory}
-          mediaFilter={mediaFilter}
-          onSelectNav={navSelect}
-          albums={albums}
-          albumCounts={albumCounts}
-          activeAlbumId={activeAlbumId}
-          onSelectAlbum={smartAlbumSelect}
-          onDeleteAlbum={handleRequestDeleteSmartAlbum}
-          onRenameAlbum={handleRenameAlbum}
-          onRequestSaveAlbum={handleOpenSaveAlbum}
-          manualAlbums={manualAlbums}
-          manualAlbumCounts={manualAlbumCounts}
-          activeManualAlbumId={activeManualAlbumId}
-          onSelectManualAlbum={handleSelectManualAlbum}
-          onRequestCreateManualAlbum={openAlbumNameCreate}
-          onRenameManualAlbum={renameManualAlbum}
-          onDeleteManualAlbum={handleDeleteManualAlbum}
-          onMoveManualAlbum={moveManualAlbum}
-          onDropPhotosToAlbum={handleDropPhotosToAlbum}
-          onOpenTagManager={modals.tagManager.open}
-          directorySources={directorySources}
-          folderTree={folderTree}
-          location={location}
-          onSelectFolder={folderSelect}
-          fileSources={fileSources}
-          unavailableSourcePaths={unavailableSourcePaths}
-          onRescanDirectorySource={handleSelectDirectorySource}
-          onRemoveDirectorySource={handleRemoveDirectorySource}
-          onDropFilesToFolder={handleDropFilesToFolder}
-          onSelectFileSources={handleSelectFileSources}
-          onRemoveFileSources={handleRemoveFileSources}
-          onSelectTimeline={handleSelectTimeline}
-          isTimelineActive={isTimelineOpen}
-          onSelectMap={handleSelectMap}
-          isMapActive={isMapOpen}
-          onSelectPeople={handleSelectPeople}
-          isPeopleActive={isPeopleOpen}
-          onSelectBursts={handleSelectBursts}
-          isBurstsActive={isBurstsOpen}
-          onCheckDuplicates={handleCheckDuplicatesClick}
-          onStartCulling={handleStartCulling}
-          rankedTags={rankedTags}
-          activeTags={filters.tags}
-          onSelectTag={tagSelect}
-          onRequestReset={handleRequestClearList}
-          hasPhotos={photos.length > 0}
-          onOpenSettings={handleOpenSettings}
-          updatePill={updatePill}
-        />
-      )}
+      {/* 侧栏是全部视图的共用导航：在时光画廊 / 按地点 / 人像 / 连拍 / 重复照片里
+          依然保留，只把图库侧的筛选高亮收起、改为高亮当前模块。 */}
+      <Sidebar
+        isLibraryView={mainView === 'library'}
+        onImport={handleImport}
+        counts={counts}
+        activeCategory={activeCategory}
+        mediaFilter={mediaFilter}
+        onSelectNav={navSelect}
+        albums={albums}
+        albumCounts={albumCounts}
+        activeAlbumId={activeAlbumId}
+        onSelectAlbum={smartAlbumSelect}
+        onDeleteAlbum={handleRequestDeleteSmartAlbum}
+        onRenameAlbum={handleRenameAlbum}
+        onRequestSaveAlbum={handleOpenSaveAlbum}
+        manualAlbums={manualAlbums}
+        manualAlbumCounts={manualAlbumCounts}
+        activeManualAlbumId={activeManualAlbumId}
+        onSelectManualAlbum={handleSelectManualAlbum}
+        onRequestCreateManualAlbum={openAlbumNameCreate}
+        onRenameManualAlbum={renameManualAlbum}
+        onDeleteManualAlbum={handleDeleteManualAlbum}
+        onMoveManualAlbum={moveManualAlbum}
+        onDropPhotosToAlbum={handleDropPhotosToAlbum}
+        onOpenTagManager={modals.tagManager.open}
+        directorySources={directorySources}
+        folderTree={folderTree}
+        location={location}
+        onSelectFolder={folderSelect}
+        fileSources={fileSources}
+        unavailableSourcePaths={unavailableSourcePaths}
+        onRescanDirectorySource={handleSelectDirectorySource}
+        onRemoveDirectorySource={handleRemoveDirectorySource}
+        onDropFilesToFolder={handleDropFilesToFolder}
+        onSelectFileSources={handleSidebarSelectFileSources}
+        onRemoveFileSources={handleRemoveFileSources}
+        onSelectTimeline={handleSelectTimeline}
+        isTimelineActive={isTimelineOpen}
+        onSelectMap={handleSelectMap}
+        isMapActive={isMapOpen}
+        onSelectPeople={handleSelectPeople}
+        isPeopleActive={isPeopleOpen}
+        onSelectBursts={handleSelectBursts}
+        isBurstsActive={isBurstsOpen}
+        onCheckDuplicates={handleCheckDuplicatesClick}
+        isDuplicatesActive={isDuplicateDetectorOpen}
+        onStartCulling={handleSidebarStartCulling}
+        rankedTags={rankedTags}
+        activeTags={filters.tags}
+        onSelectTag={tagSelect}
+        onRequestReset={handleRequestClearList}
+        hasPhotos={photos.length > 0}
+        onOpenSettings={handleOpenSettings}
+        updatePill={updatePill}
+      />
       {/* Loading Overlay for Large File Operations */}
       {loading && (
         <LoadingOverlay
@@ -1557,8 +1567,8 @@ const App: React.FC = () => {
             <AppViews
               view={mainView}
               onBackToLibrary={backToLibrary}
-              isLeftPaneOpen={isLeftPaneVisible}
               isLight={isLight}
+              updatePill={updatePill}
               bursts={{
                 photos: displayPhotos,
                 onBack: backToLibrary,

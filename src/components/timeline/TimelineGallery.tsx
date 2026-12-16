@@ -3,6 +3,7 @@ import { Photo } from '@/types';
 import { isVideoPhoto } from '@/utils';
 import ImmersiveView from '@/components/common/ImmersiveView';
 import { DotGrid } from '@/components/common/DotField';
+import type { UpdatePillState } from '@/components/common/UpdatePill';
 import YearSection from './YearSection';
 import FilmStrip from './FilmStrip';
 import TimelineMosaic from './TimelineMosaic';
@@ -40,8 +41,8 @@ interface TimelineGalleryProps {
   onQuickLook: (photo: Photo) => void;
   /** 返回图库 */
   onBack: () => void;
-  /** 侧栏是否展开：标题栏据此为红绿灯让位 */
-  isLeftPaneOpen: boolean;
+  /** 侧栏收起时补位显示的更新胶囊 */
+  updatePill?: UpdatePillState;
 }
 
 /** 记住上次离开时的滚动位置：图库 ↔ 时光画廊来回切换不丢进度 */
@@ -103,7 +104,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
   photos,
   onQuickLook,
   onBack,
-  isLeftPaneOpen,
+  updatePill,
 }) => {
   const { years, unknown } = useMemo(() => groupByTime(photos), [photos]);
   const totalPhotos = photos.length;
@@ -496,7 +497,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
       <ImmersiveView>
         <TimelineHeader
           onBack={onBack}
-          isLeftPaneOpen={isLeftPaneOpen}
+          updatePill={updatePill}
           total={0}
           yearsCount={0}
           rangeLabel=""
@@ -515,7 +516,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
     <ImmersiveView>
       <TimelineHeader
         onBack={onBack}
-        isLeftPaneOpen={isLeftPaneOpen}
+        updatePill={updatePill}
         total={totalPhotos}
         yearsCount={years.length}
         rangeLabel={rangeLabel}
@@ -527,12 +528,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
         onJumpToday={todayTarget ? jumpToToday : undefined}
       />
 
-      <TimelineAtlas
-        data={atlasData}
-        activeMonthKey={activeMonthKey}
-        onJumpMonth={scrollToMonth}
-        isLeftPaneOpen={isLeftPaneOpen}
-      />
+      <TimelineAtlas data={atlasData} activeMonthKey={activeMonthKey} onJumpMonth={scrollToMonth} />
 
       {/* 屏幕阅读器播报：当前浏览到的年月，配合键盘导航成为可感知的状态 */}
       <p className="sr-only" aria-live="polite">

@@ -35,6 +35,8 @@ interface OrganizeSectionProps {
   counts: { all: number };
   onStartCulling: () => void;
   onCheckDuplicates: () => void;
+  /** 当前是否处于重复照片视图：与整页模块共用同一套选中态 */
+  isDuplicatesActive: boolean;
   /** 请求清空照片列表：破坏性操作，由 App 统一弹二次确认 */
   onRequestReset: () => void;
   /** 全库标签频次（与批量标签面板同源） */
@@ -83,6 +85,7 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
   counts,
   onStartCulling,
   onCheckDuplicates,
+  isDuplicatesActive,
   onRequestReset,
   rankedTags,
   activeTags,
@@ -181,6 +184,7 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
         icon={<DuplicateIcon />}
         label="重复照片"
         onClick={onCheckDuplicates}
+        active={isDuplicatesActive}
         disabled={!hasPhotos}
         chevron
         title="找出完全相同与相似的照片，逐组比对后清理"

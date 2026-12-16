@@ -3,6 +3,7 @@ import { Photo } from '@/types';
 import { compareByOriginalTime } from '@/utils';
 import ImmersiveView from '@/components/common/ImmersiveView';
 import { Stat } from '@/components/common/Stat';
+import type { UpdatePillState } from '@/components/common/UpdatePill';
 import {
   GeoCluster,
   MapCamera,
@@ -45,8 +46,8 @@ interface LocationMapProps {
   onQuickLook: (photo: Photo, scope: Photo[]) => void;
   /** 返回图库 */
   onBack: () => void;
-  /** 侧栏是否展开：标题栏据此为红绿灯让位 */
-  isLeftPaneOpen: boolean;
+  /** 侧栏收起时补位显示的更新胶囊 */
+  updatePill?: UpdatePillState;
   /**
    * 是否浅色主题。
    *
@@ -72,7 +73,7 @@ const LocationMap: React.FC<LocationMapProps> = ({
   photos,
   onQuickLook,
   onBack,
-  isLeftPaneOpen,
+  updatePill,
   isLight,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -542,7 +543,7 @@ const LocationMap: React.FC<LocationMapProps> = ({
     <ImmersiveView>
       <LocationMapHeader
         onBack={onBack}
-        isLeftPaneOpen={isLeftPaneOpen}
+        updatePill={updatePill}
         isEmpty={isEmpty}
         locationCount={locationCount}
         photoCount={points.length}

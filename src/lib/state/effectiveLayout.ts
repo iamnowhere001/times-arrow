@@ -10,10 +10,13 @@
  *
  * ## 规则
  *
+ * 侧栏是全部视图（图库与时光画廊 / 地图 / 人像 / 连拍 / 去重）的共用导航，
+ * 可见性只看用户偏好与窗口宽；详情面板只在图库视图存在。
  * 图库视图里侧栏与详情面板同时占宽时，只有剩余给网格的空间仍 ≥
  * `MIN_GRID_WIDTH` 才同时显示；装不下时**侧栏让位**（详情是当前选中照片的
  * 直接上下文，且用户刚点开详情，临时收起它比收起导航更打断）。
  * 关掉详情或把窗口拉宽后，侧栏自动回来。
+ * 整页视图没有详情面板占宽，窄窗下也不会因为 `detailsPaneOpen` 偏好而收起侧栏。
  *
  * 纯逻辑放在这里，组件只负责订阅宽度与调用动作；判定与写入的边界因此可测。
  */
@@ -29,7 +32,7 @@ export interface EffectiveLayoutInput {
   detailsPaneWidth: number;
   leftPaneOpen: boolean;
   detailsPaneOpen: boolean;
-  /** 当前是否在图库视图：整页视图（时光画廊 / 地图 / 人像 / 连拍 / 去重）不渲染侧栏 */
+  /** 当前是否在图库视图：详情面板只在图库占宽；整页视图仍显示侧栏 */
   isLibraryView: boolean;
 }
 
@@ -50,9 +53,8 @@ function fitsWithDetails(
 }
 
 export function resolveEffectiveLayout(input: EffectiveLayoutInput): EffectiveLayout {
-  const inLibrary = input.isLibraryView;
-  const detailsVisible = inLibrary && input.detailsPaneOpen;
-  const sidebarWanted = inLibrary && input.leftPaneOpen;
+  const detailsVisible = input.isLibraryView && input.detailsPaneOpen;
+  const sidebarWanted = input.leftPaneOpen;
   const sidebarAutoHidden = sidebarWanted && detailsVisible && !fitsWithDetails(input);
   return {
     sidebarVisible: sidebarWanted && !sidebarAutoHidden,
@@ -63,6 +65,11 @@ export function resolveEffectiveLayout(input: EffectiveLayoutInput): EffectiveLa
 
 export type LayoutPatch = Partial<Pick<LayoutState, 'leftPaneOpen' | 'detailsPaneOpen'>>;
 
+export type SidebarToggleInput = Omit<EffectiveLayoutInput, 'isLibraryView'> & {
+  /** 缺省按图库视图处理，保持既有调用与测试的语义 */
+  isLibraryView?: boolean;
+};
+
 /**
  * 点击「显示 / 隐藏侧栏」时应写入的偏好补丁。
  *
@@ -72,15 +79,15 @@ export type LayoutPatch = Partial<Pick<LayoutState, 'leftPaneOpen' | 'detailsPan
  * 3. 侧栏被用户关着 → 打开它；若此时窄窗 + 详情占宽，同样先收起详情，
  *    否则点完仍然看不见侧栏，按钮就像坏了。
  *
+ * 整页视图没有详情面板占宽，打开 / 关闭侧栏不会改写 `detailsPaneOpen` 偏好。
  * 偏好 `leftPaneOpen` 始终保持「用户想让它开着」，所以窗口拉宽后会自动恢复。
  */
-export function sidebarTogglePatch(
-  input: Omit<EffectiveLayoutInput, 'isLibraryView'>
-): LayoutPatch {
-  const effective = resolveEffectiveLayout({ ...input, isLibraryView: true });
+export function sidebarTogglePatch(input: SidebarToggleInput): LayoutPatch {
+  const isLibraryView = input.isLibraryView ?? true;
+  const effective = resolveEffectiveLayout({ ...input, isLibraryView });
   if (effective.sidebarVisible) return { leftPaneOpen: false };
 
-  const needsDetailsToYield = input.detailsPaneOpen && !fitsWithDetails(input);
+  const needsDetailsToYield = effective.detailsVisible && !fitsWithDetails(input);
   return needsDetailsToYield
     ? { leftPaneOpen: true, detailsPaneOpen: false }
     : { leftPaneOpen: true };

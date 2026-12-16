@@ -257,3 +257,52 @@ describe('浏览控制归位（静态断言）', () => {
     expect(contextBar).toContain('sortConfig={sortConfig}');
   });
 });
+
+/**
+ * 侧栏跨模块常驻（2026-12-16）：时光画廊 / 按地点 / 人像 / 连拍 / 重复照片
+ * 不再隐藏侧栏；图库侧筛选高亮让位给当前模块，点击图库入口先回图库。
+ */
+describe('侧栏跨模块常驻（静态断言）', () => {
+  const readOther = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8');
+
+  it('App 不再按 mainView 条件隐藏侧栏，并把当前是否图库视图传给侧栏', () => {
+    const app = readOther('src/App.tsx');
+    expect(app).toContain('<Sidebar');
+    expect(app).toContain("isLibraryView={mainView === 'library'}");
+    expect(app).not.toContain("mainView === 'library' && (");
+  });
+
+  it('侧栏可见性按当前视图派生：整页视图不因详情偏好自动让位', () => {
+    expect(sidebar).toContain('useEffectiveLayout(isLibraryView)');
+  });
+
+  it('重复照片入口与其它整页模块共用选中态', () => {
+    expect(sections.organize).toContain('isDuplicatesActive');
+    expect(sections.organize).toContain('active={isDuplicatesActive}');
+  });
+
+  it('全部整页视图顶栏共用 ViewHeader（统一高度、侧栏开关与返回）', () => {
+    for (const file of [
+      'src/components/timeline/TimelineHeader.tsx',
+      'src/components/map/LocationMapHeader.tsx',
+      'src/components/people/PeopleView.tsx',
+      'src/components/culling/BurstView.tsx',
+      'src/components/duplicate/DuplicateDetectorHeader.tsx',
+    ]) {
+      expect(readOther(file), `${file} 应使用共用 ViewHeader`).toContain('ViewHeader');
+    }
+    const viewHeader = readOther('src/components/layout/ViewHeader.tsx');
+    expect(viewHeader).toContain('<SidebarToggleButton');
+    expect(viewHeader).toContain('h-11');
+  });
+
+  it('整页视图里的图库导航入口会先回到图库', () => {
+    const app = readOther('src/App.tsx');
+    for (const name of ['navSelect', 'tagSelect', 'folderSelect', 'smartAlbumSelect']) {
+      const start = app.indexOf(`const ${name} = useCallback(`);
+      expect(start, `${name} 未找到`).toBeGreaterThan(-1);
+      const body = app.slice(start, app.indexOf(');', start));
+      expect(body, `${name} 应先调用 backToLibrary()`).toContain('backToLibrary();');
+    }
+  });
+});

@@ -10,10 +10,10 @@ interface DuplicateSettingsDrawerProps extends Omit<SettingsPanelProps, 'variant
 }
 
 /**
- * 窄窗（lg 以下）的检测参数 / 排序 / 报告抽屉。
+ * 较窄窗口（xl 以下）的检测参数 / 排序 / 报告抽屉。
  *
- * 宽窗下这些内容常驻右栏；窄窗时右栏让位给列表可读性，此前等于完全没有入口 ——
- * 阈值调不了、已忽略的组也恢复不了。抽屉复用同一份 DuplicateSettingsPanel，
+ * 侧栏常驻后主区宽度减少，宽窗右栏的阈值改在 xl 才展开；xl 以下右栏让位给列表可读性，
+ * 由顶栏「参数」按钮打开抽屉。抽屉复用同一份 DuplicateSettingsPanel，
  * 数据与文案只有一处，不另写一套窄窗控件。
  */
 export default function DuplicateSettingsDrawer({

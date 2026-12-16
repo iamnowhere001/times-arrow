@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FacePerson, FaceSimilarPair, Photo } from '@/types';
 import { useFaceRecognition } from '@/hooks/useFaceRecognition';
-import { ChevronLeftIcon } from '@/components/icons';
 import ImmersiveView from '@/components/common/ImmersiveView';
+import type { UpdatePillState } from '@/components/common/UpdatePill';
+import ViewHeader from '@/components/layout/ViewHeader';
 import { ThumbImage } from '@/components/grid/ThumbnailImage';
 import MovePhotosModal from '@/components/people/MovePhotosModal';
 import SimilarPeopleModal from '@/components/people/SimilarPeopleModal';
@@ -12,8 +13,8 @@ interface PeopleViewProps {
   photos: Photo[];
   onQuickLook: (photo: Photo) => void;
   onBack: () => void;
-  /** 侧栏是否展开：标题栏据此为红绿灯让位 */
-  isLeftPaneOpen: boolean;
+  /** 侧栏收起时补位显示的更新胶囊 */
+  updatePill?: UpdatePillState;
 }
 
 /** 未命名人物的展示名；命名后原样显示 */
@@ -64,7 +65,7 @@ const PencilGlyph: React.FC<{ className?: string }> = ({ className }) => (
   </svg>
 );
 
-const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, isLeftPaneOpen }) => {
+const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, updatePill }) => {
   const {
     model,
     scan,
@@ -486,145 +487,120 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, is
   };
 
   const header = selectedPerson ? (
-    <header
-      className={`app-drag z-20 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] ${
-        isLeftPaneOpen ? 'px-4' : 'pl-[var(--sidebar-safe-left)] pr-4'
-      }`}
+    <ViewHeader
+      onBack={closePerson}
+      backTitle="返回人物列表"
+      backLabel="返回人物列表"
+      updatePill={updatePill}
     >
-      <div className="app-no-drag flex h-[52px] items-center gap-3">
-        <button
-          type="button"
-          onClick={closePerson}
-          title="返回人物列表"
-          aria-label="返回人物列表"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--text-secondary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
-        >
-          <ChevronLeftIcon />
-        </button>
-        <div className="flex min-w-0 items-baseline gap-3">
-          {editingId === selectedPerson.id ? (
-            <input
-              autoFocus
-              aria-label="人物姓名"
-              value={draftName}
-              maxLength={40}
-              placeholder="输入姓名"
-              onChange={(event) => setDraftName(event.target.value)}
-              onBlur={() => void commitRename()}
-              onKeyDown={handleRenameKeyDown}
-              className="h-8 min-w-0 max-w-[240px] rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 text-body text-[var(--text-primary)] outline-none focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)]"
-            />
-          ) : (
-            <h1 className="truncate text-title font-semibold text-[var(--text-primary)]">
-              {displayName(selectedPerson)}
-            </h1>
-          )}
+      <div className="flex min-w-0 items-baseline gap-3">
+        {editingId === selectedPerson.id ? (
+          <input
+            autoFocus
+            aria-label="人物姓名"
+            value={draftName}
+            maxLength={40}
+            placeholder="输入姓名"
+            onChange={(event) => setDraftName(event.target.value)}
+            onBlur={() => void commitRename()}
+            onKeyDown={handleRenameKeyDown}
+            className="h-8 min-w-0 max-w-[240px] rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 text-body text-[var(--text-primary)] outline-none focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)]"
+          />
+        ) : (
+          <h1 className="truncate text-heading font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+            {displayName(selectedPerson)}
+          </h1>
+        )}
+        <span className="hidden text-micro text-[var(--text-tertiary)] sm:inline">
+          {selectedPerson.photoCount} 张照片
+        </span>
+      </div>
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        {personPhotos.length > 0 && (
+          <button
+            type="button"
+            onClick={() =>
+              photoSelectionMode ? exitPhotoSelection() : setPhotoSelectionMode(true)
+            }
+            className={`rounded-lg border px-2.5 py-1 text-micro font-medium transition-colors ${
+              photoSelectionMode
+                ? 'border-[var(--accent-blue)] text-[var(--accent-blue)]'
+                : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            {photoSelectionMode ? '取消选择' : '选择照片'}
+          </button>
+        )}
+        {!photoSelectionMode && selectedPerson.mergedCount > 0 && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleSplit()}
+            title={`恢复合并前的 ${selectedPerson.mergedCount} 位人物（只改人像归属，不动照片）`}
+            className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-micro font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
+          >
+            拆开合并
+          </button>
+        )}
+        {!photoSelectionMode && (
+          <button
+            type="button"
+            onClick={() => startRename(selectedPerson)}
+            className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-micro font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+          >
+            重命名
+          </button>
+        )}
+      </div>
+    </ViewHeader>
+  ) : (
+    <ViewHeader onBack={onBack} updatePill={updatePill}>
+      <div className="flex min-w-0 items-baseline gap-3">
+        <h1 className="truncate text-heading font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+          人像
+        </h1>
+        {people.length > 0 && (
           <span className="hidden text-micro text-[var(--text-tertiary)] sm:inline">
-            {selectedPerson.photoCount} 张照片
+            {people.length} 位人物 · {totalFaces} 张人脸
           </span>
-        </div>
+        )}
+      </div>
+      {modelReady && (
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          {personPhotos.length > 0 && (
+          {people.length > 1 && (
             <button
               type="button"
-              onClick={() =>
-                photoSelectionMode ? exitPhotoSelection() : setPhotoSelectionMode(true)
-              }
+              onClick={openSimilarPeople}
+              title="找出可能是同一个人的分组"
+              className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-micro font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+            >
+              相似人物
+            </button>
+          )}
+          {people.length > 1 && (
+            <button
+              type="button"
+              onClick={() => (selectionMode ? exitSelection() : setSelectionMode(true))}
               className={`rounded-lg border px-2.5 py-1 text-micro font-medium transition-colors ${
-                photoSelectionMode
+                selectionMode
                   ? 'border-[var(--accent-blue)] text-[var(--accent-blue)]'
                   : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {photoSelectionMode ? '取消选择' : '选择照片'}
+              {selectionMode ? '取消选择' : '选择'}
             </button>
           )}
-          {!photoSelectionMode && selectedPerson.mergedCount > 0 && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void handleSplit()}
-              title={`恢复合并前的 ${selectedPerson.mergedCount} 位人物（只改人像归属，不动照片）`}
-              className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-micro font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
-            >
-              拆开合并
-            </button>
-          )}
-          {!photoSelectionMode && (
-            <button
-              type="button"
-              onClick={() => startRename(selectedPerson)}
-              className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-micro font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
-            >
-              重命名
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={scanning}
+            onClick={() => void startScan(true)}
+            className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-micro font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
+          >
+            重新识别
+          </button>
         </div>
-      </div>
-    </header>
-  ) : (
-    <header
-      className={`app-drag z-20 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] ${
-        isLeftPaneOpen ? 'px-4' : 'pl-[var(--sidebar-safe-left)] pr-4'
-      }`}
-    >
-      <div className="app-no-drag flex h-[52px] items-center gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          title="返回图库（Esc）"
-          aria-label="返回图库"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--text-secondary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
-        >
-          <ChevronLeftIcon />
-        </button>
-        <div className="flex min-w-0 items-baseline gap-3">
-          <h1 className="truncate text-heading font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
-            人像
-          </h1>
-          {people.length > 0 && (
-            <span className="hidden text-micro text-[var(--text-tertiary)] sm:inline">
-              {people.length} 位人物 · {totalFaces} 张人脸
-            </span>
-          )}
-        </div>
-        {modelReady && (
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            {people.length > 1 && (
-              <button
-                type="button"
-                onClick={openSimilarPeople}
-                title="找出可能是同一个人的分组"
-                className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-micro font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
-              >
-                相似人物
-              </button>
-            )}
-            {people.length > 1 && (
-              <button
-                type="button"
-                onClick={() => (selectionMode ? exitSelection() : setSelectionMode(true))}
-                className={`rounded-lg border px-2.5 py-1 text-micro font-medium transition-colors ${
-                  selectionMode
-                    ? 'border-[var(--accent-blue)] text-[var(--accent-blue)]'
-                    : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {selectionMode ? '取消选择' : '选择'}
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={scanning}
-              onClick={() => void startScan(true)}
-              className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-micro font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
-            >
-              重新识别
-            </button>
-          </div>
-        )}
-      </div>
-    </header>
+      )}
+    </ViewHeader>
   );
 
   return (

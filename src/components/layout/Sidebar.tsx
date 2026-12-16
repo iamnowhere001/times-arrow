@@ -1,5 +1,5 @@
 import React from 'react';
-import { ManualAlbum, MediaFilter, SmartAlbum } from '@/types';
+import { LibraryLocation, ManualAlbum, MediaFilter, SmartAlbum } from '@/types';
 import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill';
 import { hasLocation } from '@/lib/filter/location';
 import { isElectronRuntime } from '@/lib/platform/runtime';
@@ -16,7 +16,13 @@ import OrganizeSection from './sidebar/OrganizeSection';
 import SidebarResizer from './sidebar/SidebarResizer';
 import { FolderPlusIcon } from './sidebar/parts';
 
+/** 非图库视图下用来清空图库侧的高亮：常量引用保证各 section 的 memo 不被击穿 */
+const EMPTY_LOCATION: LibraryLocation = { sourcePath: null, folderPath: null };
+const EMPTY_TAGS: string[] = [];
+
 interface SidebarProps extends LocationSectionProps {
+  /** 当前是否在图库视图：非图库时只高亮当前模块，图库筛选与位置取消选中态 */
+  isLibraryView: boolean;
   /** 统一导入：图片 / 视频文件与文件夹都能批量选择（顶部主按钮） */
   onImport: () => void;
   counts: {
@@ -89,6 +95,8 @@ interface SidebarProps extends LocationSectionProps {
   isBurstsActive: boolean;
   /** 打开相似照片（整页视图）：与筛选无关，属「视图」而非分类 */
   onCheckDuplicates: () => void;
+  /** 当前是否处于重复照片视图 */
+  isDuplicatesActive: boolean;
   /** 进入挑片：逐张过当前视图，F 收藏 / X 标记待删 */
   onStartCulling: () => void;
   /** 请求清空照片列表：破坏性操作，由 App 统一弹二次确认。入口在「整理 · 文件夹」末尾 */
@@ -122,6 +130,7 @@ interface SidebarProps extends LocationSectionProps {
  * 各 section 都是 `React.memo` 的：父级因拖拽 / 滚动而重渲染时，内容不会跟着重算。
  */
 const Sidebar: React.FC<SidebarProps> = ({
+  isLibraryView,
   onImport,
   counts,
   activeCategory,
@@ -167,6 +176,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onSelectBursts,
   isBurstsActive,
   onCheckDuplicates,
+  isDuplicatesActive,
   onStartCulling,
   onRequestReset,
   hasPhotos,
@@ -177,7 +187,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   // 可见性用派生结果：窄窗下装不下「侧栏 + 详情 + 最小网格」时自动让位，
   // 但不改用户的 leftPaneOpen 偏好，窗口拉宽后自动恢复。
   const { sidebarWidth: width } = useLayout();
-  const { sidebarVisible: isOpen } = useEffectiveLayout(true);
+  const { sidebarVisible: isOpen } = useEffectiveLayout(isLibraryView);
   /** 拖拽中关闭宽度过渡，否则指针跟手、边界却在 300ms 后才追上 */
   const { isResizing, beginResize, resizeByKeyboard } = useSidebarResize({
     isOpen,
@@ -189,8 +199,18 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   /** 桌面端隐藏标题栏时左上角需为红绿灯留出安全区（--sidebar-safe-left）；Web 端无红绿灯，左齐更舒展 */
   const hasMacTrafficLights = isElectronRuntime();
-  /** 位置生效时「所有照片」不再高亮（它此刻名不副实），见 viewContext.navItemActive */
-  const isLocationActive = hasLocation(location);
+  /**
+   * 位置生效时「所有照片」不再高亮（它此刻名不副实），见 viewContext.navItemActive。
+   * 整页视图（时光画廊 / 按地点 / 人像 / 连拍 / 重复照片）下只有当前模块高亮，
+   * 图库的分类 / 位置 / 标签 / 相簿一律取消选中态，避免两处同时亮起。
+   */
+  const isLocationActive = isLibraryView && hasLocation(location);
+  const libraryLocation = isLibraryView ? location : EMPTY_LOCATION;
+  const libraryCategory = isLibraryView ? activeCategory : '';
+  const libraryMediaFilter: MediaFilter = isLibraryView ? mediaFilter : 'all';
+  const libraryActiveTags = isLibraryView ? activeTags : EMPTY_TAGS;
+  const libraryActiveAlbumId = isLibraryView ? activeAlbumId : null;
+  const libraryActiveManualAlbumId = isLibraryView ? activeManualAlbumId : null;
 
   return (
     <aside
@@ -262,7 +282,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             <LocationSection
               directorySources={directorySources}
               folderTree={folderTree}
-              location={location}
+              location={libraryLocation}
               onSelectFolder={onSelectFolder}
               fileSources={fileSources}
               unavailableSourcePaths={unavailableSourcePaths}
@@ -275,8 +295,8 @@ const Sidebar: React.FC<SidebarProps> = ({
 
             <PhotoSection
               counts={counts}
-              activeCategory={activeCategory}
-              mediaFilter={mediaFilter}
+              activeCategory={libraryCategory}
+              mediaFilter={libraryMediaFilter}
               isLocationActive={isLocationActive}
               onSelectNav={onSelectNav}
             />
@@ -298,21 +318,22 @@ const Sidebar: React.FC<SidebarProps> = ({
               counts={counts}
               onStartCulling={onStartCulling}
               onCheckDuplicates={onCheckDuplicates}
+              isDuplicatesActive={isDuplicatesActive}
               onRequestReset={onRequestReset}
               rankedTags={rankedTags}
-              activeTags={activeTags}
+              activeTags={libraryActiveTags}
               onSelectTag={onSelectTag}
               onOpenTagManager={onOpenTagManager}
               albums={albums}
               albumCounts={albumCounts}
-              activeAlbumId={activeAlbumId}
+              activeAlbumId={libraryActiveAlbumId}
               onSelectAlbum={onSelectAlbum}
               onDeleteAlbum={onDeleteAlbum}
               onRenameAlbum={onRenameAlbum}
               onRequestSaveAlbum={onRequestSaveAlbum}
               manualAlbums={manualAlbums}
               manualAlbumCounts={manualAlbumCounts}
-              activeManualAlbumId={activeManualAlbumId}
+              activeManualAlbumId={libraryActiveManualAlbumId}
               onSelectManualAlbum={onSelectManualAlbum}
               onRequestCreateManualAlbum={onRequestCreateManualAlbum}
               onRenameManualAlbum={onRenameManualAlbum}

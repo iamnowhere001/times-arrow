@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ComponentProps } from 'react';
 import type { Photo } from '@/types';
+import type { UpdatePillState } from '@/components/common/UpdatePill';
 import ErrorBoundary from '@/components/common/ErrorBoundary';
 import ViewErrorFallback from '@/components/common/ViewErrorFallback';
 
@@ -16,8 +17,8 @@ import ViewErrorFallback from '@/components/common/ViewErrorFallback';
  * 设置也不在这里（2026-12-02）：它已改为居中 sheet（见 `settings/SettingsSheet`），
  * 打开设置不再替换主内容区，用户整理到一半去改主题，回来还在原处。
  *
- * 这四个视图的共同点才是路由该管的事：各自接管整个主内容区、
- * 自带返回入口、共享同一份「显示失败时回到图库」兜底。
+ * 这四个视图的共同点才是路由该管的事：各自接管主内容区、自带返回入口、
+ * 共享同一份「显示失败时回到图库」兜底；左侧栏仍由 App 渲染，作为跨模块共用导航。
  *
  * ## 为什么它们按需加载
  *
@@ -54,19 +55,19 @@ export interface AppViewsProps {
   view: FullPageView;
   /** 各视图 ErrorBoundary 兜底的返回动作：一律回图库 */
   onBackToLibrary: () => void;
-  /** 左栏是否可见：整页视图据此给内容区让出宽度（左侧浮动返回按钮的位置依赖它） */
-  isLeftPaneOpen: boolean;
   /** 解析后的主题是否为浅色：只传给需要自己画像素的视图（地图 canvas） */
   isLight: boolean;
+  /** 侧栏收起时在顶栏补位显示的更新胶囊 */
+  updatePill?: UpdatePillState;
 
-  duplicates: Omit<DuplicatesProps, 'isLeftPaneOpen'>;
+  duplicates: Omit<DuplicatesProps, 'updatePill'>;
   /** 连拍挑选：分组与画质建议（照片来自当前图库，不按筛选收窄） */
-  bursts: Omit<BurstViewProps, 'isLeftPaneOpen'>;
+  bursts: Omit<BurstViewProps, 'updatePill'>;
   /** 时光画廊与地图同源：全部照片（带 GPS 的落成光点） */
   timelinePhotos: Photo[];
   onTimelineQuickLook: TimelineGalleryProps['onQuickLook'];
   onMapQuickLook: LocationMapProps['onQuickLook'];
-  people: Omit<PeopleViewProps, 'onBack' | 'isLeftPaneOpen'>;
+  people: Omit<PeopleViewProps, 'onBack' | 'updatePill'>;
   onBackFromPeople: () => void;
 }
 
@@ -90,8 +91,8 @@ const ViewLoading = () => (
 export default function AppViews({
   view,
   onBackToLibrary,
-  isLeftPaneOpen,
   isLight,
+  updatePill,
   duplicates,
   bursts,
   timelinePhotos,
@@ -113,7 +114,7 @@ export default function AppViews({
         }
       >
         <Suspense fallback={<ViewLoading />}>
-          <BurstView {...bursts} isLeftPaneOpen={isLeftPaneOpen} />
+          <BurstView {...bursts} updatePill={updatePill} />
         </Suspense>
       </ErrorBoundary>
     );
@@ -132,7 +133,7 @@ export default function AppViews({
         }
       >
         <Suspense fallback={<ViewLoading />}>
-          <DuplicateDetector {...duplicates} isLeftPaneOpen={isLeftPaneOpen} />
+          <DuplicateDetector {...duplicates} updatePill={updatePill} />
         </Suspense>
       </ErrorBoundary>
     );
@@ -155,7 +156,7 @@ export default function AppViews({
             photos={timelinePhotos}
             onQuickLook={onTimelineQuickLook}
             onBack={onBackToLibrary}
-            isLeftPaneOpen={isLeftPaneOpen}
+            updatePill={updatePill}
           />
         </Suspense>
       </ErrorBoundary>
@@ -179,7 +180,7 @@ export default function AppViews({
             photos={timelinePhotos}
             onQuickLook={onMapQuickLook}
             onBack={onBackToLibrary}
-            isLeftPaneOpen={isLeftPaneOpen}
+            updatePill={updatePill}
             isLight={isLight}
           />
         </Suspense>
@@ -201,7 +202,7 @@ export default function AppViews({
       }
     >
       <Suspense fallback={<ViewLoading />}>
-        <PeopleView {...people} onBack={onBackFromPeople} isLeftPaneOpen={isLeftPaneOpen} />
+        <PeopleView {...people} onBack={onBackFromPeople} updatePill={updatePill} />
       </Suspense>
     </ErrorBoundary>
   );

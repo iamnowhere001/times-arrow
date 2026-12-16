@@ -44,12 +44,14 @@ export function useEffectiveLayout(isLibraryView = true) {
       detailsPaneWidth: layout.detailsPaneWidth,
       leftPaneOpen: layout.leftPaneOpen,
       detailsPaneOpen: layout.detailsPaneOpen,
+      isLibraryView,
     });
     if (patch.leftPaneOpen !== undefined) layoutActions.setLeftPaneOpen(patch.leftPaneOpen);
     if (patch.detailsPaneOpen !== undefined) {
       layoutActions.setDetailsPaneOpen(patch.detailsPaneOpen);
     }
   }, [
+    isLibraryView,
     layout.detailsPaneOpen,
     layout.detailsPaneWidth,
     layout.leftPaneOpen,

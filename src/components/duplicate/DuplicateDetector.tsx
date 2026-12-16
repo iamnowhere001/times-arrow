@@ -2,6 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { Photo, type DuplicateGroup, type DuplicateScope, type DuplicateSortMode } from '@/types';
 import { type DuplicateScanProgress } from '@/utils';
 import type { ToastType } from '@/types/toast';
+import type { UpdatePillState } from '@/components/common/UpdatePill';
 import DeleteConfirmModal from '@/components/modal/DeleteConfirmModal';
 import { DUPLICATE_SIMILARITY_MIN } from '@/lib/duplicate/constants';
 import { scanOverallPercentOf } from '@/lib/duplicate/scanProgress';
@@ -65,8 +66,8 @@ interface DuplicateDetectorProps {
   /** 比对范围：全库跨目录 / 仅同目录 / 仅选中 */
   scope: DuplicateScope;
   onScopeChange: (scope: DuplicateScope) => void;
-  /** 侧栏是否展开：收起时顶栏左侧需为红绿灯按钮让位 */
-  isLeftPaneOpen: boolean;
+  /** 侧栏收起时补位显示的更新胶囊 */
+  updatePill?: UpdatePillState;
   /** 当前图库选中数量：范围切到「仅选中」时把作用域写在界面上 */
   selectedCount: number;
   /** 标记「这组不是重复」 */
@@ -118,7 +119,7 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   onExactOnlyChange,
   scope,
   onScopeChange,
-  isLeftPaneOpen,
+  updatePill,
   selectedCount,
   onIgnoreGroup,
   ignoredGroups,
@@ -186,7 +187,7 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   } | null>(null);
   /** 正在对「完全重复」组做全文校验：期间不接受新的删除点击 */
   const [isVerifying, setIsVerifying] = useState(false);
-  /** 窄窗下的参数 / 报告抽屉（lg 以下右栏隐藏时的唯一入口） */
+  /** 较窄窗口下的参数 / 报告抽屉（xl 以下右栏隐藏时的唯一入口） */
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   /** 键盘导航当前所在的组：J/K 或方向键移动，Enter 展开 */
   const [activeKey, setActiveKey] = useState<string | null>(null);
@@ -989,7 +990,7 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
         onBack={onBack}
         onRecheck={onRecheck}
         onStartCulling={onStartCulling}
-        isLeftPaneOpen={isLeftPaneOpen}
+        updatePill={updatePill}
         busy={isProcessing || isRepartitioning}
         onOpenSettings={() => setIsSettingsOpen(true)}
       />
@@ -1169,7 +1170,7 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
         )}
       </div>
 
-      {/* 窄窗（lg 以下）右栏隐藏：参数、排序、报告与已忽略统一收进这个抽屉 */}
+      {/* 较窄窗口（xl 以下）右栏隐藏：参数、排序、报告与已忽略统一收进这个抽屉 */}
       <DuplicateSettingsDrawer
         isOpen={isSettingsOpen && !isProcessing}
         onClose={() => setIsSettingsOpen(false)}

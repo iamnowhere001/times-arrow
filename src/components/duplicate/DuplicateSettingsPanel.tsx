@@ -178,7 +178,7 @@ export default function DuplicateSettingsPanel({
   return (
     // 低于 lg 时收起：960 宽再扣掉 288px 面板，组头会挤到组名只剩省略号、
     // 徽章互相重叠（实测）。窄窗改用顶栏「参数」按钮打开 DuplicateSettingsDrawer。
-    <aside className="hidden lg:flex w-72 xl:w-80 shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-elevated)] overflow-y-auto custom-scrollbar">
+    <aside className="hidden xl:flex w-72 xl:w-80 shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-elevated)] overflow-y-auto custom-scrollbar">
       {content}
     </aside>
   );

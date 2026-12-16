@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffectiveLayout } from '@/hooks/useEffectiveLayout';
 import type { AtlasData } from './timelineModel';
 import { MONTH_LABELS, nearestAtlasIndex, stepAtlasIndex } from './timelineModel';
 
@@ -6,8 +7,6 @@ interface TimelineAtlasProps {
   data: AtlasData;
   activeMonthKey: string | null;
   onJumpMonth: (key: string) => void;
-  /** 与顶栏同一套左侧留白：侧栏隐藏时给红绿灯让位 */
-  isLeftPaneOpen: boolean;
 }
 
 /** 时间罗盘条的高度：柱区 + 年份刻度；整条 chrome 控制在 56px 以内 */
@@ -25,12 +24,8 @@ const LABEL_AREA_HEIGHT = 14;
  * 指针位置换算成月份，拖拽时只更新预览，松手才跳转；方向键跳过空档，
  * 保证每一次停靠都落在有内容的月份上。
  */
-const TimelineAtlasBase: React.FC<TimelineAtlasProps> = ({
-  data,
-  activeMonthKey,
-  onJumpMonth,
-  isLeftPaneOpen,
-}) => {
+const TimelineAtlasBase: React.FC<TimelineAtlasProps> = ({ data, activeMonthKey, onJumpMonth }) => {
+  const { sidebarVisible } = useEffectiveLayout(false);
   const datedMonths = useMemo(() => data.months.filter((month) => month.year !== null), [data]);
   const unknownMonth = data.months.find((month) => month.key === 'unknown') ?? null;
 
@@ -182,7 +177,7 @@ const TimelineAtlasBase: React.FC<TimelineAtlasProps> = ({
 
   const showTooltip = (dragging || hoverIndex !== null) && displayMonth;
 
-  const insetClass = isLeftPaneOpen ? 'px-4' : 'pl-[var(--sidebar-safe-left)] pr-4';
+  const insetClass = sidebarVisible ? 'px-4' : 'pl-[var(--sidebar-safe-left)] pr-4';
 
   return (
     <div

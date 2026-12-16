@@ -16,6 +16,7 @@ import FilterPanel from '@/components/filter/FilterPanel';
 import UpdatePill, { type UpdatePillState } from '@/components/common/UpdatePill';
 import { FunnelIcon } from '@/components/icons';
 import Glyph from '@/components/common/Glyph';
+import SidebarToggleButton from '@/components/layout/SidebarToggleButton';
 
 interface ToolbarProps {
   /** 图库是否有照片：空库时详情面板没有内容可展示，开关一并隐藏 */
@@ -43,15 +44,7 @@ interface ToolbarProps {
   updatePill?: UpdatePillState;
 }
 
-/** macOS 标准「侧栏」图标：圆角矩形 + 实心左侧面板（SF Symbol sidebar.left），
-    收起 / 展开共用同一图标，状态由侧栏本身表达 */
-const SidebarIcon = () => (
-  <Glyph size={17} strokeWidth={1.7}>
-    <path d="M5 4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4V4H5Z" fill="currentColor" stroke="none"></path>
-    <rect x="3" y="4" width="18" height="16" rx="2"></rect>
-  </Glyph>
-);
-
+/** 工具栏用的其他图标（侧栏开关已收敛到 layout/SidebarToggleButton） */
 const PanelIcon = () => (
   <Glyph size={16}>
     <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
@@ -248,18 +241,8 @@ const Toolbar: React.FC<ToolbarProps> = ({
         {/* ===== 左：侧栏开关（+ 收起后的更新胶囊） ===== */}
         {/* 分组允许收缩、按钮各自 shrink-0：收起左栏后空出的宽度归搜索框 */}
         <div className="flex min-w-0 items-center gap-1.5">
-          {/* 侧栏开关：裸图标（与参考稿一致），靠悬停底色与 Tooltip 识别。
-              不再常驻输入框式底座，避免和搜索框抢同一档视觉重量 */}
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            title={isLeftPaneOpen ? '隐藏侧栏' : '显示侧栏'}
-            aria-label={isLeftPaneOpen ? '隐藏侧栏' : '显示侧栏'}
-            aria-expanded={isLeftPaneOpen}
-            className="flex items-center justify-center w-8 h-8 rounded-md shrink-0 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] active:bg-[var(--bg-glass-active)] active:scale-[0.97] transition-[color,background-color,transform] duration-200"
-          >
-            <SidebarIcon />
-          </button>
+          {/* 侧栏开关：与整页视图顶栏共用同一枚按钮，保证跨模块位置与语义一致 */}
+          <SidebarToggleButton isOpen={isLeftPaneOpen} onToggle={toggleSidebar} />
 
           {/* 左区只留开关：方位（我当前在看什么）由下一行的情境条回答，
               顶栏再写一遍当前视图，就是两条相邻横条在复读同一句话。

@@ -11,7 +11,9 @@ import {
   type BurstGroup,
 } from '@/lib/culling/burst';
 import type { QualityScore } from '@/lib/culling/quality';
-import { ChevronLeftIcon, RefreshIcon } from '@/components/icons';
+import { RefreshIcon } from '@/components/icons';
+import type { UpdatePillState } from '@/components/common/UpdatePill';
+import ViewHeader from '@/components/layout/ViewHeader';
 import BurstCompareView from './BurstCompareView';
 
 /**
@@ -35,7 +37,8 @@ export interface BurstViewProps {
   onQuickLook: (photo: Photo) => void;
   /** 把「建议删除」的照片交给图库的删除确认（同一套废纸篓 / 撤销链路） */
   onRequestDelete: (photos: Photo[]) => void;
-  isLeftPaneOpen: boolean;
+  /** 侧栏收起时补位显示的更新胶囊 */
+  updatePill?: UpdatePillState;
 }
 
 const percent = (value: number): number => Math.max(0, Math.min(100, Math.round(value * 100)));
@@ -211,7 +214,7 @@ const BurstView: React.FC<BurstViewProps> = ({
   onBack,
   onQuickLook,
   onRequestDelete,
-  isLeftPaneOpen,
+  updatePill,
 }) => {
   const {
     groups,
@@ -293,71 +296,49 @@ const BurstView: React.FC<BurstViewProps> = ({
 
   return (
     <div className="immersive-surface flex min-h-0 w-full flex-1 flex-col bg-[var(--bg-primary)]">
-      <div
-        className={`app-drag relative z-20 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--shadow-toolbar)] ${isLeftPaneOpen ? 'px-4' : 'pl-[var(--sidebar-safe-left)] pr-4'}`}
+      <ViewHeader
+        onBack={onBack}
+        updatePill={updatePill}
+        progress={showProgressBar ? Math.max(2, progressPercent) : undefined}
       >
-        <div className="app-no-drag flex h-[52px] items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <button
-              type="button"
-              onClick={onBack}
-              title="返回图库（Esc）"
-              aria-label="返回图库"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--text-secondary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
-            >
-              <ChevronLeftIcon size={16} strokeWidth={2.2} />
-            </button>
-            <div className="min-w-0">
-              <h1 className="truncate text-heading font-semibold leading-tight tracking-[-0.02em] text-[var(--text-primary)]">
-                连拍挑选
-              </h1>
-              <p className="truncate text-micro text-[var(--text-quaternary)]">
-                按拍摄间隔与画面相似度分组，组内比较清晰度与曝光
-              </p>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <span
-              className="hidden text-micro tabular-nums text-[var(--text-tertiary)] sm:inline"
-              role="status"
-              aria-live="polite"
-            >
-              {statusText}
-            </span>
-            <button
-              type="button"
-              onClick={rescan}
-              disabled={isGrouping}
-              className="flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-glass)] px-3.5 text-body font-medium text-[var(--text-secondary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
-            >
-              <RefreshIcon />
-              重新识别
-            </button>
-            {groups.length > 0 && (
-              <button
-                type="button"
-                disabled={bulkTargets.length === 0}
-                onClick={() => onRequestDelete(bulkTargets)}
-                title={`保留每组建议项，把其余 ${bulkTargets.length} 张交给删除确认`}
-                className="flex h-9 items-center gap-1.5 rounded-xl border border-[rgba(var(--accent-orange-rgb),0.32)] bg-[rgba(var(--accent-orange-rgb),0.1)] px-3.5 text-body font-medium text-[var(--text-primary)] transition-all duration-200 hover:bg-[rgba(var(--accent-orange-rgb),0.16)] disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
-              >
-                保留每组最佳
-              </button>
-            )}
-          </div>
+        <div className="min-w-0">
+          <h1 className="truncate text-heading font-semibold leading-tight tracking-[-0.02em] text-[var(--text-primary)]">
+            连拍挑选
+          </h1>
+          <p className="truncate text-micro text-[var(--text-tertiary)]">
+            按拍摄间隔与画面相似度分组，组内比较清晰度与曝光
+          </p>
         </div>
-        {showProgressBar && (
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 overflow-hidden"
-            aria-hidden="true"
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <span
+            className="hidden text-micro tabular-nums text-[var(--text-tertiary)] sm:inline"
+            role="status"
+            aria-live="polite"
           >
-            <div
-              className="h-full bg-[var(--accent-blue)] transition-[width] duration-200 ease-out"
-              style={{ width: `${Math.max(2, progressPercent)}%` }}
-            />
-          </div>
-        )}
-      </div>
+            {statusText}
+          </span>
+          <button
+            type="button"
+            onClick={rescan}
+            disabled={isGrouping}
+            className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 text-body font-medium text-[var(--text-secondary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
+          >
+            <RefreshIcon size={14} />
+            重新识别
+          </button>
+          {groups.length > 0 && (
+            <button
+              type="button"
+              disabled={bulkTargets.length === 0}
+              onClick={() => onRequestDelete(bulkTargets)}
+              title={`保留每组建议项，把其余 ${bulkTargets.length} 张交给删除确认`}
+              className="flex h-8 items-center gap-1.5 rounded-lg border border-[rgba(var(--accent-orange-rgb),0.32)] bg-[rgba(var(--accent-orange-rgb),0.1)] px-3 text-body font-medium text-[var(--text-primary)] transition-all duration-200 hover:bg-[rgba(var(--accent-orange-rgb),0.16)] disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
+            >
+              保留每组最佳
+            </button>
+          )}
+        </div>
+      </ViewHeader>
 
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {error && groups.length > 0 && (
