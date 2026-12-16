@@ -98,6 +98,15 @@
 - 用户可见文案的半角省略号统一为「…」（「分析中…」「正则表达式…」等）。
 - **地图视图名称统一为「地点」**：侧栏入口、地图页头、快捷键分组、关于页功能卡与错误页标题里的「按地点浏览 / 按地点」都改为名词「地点」，与同组的「时光画廊 / 人像 / 连拍挑选 / 重复照片」一致；tooltip 与说明文字里的「按拍摄地点浏览」作为句中状语保持不变。
 
+### 发布验证（2026-12-16）
+
+- 环境：macOS arm64，Node v26.15.0；`npm run check` 两轮全绿（版本提升前后），`npm run release:checklist` 机器项全绿，真启动冒烟以 `test:smoke:no-sandbox` 变体通过（0 CSP 违规 / 0 控制台错误）——本机 Chromium sandbox 无法初始化，正式分发前建议在普通终端补跑 `npm run verify:release`。
+- 出包：electron-builder 26.18.1 经宿主代理下载工具包再次触发 600s 超时；沿用本地 `node_modules/electron/dist`（`-c.electronDist` 跳过下载）+ 已校验的 dmgbuild bundle 缓存完成打包，随后补跑 `recompressDmg.js` / `makeUpdateChecksums.js` / `capture-baseline.mjs --write`。冒烟、清单、校验和与产物验证均真实通过。
+- 资产：DMG `PhotoMinder-0.7.9-arm64.dmg` **90.2MB**（94,551,956 字节），SHA256 `74f36a1d…c0999`；ZIP `PhotoMinder-0.7.9-arm64.zip` 115.5MB（121,128,484 字节），SHA256 `9d2c1661…3065f78`；`shasum -a 256 -c` 本地复核两件均 OK，`codesign --verify --deep --strict` 通过（ad-hoc）。zip 顶层即 `PhotoMinder.app`（更新 helper 依赖此结构）。
+- DMG 挂载确认含「打开前请读.txt」（右键打开 / `xattr -cr` / SHA256 校验 / 原因说明），F92 的出包确认项达成。产物 `Info.plist`：`CFBundleDisplayName`「显影」、`CFBundleName` `PhotoMinder`、版本 `0.7.9`、`CFBundleIdentifier` `com.photominder.app`。
+- 体积较 v0.7.8：dist +3.4%、DMG −0.2%、ZIP −0.2%（重复照片键盘操作、侧栏常驻与文案调整；无异常增长），基线条目已写入 `docs/release-baseline.json`。
+- 待人工确认：⚠ 6 项人工清单（首启放行、主链路四步、误操作恢复、换机迁移、可用性与外观、分发完整性）仍需人做；tag `v0.7.9` / push / Release 上传由发布流程执行（脚本不代做对外动作）。F90 / F91 / F81 尾仍记 `[~]`（待人工走查）。
+
 ## [0.7.8] — 2026-12-14（已发布，tag `v0.7.8`）
 
 主题：**有声**。让「照片整理台」真正装下视频之外的第三类媒体——音频从导入、筛选、搜索到播放器与标签解析全程打通；顺带收掉上版留下的两项验收（连拍并排对比、旧档位缓存迁移），把播不了的黑屏讲清楚，并让整页浏览视图跟随主题。桌面壳同时升到 Electron 45。

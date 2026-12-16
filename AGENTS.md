@@ -33,7 +33,7 @@
 | 技术栈 | Electron 45 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4；主进程 CommonJS（`electron/**/*.cjs`），渲染进程 TS ESM（`src/`） |
 | 数据目录 | macOS：`~/Library/Application Support/PhotoMinder/` |
 | 当前版本 | `0.7.9`（2026-12-16 发布，tag `v0.7.9`） |
-| 当前批次 | **无在飞产品批次**：「顺手」批（F90 拖入 / F91 拆回 / F81 尾最近条件 / F92 DMG 说明）随 v0.7.9 发出，F92 待出包后确认 DMG 内说明；尾款剩余为人工实测（F81 p95、F82、F84、F44 尾、F88、F89）。下一批候选：搬得走（F47 / K5）与开源就绪（O1–O4）可并行。产品优先级以 §4 为准，任务状态以 §10 为准；`[x]` 是验收结论（ADR-035） |
+| 当前批次 | **无在飞产品批次**：「顺手」批（F90 拖入 / F91 拆回 / F81 尾最近条件 / F92 DMG 说明）随 v0.7.9 发出，F92 已出包确认 `[x]`、其余待人工走查；尾款剩余为人工实测（F81 p95、F82、F84、F44 尾、F88、F89）。下一批候选：搬得走（F47 / K5）与开源就绪（O1–O4）可并行。产品优先级以 §4 为准，任务状态以 §10 为准；`[x]` 是验收结论（ADR-035） |
 | 质量基线 | `npm run check` 全绿；测试数量以命令输出为准，不写死 |
 
 行为以 [`README.md`](./README.md) 为准；架构、数据模型与关键取舍分别以 [`docs/architecture.md`](./docs/architecture.md)、[`docs/data-model.md`](./docs/data-model.md)、[`docs/decisions.md`](./docs/decisions.md) 为准；能连哪些外部服务见 [`docs/external.md`](./docs/external.md)。
