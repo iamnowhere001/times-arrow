@@ -19,11 +19,14 @@ const { readAudioTags } = require('./audio-tags.cjs');
 const livp = require('../livp.cjs');
 // 媒体类型判定：主进程侧唯一来源（与渲染层 mediaTypes.ts 对齐）
 const { isHeicFile, isVideoFile, isAudioFile } = require('./extensions.cjs');
-// 缩略图缓存的字节预算、淘汰纯函数与缓存 URL
+// 缩略图缓存的字节预算、淘汰纯函数、代际前缀与缓存 URL
 const {
   thumbEntryKind,
   chooseThumbPruneTargets,
   thumbUrlForKey,
+  THUMB_RENDER_VERSION,
+  thumbGenerationPrefix,
+  isLegacyThumbName,
   THUMB_BUDGET_BYTES,
   FULL_PREVIEW_BUDGET_BYTES,
   PRUNE_TARGET_RATIO,
@@ -55,11 +58,9 @@ function createThumbnailService({
   statLimiter,
 }) {
   /**
-   * 缩略图渲染管线版本。
-   * 改变像素处理方式（例如 EXIF 方向校正、缩放算法）时必须自增：
-   * 旧版本的落盘缓存 key 不再匹配，会被自然淘汰并按需重新生成。
+   * 缩略图渲染管线版本由 `thumb-cache.cjs` 统一管理（文件名代际前缀与缓存 key
+   * 都依赖它）：改变像素处理方式时必须自增，旧代际文件会在清理时按名字删除。
    */
-  const THUMB_RENDER_VERSION = 2;
 
   // ---------------------------------------------------------------------------
   // 缩略图：生成一次后落到 userData/thumbnails，之后命中即返回，重启后仍可复用
@@ -116,17 +117,21 @@ function createThumbnailService({
       const entries = await readdir(dir);
 
       /**
-       * 先清旧代际的整图预览。
+       * 先清旧代际的整图预览与普通缩略图。
        *
        * 档位升级后这些文件的键已经不再被查找，等于永远不会命中的死数据；
        * 但它们和当前代际的文件混在同一个目录里，旧的淘汰逻辑只会按预算砍，
        * 砍不到时（例如总量刚好在预算内）就永久留着。这里按文件名判定，
        * 不需要 stat，因此可以放在预算短路之前 —— 每次启动与每次定时清理都顺手做掉。
        */
-      const legacyNames = entries.filter(isLegacyFullPreviewName);
+      const legacyFullNames = entries.filter(isLegacyFullPreviewName);
+      const legacyThumbNames = entries.filter(isLegacyThumbName);
+      const legacyNames = [...legacyFullNames, ...legacyThumbNames];
       if (legacyNames.length > 0) {
         await Promise.all(legacyNames.map((name) => unlink(path.join(dir, name)).catch(() => {})));
-        logger.info?.(`[thumb] 清理 ${legacyNames.length} 个旧档位预览缓存，后续按需重建`);
+        logger.info?.(
+          `[thumb] 清理 ${legacyNames.length} 个旧代际缓存（整图预览 ${legacyFullNames.length} / 缩略图 ${legacyThumbNames.length}），后续按需重建`
+        );
       }
 
       if (!force && !thumbCacheOverBudget()) return;
@@ -538,7 +543,8 @@ function createThumbnailService({
         ? image.resize({
             width: Math.max(1, Math.round(width * ratio)),
             height: Math.max(1, Math.round(height * ratio)),
-            quality: 'good',
+            // 'best' 用高质量重采样（大倍率缩小时比 bilinear 少锯齿、文字边缘更利）
+            quality: 'best',
           })
         : image;
 
@@ -548,17 +554,20 @@ function createThumbnailService({
       resized = applyExifOrientation(resized, await readExifOrientation(filePath, stats, cacheKey));
     }
 
-    return { buffer: resized.toJPEG(80), hash: hashDecodedImage(resized) };
+    // 质量 88：截屏 / 文字类照片在 80 下有明显振铃，88 的体积只多两成左右
+    return { buffer: resized.toJPEG(88), hash: hashDecodedImage(resized) };
   }
 
   /** 缩略图缓存的 key（与 ensureThumbnail / 感知哈希复用同一套命名） */
   function thumbCacheKey(filePath, stats, maxSize) {
-    return crypto
+    const digest = crypto
       .createHash('sha1')
       .update(
         `${THUMB_RENDER_VERSION}|${filePath}|${stats.size}|${Math.floor(stats.mtimeMs)}|${maxSize}`
       )
       .digest('hex');
+    // 代际写进文件名前缀：旧代际按名字即可识别并清理，不必逐个解码
+    return `${thumbGenerationPrefix()}-${digest}`;
   }
 
   /**
@@ -569,7 +578,7 @@ function createThumbnailService({
   const thumbKeySet = new Set();
   /** key 集合是否已完整加载：就绪后「不在集合里」等同于「磁盘上没有」，不必再逐档 access */
   let thumbKeysReady = false;
-  const THUMB_SIZE_STEPS = [320, 640, 1024];
+  const THUMB_SIZE_STEPS = [320, 640, 1024, 1600, 2560];
   /**
    * key 集合的上限。它只是「某个 key 是否已落盘」的索引，
    * 每个 key 约 40 字节，但长会话里反复切换缩略图尺寸会让它单调增长，必须封顶。

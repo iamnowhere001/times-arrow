@@ -23,7 +23,7 @@ import {
   type ListColumnWidths,
 } from '@/lib/grid/listColumns';
 import { CARD_PADDING, photoAspect } from '@/lib/grid/justifiedLayout';
-import { prefetchThumbnails } from '@/lib/cache/thumbCache';
+import { prefetchThumbnails, thumbRequestSize } from '@/lib/cache/thumbCache';
 import { isImagePhoto } from '@/utils';
 // 空状态：首屏单独设计，其余五种共用模板但区分语气
 import { EmptyKind, QuietEmptyState, WelcomeEmptyState } from '@/components/grid/EmptyStates';
@@ -561,14 +561,20 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
       const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
       const ahead = photos.slice(range.end + 1, range.end + 1 + PREFETCH_COUNT);
       const behind = photos.slice(Math.max(0, range.start - PREFETCH_COUNT), range.start);
-      // 每张按自己的宽高比估算卡片宽度（= 行高 × 宽高比 + 内边距）：
-      // 预取的尺寸必须和卡片真正请求的档位一致，否则生成出来的图永远不会被用到。
+      // 每张按它在布局里的真实渲染盒取最长边（宽 / 高都算）：
+      // 竖图（手机截屏 / 竖拍）的最长边是高度，只按宽度估算会预取到低一档，
+      // 卡片真正进视口时还得重新生成一张，等于白烧一次解码与磁盘写入。
       const requests = [...ahead, ...behind]
         .filter((photo) => isImagePhoto(photo) && typeof photo.path === 'string')
-        .map((photo) => ({
-          path: photo.path as string,
-          size: (targetRowHeight * photoAspect(photo) + CARD_PADDING * 2) * dpr,
-        }));
+        .map((photo) => {
+          const box = virtualGridRef.current?.getItemBox(photo.id);
+          const width = box?.width ?? targetRowHeight * photoAspect(photo) + CARD_PADDING * 2;
+          const height = box?.height ?? targetRowHeight;
+          return {
+            path: photo.path as string,
+            size: thumbRequestSize(width, height, dpr),
+          };
+        });
       prefetchThumbnails(requests);
     }, [photos, targetRowHeight]);
 
@@ -592,7 +598,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
     );
 
     const renderCard = useCallback(
-      (photo: Photo, _style: React.CSSProperties, itemWidth: number) => (
+      (photo: Photo, _style: React.CSSProperties, itemWidth: number, itemHeight: number) => (
         <ImageCard
           photo={photo}
           isSelected={selectedIds.has(photo.id)}
@@ -605,6 +611,7 @@ const ImageGrid = forwardRef<ImageGridHandle, ImageGridProps>(
           onShowDeleteConfirm={handleDeleteConfirm}
           onDragOut={handleDragOut}
           cardWidth={itemWidth}
+          cardHeight={itemHeight}
           isExiting={exitingIds.has(photo.id)}
           enterDelay={introDelays.get(photo.id)}
           deferLoad={isFastScrolling}

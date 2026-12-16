@@ -55,6 +55,11 @@ export interface VirtualGridHandle {
   scrollToItem: (id: string) => void;
   /** 上下键导航：返回相邻行中水平位置最接近的项 id；已在首 / 末行时返回 null */
   getVerticalNeighbor: (id: string, direction: 'up' | 'down') => string | null;
+  /**
+   * 某张照片在网格里的渲染盒尺寸（CSS px，卡片宽 / 图片区高）。
+   * 近视口预取要用它算出与卡片完全一致的缩略图档位，避免预取一张、卡片又生成一张。
+   */
+  getItemBox: (id: string) => { width: number; height: number } | null;
 }
 
 /**
@@ -111,7 +116,13 @@ const VirtualGrid = forwardRef<
     onFastScrollChange?: (fast: boolean) => void;
     /** 当前视口内的条目索引区间（含 overscan 外的真实可见范围），用于近视口预取 */
     onViewportItemsChange?: (startIndex: number, endIndex: number) => void;
-    children: (photo: Photo, style: React.CSSProperties, itemWidth: number) => React.ReactNode;
+    /** itemWidth 为卡片盒宽（含两侧 1px 内边距），itemHeight 为图片区高度，单位 CSS px */
+    children: (
+      photo: Photo,
+      style: React.CSSProperties,
+      itemWidth: number,
+      itemHeight: number
+    ) => React.ReactNode;
   }
 >(
   (
@@ -350,6 +361,15 @@ const VirtualGrid = forwardRef<
           }
           return bestId;
         },
+        getItemBox: (id: string) => {
+          const index = items.findIndex((p) => p.id === id);
+          if (index < 0) return null;
+          const row = rows[rowOfItem[index]];
+          if (!row) return null;
+          const cell = row.cells.find((c) => c.photo.id === id);
+          if (!cell) return null;
+          return { width: cell.width, height: row.height };
+        },
       }),
       [items, rows, rowOfItem]
     );
@@ -585,7 +605,7 @@ const VirtualGrid = forwardRef<
                 height: row.height + CARD_CHROME_HEIGHT,
               }}
             >
-              {children(cell.photo, { width: '100%', height: '100%' }, cell.width)}
+              {children(cell.photo, { width: '100%', height: '100%' }, cell.width, row.height)}
             </div>
           );
         }

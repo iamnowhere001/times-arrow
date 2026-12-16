@@ -4,8 +4,9 @@ import { extOfName, formatVideoDuration, isAudioPhoto, isImagePhoto, isVideoPhot
 import { cameraKeyOf } from '@/lib/filter/filters';
 import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
 import { useVideoPoster } from '@/hooks/useVideoPoster';
+import { useDevicePixelRatio } from '@/hooks/useDevicePixelRatio';
 import { createLruCache } from '@/lib/cache/cacheManager';
-import { invalidateThumbUrl } from '@/lib/cache/thumbCache';
+import { invalidateThumbUrl, thumbRequestSize } from '@/lib/cache/thumbCache';
 
 /**
  * 「这张图已经解码并显示过」的地址集合。
@@ -49,6 +50,8 @@ interface ImageCardProps {
   onDragOut: (photo: Photo, e: React.DragEvent) => void;
   /** 卡片渲染宽度（CSS px），用于按屏幕像素比按需提升缩略图分辨率 */
   cardWidth: number;
+  /** 卡片图片区渲染高度（CSS px）：竖图的最长边是高度，必须一起参与档位计算 */
+  cardHeight: number;
   /** 已从磁盘删除、正在播塌陷动画：此时卡片还在，但已不可交互 */
   isExiting: boolean;
   /** 首屏入场的交错延迟（ms）；undefined 表示不参与入场动画 */
@@ -109,6 +112,7 @@ const ImageCard = React.memo(
     onShowDeleteConfirm,
     onDragOut,
     cardWidth,
+    cardHeight,
     isExiting,
     enterDelay,
     deferLoad = false,
@@ -120,9 +124,11 @@ const ImageCard = React.memo(
     const isAudio = isAudioPhoto(photo);
     const isImage = isImagePhoto(photo);
 
-    // 磁盘缩略图按需解析：进入视口才请求，并按「渲染宽度 × 屏幕像素比」自动提升清晰度
-    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    const targetSize = cardWidth * dpr;
+    // 磁盘缩略图按需解析：进入视口才请求，按「渲染盒最长边 × 屏幕像素比」自动提升清晰度。
+    // 只用宽度会让竖图（手机截屏 / 竖拍）被严重低估 —— 缩略图按最长边缩放，竖图的最长边是高度。
+    // DPR 走共享订阅：窗口拖到 4K 外接屏 / 改缩放模式时自动重算档位。
+    const dpr = useDevicePixelRatio();
+    const targetSize = thumbRequestSize(cardWidth, cardHeight, dpr);
     const src = useThumbnailSrc(photo, targetSize, { defer: deferLoad });
     // 视频首帧：命中缩略图直接当图片用；否则退化为 <video> 静帧
     const poster = useVideoPoster(photo, targetSize);

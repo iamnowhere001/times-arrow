@@ -293,7 +293,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 
 | 约定 | 做法 | 落点 |
 | --- | --- | --- |
-| 缩略图 | 按需生成（卡片进视口才请求），不在导入时批量预生成；并发上限 + 同 key 去重 + 先解码后替换避免闪烁；磁盘缓存按**字节预算**淘汰（普通 1 GiB / 整图预览 1.5 GiB），落盘只有 3 档（320 / 640 / 1024） | `src/lib/cache/thumbCache.ts`、`src/components/grid/ThumbnailImage.tsx`、`electron/main/media-pipeline.cjs` |
+| 缩略图 | 按需生成（卡片进视口才请求），不在导入时批量预生成；并发上限 + 同 key 去重 + 先解码后替换避免闪烁；请求尺寸按**渲染盒最长边 × DPR** 计算并**向上取档**（不放大显示，DPR 变化随窗口重算）；磁盘缓存按**字节预算**淘汰（普通 1 GiB / 整图预览 1.5 GiB），落盘 5 档（320 / 640 / 1024 / 1600 / 2560，后两档只给 Retina 宽图 / 4K 全景）；缩放用 `best` 重采样、JPEG 88，文件名带代际前缀 `t3-`，旧代际启动即清 | `src/lib/cache/thumbCache.ts`、`src/components/grid/ThumbnailImage.tsx`、`electron/main/media-pipeline.cjs` |
 | 详情预览 | 面板只取 1024 档缩略图，「看」与「放大」解耦；全尺寸解码只发生在 QuickLook | `src/components/detail/DetailsPreview.tsx`、`src/components/detail/QuickLook.tsx` |
 | 整图预览 | HEIC / `.livp` 转码按显示上限编码（最长边 2560、q0.82），不再按原分辨率落盘；缓存文件名带**代际前缀**（`full-v2-…` / `livp-v2-…`），旧代际在启动与定时清理时按名字删除、后续按需重建 | `electron/main/media/full-preview.cjs`、`electron/main/media-pipeline.cjs` |
 | HEIC 解码 | 渲染层解析 HEIC 容器后交给 WebCodecs 硬解；缩略图优先解内嵌 `thmb` 小图（约 5–60ms）；失败回退主进程 worker 里的 libheif | `src/lib/heic/`、`electron/lib/heic-converter.cjs` |

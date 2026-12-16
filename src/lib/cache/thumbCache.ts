@@ -21,14 +21,15 @@ import { resolveHeicThumbnail } from '@/lib/heic/heicThumbnail';
 /** 与主进程默认缩略图尺寸保持一致 */
 export const BASE_THUMB_SIZE = 320;
 /**
- * 落盘档位：只有这三档。
+ * 落盘档位：5 档，覆盖「小图 / 常规 / 大图 / Retina 大图 / 4K 宽图与全景」。
  *
  * 旧实现按 160px 步进（320…1280 共 7 档），缩放滑块每进一档就多一份落盘副本 ——
  * 卡片宽度随宽高比变化，实际会用到其中大多数档位，缓存体积因此被放大。
- * 三档覆盖「小图 / 常规 / 大图」，代价是某些宽度会取到略大或略小的一档（±1.6x 以内），
- * 换来的是同一张照片最多 3 份副本。改这里必须同步 `media-pipeline.cjs` 的 THUMB_SIZE_STEPS。
+ * 现在只保留 5 档：普通卡片在 Retina（2x）与 4K 缩放下最多用到 1024；
+ * 只有 16:9 宽图 / 全景这类最长边超过 1024 物理像素的卡片才会请求 1600 / 2560，
+ * 不会让整库都多出大副本。改这里必须同步 `media/thumbnail-service.cjs` 的 THUMB_SIZE_STEPS。
  */
-const THUMB_SIZE_STEPS = [320, 640, 1024] as const;
+const THUMB_SIZE_STEPS = [320, 640, 1024, 1600, 2560] as const;
 const MAX_THUMB_SIZE = THUMB_SIZE_STEPS[THUMB_SIZE_STEPS.length - 1];
 
 /** 渲染进程侧并发上限：略高于主进程 thumbLimiter，保证主进程始终处于饱和 */
@@ -100,17 +101,33 @@ let generation = 0;
 /**
  * 把目标像素对齐到固定档位，让不同缩放级别 / 窗口宽度复用同一份磁盘缓存。
  *
- * 取**最近**的一档（不是向上取整）：宁可略糊一点也不为一个 350px 的卡片
- * 生成 640px 的副本。正好卡在中间（如 480）时取较大的一档 —— 放大一张小图
- * 比缩小一张大图更容易看出模糊。超出最大档位时统一落到最大档。
+ * 取**向上取整**的档位（不小于目标像素的最小一档）：缩略图按最长边缩放，
+ * 若取更小的一档，浏览器只能把它放大到卡片上 —— 手机截屏 / 竖拍这类竖图
+ * 在 200% 密度下会被放大到 2 倍以上，文字整片发糊。
+ * 代价是档位之间最多约 2× 的过采样（如 400px 显示取 640 档），但 640px 仍远小于
+ * 原图，且同一档位由整库共享；超过最大档位时统一落到最大档（不放大原图）。
  */
 export function quantizeThumbSize(px: number): number {
   const clamped = Math.max(BASE_THUMB_SIZE, Math.min(MAX_THUMB_SIZE, Math.round(px || 0)));
-  let best: number = THUMB_SIZE_STEPS[0];
   for (const step of THUMB_SIZE_STEPS) {
-    if (Math.abs(step - clamped) <= Math.abs(best - clamped)) best = step;
+    if (step >= clamped) return step;
   }
-  return best;
+  return MAX_THUMB_SIZE;
+}
+
+/**
+ * 由卡片的渲染盒（CSS px）换算缩略图请求尺寸（物理 px）。
+ *
+ * 主进程生成缩略图时把 `maxSize` 套在**最长边**上（见 thumbnail-service.cjs
+ * 的 `buildThumbBuffer`）。只拿卡片宽度去请求，横图碰巧正确，竖图却会被按
+ * 窄边生成：一张 9:19.5 的手机截屏在 400px 行高下只请求到 320 档（实际是
+ * 148×320），再拉高到 800px 显示 —— 这正是「截图一片糊」的根因。
+ * 因此必须用卡片渲染盒的最长边 × 设备像素比。
+ */
+export function thumbRequestSize(width: number, height: number, dpr = 1): number {
+  const ratio = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
+  const longest = Math.max(width || 0, height || 0);
+  return longest > 0 ? longest * ratio : 0;
 }
 
 const isDataUrl = (url: string): boolean => url.startsWith('data:');

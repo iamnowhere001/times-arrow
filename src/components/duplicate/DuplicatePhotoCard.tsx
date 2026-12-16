@@ -1,7 +1,9 @@
-import { memo, type FC } from 'react';
+import { memo, useEffect, useRef, useState, type FC } from 'react';
 import { Photo, type DuplicateGroupKind } from '@/types';
 import { formatBytes } from '@/utils';
 import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
+import { useDevicePixelRatio } from '@/hooks/useDevicePixelRatio';
+import { thumbRequestSize } from '@/lib/cache/thumbCache';
 import { formatDateTime, getFolderPath, type RecommendationCaveat } from './duplicateModel';
 import { WarningIcon } from './duplicateIcons';
 
@@ -58,8 +60,28 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
   onQuickLook: (photo: Photo) => void;
 }) {
   const folderPath = getFolderPath(photo.path || '');
+  /**
+   * 缩略图尺寸按卡片实测宽度 × 4:5 竖幅高度 × DPR 请求。
+   * 旧实现固定 360px（没乘 DPR、也没按最长边），Retina 上 4:5 卡片被放大 1.5 倍以上。
+   */
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [cardWidth, setCardWidth] = useState(0);
+  const dpr = useDevicePixelRatio();
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => setCardWidth(el.clientWidth);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const measuredWidth = cardWidth > 0 ? cardWidth : 180;
+  const thumbSrc = useThumbnailSrc(
+    photo,
+    thumbRequestSize(measuredWidth, measuredWidth * (5 / 4), dpr)
+  );
   // 有磁盘路径时用缩略图（不加载原图）；拖放降级等无路径场景回退到原图地址
-  const thumbSrc = useThumbnailSrc(photo, 360);
   const src = thumbSrc || (photo.path ? null : photo.url);
 
   /**
@@ -74,6 +96,7 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
 
   return (
     <div
+      ref={cardRef}
       role="checkbox"
       aria-checked={marked}
       aria-label={`${marked ? '取消标记：' : '标记为待删除：'}${photo.name}`}

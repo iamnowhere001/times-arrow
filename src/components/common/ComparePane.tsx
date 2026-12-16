@@ -21,8 +21,11 @@ interface ComparePaneProps {
  *
  * 只负责「同一份 transform 下画出这张图」，缩放 / 平移由 `useCompareViewport` 统一给出；
  * 底部信息与角标由调用方注入 —— 重复检测要「保留这张」，连拍要展示时间与画质。
- * 取图档位固定为 1024（缩略图最高档），比原图小两个数量级，放大到 3 倍仍够核对细节。
+ * 取图档位固定为 1600（缩略图大图档），比原图小两个数量级，放大到 3 倍仍够核对细节；
+ * 4K / Retina 上并排单格可达 800 CSS px（1600 物理像素），旧 1024 档会发糊。
  */
+const COMPARE_THUMB_SIZE = 1600;
+
 const ComparePane: React.FC<ComparePaneProps> = ({
   photo,
   zoom,
@@ -33,7 +36,7 @@ const ComparePane: React.FC<ComparePaneProps> = ({
   badge,
   footer,
 }) => {
-  const src = useThumbnailSrc(photo, 1024);
+  const src = useThumbnailSrc(photo, COMPARE_THUMB_SIZE);
 
   return (
     <div

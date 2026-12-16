@@ -1,6 +1,8 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Photo } from '@/types';
 import { ThumbImage } from '@/components/grid/ThumbnailImage';
+import { thumbRequestSize } from '@/lib/cache/thumbCache';
+import { useDevicePixelRatio } from '@/hooks/useDevicePixelRatio';
 import { formatVideoDuration, isVideoPhoto } from '@/utils';
 import { cardWidth, formatDayTime, photoTimestamp } from './timelineModel';
 
@@ -71,8 +73,8 @@ const TimelineCard = memo(function TimelineCard({
   const resolvedWidth = width ?? cardWidth(photo, height);
   // 缩略图按显示尺寸 × 屏幕像素比请求：长卷里一张全景可能横跨两三倍行高，
   // 只按高度要图会在 Retina 上明显发糊。
-  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  const thumbSize = Math.round(Math.max(resolvedWidth, height) * dpr);
+  const dpr = useDevicePixelRatio();
+  const thumbSize = Math.round(thumbRequestSize(resolvedWidth, height, dpr));
   const [everActive, setEverActive] = useState(active);
   const [previewActive, setPreviewActive] = useState(false);
   const [previewFailed, setPreviewFailed] = useState(false);

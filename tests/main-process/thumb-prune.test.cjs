@@ -26,6 +26,11 @@ const {
   isLegacyFullPreviewName,
   FULL_PREVIEW_VERSION,
 } = require('../../electron/main/media/full-preview.cjs');
+const {
+  thumbGenerationPrefix,
+  isLegacyThumbName,
+  THUMB_RENDER_VERSION,
+} = require('../../electron/main/media/thumb-cache.cjs');
 const { createChecker, tempDir } = require('./harness.cjs');
 
 const check = createChecker();
@@ -128,6 +133,24 @@ check.check(
   !isLegacyFullPreviewName(currentFull) && !isLegacyFullPreviewName(currentLivp)
 );
 check.check('普通缩略图（纯哈希名）不算旧', !isLegacyFullPreviewName(`${'c'.repeat(40)}.jpg`));
+check.check(
+  '缩略图代际也写在前缀里',
+  thumbGenerationPrefix() === `t${THUMB_RENDER_VERSION}`,
+  thumbGenerationPrefix()
+);
+check.check('上一代的纯哈希缩略图判为旧', isLegacyThumbName(`${'c'.repeat(40)}.jpg`));
+check.check(
+  '当前代际缩略图不算旧',
+  !isLegacyThumbName(`${thumbGenerationPrefix()}-${'c'.repeat(40)}.jpg`)
+);
+check.check(
+  '非哈希命名的文件不算旧（不误删目录里其它文件）',
+  !isLegacyThumbName('a.jpg') && !isLegacyThumbName('sample-01.jpg')
+);
+check.check(
+  '整图预览不按缩略图代际判定',
+  !isLegacyThumbName(currentFull) && !isLegacyThumbName(currentLivp)
+);
 
 (async () => {
   check.section('7. 清理真的会删掉旧档位文件');
@@ -143,10 +166,12 @@ check.check('普通缩略图（纯哈希名）不算旧', !isLegacyFullPreviewNa
   const dir = media.getThumbDir();
   const write = (name, bytes) => fs.writeFileSync(path.join(dir, name), Buffer.alloc(bytes));
 
+  const currentThumb = `${thumbGenerationPrefix()}-${'e'.repeat(40)}.jpg`;
   write('full-0123456789abcdef.jpg', 4096);
   write('livp-0123456789abcdef.jpg', 2048);
   write(currentFull, 1024);
   write(`${'d'.repeat(40)}.jpg`, 512);
+  write(currentThumb, 256);
 
   await media.pruneThumbCache({ force: true });
 
@@ -155,8 +180,12 @@ check.check('普通缩略图（纯哈希名）不算旧', !isLegacyFullPreviewNa
     !fs.existsSync(path.join(dir, 'full-0123456789abcdef.jpg')) &&
       !fs.existsSync(path.join(dir, 'livp-0123456789abcdef.jpg'))
   );
-  check.check('当前代际保留（下一步仍可命中）', fs.existsSync(path.join(dir, currentFull)));
-  check.check('普通缩略图不受影响', fs.existsSync(path.join(dir, `${'d'.repeat(40)}.jpg`)));
+  check.check(
+    '旧代际的普通缩略图也被删除',
+    !fs.existsSync(path.join(dir, `${'d'.repeat(40)}.jpg`))
+  );
+  check.check('当前代际整图预览保留（下一步仍可命中）', fs.existsSync(path.join(dir, currentFull)));
+  check.check('当前代际普通缩略图不受影响', fs.existsSync(path.join(dir, currentThumb)));
 
   let retryThrew = null;
   try {

@@ -24,9 +24,34 @@ const { FULL_PREVIEW_PREFIXES } = require('./full-preview.cjs');
  * 这里只消费，避免两处各写一份 `v2`。
  */
 
+/**
+ * 缩略图渲染管线版本。
+ * 改变像素处理方式（缩放算法、JPEG 质量）或尺寸口径时必须自增：
+ * 文件名前缀会跟着换代号，旧文件在启动清理时按名字删除，后续按需重建。
+ */
+const THUMB_RENDER_VERSION = 3;
+/** 当前代际的缓存文件名前缀：`t3-<sha1>.jpg` */
+const thumbGenerationPrefix = () => `t${THUMB_RENDER_VERSION}`;
+
 /** 该缓存文件名属于哪一类（整图预览 / 普通缩略图） */
 function thumbEntryKind(name) {
   return FULL_PREVIEW_PREFIXES.some((prefix) => name.startsWith(prefix)) ? 'full' : 'thumb';
+}
+
+/**
+ * 是否是上一代（或更早）的普通缩略图缓存文件。
+ *
+ * 与整图预览同一口径：代际写进文件名前缀，旧文件既不会被命中、也能被认出并删掉。
+ * 旧实现是**纯 40 位 sha1** 文件名；只认这种形态，避免把目录里其它来源的文件
+ * （健康检查样本、手工放进去的图片等）误当旧缓存删掉。
+ * 整图预览（`full-*` / `livp-*`）交给 `isLegacyFullPreviewName`，这里一律跳过。
+ */
+const LEGACY_THUMB_NAME_RE = /^[0-9a-f]{40}$/;
+
+function isLegacyThumbName(name) {
+  const base = name.endsWith('.jpg') ? name.slice(0, -4) : name;
+  if (FULL_PREVIEW_PREFIXES.some((prefix) => base.startsWith(prefix))) return false;
+  return LEGACY_THUMB_NAME_RE.test(base);
 }
 
 /**
@@ -68,6 +93,9 @@ module.exports = {
   thumbEntryKind,
   chooseThumbPruneTargets,
   thumbUrlForKey,
+  THUMB_RENDER_VERSION,
+  thumbGenerationPrefix,
+  isLegacyThumbName,
   THUMB_BUDGET_BYTES,
   FULL_PREVIEW_BUDGET_BYTES,
   PRUNE_TARGET_RATIO,
