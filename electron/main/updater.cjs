@@ -1,17 +1,18 @@
 'use strict';
 
 /**
- * 更新检查、更新包下载与自动安装（v0.7.0）。
+ * 更新检查、更新包下载与自动安装（v0.7.0；2026-12-16 收敛为一键直接更新）。
  *
  * 为什么不用 electron-updater：macOS 上的 Squirrel.Mac 要求应用带有效代码签名，
  * 而本项目打包配置是 `identity: null`（个人自用、不签名 / 不公证）。
- * 因此这里实现「检查 GitHub Release → 应用内下载 .app.zip → 校验 SHA256 →
- * 由外部 helper 在应用退出后替换 .app 并重启」。DMG 仍保留为手动安装降级路径。
+ * 因此这里实现「检查 GitHub Release → 下载 .app.zip 到应用内部缓存 → 校验 SHA256 →
+ * 立即由外部 helper 在应用退出后替换 .app 并重启」。安装包不再落到「下载」文件夹，
+ * 也不暴露路径给渲染层；替换完成或失败后由 helper 删除缓存包。
  *
  * 网络只从这里发出（与 ai.cjs 并列），渲染层不直连：
  *  - GitHub API：GET /repos/{owner}/{repo}/releases/latest
  *  - 下载：只接受 API 返回且 host 在白名单内的 https 资产地址
- * 本模块的 IPC **不接收任何渲染层路径**，下载目录、安装路径、备份位置都由主进程决定，
+ * 本模块的 IPC **不接收任何渲染层路径**，缓存目录、安装路径、备份位置都由主进程决定，
  * 因此不需要 isPathAuthorized；后续不要为了「方便」加 path 参数。
  */
 
@@ -40,6 +41,14 @@ const ALLOWED_DOWNLOAD_HOSTS = new Set([
 ]);
 /** 允许用系统浏览器打开的 host（发布页 / 更新说明） */
 const ALLOWED_PAGE_HOSTS = new Set(['github.com']);
+
+/** 内部更新缓存目录名：位于 userData 下，不进入用户的「下载」文件夹 */
+const CACHE_DIR_NAME = 'update-cache';
+
+/** 只有带校验和的 zip 才能应用内直接更新；DMG / 无校验和的包退回发布页 */
+function isDirectUpdateAsset(asset) {
+  return Boolean(asset && asset.kind === 'zip' && asset.sha256);
+}
 
 /** 解析 `v0.6.3` / `0.6.3` / `0.6`；非法版本返回 null（不抛错，便于比较前判空） */
 function parseVersion(input) {
@@ -185,6 +194,17 @@ function createUpdater({
       quitImpl: () => app.quit(),
     });
 
+  /**
+   * 更新包只落在应用内部缓存目录：用户不需要也无法直接管理这个文件。
+   * 启动时清掉上次残留（正常流程会由 helper 安装后删除；崩溃或强退才会留下）。
+   */
+  const cacheDir = path.join(app.getPath('userData'), CACHE_DIR_NAME);
+  try {
+    fs.rmSync(cacheDir, { recursive: true, force: true });
+  } catch (error) {
+    logger.warn('[updater] 清理更新缓存失败:', error.message);
+  }
+
   /** 最近一次检查结果：下载只允许针对它，避免渲染层伪造下载地址 */
   let lastCheck = null;
   /** 正在进行的检查：并发调用共享同一请求，避免慢响应覆盖新结果 */
@@ -193,6 +213,8 @@ function createUpdater({
   let installing = false;
   /** 下载中的任务：{ version, kind, sha256, filePath, tmpPath, controller, task } */
   let active = null;
+  /** 最近一次下载 + 自动安装接力的完整任务：active 清空后仍可被 waitForDownload 等到 */
+  let downloadTask = null;
   /** 已完成的下载：{ version, kind, sha256, filePath } */
   let downloaded = null;
   /** 最近一次下载失败的原因（供面板重开时展示） */
@@ -316,11 +338,20 @@ function createUpdater({
       return lastCheck;
     }
 
-    // 已经下过旧版本、随后又出现了更新版本：清掉旧状态，
-    // 否则面板会一直停在「已下载」而看不到新版本的下载入口。
+    // 新一轮检查确认有可用更新：没有进行中的下载 / 安装时，旧错误不再适用
+    if (!active && !installing) lastError = null;
+
+    // 已经下过旧版本、随后又出现了更新版本：清掉旧状态与旧缓存包，
+    // 否则会残留一个永远不会被安装的安装包。
     if (downloaded && downloaded.version !== tagName) {
+      const stalePath = downloaded.filePath;
       downloaded = null;
       lastError = null;
+      try {
+        await fs.promises.unlink(stalePath);
+      } catch (error) {
+        if (error.code !== 'ENOENT') logger.warn('[updater] 删除旧缓存包失败:', error.message);
+      }
     }
 
     const asset = pickUpdateAsset(release.assets, tagName);
@@ -357,8 +388,17 @@ function createUpdater({
   }
 
   function getDownloadState() {
-    const state = active ? 'downloading' : downloaded ? 'done' : lastError ? 'error' : 'idle';
+    const state = active
+      ? 'downloading'
+      : installing
+        ? 'installing'
+        : lastError
+          ? 'error'
+          : downloaded
+            ? 'done'
+            : 'idle';
     const percent = total > 0 ? Math.min(100, Math.round((received / total) * 100)) : 0;
+    // 不把本机缓存路径回传给渲染层：安装包生命周期完全由主进程掌握
     return {
       state,
       version: active?.version ?? downloaded?.version ?? lastCheck?.latestVersion ?? null,
@@ -366,7 +406,6 @@ function createUpdater({
       percent,
       received,
       total,
-      filePath: downloaded?.filePath,
       error: lastError ?? undefined,
     };
   }
@@ -452,6 +491,8 @@ function createUpdater({
             downloaded = { version, kind, sha256, filePath };
             lastError = null;
             clearInstallErrorQuietly();
+            received = target.size;
+            total = target.size;
             emit({
               phase: 'done',
               version,
@@ -459,7 +500,6 @@ function createUpdater({
               percent: 100,
               received: target.size,
               total: target.size,
-              filePath,
             });
             if (active === entry) active = null;
             return { version, filePath, reused: true };
@@ -492,8 +532,8 @@ function createUpdater({
       downloaded = { version, kind, sha256, filePath };
       lastError = null;
       clearInstallErrorQuietly();
-      emit({ phase: 'done', version, kind, percent: 100, received, total, filePath });
-      logger.info(`[updater] 更新包已下载: ${filePath}`);
+      emit({ phase: 'done', version, kind, percent: 100, received, total });
+      logger.info(`[updater] 更新包已下载到内部缓存: ${filePath}`);
       return { version, filePath, reused: false };
     } catch (error) {
       // 取消与失败都不留下半截文件：否则下次会误以为「已经下过」
@@ -517,10 +557,12 @@ function createUpdater({
   }
 
   /**
-   * 开始下载。同步完成参数校验并立刻返回，真正的下载在后台进行，
-   * 进度通过 update-download-progress 广播。
+   * 开始一键更新。同步完成参数校验并立刻返回，真正的下载在后台进行，
+   * 进度通过 update-download-progress 广播；下载并校验通过后自动接力安装，
+   * 不需要用户再点第二次。只有带校验和的 zip 支持直接更新，其余资产请走发布页。
    */
   function startDownload() {
+    if (installing) throw new Error('更新正在安装中，应用即将退出');
     if (active) throw new Error('更新包正在下载中');
     if (!lastCheck || lastCheck.status !== 'available') {
       throw new Error('没有可下载的更新，请先检查更新');
@@ -528,13 +570,17 @@ function createUpdater({
     if (!lastCheck.asset) {
       throw new Error('该版本没有提供更新包，请前往发布页下载');
     }
+    if (!isDirectUpdateAsset(lastCheck.asset)) {
+      throw new Error('该版本不支持应用内直接更新，请前往发布页下载');
+    }
 
     lastError = null;
     received = 0;
     total = lastCheck.asset.size;
     const version = lastCheck.latestVersion;
     const fileName = sanitizeAssetName(lastCheck.asset.name);
-    const filePath = path.join(app.getPath('downloads'), fileName);
+    const filePath = path.join(cacheDir, fileName);
+    fs.mkdirSync(cacheDir, { recursive: true });
 
     // 先登记 active 再启动任务：这样随后的取消 / 状态查询都能拿到同一个任务
     const entry = {
@@ -547,15 +593,33 @@ function createUpdater({
       task: null,
     };
     active = entry;
-    entry.task = runDownload(entry, lastCheck.asset);
-    // 后台任务的失败已经通过事件与日志表达，这里只需吞掉未处理的 rejection
-    entry.task.catch(() => {});
+    entry.task = (async () => {
+      let result;
+      try {
+        result = await runDownload(entry, lastCheck.asset);
+      } catch {
+        // 下载失败已由 runDownload 记录并广播，这里不再重复处理
+        return;
+      }
+      if (!result) return;
+      // 下载和校验在同一条链路完成：校验通过立即接力安装，应用随后退出重启
+      try {
+        installUpdate();
+      } catch (error) {
+        downloaded = null;
+        await fs.promises.unlink(filePath).catch(() => {});
+        lastError = error.message || '启动更新失败';
+        emit({ phase: 'error', version, percent: 0, received, total, message: lastError });
+        logger.warn('[updater] 启动自动安装失败:', lastError);
+      }
+    })();
+    downloadTask = entry.task;
     return { started: true };
   }
 
-  /** 等待当前下载结束（测试与退出清理用）；没有下载任务时立即返回 */
+  /** 等待当前下载与自动安装接力结束（测试与退出清理用）；没有任务时立即返回 */
   async function waitForDownload() {
-    const task = active?.task;
+    const task = downloadTask;
     if (task) {
       try {
         await task;
@@ -575,14 +639,14 @@ function createUpdater({
 
   /**
    * 安装更新：校验下载状态后交给 helper 落地。
-   * 只有带有效校验和的 zip 能自动安装；DMG 或无校验和的包仍走手动路径。
+   * 只有带有效校验和的 zip 能自动安装；DMG 或无校验和的包不走这里。
    */
   function installUpdate() {
     if (installing) throw new Error('更新正在安装中，应用即将退出');
     if (active) throw new Error('更新包正在下载中，请等待完成');
     if (!downloaded) throw new Error('尚未下载更新包');
     if (downloaded.kind !== 'zip') {
-      throw new Error('当前更新包不支持自动安装，请手动安装');
+      throw new Error('当前更新包不支持自动安装，请前往发布页下载');
     }
     if (!downloaded.sha256) {
       throw new Error('更新包缺少校验和，为安全起见不允许自动安装');
@@ -593,27 +657,20 @@ function createUpdater({
         zipPath: downloaded.filePath,
         version: downloaded.version,
       });
+      emit({
+        phase: 'installing',
+        version: downloaded.version,
+        kind: 'zip',
+        percent: 100,
+        received: total || received,
+        total: total || received,
+      });
       logger.info(`[updater] 已启动自动安装: ${downloaded.filePath}`);
       return result;
     } catch (error) {
       installing = false;
       throw error;
     }
-  }
-
-  async function openDownloaded() {
-    if (!downloaded) throw new Error('尚未下载更新包');
-    await fs.promises.access(downloaded.filePath);
-    // shell.openPath 返回空串表示成功，非空是系统给出的错误描述
-    const message = await shell.openPath(downloaded.filePath);
-    if (message) throw new Error(`无法打开更新包：${message}`);
-    return { opened: true };
-  }
-
-  function revealDownloaded() {
-    if (!downloaded) throw new Error('尚未下载更新包');
-    shell.showItemInFolder(downloaded.filePath);
-    return true;
   }
 
   async function openReleasePage() {
@@ -638,9 +695,6 @@ function createUpdater({
     handle('update-status', async () => ok(getStatus()));
     handle('update-download', async () => ok(startDownload()));
     handle('update-cancel-download', async () => ok(await cancelDownload()));
-    handle('update-install', async () => ok(installUpdate()));
-    handle('update-open-download', async () => ok(await openDownloaded()));
-    handle('update-reveal-download', async () => ok(revealDownloaded()));
     handle('update-open-release', async () => ok(await openReleasePage()));
   }
 
@@ -653,15 +707,15 @@ function createUpdater({
     getStatus,
     getDownloadState,
     installUpdate,
-    openDownloaded,
-    revealDownloaded,
     openReleasePage,
     dispose,
   };
 }
 
 module.exports = {
+  CACHE_DIR_NAME,
   CHECKSUMS_NAME,
+  isDirectUpdateAsset,
   createUpdater,
   compareVersions,
   parseVersion,

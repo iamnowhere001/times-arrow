@@ -258,7 +258,7 @@ docs/ build/                  分层文档 / 打包资源与钩子
 | 能力 | 触发 | 限制 |
 | --- | --- | --- |
 | AI 分析 | 用户显式点击 / 配置 | 主进程代理；密钥只在主进程；读取只回掩码；20MB base64 闸门 |
-| 更新检查 | 启动静默一次 + 手动 | 只请求 GitHub Releases；下载 host 白名单；zip 校验 SHA256 后需用户点「安装并重启」才替换；可关闭 |
+| 更新检查 | 启动静默一次 + 手动 | 只请求 GitHub Releases；下载 host 白名单；zip 校验 SHA256 后由用户点「立即更新」触发一键替换重启；可关闭 |
 | 人脸模型 | 首次进入人像页并确认下载 | 只从 InsightFace 官方 GitHub Release 下载 zip；校验 SHA256 后解压到 `userData/models/`；可取消；之后完全离线 |
 
 其余任何网络请求都不应存在。新增网络能力前先读 `ROADMAP.md` 的产品边界。
@@ -280,7 +280,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 体积闸门 | 读取前先 `stat`：`read-file` 64MB、`ai-analyze` 20MB base64 | `electron/main.cjs` |
 | 写盘 | `reserveUniquePath()` 用 `open(path,'wx')` 原子占位，消除 TOCTOU | `electron/main/data-assets.cjs` |
 | AI 密钥 | 主进程读取并代理；读取只回 `hasApiKey` + 尾号掩码 | `electron/main/ai.cjs` |
-| 更新检查 | 只由主进程请求 GitHub；下载 host 白名单；zip 必须 SHA256 校验通过且用户显式确认才安装；更新类 IPC 不收渲染层路径 | `electron/main/updater.cjs` + `main/update-helper.cjs` |
+| 更新检查 | 只由主进程请求 GitHub；下载 host 白名单；zip 必须 SHA256 校验通过且由用户显式点「立即更新」触发；更新包只留内部缓存并自动清理；更新类 IPC 不收渲染层路径 | `electron/main/updater.cjs` + `main/update-helper.cjs` |
 | 人像 | `face-scan-start` 对每个候选路径逐个 `isPathAuthorized()`，未授权单张记为失败并上报 `failed`；封面走 `pm://local/face/<basename>`，只读 `userData/faces/covers`，不接受任意路径 | `electron/main/face/service.cjs`、`electron/main/protocol.cjs` |
 
 > 这层防的是**内容级攻击**（被当作图片加载的 SVG 等能构造 `pm://` 请求但无法调用 IPC）。渲染进程若被完全攻破，攻击者天然拥有全部 IPC 能力，需要靠 CSP 与沙箱收敛。

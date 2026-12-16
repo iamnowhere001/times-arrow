@@ -1273,50 +1273,44 @@ const App: React.FC = () => {
 
   /**
    * 更新胶囊：只在检查到新版本后才出现（已是最新 / 检查中都不占位）。
-   * 点击直接开始下载；下载中显示百分比与进度填充；就绪后变「重启更新」并直接安装。
+   * 点击「更新」直接开始一键更新：下载到应用内部缓存、校验 SHA256 后自动重启；
+   * 下载中显示百分比与进度填充，校验通过进入「正在更新」直到应用退出。
    */
   const updatePill = useMemo<UpdatePillState | undefined>(() => {
     const download = updateChecker.download;
+    const asset = updateChecker.checkResult?.asset;
     const hasUpdate = updateChecker.checkResult?.status === 'available';
     const isDownloading = download.state === 'downloading';
-    const isDone = download.state === 'done';
-    const canInstall =
-      isDone && (download.kind ?? updateChecker.checkResult?.asset?.kind) === 'zip';
-    // 没有新版本、也没在下载 / 已就绪时，顶部不出现任何更新入口
-    if (!hasUpdate && !isDownloading && !canInstall && !isDone) return undefined;
+    const isFinalizing = download.state === 'done' || download.state === 'installing';
+    const canAutoUpdate = asset?.kind === 'zip' && Boolean(asset.sha256);
+    // 没有新版本、也没在下载 / 安装时，顶部不出现任何更新入口
+    if (!hasUpdate && !isDownloading && !isFinalizing) return undefined;
 
     const latestVersion = updateChecker.checkResult?.latestVersion;
-    const label = canInstall
-      ? '重启更新'
+    const label = isFinalizing
+      ? '正在更新'
       : isDownloading
-        ? `下载中 ${download.percent}%`
-        : isDone
-          ? '打开安装包'
-          : '更新';
-    const onClick = canInstall
-      ? updateChecker.install
-      : isDownloading
+        ? `更新中 ${download.percent}%`
+        : '更新';
+    const onClick =
+      isDownloading || isFinalizing
         ? openUpdatePage
-        : isDone
-          ? updateChecker.openDownloaded
-          : updateChecker.checkResult?.asset
-            ? updateChecker.startDownload
-            : updateChecker.openReleasePage;
+        : canAutoUpdate && asset
+          ? updateChecker.startDownload
+          : updateChecker.openReleasePage;
     return {
       label,
-      title: canInstall
-        ? '安装已下载的更新并重启'
+      title: isFinalizing
+        ? '校验通过，正在重启完成更新'
         : isDownloading
           ? `正在下载更新 ${download.percent}% · 点击查看进度`
-          : isDone
-            ? '打开已下载的安装包，手动拖入「应用程序」'
-            : updateChecker.checkResult?.asset
-              ? latestVersion
-                ? `下载新版本 v${latestVersion}`
-                : '下载新版本'
-              : '该版本没有可下载的安装包，前往发布页',
+          : canAutoUpdate && asset
+            ? latestVersion
+              ? `立即更新到 v${latestVersion}（自动下载、校验并重启）`
+              : '立即更新（自动下载、校验并重启）'
+            : '该版本不支持应用内直接更新，前往发布页下载',
       busy: updateChecker.isChecking,
-      ready: canInstall,
+      ready: isFinalizing,
       progress: isDownloading ? download.percent : undefined,
       onClick,
     };
@@ -1805,9 +1799,6 @@ const App: React.FC = () => {
               onOpenRelease: updateChecker.openReleasePage,
               onStartDownload: updateChecker.startDownload,
               onCancelDownload: updateChecker.cancelDownload,
-              onInstall: updateChecker.install,
-              onOpenDownload: updateChecker.openDownloaded,
-              onRevealDownload: updateChecker.revealDownloaded,
             }}
             themeMode={theme}
             onThemeModeChange={setTheme}

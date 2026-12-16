@@ -22,6 +22,8 @@ const { spawn } = require('child_process');
 
 /** 等待主进程退出的轮询上限：150 × 0.2s = 30s */
 const QUIT_WAIT_TICKS = 150;
+/** 给界面留出「正在重启完成更新」反馈的短暂停留，随后主进程退出 */
+const QUIT_DELAY_MS = 600;
 
 /**
  * 把值包成 POSIX shell 的单引号字面量。
@@ -70,8 +72,10 @@ ERR=${q(errorPath)}
 LOG=${q(logPath)}
 
 log() { printf '%s %s\\n' "$(date '+%H:%M:%S')" "$*" >> "$LOG"; }
+# 内部缓存包无论成功失败都不留在本机：失败时下次重试重新下载，避免残留安装包
 fail() {
   log "安装失败: $*"
+  rm -f "$ZIP" 2>/dev/null || true
   printf '%s\\n' "$*" > "$ERR"
   exit 1
 }
@@ -99,12 +103,13 @@ fi
 
 if ! open "$APP"; then
   # 启动失败时保留备份：用户仍可手动移回旧版本，不留死无对证的半成品。
+  rm -f "$ZIP" 2>/dev/null || true
   printf '%s\\n' '新版本已就位但自动启动失败，请手动打开应用；旧版本备份保留在同目录' > "$ERR"
   log '自动启动失败，请手动打开应用'
   exit 1
 fi
 rm -rf "$STAGE" "$BACKUP" 2>/dev/null || true
-rm -f "$ERR" 2>/dev/null || true
+rm -f "$ZIP" "$ERR" 2>/dev/null || true
 log '安装完成'
 `;
 }
@@ -187,8 +192,8 @@ function createInstaller({
     // helper 必须活过父进程；不 unref 会让Electron一直等子进程而退不出去
     child.unref?.();
 
-    // 给 IPC 一个返回的机会，再让主进程退出
-    setTimeout(() => quitImpl(), 100);
+    // 给 IPC 返回与界面反馈留一点时间，再让主进程退出
+    setTimeout(() => quitImpl(), QUIT_DELAY_MS);
     return { started: true, appPath: appBundlePath, helperPath };
   }
 
@@ -201,6 +206,7 @@ function createInstaller({
 }
 
 module.exports = {
+  QUIT_DELAY_MS,
   QUIT_WAIT_TICKS,
   buildHelperScript,
   createInstaller,

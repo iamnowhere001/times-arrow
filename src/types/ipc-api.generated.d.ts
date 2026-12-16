@@ -212,16 +212,10 @@ declare global {
     updateCheck: () => Promise<IpcResult<import('@/types').UpdateCheckResult>>;
     /** 当前版本 + 上次检查结果 + 下载状态（面板重开时恢复） */
     updateStatus: () => Promise<IpcResult<import('@/types').UpdateStatus>>;
-    /** 开始后台下载更新包；进度通过 onUpdateDownloadProgress 推送 */
+    /** 一键更新：下载到应用内部缓存、校验 SHA256 后自动替换并重启；进度通过 onUpdateDownloadProgress 推送 */
     updateDownload: () => Promise<IpcResult<{ started: boolean }>>;
-    /** 取消下载中的更新包 */
+    /** 取消下载中的更新包（下载阶段可取消，开始安装后不可取消） */
     updateCancelDownload: () => Promise<IpcResult<{ cancelled: boolean }>>;
-    /** 安装已校验的更新包：应用退出后由 helper 替换并重启（渲染层不传参） */
-    updateInstall: () => Promise<IpcResult<import('@/types').UpdateInstallResult>>;
-    /** 打开已下载的更新包（路径由主进程决定，渲染层不传参） */
-    updateOpenDownload: () => Promise<IpcResult<{ opened: boolean }>>;
-    /** 在访达中显示已下载的更新包 */
-    updateRevealDownload: () => Promise<IpcResult<boolean>>;
     /** 用系统浏览器打开发布页（仅允许 GitHub 域名） */
     updateOpenRelease: () => Promise<IpcResult<boolean>>;
     /** 人像识别：模型 / 扫描 / 索引状态（首次进入人像页时调用） */

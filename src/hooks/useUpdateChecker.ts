@@ -2,10 +2,11 @@
  * 更新检查、下载与自动安装（v0.7.3）。
  *
  * 职责边界：
- *  - 检查 / 下载 / 安装 / 打开安装包全部由主进程执行，这里只维护界面状态；
+ *  - 检查 / 下载 / 校验 / 安装全部由主进程执行，这里只维护界面状态；
  *  - 启动后 5s 静默检查一次（可在设置里关闭），结果直接更新常驻胶囊与「关于」页；
  *  - 下载进度通过主进程事件推送，页面切走再回来也能从 update-status 恢复；
- *  - 带有校验和的 zip 可一键安装（主进程退出后由 helper 替换并重启）；
+ *  - 一键更新：带校验和的 zip 下载到应用内部缓存，校验通过立即由 helper 替换并重启，
+ *    不在「下载」文件夹留下安装包；
  *  - 不弹更新提示框：胶囊 + About 页的卡片就是全部反馈（失败仍走 Toast）。
  */
 
@@ -47,9 +48,6 @@ export interface UseUpdateCheckerResult {
   checkNow: () => void;
   startDownload: () => void;
   cancelDownload: () => void;
-  install: () => void;
-  openDownloaded: () => void;
-  revealDownloaded: () => void;
   openReleasePage: () => void;
   setAutoCheck: (enabled: boolean) => void;
 }
@@ -73,9 +71,8 @@ export function useUpdateChecker({
   }, [isAboutActive]);
   /** 启动静默检查与手动点击可能重叠：同一时刻只保留一次检查，避免重复 Toast 与状态抖动 */
   const checkInFlightRef = useRef(false);
-  /** 异步 IPC 返回前用 ref 挡住同一轮里的重复点击，避免下载两次或启动两个 helper */
+  /** 异步 IPC 返回前用 ref 挡住同一轮里的重复点击，避免启动两次更新 */
   const downloadStartingRef = useRef(false);
-  const installStartingRef = useRef(false);
 
   const runCheck = useCallback(
     async (silent: boolean) => {
@@ -122,35 +119,7 @@ export function useUpdateChecker({
     [showToast]
   );
 
-  const install = useCallback(() => {
-    if (installStartingRef.current) return;
-    void (async () => {
-      const api = window.electronAPI;
-      if (!api?.updateInstall) {
-        showToast('当前环境不支持自动安装', 'error');
-        return;
-      }
-      installStartingRef.current = true;
-      setError(null);
-      try {
-        const response = await api.updateInstall();
-        // 成功时应用会在 100ms 后退出，这条 Toast 是最后的反馈
-        if (!response.ok) {
-          installStartingRef.current = false;
-          setError(response.error);
-          showToast(response.error, 'error');
-        } else {
-          showToast('正在安装更新，应用即将退出…', 'info');
-        }
-      } catch (error) {
-        installStartingRef.current = false;
-        setError((error as Error)?.message || '安装更新失败');
-        showToast((error as Error)?.message || '安装更新失败', 'error');
-      }
-    })();
-  }, [showToast]);
-
-  // 启动：恢复主进程的下载状态、读取自动检查偏好并安排一次静默检查
+  // 启动：恢复主进程的更新状态、读取自动检查偏好并安排一次静默检查
   useEffect(() => {
     let cancelled = false;
     let timer: number | null = null;
@@ -189,15 +158,16 @@ export function useUpdateChecker({
     };
   }, [runCheck, showToast]);
 
-  // 发现更新的版本时主进程会丢弃旧下载包，渲染层也要同步复位；
-  // 否则界面会继续把旧包当成新版本的「已就绪」，点安装装到旧版本。
+  // 发现更新的版本时主进程会丢弃旧缓存包，渲染层也要同步复位；
+  // 否则界面会继续把旧版本当成当前更新目标。
   useEffect(() => {
     const latest = checkResult?.latestVersion;
     if (
       latest &&
       download.version &&
       download.version !== latest &&
-      download.state !== 'downloading'
+      download.state !== 'downloading' &&
+      download.state !== 'installing'
     ) {
       setDownload(EMPTY_DOWNLOAD);
       setError(null);
@@ -234,11 +204,23 @@ export function useUpdateChecker({
           percent: 100,
           received: progress.received,
           total: progress.total,
-          filePath: progress.filePath,
         });
         setError(null);
-        // 校验通过后胶囊变成「重启更新」、About 页出现就绪卡片；
-        // 不再弹 Toast —— 状态一直摆在界面上，不需要催一次。
+        return;
+      }
+
+      if (progress.phase === 'installing') {
+        setDownload({
+          state: 'installing',
+          version: progress.version,
+          kind: progress.kind,
+          percent: 100,
+          received: progress.received,
+          total: progress.total,
+        });
+        setError(null);
+        // 校验通过后应用即将自动退出并重启，这条 Toast 是最后的动作反馈
+        showToast('校验通过，正在重启完成更新…', 'info');
         return;
       }
 
@@ -275,7 +257,8 @@ export function useUpdateChecker({
     if (
       downloadStartingRef.current ||
       download.state === 'downloading' ||
-      download.state === 'done'
+      download.state === 'done' ||
+      download.state === 'installing'
     ) {
       return;
     }
@@ -311,20 +294,6 @@ export function useUpdateChecker({
     })();
   }, [showToast]);
 
-  const openDownloaded = useCallback(() => {
-    void (async () => {
-      const response = await window.electronAPI?.updateOpenDownload?.();
-      if (response && !response.ok) showToast(response.error, 'error');
-    })();
-  }, [showToast]);
-
-  const revealDownloaded = useCallback(() => {
-    void (async () => {
-      const response = await window.electronAPI?.updateRevealDownload?.();
-      if (response && !response.ok) showToast(response.error, 'error');
-    })();
-  }, [showToast]);
-
   const openReleasePage = useCallback(() => {
     void (async () => {
       const response = await window.electronAPI?.updateOpenRelease?.();
@@ -352,9 +321,6 @@ export function useUpdateChecker({
     checkNow,
     startDownload,
     cancelDownload,
-    install,
-    openDownloaded,
-    revealDownloaded,
     openReleasePage,
     setAutoCheck,
   };

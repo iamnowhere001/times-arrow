@@ -71,7 +71,7 @@ section('更新类 IPC：渲染层不传路径');
 {
   const preload = read('electron/preload.cjs');
   const invokes = [...preload.matchAll(/ipcRenderer\.invoke\(['"](update-[^'"]+)['"](.*)\)/g)];
-  check('preload 中扫到了更新通道', invokes.length >= 8, `实际 ${invokes.length} 条`);
+  check('preload 中扫到了更新通道', invokes.length >= 5, `实际 ${invokes.length} 条`);
   const withArgs = invokes
     .filter((m) => m[1] !== 'update-menu-state' && m[2].trim())
     .map((m) => `${m[1]}(${m[2].trim()})`);
@@ -81,7 +81,7 @@ section('更新类 IPC：渲染层不传路径');
   // 不钉死 6 空格缩进：Prettier 或手工调整后旧口径会一条都扫不到，
   // 而这条断言的失败信息是「实际 0 个」，很容易被当成空转而不是失守。
   const declarations = [...dts.matchAll(/^\s*(update[A-Z]\w*)\s*:\s*\(([^)]*)\)/gm)];
-  check('d.ts 中扫到了更新方法', declarations.length >= 8, `实际 ${declarations.length} 个`);
+  check('d.ts 中扫到了更新方法', declarations.length >= 5, `实际 ${declarations.length} 个`);
   const withParams = declarations
     .filter((m) => m[1] !== 'updateMenuState' && m[2].trim())
     .map((m) => `${m[1]}(${m[2].trim()})`);

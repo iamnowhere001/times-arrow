@@ -207,16 +207,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   updateCheck: () => ipcRenderer.invoke('update-check'),
   /** 当前版本 + 上次检查结果 + 下载状态（面板重开时恢复） */
   updateStatus: () => ipcRenderer.invoke('update-status'),
-  /** 开始后台下载更新包；进度通过 onUpdateDownloadProgress 推送 */
+  /** 一键更新：下载到应用内部缓存、校验 SHA256 后自动替换并重启；进度通过 onUpdateDownloadProgress 推送 */
   updateDownload: () => ipcRenderer.invoke('update-download'),
-  /** 取消下载中的更新包 */
+  /** 取消下载中的更新包（下载阶段可取消，开始安装后不可取消） */
   updateCancelDownload: () => ipcRenderer.invoke('update-cancel-download'),
-  /** 安装已校验的更新包：应用退出后由 helper 替换并重启（渲染层不传参） */
-  updateInstall: () => ipcRenderer.invoke('update-install'),
-  /** 打开已下载的更新包（路径由主进程决定，渲染层不传参） */
-  updateOpenDownload: () => ipcRenderer.invoke('update-open-download'),
-  /** 在访达中显示已下载的更新包 */
-  updateRevealDownload: () => ipcRenderer.invoke('update-reveal-download'),
   /** 用系统浏览器打开发布页（仅允许 GitHub 域名） */
   updateOpenRelease: () => ipcRenderer.invoke('update-open-release'),
 

@@ -39,9 +39,6 @@ interface AboutViewProps {
   onOpenRelease: () => void;
   onStartDownload: () => void;
   onCancelDownload: () => void;
-  onInstall: () => void;
-  onOpenDownload: () => void;
-  onRevealDownload: () => void;
 }
 
 const CARD = 'rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5';
@@ -53,6 +50,9 @@ const APP_ICON = new URL('../../../build/icon-source.svg', import.meta.url).href
 const ROW_CARD = 'rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5';
 const ROW_ACTION =
   'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[9px] border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-micro font-medium text-[var(--text-primary)] transition-all duration-150 outline-hidden hover:border-[rgba(var(--accent-blue-rgb),0.35)] hover:bg-[rgba(var(--accent-blue-rgb),0.1)] hover:text-[var(--accent-blue)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] disabled:cursor-not-allowed disabled:opacity-50';
+/** 一键更新是这一页唯一的主操作：实心主色，与「检查更新 / 取消」区分开 */
+const ROW_PRIMARY =
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[9px] border border-transparent bg-[var(--accent-blue)] px-3.5 py-1.5 text-micro font-semibold text-[var(--accent-contrast)] shadow-[0_2px_8px_-4px_rgba(var(--accent-blue-rgb),0.6)] transition-all duration-150 outline-hidden hover:bg-[var(--accent-blue-hover)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] disabled:cursor-not-allowed disabled:opacity-50';
 
 const Section: React.FC<{ title: string; hint?: string; children: React.ReactNode }> = ({
   title,
@@ -106,15 +106,13 @@ const AboutView: React.FC<AboutViewProps> = ({
   onOpenRelease,
   onStartDownload,
   onCancelDownload,
-  onInstall,
-  onOpenDownload,
-  onRevealDownload,
 }) => {
   const version = currentVersion || LATEST_RELEASE.version;
   const isDownloading = download.state === 'downloading';
-  const isDownloaded = download.state === 'done';
+  // 「已下载」与「安装中」在界面上是同一段收尾过程：校验通过后自动重启完成更新
+  const isFinalizing = download.state === 'done' || download.state === 'installing';
   const hasUpdate = checkResult?.status === 'available';
-  const canInstall = isDownloaded && (download.kind ?? checkResult?.asset?.kind) === 'zip';
+  const canAutoUpdate = checkResult?.asset?.kind === 'zip' && Boolean(checkResult.asset.sha256);
   const assetSize = formatBytes(checkResult?.asset?.size ?? 0);
   const isUpToDate = checkResult?.status === 'up-to-date';
 
@@ -122,9 +120,9 @@ const AboutView: React.FC<AboutViewProps> = ({
   const statusText = getUpdateStatusText({
     isChecking,
     isDownloading,
-    isDownloaded,
-    canInstall,
+    isInstalling: isFinalizing,
     hasUpdate,
+    canAutoUpdate,
     isUpToDate,
     isNoRelease: checkResult?.status === 'no-release',
     latestVersion: checkResult?.latestVersion ?? download.version ?? undefined,
@@ -142,9 +140,9 @@ const AboutView: React.FC<AboutViewProps> = ({
   const updateTitle = isChecking
     ? '正在检查更新…'
     : isDownloading
-      ? `正在下载 ${updateVersion}`
-      : isDownloaded
-        ? `${updateVersion || '新版本'} 已准备好`
+      ? `正在下载更新${updateVersion ? ` ${updateVersion}` : ''}`
+      : isFinalizing
+        ? `正在更新到 ${updateVersion || '新版本'}`
         : hasUpdate
           ? `新版本 ${updateVersion} 可用`
           : isUpToDate
@@ -153,14 +151,14 @@ const AboutView: React.FC<AboutViewProps> = ({
               ? '暂无可用版本'
               : '检查更新';
   const updateDetail = isDownloading
-    ? `${download.percent}% · ${formatBytes(download.received)} / ${formatBytes(download.total)} · 下载后可取消`
-    : isDownloaded
-      ? canInstall
-        ? '重启后完成更新，打开的照片库会先保存。'
-        : '更新包已下载完成，请打开安装包手动完成安装。'
+    ? `${download.percent}% · ${formatBytes(download.received)} / ${formatBytes(download.total)} · 下载并校验后自动重启，不保存安装包`
+    : isFinalizing
+      ? '校验通过，正在重启应用完成更新，打开的照片库会先保存。'
       : hasUpdate
-        ? [formatPublishedAt(checkResult?.publishedAt), assetSize].filter(Boolean).join(' · ') ||
-          '点击查看发布说明'
+        ? canAutoUpdate
+          ? [formatPublishedAt(checkResult?.publishedAt), assetSize].filter(Boolean).join(' · ') ||
+            '下载、校验并重启全自动完成'
+          : '该版本不支持应用内直接更新，请前往发布页手动下载。'
         : statusText;
 
   return (
@@ -204,25 +202,18 @@ const AboutView: React.FC<AboutViewProps> = ({
                     <button type="button" onClick={onCancelDownload} className={ROW_ACTION}>
                       取消下载
                     </button>
-                  ) : isDownloaded ? (
-                    <>
-                      {canInstall ? (
-                        <button type="button" onClick={onInstall} className={ROW_ACTION}>
-                          重启以更新
-                        </button>
-                      ) : (
-                        <button type="button" onClick={onOpenDownload} className={ROW_ACTION}>
-                          打开安装包
-                        </button>
-                      )}
-                      <button type="button" onClick={onRevealDownload} className={ROW_ACTION}>
-                        在访达中显示
+                  ) : isFinalizing ? (
+                    <span className="text-caption text-[var(--text-tertiary)]">即将重启…</span>
+                  ) : hasUpdate ? (
+                    canAutoUpdate ? (
+                      <button type="button" onClick={onStartDownload} className={ROW_PRIMARY}>
+                        {download.state === 'error' ? '重试更新' : '立即更新'}
                       </button>
-                    </>
-                  ) : hasUpdate && checkResult?.asset ? (
-                    <button type="button" onClick={onStartDownload} className={ROW_ACTION}>
-                      {download.state === 'error' ? '重试下载' : '下载更新'}
-                    </button>
+                    ) : (
+                      <button type="button" onClick={onOpenRelease} className={ROW_ACTION}>
+                        前往发布页
+                      </button>
+                    )
                   ) : (
                     <button
                       type="button"
@@ -236,20 +227,15 @@ const AboutView: React.FC<AboutViewProps> = ({
                 </div>
               </div>
 
-              {isDownloading && download.total > 0 && (
+              {(isDownloading || isFinalizing) && (
                 <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--bg-input)]">
                   <div
                     className="h-full rounded-full bg-[var(--accent-blue)] transition-[width] duration-200"
-                    style={{ width: `${Math.max(download.percent, 2)}%` }}
+                    style={{ width: `${Math.max(isFinalizing ? 100 : download.percent, 2)}%` }}
                   />
                 </div>
               )}
-              {isDownloaded && download.filePath && (
-                <p className="mt-2 break-all font-mono text-caption leading-relaxed text-[var(--text-quaternary)]">
-                  {download.filePath}
-                </p>
-              )}
-              {hasUpdate && checkResult?.releaseNotes && !isDownloading && !isDownloaded && (
+              {hasUpdate && checkResult?.releaseNotes && !isDownloading && !isFinalizing && (
                 <pre className="m-0 mt-3 max-h-36 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 font-sans text-micro leading-relaxed text-[var(--text-secondary)]">
                   {checkResult.releaseNotes}
                 </pre>
@@ -283,8 +269,9 @@ const AboutView: React.FC<AboutViewProps> = ({
                 浅色下对比度只有 2.5:1）。secondary 在浅 / 深两套主题都过 AA 4.5:1 */}
             <p className="px-1 text-micro leading-relaxed text-pretty text-[var(--text-secondary)]">
               {checkedHint ? `${checkedHint} · ` : ''}
-              更新包未签名、未公证：zip 下载后校验 SHA256 再自动替换，首次启动如被 Gatekeeper
-              拦截，请在应用上右键选择「打开」。
+              更新在应用内完成：更新包只落到应用内部临时缓存，校验 SHA256
+              后自动替换并清理，不会保存到「下载」文件夹。 应用未签名、未公证，首次启动如被
+              Gatekeeper 拦截，请在应用上右键选择「打开」。
             </p>
           </section>
 

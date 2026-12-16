@@ -47,14 +47,14 @@ describe('更新状态文案', () => {
   const base = {
     isChecking: false,
     isDownloading: false,
-    isDownloaded: false,
-    canInstall: false,
+    isInstalling: false,
     hasUpdate: false,
+    canAutoUpdate: true,
     isUpToDate: false,
     isNoRelease: false,
   };
 
-  it('优先级跟随流程：检查中 > 下载中 > 已下载 > 有新版本', () => {
+  it('优先级跟随流程：检查中 > 下载中 > 安装中 > 有新版本', () => {
     expect(getUpdateStatusText({ ...base, isChecking: true, isDownloading: true })).toContain(
       '正在从 GitHub Releases 获取'
     );
@@ -65,14 +65,16 @@ describe('更新状态文案', () => {
         isDownloading: true,
         latestVersion: 'v0.7.1',
       })
-    ).toContain('正在下载更新包 v0.7.1');
-    expect(
-      getUpdateStatusText({ ...base, hasUpdate: true, isDownloaded: true, canInstall: true })
-    ).toContain('安装并重启');
-    expect(
-      getUpdateStatusText({ ...base, hasUpdate: true, isDownloaded: true, canInstall: false })
-    ).toContain('手动完成安装');
-    expect(getUpdateStatusText({ ...base, hasUpdate: true })).toContain('发现新版本');
+    ).toContain('正在下载更新 v0.7.1');
+    expect(getUpdateStatusText({ ...base, hasUpdate: true, isInstalling: true })).toContain(
+      '正在重启应用完成更新'
+    );
+    expect(getUpdateStatusText({ ...base, hasUpdate: true, latestVersion: 'v0.7.1' })).toContain(
+      '立即更新'
+    );
+    expect(getUpdateStatusText({ ...base, hasUpdate: true, canAutoUpdate: false })).toContain(
+      '发布页'
+    );
   });
 
   it('静态状态各自说清含义', () => {
@@ -113,15 +115,13 @@ describe('关于页更新流程护栏', () => {
     expect(wiring).not.toMatch(/onCheckUpdate\s*[:=]\s*\{?\s*updateChecker\.openPanel/);
   });
 
-  it('关于页具备完整的下载与安装操作', () => {
+  it('关于页只暴露一键更新所需的动作，不再引导处理本地安装包', () => {
     const about = read('src/components/about/AboutView.tsx');
-    for (const action of [
-      'onStartDownload',
-      'onCancelDownload',
-      'onOpenDownload',
-      'onRevealDownload',
-    ]) {
+    for (const action of ['onStartDownload', 'onCancelDownload', 'onOpenRelease']) {
       expect(about).toContain(action);
+    }
+    for (const removed of ['onInstall', 'onOpenDownload', 'onRevealDownload', 'filePath']) {
+      expect(about).not.toContain(removed);
     }
   });
 
@@ -162,19 +162,18 @@ describe('关于页更新流程护栏', () => {
 });
 
 describe('常驻更新入口（替代提示框）', () => {
-  it('只在检查到新版本时出现，点击直接下载，就绪后变「重启更新」', () => {
+  it('只在检查到新版本时出现，点击直接一键更新，安装阶段显示「正在更新」', () => {
     const app = read('src/App.tsx');
-    expect(app).toMatch(/\? '重启更新'/);
+    expect(app).toMatch(/\? '正在更新'/);
     // 没有新版本时返回 undefined，顶部不出现入口
-    expect(app).toMatch(
-      /if \(!hasUpdate && !isDownloading && !canInstall && !isDone\) return undefined/
-    );
+    expect(app).toMatch(/if \(!hasUpdate && !isDownloading && !isFinalizing\) return undefined/);
     expect(app).toMatch(/checkResult\?\.status === 'available'/);
     // 有新版本时点击直接开始下载；下载中展示百分比与进度填充
     expect(app).toContain('updateChecker.startDownload');
     expect(app).toMatch(/progress: isDownloading \? download\.percent : undefined/);
     const hook = read('src/hooks/useUpdateChecker.ts');
-    expect(hook).not.toContain("showToast('新版本就绪，重启打开'");
+    expect(hook).not.toContain('openDownloaded');
+    expect(hook).not.toContain('revealDownloaded');
   });
 
   it('菜单「检查更新…」跳到设置 · 关于，而不是打开弹窗', () => {
@@ -184,10 +183,13 @@ describe('常驻更新入口（替代提示框）', () => {
     expect(read('src/components/layout/AppOverlays.tsx')).not.toContain('UpdateModal');
   });
 
-  it('更新卡片包含下载、取消、安装与发布页出口', () => {
+  it('更新卡片包含一键更新、取消与发布页出口，不再有本地安装包步骤', () => {
     const about = read('src/components/about/AboutView.tsx');
-    for (const label of ['下载更新', '取消下载', '重启以更新', '打开发布页']) {
+    for (const label of ['立即更新', '取消下载', '前往发布页', '打开发布页']) {
       expect(about).toContain(label);
+    }
+    for (const removed of ['打开安装包', '在访达中显示', '重启以更新']) {
+      expect(about).not.toContain(removed);
     }
     expect(about).toContain("new URL('../../../build/icon-source.svg', import.meta.url)");
   });

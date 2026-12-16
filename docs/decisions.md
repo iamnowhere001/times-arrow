@@ -322,15 +322,17 @@ CSP 唯一定义在 `electron/lib/csp.cjs`，响应头与构建期 `<meta>` 共�
 | --- | --- |
 | CI（已落地，不绑发布） | 仅做质量闸门；签名、公证、上传 Release 不进 CI，仍由本地脚本与人执行 |
 | 签名 / 公证 | 当前无付费 Apple 账号：ad-hoc 签名只为让瘦身后的包能被系统加载；不做 Developer ID 与公证，账号到位后由 F36 接管 |
-| 静默自动安装 | 更新可自动下载 + 校验，但**替换必须用户显式点「安装并重启」**；不后台偷偷替换正在运行的应用 |
+| 静默自动安装 | 更新可自动下载 + 校验，但**替换必须由用户显式点「立即更新」触发**；不后台偷偷替换正在运行的应用 |
 | 云同步 / 账号 / 协作 | 与纯本地定位冲突 |
 | 遥测 / 崩溃上报 | 隐私承诺；崩溃日志只留本机 |
 | 视频转码 / 图片编辑 | 系统工具已够用，依赖与体积不划算 |
 
-**更新的落地方式（2026-11-30 补充）**：Release 同时发布 DMG 与 `.app.zip`；主进程下载 zip 后校验
-SHA256（来自 GitHub `asset.digest` 或随包上传的 `SHA256SUMS.txt`），校验通过后由用户点「安装并重启」。
+**更新的落地方式（2026-11-30 补充，2026-12-16 收敛为一键更新）**：Release 同时发布 DMG 与 `.app.zip`；
+主进程把 zip 下载到应用内部缓存（`userData/update-cache/`）并校验 SHA256（来自 GitHub `asset.digest`
+或随包上传的 `SHA256SUMS.txt`），校验通过后立即由 helper 接管，不再要求用户二次确认。
 真正的替换由一个脱离父进程的 shell helper 完成：等主进程退出 → 备份旧 app → 放入新 app → 重新打开；
-失败回滚并把原因写进 `userData/update-helper-error.txt`，下次启动在界面上反馈。
+无论成功失败都清理内部缓存包（不落到「下载」文件夹），失败回滚并把原因写进
+`userData/update-helper-error.txt`，下次启动在界面上反馈。
 
 不选 `electron-updater`：它在 macOS 走 Squirrel.Mac，要求 Developer ID 签名，与 `identity: null` 冲突。
 不选 Sparkle：要引入 framework 与 appcast，工程量和产物体积都不划算。自研 helper 不联网、不签名、

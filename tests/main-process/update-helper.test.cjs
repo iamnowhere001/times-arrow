@@ -21,7 +21,8 @@ const { check, section, summary } = createChecker();
 const BASE = {
   pid: 4242,
   appPath: '/Applications/PhotoMinder.app',
-  zipPath: '/Users/me/Downloads/PhotoMinder-0.7.0-arm64.zip',
+  zipPath:
+    '/Users/me/Library/Application Support/PhotoMinder/update-cache/PhotoMinder-0.7.0-arm64.zip',
   stageDir: '/private/tmp/pm/stage',
   backupPath: '/Applications/.PhotoMinder.backup-0.7.0',
   errorPath: '/Users/me/Library/Application Support/PhotoMinder/update-helper-error.txt',
@@ -70,7 +71,8 @@ async function main() {
     );
     check('替换失败会回滚', script.includes('mv "$BACKUP" "$APP"'));
     check('失败写错误文件', script.includes('printf \'%s\\n\' "$*" > "$ERR"'));
-    check('成功清错误文件', script.includes('rm -f "$ERR"'));
+    check('成功清错误文件', script.includes('rm -f "$ZIP" "$ERR"'));
+    check('失败也清理内部缓存包', /fail\(\) \{[\s\S]*?rm -f "\$ZIP"[\s\S]*?exit 1/.test(script));
     check('替换后自动重启', script.includes('open "$APP"'));
     check('启动失败时保留备份', script.includes('旧版本备份保留在同目录'));
     check('路径按原样嵌入（单引号字面量）', script.includes(`APP='/Applications/PhotoMinder.app'`));
@@ -135,7 +137,9 @@ async function main() {
     check('spawn 后 unref（否则退不出去）', calls.join(',') === 'spawn,unref', calls.join(','));
     check('延迟调用 quit', quit === 0);
     await new Promise((resolve) => setTimeout(resolve, 150));
-    check('100ms 后退出应用', quit === 1, String(quit));
+    check('短暂停留后再退出应用', quit === 0, String(quit));
+    await new Promise((resolve) => setTimeout(resolve, 650));
+    check('600ms 后退出应用', quit === 1, String(quit));
 
     installer.clearInstallError();
     check('清除后错误消失', installer.readInstallError() === null);

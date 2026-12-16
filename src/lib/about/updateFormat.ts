@@ -23,9 +23,9 @@ export function formatPublishedAt(value?: string): string {
 export interface UpdateStatusInput {
   isChecking: boolean;
   isDownloading: boolean;
-  isDownloaded: boolean;
-  canInstall: boolean;
+  isInstalling: boolean;
   hasUpdate: boolean;
+  canAutoUpdate: boolean;
   isUpToDate: boolean;
   isNoRelease: boolean;
   latestVersion?: string;
@@ -33,25 +33,26 @@ export interface UpdateStatusInput {
 
 /**
  * 更新流程的一句话状态。整页与弹窗共用，避免两处各写一套判断后漂移。
- * 顺序必须与流程一致：检查中 → 下载中 → 已下载 → 有新版本 → 已是最新 → 无发布。
+ * 顺序必须与流程一致：检查中 → 下载中 → 安装中 → 有新版本 → 已是最新 → 无发布。
  * 尤其不能让「有新版本」盖住「下载中」，否则用户会看到一个不存在的下载入口。
  */
 export function getUpdateStatusText(input: UpdateStatusInput): string {
   if (input.isChecking) return '正在从 GitHub Releases 获取版本信息…';
   if (input.isDownloading) {
     return input.latestVersion
-      ? `正在下载更新包 ${input.latestVersion}，完成后会校验 SHA256。`
-      : '正在下载更新包，完成后会校验 SHA256。';
+      ? `正在下载更新 ${input.latestVersion}，校验通过后自动重启完成更新。`
+      : '正在下载更新，校验通过后自动重启完成更新。';
   }
-  if (input.isDownloaded) {
-    return input.canInstall
-      ? '更新包已下载并通过校验，点击「安装并重启」即可完成替换。'
-      : '更新包已下载完成，请打开安装包手动完成安装。';
-  }
+  if (input.isInstalling) return '校验通过，正在重启应用完成更新…';
   if (input.hasUpdate) {
+    if (!input.canAutoUpdate) {
+      return input.latestVersion
+        ? `发现新版本 ${input.latestVersion}，该版本不支持应用内直接更新，请前往发布页下载。`
+        : '发现新版本，该版本不支持应用内直接更新，请前往发布页下载。';
+    }
     return input.latestVersion
-      ? `发现新版本 ${input.latestVersion}，可先阅读更新说明再下载。`
-      : '发现新版本，可先阅读更新说明再下载。';
+      ? `发现新版本 ${input.latestVersion}，点击「立即更新」即可自动完成下载、校验与重启。`
+      : '发现新版本，点击「立即更新」即可自动完成下载、校验与重启。';
   }
   if (input.isUpToDate) return '已是最新版本。只读取 GitHub Releases，不上报任何使用信息。';
   if (input.isNoRelease) return 'GitHub 上还没有发布任何版本，暂时无法检查更新。';

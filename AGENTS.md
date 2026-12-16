@@ -76,7 +76,7 @@
 ### 4.1 本地与隐私
 
 - 除显式 AI 分析、可关闭的更新检查、人像模型首次下载外**不引入任何网络请求**：不上报、不拉配置、不接第三方 SDK、不做遥测 / 崩溃上报 / 云同步。三条通道的完整口径以 [`docs/privacy.md`](./docs/privacy.md) 为准；新增第四条属于 §9「先问」。
-- 更新检查只由主进程请求 GitHub Releases（`electron/main/updater.cjs`）；下载地址必须来自 API 且 host 在 `github.com` / `objects.githubusercontent.com` / `release-assets.githubusercontent.com` 白名单内；只下载 `.app.zip` / DMG；zip 必须 SHA256 校验通过且**用户显式点「重启更新」**才替换，不静默覆盖 `/Applications`；渲染层不得直连 GitHub。
+- 更新检查只由主进程请求 GitHub Releases（`electron/main/updater.cjs`）；下载地址必须来自 API 且 host 在 `github.com` / `objects.githubusercontent.com` / `release-assets.githubusercontent.com` 白名单内；只下载 `.app.zip` / DMG；zip 必须 SHA256 校验通过且**用户显式点「立即更新」**才下载并替换，不静默覆盖 `/Applications`；更新包只落到应用内部缓存（`userData/update-cache/`），安装完成后由 helper 清理，不进入用户的「下载」文件夹，也不向渲染层回传路径；渲染层不得直连 GitHub。
 - 替换运行中的应用由 `electron/main/update-helper.cjs` 生成脱离父进程的 shell helper 完成：退出 → 备份 → 替换 → 重启，失败回滚并写 `userData/update-helper-error.txt`。helper 路径全部由主进程推导，**不接收渲染层路径**，写脚本前必须过 `shellQuote()`。
 - 人脸模型只由主进程下载（加速镜像 → InsightFace 官方，**任何线路都必须过写死的 SHA256**）；模型、特征向量、封面只留本机，渲染层只拿人物摘要与 `fileId`。
 - AI 密钥只允许主进程读取。`ai-config-get` 只返回 `hasApiKey` + 尾号掩码 + 存储形态，**不得**回传明文；密钥不进日志、错误信息、诊断与导出的配置。

@@ -488,27 +488,25 @@ export interface UpdateCheckResult {
   asset?: UpdateAsset | null;
 }
 
-/** 主进程记录的下载状态；面板重开时据此恢复进度 */
+/** 主进程记录的更新状态；面板重开时据此恢复进度 */
 export interface UpdateDownloadState {
-  state: 'idle' | 'downloading' | 'done' | 'error';
+  state: 'idle' | 'downloading' | 'done' | 'installing' | 'error';
   version: string | null;
   kind?: 'zip' | 'dmg' | null;
   percent: number;
   received: number;
   total: number;
-  filePath?: string;
   error?: string;
 }
 
-/** 主进程 → 渲染层的下载进度事件 */
+/** 主进程 → 渲染层的更新进度事件 */
 export interface UpdateProgress {
-  phase: 'downloading' | 'done' | 'cancelled' | 'error';
+  phase: 'downloading' | 'done' | 'installing' | 'cancelled' | 'error';
   version: string;
   kind?: 'zip' | 'dmg' | null;
   percent: number;
   received: number;
   total: number;
-  filePath?: string;
   message?: string;
 }
 
@@ -518,13 +516,6 @@ export interface UpdateStatus {
   download: UpdateDownloadState;
   /** 上次自动安装的失败原因（helper 写入，下次启动读取） */
   installError?: string;
-}
-
-/** update-install 的返回：helper 已脱离主进程启动，应用随后退出 */
-export interface UpdateInstallResult {
-  started: boolean;
-  appPath: string;
-  helperPath: string;
 }
 
 /** 持久化到 `userData/config.json` 的数据（全部为可 JSON 序列化的原始类型） */
