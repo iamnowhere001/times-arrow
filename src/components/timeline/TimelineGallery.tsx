@@ -496,7 +496,6 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
     return (
       <ImmersiveView>
         <TimelineHeader
-          onBack={onBack}
           updatePill={updatePill}
           total={0}
           yearsCount={0}
@@ -515,7 +514,6 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
   return (
     <ImmersiveView>
       <TimelineHeader
-        onBack={onBack}
         updatePill={updatePill}
         total={totalPhotos}
         yearsCount={years.length}

@@ -1571,12 +1571,10 @@ const App: React.FC = () => {
               updatePill={updatePill}
               bursts={{
                 photos: displayPhotos,
-                onBack: backToLibrary,
                 onQuickLook: setQuickLookPhoto,
                 onRequestDelete: handleBurstDelete,
               }}
               duplicates={{
-                onBack: handleExitDuplicates,
                 onStartCulling: handleDuplicatesToCulling,
                 duplicateGroups,
                 onDeleteDuplicates: handleDeleteDuplicates,
@@ -1606,7 +1604,6 @@ const App: React.FC = () => {
               onTimelineQuickLook={setQuickLookPhoto}
               onMapQuickLook={handleMapQuickLook}
               people={{ photos: timelinePhotos, onQuickLook: setQuickLookPhoto }}
-              onBackFromPeople={backToLibrary}
             />
           ) : isBootstrapping ? (
             // 启动 / 恢复窗口期：只留一块与主内容同底色的中性占位，

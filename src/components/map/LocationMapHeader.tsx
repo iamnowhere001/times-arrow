@@ -4,7 +4,6 @@ import { DotPinIcon } from '@/components/icons/dotPin';
 import ViewHeader from '@/components/layout/ViewHeader';
 
 interface LocationMapHeaderProps {
-  onBack: () => void;
   /** 侧栏收起时补位显示的更新胶囊 */
   updatePill?: UpdatePillState;
   /** 没有任何带 GPS 的照片：统计区没有信息量，直接不渲染 */
@@ -14,9 +13,8 @@ interface LocationMapHeaderProps {
   missingCount: number;
 }
 
-/** 地图视图标题栏：返回 + 地点 / 照片读数（窄窗口下只留标题） */
+/** 地图视图标题栏：地点 / 照片读数（窄窗口下只留标题） */
 export default function LocationMapHeader({
-  onBack,
   updatePill,
   isEmpty,
   locationCount,
@@ -24,7 +22,7 @@ export default function LocationMapHeader({
   missingCount,
 }: LocationMapHeaderProps) {
   return (
-    <ViewHeader onBack={onBack} updatePill={updatePill}>
+    <ViewHeader updatePill={updatePill}>
       <div className="flex min-w-0 items-center gap-2.5">
         <h1 className="truncate text-heading font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
           按地点浏览

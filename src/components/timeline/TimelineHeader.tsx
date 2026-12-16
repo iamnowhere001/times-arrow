@@ -36,7 +36,6 @@ const FilmIcon = () => (
 );
 
 interface TimelineHeaderProps {
-  onBack: () => void;
   /** 侧栏收起时补位显示的更新胶囊 */
   updatePill?: UpdatePillState;
   total: number;
@@ -53,7 +52,6 @@ interface TimelineHeaderProps {
 }
 
 const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
-  onBack,
   updatePill,
   total,
   yearsCount,
@@ -65,7 +63,7 @@ const TimelineHeaderBase: React.FC<TimelineHeaderProps> = ({
   onDensityChange,
   onJumpToday,
 }) => (
-  <ViewHeader onBack={onBack} updatePill={updatePill}>
+  <ViewHeader updatePill={updatePill}>
     <div className="flex min-w-0 items-baseline gap-3">
       <h1 className="truncate text-heading font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
         时光画廊

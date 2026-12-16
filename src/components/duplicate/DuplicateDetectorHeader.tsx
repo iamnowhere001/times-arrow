@@ -3,7 +3,6 @@ import type { UpdatePillState } from '@/components/common/UpdatePill';
 import ViewHeader from '@/components/layout/ViewHeader';
 
 interface DuplicateDetectorHeaderProps {
-  onBack: () => void;
   onRecheck: () => void;
   /** 整理链路的下一站：退出重复照片，回到图库逐张挑片 */
   onStartCulling: () => void;
@@ -16,12 +15,11 @@ interface DuplicateDetectorHeaderProps {
 }
 
 /**
- * 顶栏：与时光画廊 / 按地点 / 人像 / 连拍共用 `ViewHeader`（44px、侧栏开关 + 返回 + 标题）。
+ * 顶栏：与时光画廊 / 按地点 / 人像 / 连拍共用 `ViewHeader`（44px、侧栏开关 + 标题）。
  *
  * 侧栏在重复照片页依然可见；窄窗下右栏收起时由「参数」按钮打开抽屉。
  */
 export default function DuplicateDetectorHeader({
-  onBack,
   onRecheck,
   onStartCulling,
   updatePill,
@@ -29,7 +27,7 @@ export default function DuplicateDetectorHeader({
   onOpenSettings,
 }: DuplicateDetectorHeaderProps) {
   return (
-    <ViewHeader onBack={onBack} updatePill={updatePill}>
+    <ViewHeader updatePill={updatePill}>
       <div className="min-w-0">
         <h1 className="truncate text-heading font-semibold leading-tight tracking-[-0.02em] text-[var(--text-primary)]">
           重复照片

@@ -294,6 +294,9 @@ describe('侧栏跨模块常驻（静态断言）', () => {
     const viewHeader = readOther('src/components/layout/ViewHeader.tsx');
     expect(viewHeader).toContain('<SidebarToggleButton');
     expect(viewHeader).toContain('h-11');
+    // 侧栏常驻后模块顶栏不放「返回图库」：回图库走侧栏（或 Esc），避免重复入口
+    expect(viewHeader).not.toContain('onBack');
+    expect(viewHeader).not.toContain('ChevronLeftIcon');
   });
 
   it('整页视图里的图库导航入口会先回到图库', () => {

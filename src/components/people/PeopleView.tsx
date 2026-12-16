@@ -4,6 +4,7 @@ import { useFaceRecognition } from '@/hooks/useFaceRecognition';
 import ImmersiveView from '@/components/common/ImmersiveView';
 import type { UpdatePillState } from '@/components/common/UpdatePill';
 import ViewHeader from '@/components/layout/ViewHeader';
+import { ChevronLeftIcon } from '@/components/icons';
 import { ThumbImage } from '@/components/grid/ThumbnailImage';
 import MovePhotosModal from '@/components/people/MovePhotosModal';
 import SimilarPeopleModal from '@/components/people/SimilarPeopleModal';
@@ -12,7 +13,6 @@ interface PeopleViewProps {
   /** 图库里未被隐藏的照片；扫描只用这些，人物照片也按 fileId 回连 */
   photos: Photo[];
   onQuickLook: (photo: Photo) => void;
-  onBack: () => void;
   /** 侧栏收起时补位显示的更新胶囊 */
   updatePill?: UpdatePillState;
 }
@@ -65,7 +65,7 @@ const PencilGlyph: React.FC<{ className?: string }> = ({ className }) => (
   </svg>
 );
 
-const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, updatePill }) => {
+const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, updatePill }) => {
   const {
     model,
     scan,
@@ -487,12 +487,18 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, up
   };
 
   const header = selectedPerson ? (
-    <ViewHeader
-      onBack={closePerson}
-      backTitle="返回人物列表"
-      backLabel="返回人物列表"
-      updatePill={updatePill}
-    >
+    <ViewHeader updatePill={updatePill}>
+      {/* 人物详情是「列表 → 某个人」的下钻，回列表是页内导航；模块顶栏不再放返回键 */}
+      <button
+        type="button"
+        onClick={closePerson}
+        title="返回人物列表"
+        aria-label="返回人物列表"
+        className="flex h-7 shrink-0 items-center gap-0.5 rounded-md px-1.5 text-body font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+      >
+        <ChevronLeftIcon size={14} strokeWidth={2} />
+        全部人物
+      </button>
       <div className="flex min-w-0 items-baseline gap-3">
         {editingId === selectedPerson.id ? (
           <input
@@ -554,7 +560,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({ photos, onQuickLook, onBack, up
       </div>
     </ViewHeader>
   ) : (
-    <ViewHeader onBack={onBack} updatePill={updatePill}>
+    <ViewHeader updatePill={updatePill}>
       <div className="flex min-w-0 items-baseline gap-3">
         <h1 className="truncate text-heading font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
           人像

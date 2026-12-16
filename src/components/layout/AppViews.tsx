@@ -67,8 +67,7 @@ export interface AppViewsProps {
   timelinePhotos: Photo[];
   onTimelineQuickLook: TimelineGalleryProps['onQuickLook'];
   onMapQuickLook: LocationMapProps['onQuickLook'];
-  people: Omit<PeopleViewProps, 'onBack' | 'updatePill'>;
-  onBackFromPeople: () => void;
+  people: Omit<PeopleViewProps, 'updatePill'>;
 }
 
 /**
@@ -99,7 +98,6 @@ export default function AppViews({
   onTimelineQuickLook,
   onMapQuickLook,
   people,
-  onBackFromPeople,
 }: AppViewsProps) {
   if (view === 'bursts') {
     return (
@@ -202,7 +200,7 @@ export default function AppViews({
       }
     >
       <Suspense fallback={<ViewLoading />}>
-        <PeopleView {...people} onBack={onBackFromPeople} updatePill={updatePill} />
+        <PeopleView {...people} updatePill={updatePill} />
       </Suspense>
     </ErrorBoundary>
   );

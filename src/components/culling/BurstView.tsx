@@ -33,7 +33,6 @@ import BurstCompareView from './BurstCompareView';
 export interface BurstViewProps {
   /** 当前图库（已剔除实况配对视频）；本页不按筛选收窄 */
   photos: Photo[];
-  onBack: () => void;
   onQuickLook: (photo: Photo) => void;
   /** 把「建议删除」的照片交给图库的删除确认（同一套废纸篓 / 撤销链路） */
   onRequestDelete: (photos: Photo[]) => void;
@@ -211,7 +210,6 @@ const GROUP_PAGE_SIZE = 60;
 
 const BurstView: React.FC<BurstViewProps> = ({
   photos,
-  onBack,
   onQuickLook,
   onRequestDelete,
   updatePill,
@@ -297,7 +295,6 @@ const BurstView: React.FC<BurstViewProps> = ({
   return (
     <div className="immersive-surface flex min-h-0 w-full flex-1 flex-col bg-[var(--bg-primary)]">
       <ViewHeader
-        onBack={onBack}
         updatePill={updatePill}
         progress={showProgressBar ? Math.max(2, progressPercent) : undefined}
       >

@@ -351,7 +351,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 1. 在 `src/components/<domain>/` 建视图组件，挂 `ErrorBoundary` + 共用 `ViewErrorFallback`。
 2. 在 `src/App.tsx` 的 `MainView` 联合类型加值，并接路由 / Esc 返回。
 3. 入口放 `Sidebar` 对应任务分组；按 `sidebarIA.test.ts` 的分组顺序。侧栏在整页视图里常驻，记得把当前视图的激活态传进侧栏（非图库视图下 Sidebar 会自动收起图库侧高亮）。
-4. 顶栏用 `src/components/layout/ViewHeader.tsx`（44px、侧栏开关 + 返回），不要各自手写 52px 顶栏；它内部按 `useEffectiveLayout(false)` 处理侧栏收起时的红绿灯安全区与更新胶囊。
+4. 顶栏用 `src/components/layout/ViewHeader.tsx`（44px、侧栏开关，**不放返回按钮** —— 回图库走侧栏或 Esc），不要各自手写 52px 顶栏；它内部按 `useEffectiveLayout(false)` 处理侧栏收起时的红绿灯安全区与更新胶囊。
 5. 需要数据时写 `hooks/use<Domain>.ts`，纯逻辑放 `lib/<domain>/`。
 6. 补空状态、加载态、失败态、窄窗口、深浅主题、键盘可达。
 7. 更新 `README.md` 功能一览 + `CHANGELOG.md`。

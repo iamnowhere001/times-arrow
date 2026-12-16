@@ -542,7 +542,6 @@ const LocationMap: React.FC<LocationMapProps> = ({
   return (
     <ImmersiveView>
       <LocationMapHeader
-        onBack={onBack}
         updatePill={updatePill}
         isEmpty={isEmpty}
         locationCount={locationCount}

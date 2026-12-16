@@ -42,8 +42,6 @@ import {
 } from './duplicateModel';
 
 interface DuplicateDetectorProps {
-  /** 返回图库（本页为整页视图，非弹窗） */
-  onBack: () => void;
   /** 整理链路的下一站：退出本页并开始挑片 */
   onStartCulling: () => void;
   duplicateGroups: DuplicateGroup[];
@@ -103,7 +101,6 @@ const defaultExpandedKeys = (groups: readonly DuplicateGroup[]): Set<string> => 
  * 检测进度、空状态、并排对比与右侧参数面板分别在同目录的独立文件里。
  */
 const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
-  onBack,
   onStartCulling,
   duplicateGroups,
   onDeleteDuplicates,
@@ -987,7 +984,6 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   return (
     <div data-testid="duplicates-view" className="flex-1 flex flex-col w-full min-h-0">
       <DuplicateDetectorHeader
-        onBack={onBack}
         onRecheck={onRecheck}
         onStartCulling={onStartCulling}
         updatePill={updatePill}
