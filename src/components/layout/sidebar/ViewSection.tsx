@@ -3,7 +3,7 @@ import { DotPinIcon } from '@/components/icons/dotPin';
 import { BurstIcon, PeopleIcon, TimelineIcon } from '../sidebarIcons';
 import { GROUP_CARD, NavRow, SectionLabel } from './parts';
 
-/** 分组卡 · 视图：整页沉浸式入口，右端箭头表示会离开当前列表 */
+/** 分组卡 · 视图：整页沉浸式入口，点行即离开当前列表 */
 interface ViewSectionProps {
   /** 库中是否有内容：空库时三行「导入后可用」的置灰入口只是一面墙，折成一句提示 */
   hasPhotos: boolean;
@@ -36,7 +36,6 @@ const ViewSection: React.FC<ViewSectionProps> = ({
         label="时光画廊"
         onClick={onSelectTimeline}
         active={isTimelineActive}
-        chevron
         title="按时间线沉浸式回顾全部记忆"
       />
       {/* 空库时三行「导入后可用」的置灰入口只是一面墙，折成一句提示；
@@ -48,7 +47,6 @@ const ViewSection: React.FC<ViewSectionProps> = ({
             label="地点"
             onClick={onSelectMap}
             active={isMapActive}
-            chevron
             title="把带 GPS 的照片落到地图上，按拍摄地点浏览"
           />
           <NavRow
@@ -56,7 +54,6 @@ const ViewSection: React.FC<ViewSectionProps> = ({
             label="人像"
             onClick={onSelectPeople}
             active={isPeopleActive}
-            chevron
             title="本地识别照片里的人物并按人物浏览；照片不会上传"
           />
           <NavRow
@@ -64,7 +61,6 @@ const ViewSection: React.FC<ViewSectionProps> = ({
             label="连拍挑选"
             onClick={onSelectBursts}
             active={isBurstsActive}
-            chevron
             title="把连拍分组，先淘汰糊了 / 曝光砸了的废片；建议保留项可逐组确认"
           />
         </>

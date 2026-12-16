@@ -2,7 +2,6 @@ import React from 'react';
 import { MediaFilter } from '@/types';
 import { Stat } from '@/components/common/Stat';
 import { PlusIcon } from '@/components/icons';
-import { ChevronRightIcon } from '../sidebarIcons';
 import Glyph from '@/components/common/Glyph';
 
 /**
@@ -54,8 +53,6 @@ export interface NavRowProps {
   onClick: () => void;
   /** 计数列：整栏右对齐成一竖排，用等宽数字对齐（见 styles.css 的 --font-numeric） */
   count?: number;
-  /** 整页视图入口：右端显示箭头，代替计数 */
-  chevron?: boolean;
   active?: boolean;
   disabled?: boolean;
   title?: string;
@@ -66,7 +63,6 @@ export const NavRow: React.FC<NavRowProps> = ({
   label,
   onClick,
   count,
-  chevron,
   active,
   disabled,
   title,
@@ -85,17 +81,7 @@ export const NavRow: React.FC<NavRowProps> = ({
       <span className={`truncate ${isZero && !active ? 'text-[var(--text-tertiary)]' : ''}`}>
         {label}
       </span>
-      {chevron ? (
-        <span
-          className={`ml-auto shrink-0 transition-colors duration-150 ${
-            active
-              ? 'text-[var(--select-icon)] opacity-80'
-              : 'text-[var(--text-quaternary)] group-hover:text-[var(--text-tertiary)]'
-          }`}
-        >
-          <ChevronRightIcon />
-        </span>
-      ) : count === 0 ? null : (
+      {count === 0 ? null : (
         <Stat
           value={count}
           emphasis="micro"

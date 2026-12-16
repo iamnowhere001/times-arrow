@@ -139,13 +139,6 @@ export const InfoIcon = () => (
   </Glyph>
 );
 
-/** 整页视图入口的右侧标记：不是计数，而是「会离开当前列表」 */
-export const ChevronRightIcon = () => (
-  <Glyph size={14} strokeWidth={2.2}>
-    <polyline points="9 5 16 12 9 19"></polyline>
-  </Glyph>
-);
-
 /** 文件夹来源：常驻入口，重启后据此重建图库 */
 export const FolderIcon = () => (
   <Glyph size={13} strokeWidth={1.7}>

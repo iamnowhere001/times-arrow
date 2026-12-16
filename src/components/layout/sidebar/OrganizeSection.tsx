@@ -186,7 +186,6 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
         onClick={onCheckDuplicates}
         active={isDuplicatesActive}
         disabled={!hasPhotos}
-        chevron
         title="找出完全相同与相似的照片，逐组比对后清理"
       />
 
