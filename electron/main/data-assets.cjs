@@ -22,7 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const { computeFileFingerprints } = require('../lib/fingerprint.cjs');
+const { computeFileFingerprint, computeFileFingerprints } = require('../lib/fingerprint.cjs');
 const { createFileIdCache } = require('./media/identity-cache.cjs');
 const { moveAcrossDevices } = require('./fs-ops.cjs');
 const { CONFIG_VERSION } = require('./migrations.cjs');
@@ -664,6 +664,8 @@ function createDataAssets({
   // -------------------------------------------------------------------------
   let backupRunning = false;
   let backupCancelled = false;
+  /** 每 N 个「看起来已备份」的文件抽 1 个核对内容指纹（含第 0 个） */
+  const BACKUP_VERIFY_SAMPLE = 20;
 
   async function walk(dir, depth, out) {
     if (depth > MAX_BACKUP_DEPTH) return;
@@ -707,7 +709,14 @@ function createDataAssets({
         }
       }
 
-      const result = { total: files.length, copied: 0, skipped: 0, failed: 0, cancelled: false };
+      const result = {
+        total: files.length,
+        copied: 0,
+        skipped: 0,
+        verified: 0,
+        failed: 0,
+        cancelled: false,
+      };
       for (let i = 0; i < files.length; i += 1) {
         if (backupCancelled) {
           result.cancelled = true;
@@ -720,6 +729,16 @@ function createDataAssets({
           let skip = false;
           const dt = await fs.promises.stat(dest).catch(() => null);
           if (dt) skip = dt.size === st.size && Math.abs(dt.mtimeMs - st.mtimeMs) < 1000;
+          // 体积 + mtime 可能被「等长改写并保留时间戳」骗过：按固定间隔抽一份比内容指纹，
+          // 不一致就当作没备份过重新复制；抽样只为控成本，不假装是全量校验。
+          if (skip && i % BACKUP_VERIFY_SAMPLE === 0) {
+            const [srcId, destId] = await Promise.all([
+              computeFileFingerprint(src, st),
+              computeFileFingerprint(dest, dt),
+            ]);
+            if (srcId && destId && srcId === destId) result.verified += 1;
+            else skip = false;
+          }
           if (skip) {
             result.skipped += 1;
           } else {

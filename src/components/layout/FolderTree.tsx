@@ -1,7 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LibraryLocation } from '@/types';
 import type { FolderTreeSource, FolderTreeNode } from '@/lib/filter/folderTree';
-import { ancestorPathsOf } from '@/lib/filter/folderTree';
+import {
+  ancestorPathsOf,
+  DROP_HOVER_EXPAND_DELAY_MS,
+  withExpandedNode,
+} from '@/lib/filter/folderTree';
 import { normalizeDirPath } from '@/lib/persistence/sources';
 import { clearInternalDrag, isInternalDrag } from '@/lib/drag/internalDrag';
 import { filePathsFromDrop } from '@/lib/drag/dropPaths';
@@ -131,39 +135,72 @@ const FolderTree: React.FC<FolderTreeProps> = ({
   onRemove,
   onDropFiles,
 }) => {
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  /** 正在被拖到其上的节点路径：只用于高亮，不参与任何业务判断 */
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  /** 正在被拖到其上的节点路径：只用于高亮与目标路径提示，不参与任何业务判断 */
   const [dropTarget, setDropTarget] = useState<string | null>(null);
-
-  const handleRowDragOver = useCallback((e: React.DragEvent, dir: string) => {
-    // 只接应用内拖出的照片。从访达拖进来的文件不归侧栏管 ——
-    // 那是导入，落点应当是列表，让全局遮罩处理。
-    if (!isInternalDrag() || !e.dataTransfer.types.includes('Files')) return;
-    e.preventDefault();
-    e.stopPropagation();
-    e.dataTransfer.dropEffect = 'move';
-    setDropTarget(dir);
+  /** 悬停自动展开的定时器：离开该行或松手必须清掉，避免拖到别处后突然展开 */
+  const hoverExpandTimerRef = useRef<number | null>(null);
+  /** 当前等待展开的节点：dragover 会高频触发，同一节点上不重置计时 */
+  const hoverExpandDirRef = useRef<string | null>(null);
+  const clearHoverExpand = useCallback(() => {
+    if (hoverExpandTimerRef.current !== null) {
+      window.clearTimeout(hoverExpandTimerRef.current);
+      hoverExpandTimerRef.current = null;
+    }
+    hoverExpandDirRef.current = null;
   }, []);
+  useEffect(() => () => clearHoverExpand(), [clearHoverExpand]);
+
+  const handleRowDragOver = useCallback(
+    (e: React.DragEvent, dir: string, canExpand: boolean) => {
+      // 只接应用内拖出的照片。从访达拖进来的文件不归侧栏管 ——
+      // 那是导入，落点应当是列表，让全局遮罩处理。
+      if (!isInternalDrag() || !e.dataTransfer.types.includes('Files')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = 'move';
+      setDropTarget(dir);
+      if (!canExpand) {
+        clearHoverExpand();
+        return;
+      }
+      // 同一个节点上持续触发 dragover 不重置计时，否则鼠标微动就永远等不到展开
+      if (hoverExpandDirRef.current === dir && hoverExpandTimerRef.current !== null) return;
+      clearHoverExpand();
+      hoverExpandDirRef.current = dir;
+      hoverExpandTimerRef.current = window.setTimeout(() => {
+        hoverExpandTimerRef.current = null;
+        hoverExpandDirRef.current = null;
+        setExpanded((prev) => withExpandedNode(prev, dir));
+      }, DROP_HOVER_EXPAND_DELAY_MS);
+    },
+    [clearHoverExpand]
+  );
 
   const handleRowDrop = useCallback(
     (e: React.DragEvent, dir: string) => {
       if (!isInternalDrag()) return;
       e.preventDefault();
       e.stopPropagation();
+      clearHoverExpand();
       setDropTarget(null);
       const paths = filePathsFromDrop(e.dataTransfer);
       // 落点判定已完成，标志留着只会影响下一次导入的遮罩
       clearInternalDrag();
       if (paths.length > 0) onDropFiles(paths, dir);
     },
-    [onDropFiles]
+    [clearHoverExpand, onDropFiles]
   );
 
   /** 离开整棵树才收掉高亮：在行与行之间移动时由各行的 dragover 直接改写目标 */
-  const handleTreeDragLeave = useCallback((e: React.DragEvent) => {
-    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-    setDropTarget(null);
-  }, []);
+  const handleTreeDragLeave = useCallback(
+    (e: React.DragEvent) => {
+      if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+      clearHoverExpand();
+      setDropTarget(null);
+    },
+    [clearHoverExpand]
+  );
 
   const toggle = useCallback((path: string) => {
     setExpanded((prev) => {
@@ -220,7 +257,7 @@ const FolderTree: React.FC<FolderTreeProps> = ({
           <div
             className={`group/node relative flex items-center ${ROW_SHAPE} ${active ? activeRowClass : idleRowClass}`}
             style={{ paddingLeft: 4 }}
-            onDragOver={(e) => handleRowDragOver(e, node.path)}
+            onDragOver={(e) => handleRowDragOver(e, node.path, hasChildren)}
             onDrop={(e) => handleRowDrop(e, node.path)}
           >
             <IndentGuides depth={Math.max(0, node.depth - 1)} />
@@ -280,7 +317,9 @@ const FolderTree: React.FC<FolderTreeProps> = ({
             style={{ paddingLeft: 4 }}
             /* 不可用的来源（磁盘未挂载）不接受落点：移过去必然失败，
                不如从一开始就不亮 —— 否则用户拖过去、松手、才看到报错 */
-            onDragOver={source.unavailable ? undefined : (e) => handleRowDragOver(e, source.path)}
+            onDragOver={
+              source.unavailable ? undefined : (e) => handleRowDragOver(e, source.path, hasChildren)
+            }
             onDrop={source.unavailable ? undefined : (e) => handleRowDrop(e, source.path)}
           >
             {hasChildren ? (
@@ -380,9 +419,21 @@ const FolderTree: React.FC<FolderTreeProps> = ({
   ]);
 
   return (
-    <ul className="space-y-0.5" onDragLeave={handleTreeDragLeave}>
-      {rows}
-    </ul>
+    <div>
+      <ul className="space-y-0.5" onDragLeave={handleTreeDragLeave}>
+        {rows}
+      </ul>
+      {/* 拖拽中的目标路径提示：目录名被截断时也能确认松手会移到哪 */}
+      {dropTarget && (
+        <p
+          className="truncate px-2 pt-1 text-micro text-[var(--accent-blue)]"
+          title={dropTarget}
+          aria-live="polite"
+        >
+          松手移动到：{dropTarget}
+        </p>
+      )}
+    </div>
   );
 };
 

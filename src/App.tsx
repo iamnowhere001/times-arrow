@@ -22,6 +22,7 @@ import { groupUnavailableSourcesByVolume, isPathInLibrary } from '@/lib/persiste
 import { buildFolderTree } from '@/lib/filter/folderTree';
 import { buildViewContext } from '@/lib/filter/viewContext';
 import Sidebar from '@/components/layout/Sidebar';
+import ImportDoneCard from '@/components/layout/ImportDoneCard';
 import Toolbar from '@/components/layout/Toolbar';
 import SourceVolumeBanner from '@/components/layout/SourceVolumeBanner';
 import type { DataAssetsTab } from '@/components/modal/DataAssetsModal';
@@ -335,11 +336,14 @@ const App: React.FC = () => {
    */
   const [recentImport, setRecentImport] = useState<{ ids: string[]; count: number } | null>(null);
   const [isImportScopeOn, setIsImportScopeOn] = useState(false);
+  /** 导入完成「下一步」卡：只有一批真正入库（≥ 2 张）后才出现 */
+  const [importDone, setImportDone] = useState<{ count: number } | null>(null);
   const handleIngested = useCallback((ingested: Photo[]) => {
     const ids = ingested.map((photo) => photo.fileId).filter((id): id is string => !!id);
     // 一两张不值得单开一个「范围」：用户刚拖进来时本来就在看那几张
     if (ids.length < 2) return;
     setRecentImport({ ids, count: ids.length });
+    setImportDone({ count: ids.length });
     // 新的一批进来：先让用户看到全部，是否只看这批由他自己点
     setIsImportScopeOn(false);
   }, []);
@@ -598,6 +602,7 @@ const App: React.FC = () => {
   // v0.7.0 第一批：批量标签。整批只写一次配置，撤销用本次变更的 before 快照。
   const {
     applyTag: applyBatchTag,
+    applyTagToPhotos: applyBatchTagToPhotos,
     cancel: cancelBatchTags,
     isApplying: isApplyingBatchTags,
     progress: batchTagsProgress,
@@ -1146,6 +1151,20 @@ const App: React.FC = () => {
     void handleMoveToFolder(targets, targetDir);
   };
 
+  /**
+   * 侧栏标签行的落点：把拖过来的照片直接打上这个标签。
+   * 与拖入相簿同一份「路径 → 条目」回连，落盘走 useBatchTags 的既有链路（含撤销）。
+   */
+  const handleDropPhotosToTag = (filePaths: string[], tagName: string) => {
+    const byPath = new Map(photosRef.current.map((p) => [p.path, p]));
+    const targets = filePaths.map((path) => byPath.get(path)).filter((p): p is Photo => Boolean(p));
+    if (targets.length === 0) {
+      showToast('拖过来的项目不在当前列表中，无法打标签', 'info');
+      return;
+    }
+    void applyBatchTagToPhotos(targets, { kind: 'add', tag: tagName });
+  };
+
   // 重复检测的完整流程（检测 / 取消 / 退出 / 结果内删除）已迁至 hooks/useDuplicateDetection
 
   // Context Menu Actions（菜单项构造逻辑见 contextMenuActions.ts）
@@ -1548,6 +1567,7 @@ const App: React.FC = () => {
         onDeleteManualAlbum={handleDeleteManualAlbum}
         onMoveManualAlbum={moveManualAlbum}
         onDropPhotosToAlbum={handleDropPhotosToAlbum}
+        onDropPhotosToTag={handleDropPhotosToTag}
         onOpenTagManager={modals.tagManager.open}
         directorySources={directorySources}
         folderTree={folderTree}
@@ -1579,6 +1599,25 @@ const App: React.FC = () => {
         onOpenSettings={handleOpenSettings}
         updatePill={updatePill}
       />
+      {/* 导入完成「下一步」卡：不抢焦点，执行任一动作或关闭即收起 */}
+      {importDone && photos.length > 0 && !loading && (
+        <ImportDoneCard
+          count={importDone.count}
+          onShowBatch={() => {
+            setIsImportScopeOn(true);
+            setImportDone(null);
+          }}
+          onCheckDuplicates={() => {
+            setImportDone(null);
+            handleCheckDuplicatesClick();
+          }}
+          onStartCulling={() => {
+            setImportDone(null);
+            handleStartCulling();
+          }}
+          onDismiss={() => setImportDone(null)}
+        />
+      )}
       {/* Loading Overlay for Large File Operations */}
       {loading && (
         <LoadingOverlay
@@ -1934,6 +1973,9 @@ const App: React.FC = () => {
         selectedPhotos={selectedPhotos}
         onCloseExport={handleCloseExport}
         exportTargets={exportTargets}
+        exportSourceRoots={sources
+          .filter((source) => source.kind === 'directory')
+          .map((source) => source.path)}
         onExportFinish={handleExportFinish}
         quickLookPhoto={quickLookPhoto}
         onCloseQuickLook={handleCloseQuickLook}

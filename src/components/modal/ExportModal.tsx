@@ -5,9 +5,14 @@ import { logger } from '@/lib/logger';
 import { humanizeFsError, isFileGoneError } from '@/lib/fs/fileOperations';
 import { chooseDirectory, copyFileUnique, writeFileUnique } from '@/services/fileService';
 import { extractExifTiff, preserveExif } from '@/lib/export/exifPreserve';
+import {
+  EXPORT_PRESETS,
+  relativeExportSubdir,
+  scaledExportSize,
+  type ExportFormat,
+  type ExportPreset,
+} from '@/lib/export/exportPresets';
 import { finishActivity, reportActivity } from '@/lib/state/activity';
-
-export type ExportFormat = 'original' | 'image/jpeg' | 'image/png' | 'image/webp';
 
 /** 单张导出的拍摄信息去向：便于汇总时如实告知，而不是静默丢掉 */
 type ExifOutcome = 'kept' | 'lost' | 'none';
@@ -19,6 +24,8 @@ interface ExportModalProps {
   onClose: () => void;
   /** 导出结束回调：计入成功 / 失败 / 取消与首个失败原因 */
   onFinish: (summary: ExportSummary) => void;
+  /** 已知目录来源根：勾选「保留目录结构」时按它还原相对目录 */
+  sourceRoots?: string[];
 }
 
 /**
@@ -76,7 +83,9 @@ const exportOne = async (
   photo: Photo,
   format: ExportFormat,
   quality: number,
-  targetDir: string
+  targetDir: string,
+  maxEdge: number | null,
+  subDir: string
 ): Promise<ExifOutcome> => {
   const baseName = photo.name.includes('.')
     ? photo.name.substring(0, photo.name.lastIndexOf('.'))
@@ -89,7 +98,7 @@ const exportOne = async (
 
   if (format === 'original') {
     // 原格式交给主进程按字节复制：大文件不经过 base64，内存峰值与文件体积解耦
-    const result = await copyFileUnique(photo.path, targetDir, fileName);
+    const result = await copyFileUnique(photo.path, targetDir, fileName, subDir);
     // undefined = 通道缺失（不是用户取消）：目录早就选好了，此时只可能是连接断了
     if (!result) throw new Error('应用内部连接已断开，请退出应用后重新打开再试');
     if (!result.ok) throw new Error(result.error);
@@ -106,8 +115,9 @@ const exportOne = async (
   });
 
   const canvas = document.createElement('canvas');
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
+  const size = scaledExportSize(img.naturalWidth, img.naturalHeight, maxEdge);
+  canvas.width = size.width;
+  canvas.height = size.height;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('导出功能不可用，请重试');
   // JPEG 无透明通道：白底填充避免透明区域变黑
@@ -115,7 +125,7 @@ const exportOne = async (
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
-  ctx.drawImage(img, 0, 0);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, format, quality));
   canvas.width = 0;
@@ -130,7 +140,7 @@ const exportOne = async (
   const output = preserveExif(source, raw, format);
   const base64 = await bytesToBase64(output);
 
-  const result = await writeFileUnique(targetDir, fileName, base64);
+  const result = await writeFileUnique(targetDir, fileName, base64, subDir);
   if (!result) throw new Error('应用内部连接已断开，请退出应用后重新打开再试');
   if (!result.ok) throw new Error(result.error);
 
@@ -138,10 +148,19 @@ const exportOne = async (
   return output.length !== raw.length ? 'kept' : 'lost';
 };
 
-const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFinish }) => {
+const ExportModal: React.FC<ExportModalProps> = ({
+  isOpen,
+  photos,
+  onClose,
+  onFinish,
+  sourceRoots = [],
+}) => {
   // 默认「原格式」：导出的第一语义是「复制一份」，转换格式必须由用户显式选择
+  const [presetId, setPresetId] = useState<ExportPreset['id'] | 'custom'>('original');
   const [format, setFormat] = useState<ExportFormat>('original');
   const [quality, setQuality] = useState(0.95);
+  const [maxEdge, setMaxEdge] = useState<number | null>(null);
+  const [keepStructure, setKeepStructure] = useState(false);
   const [targetDir, setTargetDir] = useState<string | null>(null);
 
   // 导出进行中的状态
@@ -152,8 +171,11 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
 
   useEffect(() => {
     if (isOpen) {
+      setPresetId('original');
       setFormat('original');
       setQuality(0.95);
+      setMaxEdge(null);
+      setKeepStructure(false);
       setTargetDir(null);
       setIsExporting(false);
       setProgress(0);
@@ -161,6 +183,14 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
       cancelRef.current = false;
     }
   }, [isOpen]);
+
+  const applyPreset = useCallback((preset: ExportPreset) => {
+    setPresetId(preset.id);
+    setFormat(preset.format);
+    setQuality(preset.quality);
+    setMaxEdge(preset.maxEdge);
+    setKeepStructure(preset.keepStructure);
+  }, []);
 
   // Esc：导出中视为取消请求；关闭与焦点管理交由 useModalA11y（disabled 时 Esc 不关闭）
   useEffect(() => {
@@ -214,7 +244,8 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
       }
       setCurrentFile(photos[i].name);
       try {
-        const outcome = await exportOne(photos[i], format, quality, targetDir);
+        const subDir = keepStructure ? relativeExportSubdir(photos[i].path ?? '', sourceRoots) : '';
+        const outcome = await exportOne(photos[i], format, quality, targetDir, maxEdge, subDir);
         if (outcome === 'kept') exifKept += 1;
         else if (outcome === 'lost') exifLost += 1;
         succeeded++;
@@ -262,7 +293,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
 
     setIsExporting(false);
     onFinish({ succeeded, failed, cancelled, firstError, targetDir, gonePhotos, exifNote });
-  }, [targetDir, photos, format, quality, onFinish]);
+  }, [targetDir, photos, format, quality, maxEdge, keepStructure, sourceRoots, onFinish]);
 
   if (!isOpen) return null;
 
@@ -292,6 +323,38 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
       </div>
 
       <div className="p-6 space-y-5 overflow-y-auto">
+        {/* 预设：只是参数组合，选完仍可逐项改 */}
+        <div>
+          <label className="block text-caption font-semibold uppercase tracking-wide text-[var(--text-tertiary)] mb-2.5">
+            预设
+          </label>
+          <div className="grid grid-cols-3 gap-2">
+            {EXPORT_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => applyPreset(preset)}
+                disabled={isExporting}
+                title={preset.hint}
+                className={`px-2.5 py-2 rounded-xl border text-left transition-all disabled:opacity-60 ${
+                  presetId === preset.id
+                    ? 'border-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.12)]'
+                    : 'border-[var(--border-subtle)] hover:border-[var(--border-hover)] bg-[var(--bg-input)]'
+                }`}
+              >
+                <span
+                  className={`block text-caption font-medium ${presetId === preset.id ? 'text-[var(--accent-blue)]' : 'text-[var(--text-primary)]'}`}
+                >
+                  {preset.label}
+                </span>
+                <span className="block text-micro text-[var(--text-quaternary)] mt-0.5 leading-snug">
+                  {preset.hint}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
         {/* 格式选择 */}
         <div>
           <label className="block text-caption font-semibold uppercase tracking-wide text-[var(--text-tertiary)] mb-2.5">
@@ -301,7 +364,11 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
             {formatOptions.map((opt) => (
               <button
                 key={opt.value}
-                onClick={() => setFormat(opt.value)}
+                onClick={() => {
+                  setFormat(opt.value);
+                  setPresetId('custom');
+                  if (opt.value === 'original') setMaxEdge(null);
+                }}
                 disabled={isExporting}
                 className={`px-3 py-2.5 rounded-xl border text-left transition-all disabled:opacity-60 ${
                   format === opt.value
@@ -344,12 +411,57 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
               max={1}
               step={0.05}
               value={quality}
-              onChange={(e) => setQuality(parseFloat(e.target.value))}
+              onChange={(e) => {
+                setQuality(parseFloat(e.target.value));
+                setPresetId('custom');
+              }}
               disabled={isExporting}
               className="w-full accent-[var(--accent-blue)]"
             />
           </div>
         )}
+
+        {/* 缩放与目录结构：两个可独立开关的参数 */}
+        <div className="space-y-2">
+          {format !== 'original' && (
+            <label className="flex items-start gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2.5 text-body text-[var(--text-secondary)]">
+              <input
+                type="checkbox"
+                checked={maxEdge !== null}
+                onChange={(e) => {
+                  setMaxEdge(e.target.checked ? 1600 : null);
+                  setPresetId('custom');
+                }}
+                disabled={isExporting}
+                className="mt-0.5 accent-[var(--accent-blue)]"
+              />
+              <span>
+                长边限制为 1600px
+                <span className="block text-caption text-[var(--text-quaternary)]">
+                  适合微信 / 邮件；小图不会被放大
+                </span>
+              </span>
+            </label>
+          )}
+          <label className="flex items-start gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2.5 text-body text-[var(--text-secondary)]">
+            <input
+              type="checkbox"
+              checked={keepStructure}
+              onChange={(e) => {
+                setKeepStructure(e.target.checked);
+                setPresetId('custom');
+              }}
+              disabled={isExporting}
+              className="mt-0.5 accent-[var(--accent-blue)]"
+            />
+            <span>
+              保留来源目录结构
+              <span className="block text-caption text-[var(--text-quaternary)]">
+                目标目录下按原来源的子文件夹层级存放；不在来源内的照片直接放在目标目录
+              </span>
+            </span>
+          </label>
+        </div>
 
         {/* 目标目录 */}
         <div>

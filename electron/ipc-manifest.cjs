@@ -156,9 +156,10 @@ const INVOKE = [
       { name: 'targetDir', type: 'string' },
       { name: 'fileName', type: 'string' },
       { name: 'base64', type: 'string' },
+      { name: 'subDir', type: 'string', optional: true },
     ],
     ret: '{ path: string }',
-    doc: '写入 base64 二进制文件，同名冲突自动追加序号；data.path 是最终写入路径',
+    doc: '写入 base64 二进制文件，同名冲突自动追加序号；subDir 为目标目录下的相对子目录（保留目录结构），data.path 是最终写入路径',
   },
   {
     method: 'copyFileUnique',
@@ -167,9 +168,10 @@ const INVOKE = [
       { name: 'sourcePath', type: 'string' },
       { name: 'targetDir', type: 'string' },
       { name: 'fileName', type: 'string' },
+      { name: 'subDir', type: 'string', optional: true },
     ],
     ret: '{ path: string }',
-    doc: '按字节复制文件（原格式导出），同名冲突自动追加序号；data.path 是最终写入路径',
+    doc: '按字节复制文件（原格式导出），同名冲突自动追加序号；subDir 为相对子目录，data.path 是最终写入路径',
   },
 
   {
@@ -572,6 +574,16 @@ const INVOKE = [
     doc: '手动打一份配置快照',
   },
   {
+    method: 'previewConfigBackup',
+    channel: 'config-backup-preview',
+    params: [{ name: 'id', type: 'string' }],
+    ret: 'ConfigBackupPreview | null',
+    doc: [
+      '恢复前预览：把某份快照与当前配置做规模对比（收藏 / 标签 / 相簿 / 来源等）。',
+      '只读，不写盘；标识无效或快照损坏时返回失败。',
+    ].join('\n'),
+  },
+  {
     method: 'restoreConfigBackup',
     channel: 'config-backup-restore',
     params: [{ name: 'id', type: 'string' }],
@@ -587,6 +599,13 @@ const INVOKE = [
     params: [],
     ret: 'DiagnosticExportResult | null',
     doc: '导出脱敏诊断包；不含照片与密钥。用户取消时 data 为 null',
+  },
+  {
+    method: 'diagnosticsIssueDraft',
+    channel: 'diagnostics-issue-draft',
+    params: [],
+    ret: 'string',
+    doc: '生成可复制的 issue 草稿（Markdown）：环境 + 健康摘要 + 下一步建议，不含照片路径与密钥',
   },
 
   {

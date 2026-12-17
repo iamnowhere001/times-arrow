@@ -521,19 +521,45 @@ function createFileIpc({
     return ok(true);
   });
 
+  /**
+   * 导出目标子目录：把「保留来源目录结构」的相对目录安全地落到已授权的目标目录内。
+   * 拒绝绝对路径与 `..` 段；创建目录后返回实际目录，失败返回 null。
+   */
+  async function resolveExportDir(targetDir, subDir) {
+    if (subDir === undefined || subDir === null || subDir === '') return targetDir;
+    if (typeof subDir !== 'string') return null;
+    const normalized = subDir.replace(/\\/g, '/');
+    if (normalized.startsWith('/') || /^[a-zA-Z]:/.test(normalized)) return null;
+    const segments = normalized.split('/').filter(Boolean);
+    if (segments.some((segment) => segment === '.' || segment === '..')) return null;
+    const resolvedTarget = path.resolve(targetDir);
+    const resolvedDir = path.resolve(resolvedTarget, ...segments);
+    if (resolvedDir !== resolvedTarget && !resolvedDir.startsWith(resolvedTarget + path.sep)) {
+      return null;
+    }
+    try {
+      await fs.promises.mkdir(resolvedDir, { recursive: true });
+      return resolvedDir;
+    } catch {
+      return null;
+    }
+  }
+
   // 写入二进制文件（base64）。同名冲突时自动追加序号，返回最终写入路径。
   // 用于批量导出：渲染进程 canvas 完成格式转换后落盘。
-  handle('write-file-unique', async (event, targetDir, fileName, base64) => {
+  handle('write-file-unique', async (event, targetDir, fileName, base64, subDir) => {
     if (!targetDir || !fileName || typeof base64 !== 'string') {
       return fail('无效的参数');
     }
     if (!isPathAuthorized(targetDir)) {
       return fail(UNAUTHORIZED_ERROR);
     }
+    const outDir = await resolveExportDir(targetDir, subDir);
+    if (!outDir) return fail('无效的子目录');
     // 只读卷：导出会一张张失败并在目录里留下占位文件，先给出可读原因
-    const writeDenied = await ensureWritableDir(targetDir);
+    const writeDenied = await ensureWritableDir(outDir);
     if (writeDenied) return fail(writeDenied);
-    await fs.promises.access(targetDir);
+    await fs.promises.access(outDir);
 
     // 只取文件名部分：否则 ../ 前缀能让 path.join 把文件写到授权目录之外
     const safeName = path.basename(fileName);
@@ -542,7 +568,7 @@ function createFileIpc({
     }
 
     // 原子占位：并发导出同名文件时不会互相覆盖（名字一旦占下就是本次调用独有的）
-    const finalPath = await reserveUniquePath(targetDir, safeName);
+    const finalPath = await reserveUniquePath(outDir, safeName);
     try {
       // 导出是「用户以为已经拿到」的动作：必须确认内容落盘，不能只交给页缓存
       await writeFileDurable(finalPath, Buffer.from(base64, 'base64'));
@@ -557,23 +583,25 @@ function createFileIpc({
 
   // 按字节复制文件（原格式导出）。与 write-file-unique 共用同一套授权 / 占位 / 不覆盖语义，
   // 但大文件不再绕 base64：一张 50 MB 的原图不必在渲染层与主进程之间来回编码。
-  handle('copy-file-unique', async (event, sourcePath, targetDir, fileName) => {
+  handle('copy-file-unique', async (event, sourcePath, targetDir, fileName, subDir) => {
     if (!sourcePath || !targetDir || !fileName) {
       return fail('无效的参数');
     }
     if (!isPathAuthorized(sourcePath) || !isPathAuthorized(targetDir)) {
       return fail(UNAUTHORIZED_ERROR);
     }
-    const writeDenied = await ensureWritableDir(targetDir);
+    const outDir = await resolveExportDir(targetDir, subDir);
+    if (!outDir) return fail('无效的子目录');
+    const writeDenied = await ensureWritableDir(outDir);
     if (writeDenied) return fail(writeDenied);
-    await fs.promises.access(targetDir);
+    await fs.promises.access(outDir);
 
     const safeName = path.basename(fileName);
     if (!safeName || safeName === '.' || safeName === '..') {
       return fail('无效的文件名');
     }
 
-    const finalPath = await reserveUniquePath(targetDir, safeName);
+    const finalPath = await reserveUniquePath(outDir, safeName);
     try {
       await copyFileDurable(sourcePath, finalPath);
     } catch (error) {

@@ -265,6 +265,27 @@ const settleStartup = () => waitForStartup(userData);
     '二次备份全部跳过（增量）',
     backup2.ok && backup2.data.copied === 0 && backup2.data.skipped === 2
   );
+  check('抽样核对至少 1 个文件内容', backup2.ok && backup2.data.verified === 1);
+
+  // 等长改写并保留 mtime：只看体积 + 时间的增量会误判「已备份」
+  const destA = path.join(backupDst, rootName, 'a.jpg');
+  const destB = path.join(backupDst, rootName, 'sub', 'b.jpg');
+  for (const destFile of [destA, destB]) {
+    const original = fs.statSync(destFile);
+    fs.writeFileSync(destFile, 'X-content');
+    fs.utimesSync(destFile, original.atime, original.mtime);
+  }
+  const backup3 = await call('start-backup', backupDst);
+  check(
+    '抽样发现内容不一致后重新复制',
+    backup3.ok && backup3.data.copied === 1 && backup3.data.skipped === 1,
+    backup3.ok ? JSON.stringify(backup3.data) : backup3.error
+  );
+  const restoredCount = [destA, destB].filter((file, index) => {
+    const expected = index === 0 ? 'A-content' : 'B-content';
+    return fs.readFileSync(file, 'utf8') === expected;
+  }).length;
+  check('被抽中的文件内容已恢复（另一份按规则跳过）', restoredCount === 1);
 
   // -------------------------------------------------------------------------
   // 9. 配置导出 / 导入（dialog 桩可替换）

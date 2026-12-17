@@ -414,45 +414,61 @@ function createHealthCheck({
     const storage = await storageBreakdown(userDataDir, thumbUsage);
 
     const warnings = [];
+    /** 每条警告对应的动作：与 warnings 同序；autoFixable 的项可被「一键修复」串行执行 */
+    const warningActions = [];
+    const warn = (message, action) => {
+      warnings.push(message);
+      warningActions.push(action);
+    };
+    const OPEN_CONFIG = { kind: 'open-config', label: '查看配置备份', autoFixable: false };
+    const OPEN_RELINK = { kind: 'open-relink', label: '去路径重连', autoFixable: false };
+    const OPEN_CRASH_LOG = { kind: 'open-crash-log', label: '打开崩溃日志', autoFixable: false };
     if (configSummary.exists && !canParse(configPath)) {
-      warnings.push('当前 config.json 无法解析（启动时会被备份并重置，建议先从备份恢复）');
+      warn('当前 config.json 无法解析（启动时会被备份并重置，建议先从备份恢复）', OPEN_CONFIG);
     }
     if (prefsSummary.exists && !canParse(prefsPath)) {
-      warnings.push('preferences.json 无法解析（启动时会重置为默认布局，不影响照片与标注）');
+      warn('preferences.json 无法解析（启动时会重置为默认布局，不影响照片与标注）', OPEN_CONFIG);
     }
     for (const backup of backups) {
       if (backup.exists && backup.parseOk === false) {
-        warnings.push(`${backup.name} 无法解析，不能作为恢复来源`);
+        warn(`${backup.name} 无法解析，不能作为恢复来源`, OPEN_CONFIG);
       }
     }
     if (orphanCount > 0) {
-      warnings.push(`有 ${orphanCount} 条标注等待路径重连（数据与备份 → 路径重连）`);
+      warn(`有 ${orphanCount} 条标注等待路径重连（数据与备份 → 路径重连）`, OPEN_RELINK);
     }
     if (sources.unavailable.length > 0) {
-      warnings.push(
-        `有 ${sources.unavailable.length} 个来源不可用（可能卷未挂载或目录已移动），可在「路径重连」重新定位`
+      warn(
+        `有 ${sources.unavailable.length} 个来源不可用（可能卷未挂载或目录已移动），可在「路径重连」重新定位`,
+        OPEN_RELINK
       );
     }
     if (thumbUsage.corrupt > 0) {
-      warnings.push(`缩略图缓存里有 ${thumbUsage.corrupt} 个空或无效文件，可清理后按需重建`);
+      warn(`缩略图缓存里有 ${thumbUsage.corrupt} 个空或无效文件，可清理后按需重建`, {
+        kind: 'clear-corrupt-thumbs',
+        label: '清理损坏缩略图',
+        autoFixable: true,
+      });
     }
     if (corrupt.length > 0) {
-      warnings.push(
-        `存在 ${corrupt.length} 份损坏备份（config.json.corrupt-*），确认无用后可手动清理`
+      warn(
+        `存在 ${corrupt.length} 份损坏备份（config.json.corrupt-*），确认无用后可手动清理`,
+        OPEN_CONFIG
       );
     }
     if (crashes.entries > 0) {
-      warnings.push(`崩溃日志里有 ${crashes.entries} 条记录，可在「打开日志」里查看`);
+      warn(`崩溃日志里有 ${crashes.entries} 条记录，可在「打开日志」里查看`, OPEN_CRASH_LOG);
     }
     // 口径是**字节**而不是文件数：15,905 个文件就能占 7.8 GB，数量永远不超限
     const thumbBudget = thumbCacheBudget?.total ?? 0;
     if (thumbBudget > 0 && thumbUsage.bytes > thumbBudget) {
-      warnings.push(
-        `缩略图缓存占用 ${formatBytes(thumbUsage.bytes)}，超过预算 ${formatBytes(thumbBudget)}，启动时会自动修剪`
+      warn(
+        `缩略图缓存占用 ${formatBytes(thumbUsage.bytes)}，超过预算 ${formatBytes(thumbBudget)}，启动时会自动修剪`,
+        { kind: 'clear-all-thumbs', label: '清理全部缩略图', autoFixable: false }
       );
     }
     if (migration?.error) {
-      warnings.push(`上次启动的配置迁移失败：${migration.error}`);
+      warn(`上次启动的配置迁移失败：${migration.error}`, OPEN_CONFIG);
     }
 
     return {
@@ -482,6 +498,7 @@ function createHealthCheck({
       migration,
       corruptBackups: corrupt,
       warnings,
+      warningActions,
     };
   }
 

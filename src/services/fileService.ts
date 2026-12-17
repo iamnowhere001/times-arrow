@@ -9,13 +9,21 @@
 /** 读取磁盘文件为 base64（HEIC 由主进程转 JPEG）；接口不可用时返回 undefined */
 export const readFileAsBase64 = (path: string) => window.electronAPI?.readFile?.(path);
 
-/** 写入文件；同名冲突由主进程追加序号，data.path 是最终落盘路径 */
-export const writeFileUnique = (targetDir: string, fileName: string, base64: string) =>
-  window.electronAPI?.writeFileUnique?.(targetDir, fileName, base64);
+/** 写入文件；同名冲突由主进程追加序号，subDir 为保留目录结构的相对子目录，data.path 是最终落盘路径 */
+export const writeFileUnique = (
+  targetDir: string,
+  fileName: string,
+  base64: string,
+  subDir?: string
+) => window.electronAPI?.writeFileUnique?.(targetDir, fileName, base64, subDir);
 
 /** 按字节复制文件（原格式导出）；同名冲突由主进程追加序号，data.path 是最终落盘路径 */
-export const copyFileUnique = (sourcePath: string, targetDir: string, fileName: string) =>
-  window.electronAPI?.copyFileUnique?.(sourcePath, targetDir, fileName);
+export const copyFileUnique = (
+  sourcePath: string,
+  targetDir: string,
+  fileName: string,
+  subDir?: string
+) => window.electronAPI?.copyFileUnique?.(sourcePath, targetDir, fileName, subDir);
 
 /** 选择目标目录；取消是 ok:true + data:null，接口不可用时返回 undefined */
 export const chooseDirectory = (options?: { allowCreate?: boolean }) =>

@@ -120,7 +120,7 @@ describe('拖出链路接线（静态断言）', () => {
   });
 
   it('不可用的来源不接受落点（磁盘没挂载，移过去必然失败）', () => {
-    expect(tree).toContain('onDragOver={source.unavailable ? undefined :');
+    expect(tree).toMatch(/onDragOver=\{\s*source\.unavailable\s*\?\s*undefined\s*:/);
   });
 
   it('移动复用同一条落盘链路，不另写一份', () => {

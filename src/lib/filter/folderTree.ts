@@ -198,6 +198,20 @@ export function buildFolderTree({
  * 用于「从条件条 / 恢复视图选中了深层目录」时自动把树展开到可见。
  * 找不到目标时只返回来源根 —— 树里没有它，展开也没有意义。
  */
+/** 拖拽悬停多久后自动展开节点：够用户改主意，又不至于等得不耐烦 */
+export const DROP_HOVER_EXPAND_DELAY_MS = 600;
+
+/**
+ * 拖拽悬停时展开一个节点；已经展开则返回原集合（引用不变，避免无谓重渲染）。
+ * 只加不减：悬停展开不应把用户手动展开的其它节点收掉。
+ */
+export function withExpandedNode(expanded: ReadonlySet<string>, path: string): ReadonlySet<string> {
+  if (expanded.has(path)) return expanded;
+  const next = new Set(expanded);
+  next.add(path);
+  return next;
+}
+
 export function ancestorPathsOf(source: FolderTreeSource, targetPath: string): string[] {
   const target = normalizeDirPath(targetPath);
   const chain: string[] = [source.path];

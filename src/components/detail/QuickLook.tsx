@@ -91,6 +91,10 @@ interface QuickLookProps {
   };
   /** 上一张照片：按住 `C` 与它并排对比（不提供写操作） */
   previousPhoto?: Photo;
+  /** 同文件夹音频播放列表（含当前曲目）；仅在音频时使用 */
+  audioPlaylist?: Photo[];
+  /** 跳到翻页范围里的任意一张（播放列表点选 / 自动下一首） */
+  onSelectPhoto?: (photo: Photo) => void;
   /** 全库标签频次：QuickLook 内 `T` 打标签的建议来源 */
   rankedTags?: RankedTag[];
   /** 标签落盘（按内容指纹）；不提供时 `T` 浮层不启用 */
@@ -126,6 +130,8 @@ const QuickLook: React.FC<QuickLookProps> = ({
   culling,
   filmstrip,
   previousPhoto,
+  audioPlaylist,
+  onSelectPhoto,
   rankedTags,
   onUpdatePhoto,
   onNotify,
@@ -783,6 +789,8 @@ const QuickLook: React.FC<QuickLookProps> = ({
         ) : isAudio ? (
           <AudioPlayer
             photo={photo}
+            playlist={audioPlaylist}
+            onSelectTrack={onSelectPhoto}
             controlRef={audioControlRef}
             onRevealInFinder={revealInFinder}
           />

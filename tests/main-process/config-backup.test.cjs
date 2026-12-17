@@ -68,11 +68,28 @@ const listBackupFiles = () =>
   check('可解析', first?.parseOk === true);
   check('记录应用版本', typeof first?.appVersion === 'string');
 
+  section('2.5 恢复前预览差异');
+  // 模拟「用户把配置改坏了」：收藏清空
+  fs.writeFileSync(configPath, JSON.stringify({ version: 2, favorites: [] }));
+  const preview = await call('config-backup-preview', id);
+  check('预览成功', preview.ok === true, preview.error);
+  check('快照里有 config.json', preview.data?.hasConfig === true);
+  const favDiff = preview.data?.changed?.find((item) => item.key === 'favorites');
+  check(
+    '对比出收藏差异：当前 0 → 快照 2',
+    favDiff?.current === 0 && favDiff?.snapshot === 2,
+    JSON.stringify(favDiff)
+  );
+  check(
+    '未变化的项不进入 changed',
+    preview.data?.changed?.every((item) => item.snapshot !== item.current) === true
+  );
+  const badPreview = await call('config-backup-preview', '../config.json');
+  check('拒绝非法标识', badPreview.ok === false, JSON.stringify(badPreview));
+
   section('3. 恢复：覆盖当前配置，且先备份当前状态');
   // 恢复在主进程里带二次确认；桩默认返回「取消」，这里模拟用户点「恢复」
   app.fakeElectron.dialog.showMessageBox = async () => ({ response: 1 });
-  // 模拟「用户把配置改坏了」
-  fs.writeFileSync(configPath, JSON.stringify({ version: 2, favorites: [] }));
   const beforeCount = listBackupFiles().length;
 
   const restored = await call('config-backup-restore', id);

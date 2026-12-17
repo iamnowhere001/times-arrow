@@ -169,6 +169,25 @@ const app = loadMainProcess({ userData });
   check('无效缩略图进入 warnings', text.includes('1 个空或无效文件'));
   check('崩溃记录进入 warnings', text.includes('崩溃日志里有 1 条记录'));
   check('损坏备份进入 warnings', text.includes('损坏备份'));
+  check(
+    '每条警告都有对应动作',
+    Array.isArray(report?.warningActions) &&
+      report.warningActions.length === warnings.length &&
+      report.warningActions.every((action) => typeof action.label === 'string' && action.kind),
+    JSON.stringify(report?.warningActions)
+  );
+  const corruptAction = report?.warningActions?.find(
+    (action) => action.kind === 'clear-corrupt-thumbs'
+  );
+  check(
+    '损坏缩略图动作可一键修复',
+    corruptAction?.autoFixable === true,
+    JSON.stringify(corruptAction)
+  );
+  check(
+    '不可用来源动作指向路径重连',
+    report?.warningActions?.some((action) => action.kind === 'open-relink') === true
+  );
 
   section('6. 不误清空待提示队列');
   const notices = await app.call('crash-notices');

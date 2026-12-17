@@ -77,6 +77,11 @@ interface OrganizeSectionProps {
    * 从访达拖入的文件仍归全局导入遮罩处理，不在这里导入。
    */
   onDropPhotosToAlbum: (filePaths: string[], albumId: string) => void;
+  /**
+   * 把拖到标签行上的照片直接打上该标签。
+   * 与相簿落点同一口径：只接受应用内拖出的照片，落盘仍走批量标签链路。
+   */
+  onDropPhotosToTag: (filePaths: string[], tagName: string) => void;
 }
 
 /** 挑片 / 重复照片：两条清理入口，都没有计数列 */
@@ -107,6 +112,7 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
   onDeleteManualAlbum,
   onMoveManualAlbum,
   onDropPhotosToAlbum,
+  onDropPhotosToTag,
 }) => {
   const [showAllTags, setShowAllTags] = useState(false);
   /** 标签与相簿默认收起：它们是「归档」动作，先让侧栏回答「现在能做什么」 */
@@ -117,6 +123,8 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
   const [editingName, setEditingName] = useState('');
   /** 当前被拖到的相簿行 id：只用于高亮，不参与任何业务判断 */
   const [dropAlbumId, setDropAlbumId] = useState<string | null>(null);
+  /** 当前被拖到的标签名：只用于高亮 */
+  const [dropTagName, setDropTagName] = useState<string | null>(null);
   const albumInputRef = useRef<HTMLInputElement>(null);
 
   const handleAlbumDragOver = (event: React.DragEvent<HTMLLIElement>, albumId: string) => {
@@ -142,6 +150,29 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
     // 落点判定已完成，标志留着只会影响下一次导入的遮罩
     clearInternalDrag();
     if (paths.length > 0) onDropPhotosToAlbum(paths, albumId);
+  };
+
+  const handleTagDragOver = (event: React.DragEvent<HTMLLIElement>, tagName: string) => {
+    if (!isInternalDrag() || !event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'copy';
+    setDropTagName(tagName);
+  };
+
+  const handleTagDragLeave = (event: React.DragEvent<HTMLLIElement>) => {
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+    setDropTagName(null);
+  };
+
+  const handleTagDrop = (event: React.DragEvent<HTMLLIElement>, tagName: string) => {
+    if (!isInternalDrag()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setDropTagName(null);
+    const paths = filePathsFromDrop(event.dataTransfer);
+    clearInternalDrag();
+    if (paths.length > 0) onDropPhotosToTag(paths, tagName);
   };
 
   useEffect(() => {
@@ -232,17 +263,25 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
                 <ul className="space-y-0.5">
                   {visibleTags.map((item) => {
                     const active = activeTags.includes(item.name);
+                    const isDropTarget = dropTagName === item.name;
                     return (
-                      <li key={item.name}>
+                      <li
+                        key={item.name}
+                        onDragOver={(event) => handleTagDragOver(event, item.name)}
+                        onDragLeave={handleTagDragLeave}
+                        onDrop={(event) => handleTagDrop(event, item.name)}
+                      >
                         <button
                           type="button"
                           onClick={() => onSelectTag(item.name)}
                           aria-pressed={active}
-                          title={`${item.count} 张照片使用；点击${active ? '取消筛选' : '按此标签筛选'}`}
+                          title={`${item.count} 张照片使用；点击${active ? '取消筛选' : '按此标签筛选'}；拖照片到这里可直接打标签`}
                           className={`${ROW_BASE} h-8 gap-2.5 px-2 text-body ${
-                            active
-                              ? 'bg-[rgba(var(--accent-blue-rgb),0.15)] text-[var(--accent-blue)] ring-1 ring-inset ring-[rgba(var(--accent-blue-rgb),0.3)]'
-                              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] active:bg-[var(--bg-glass-active)]'
+                            isDropTarget
+                              ? 'bg-[rgba(var(--accent-blue-rgb),0.18)] text-[var(--accent-blue)] ring-2 ring-inset ring-[var(--accent-blue)]'
+                              : active
+                                ? 'bg-[rgba(var(--accent-blue-rgb),0.15)] text-[var(--accent-blue)] ring-1 ring-inset ring-[rgba(var(--accent-blue-rgb),0.3)]'
+                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] active:bg-[var(--bg-glass-active)]'
                           }`}
                         >
                           <span

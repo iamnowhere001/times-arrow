@@ -86,6 +86,40 @@ const sampleBytes = () => {
   check('返回失败而不是成功', missing.ok === false, JSON.stringify(missing));
   check('目标目录没有留下 0 字节占位', !fs.existsSync(path.join(dstDir, 'missing.jpg')));
 
+  section('5. 保留目录结构：相对子目录只允许落在目标目录内');
+  const nested = await call('copy-file-unique', sourcePath, dstDir, '原图.JPG', '2024/05');
+  check('带子目录复制成功', nested.ok === true, JSON.stringify(nested));
+  check(
+    '落在目标目录的相对子目录里',
+    nested.ok && path.dirname(nested.data.path) === path.join(dstDir, '2024', '05'),
+    nested.ok ? nested.data.path : ''
+  );
+  check('子目录里的文件内容一致', nested.ok && fs.readFileSync(nested.data.path).equals(bytes));
+  const nestedWrite = await call(
+    'write-file-unique',
+    dstDir,
+    'note.txt',
+    Buffer.from('hello').toString('base64'),
+    '2024/05'
+  );
+  check('带子目录写入成功', nestedWrite.ok === true, JSON.stringify(nestedWrite));
+  check(
+    '写入也落在同一子目录',
+    nestedWrite.ok && path.dirname(nestedWrite.data.path) === path.join(dstDir, '2024', '05'),
+    nestedWrite.ok ? nestedWrite.data.path : ''
+  );
+
+  for (const badSubDir of ['../outside', '/etc', 'a/../../b', 'a/./b']) {
+    // eslint-disable-next-line no-await-in-loop -- 逐个校验，失败信息要按入参定位
+    const rejected = await call('copy-file-unique', sourcePath, dstDir, 'evil.jpg', badSubDir);
+    check(
+      `拒绝非法子目录 ${JSON.stringify(badSubDir)}`,
+      rejected.ok === false,
+      JSON.stringify(rejected)
+    );
+  }
+  check('没有在目标目录外创建文件', !fs.existsSync(path.join(path.dirname(dstDir), 'outside')));
+
   process.exit(summary() === 0 ? 0 : 1);
 })().catch((e) => {
   console.error('测试异常:', e);

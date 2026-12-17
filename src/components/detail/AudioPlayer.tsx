@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Photo } from '@/types';
 import { audioPlaybackOutlook } from '@/lib/media/mediaTypes';
+import { adjacentAudioTrack, audioTrackIndex } from '@/lib/media/audioPlaylist';
 import { describeMediaError } from '@/lib/media/videoErrors';
 import { formatClock } from '@/lib/format/videoClock';
 import { openWithSystem } from '@/services/fileService';
@@ -30,6 +31,10 @@ export interface AudioPlayerHandle {
 
 interface AudioPlayerProps {
   photo: Photo;
+  /** 同文件夹音频的播放列表（含当前曲目）；不传时按单曲处理 */
+  playlist?: Photo[];
+  /** 切到列表里的另一首（由外层更新当前照片） */
+  onSelectTrack?: (photo: Photo) => void;
   onRevealInFinder?: () => void;
   controlRef?: React.Ref<AudioPlayerHandle>;
 }
@@ -37,7 +42,17 @@ interface AudioPlayerProps {
 /** 封面呈现尺寸：取最大档缩略图，再放大到面板宽度也不会糊 */
 const COVER_SIZE = 1024;
 
-const AudioPlayer: React.FC<AudioPlayerProps> = ({ photo, onRevealInFinder, controlRef }) => {
+const AudioPlayer: React.FC<AudioPlayerProps> = ({
+  photo,
+  playlist,
+  onSelectTrack,
+  onRevealInFinder,
+  controlRef,
+}) => {
+  const tracks = playlist && playlist.length > 0 ? playlist : [photo];
+  const trackIndex = audioTrackIndex(tracks, photo);
+  const previousTrack = adjacentAudioTrack(tracks, photo, -1);
+  const nextTrack = adjacentAudioTrack(tracks, photo, 1);
   const prefs = useRef(loadPrefs()).current;
   const audioRef = useRef<HTMLAudioElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -226,7 +241,7 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ photo, onRevealInFinder, cont
             <span>{duration > 0 ? formatClock(duration) : '--:--'}</span>
           </div>
 
-          <div className="mt-3 flex items-center justify-center gap-5">
+          <div className="mt-3 flex items-center justify-center gap-4">
             <button
               type="button"
               onClick={toggleLoop}
@@ -266,6 +281,21 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ photo, onRevealInFinder, cont
               </svg>
             </button>
 
+            {tracks.length > 1 && (
+              <button
+                type="button"
+                disabled={!previousTrack || !onSelectTrack}
+                onClick={() => previousTrack && onSelectTrack?.(previousTrack)}
+                aria-label="上一首"
+                title="上一首"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-[rgba(255,255,255,0.75)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M6 5h2.2v14H6zM19 6l-9 6 9 6V6z" />
+                </svg>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={togglePlay}
@@ -283,6 +313,21 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ photo, onRevealInFinder, cont
                 </svg>
               )}
             </button>
+
+            {tracks.length > 1 && (
+              <button
+                type="button"
+                disabled={!nextTrack || !onSelectTrack}
+                onClick={() => nextTrack && onSelectTrack?.(nextTrack)}
+                aria-label="下一首"
+                title="下一首"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-[rgba(255,255,255,0.75)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M15.8 5H18v14h-2.2zM5 6l9 6-9 6V6z" />
+                </svg>
+              </button>
+            )}
 
             <button
               type="button"
@@ -338,6 +383,44 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ photo, onRevealInFinder, cont
                 : '能否播放取决于内部编码，若没有声音可用系统播放器打开'}
             </p>
           )}
+
+          {tracks.length > 1 && (
+            <div className="mt-4 w-full text-left">
+              <div className="mb-1.5 flex items-center justify-between text-micro text-[rgba(255,255,255,0.45)]">
+                <span>同文件夹播放列表 · {tracks.length} 首</span>
+                <span className="tabular-nums">
+                  {trackIndex >= 0 ? trackIndex + 1 : '—'} / {tracks.length}
+                </span>
+              </div>
+              <ul className="max-h-[min(112px,16vh)] overflow-y-auto rounded-lg border border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.04)] p-1">
+                {tracks.map((track, index) => {
+                  const active = track.id === photo.id;
+                  return (
+                    <li key={track.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!active) onSelectTrack?.(track);
+                        }}
+                        aria-current={active ? 'true' : undefined}
+                        title={track.name}
+                        className={`flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-caption transition-colors ${
+                          active
+                            ? 'bg-[rgba(var(--accent-blue-rgb),0.22)] text-[rgba(255,255,255,0.95)]'
+                            : 'text-[rgba(255,255,255,0.62)] hover:bg-[rgba(255,255,255,0.08)] hover:text-white'
+                        }`}
+                      >
+                        <span className="w-4 shrink-0 text-micro tabular-nums opacity-60">
+                          {index + 1}
+                        </span>
+                        <span className="truncate">{track.name}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
         </div>
       )}
 
@@ -362,7 +445,11 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ photo, onRevealInFinder, cont
         }}
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
-        onEnded={() => setIsPlaying(false)}
+        onEnded={() => {
+          setIsPlaying(false);
+          // 顺序播：不循环且列表里还有下一首时自动切过去（新曲目由外层更新后自动播放）
+          if (!loop && nextTrack && onSelectTrack) onSelectTrack(nextTrack);
+        }}
         onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
         onError={(e) => {
           const el = e.currentTarget;

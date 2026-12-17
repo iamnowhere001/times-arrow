@@ -23,6 +23,14 @@ import {
 } from '@/lib/geo/mapMath';
 import { arePlacesLoaded, loadPlaces } from '@/lib/geo/places';
 import { findNearestPlace, formatPlaceHint, placeLabel } from '@/lib/geo/placeIndex';
+import {
+  buildMapTimeBounds,
+  clampMapTimeRange,
+  filterPhotosByMapTime,
+  formatMapTimeLabel,
+  isFullMapTimeRange,
+  type MapTimeRange,
+} from '@/lib/geo/mapTimeRange';
 import LocationMapHeader from './LocationMapHeader';
 import MapZoomControls from './MapZoomControls';
 import HoverCard from './HoverCard';
@@ -124,8 +132,23 @@ const LocationMap: React.FC<LocationMapProps> = ({
     };
   }, [placesReady]);
 
-  const points = useMemo(() => buildGeoPoints(photos), [photos]);
-  const missingCount = photos.length - points.length;
+  // 时间滑块：按拍摄时间收窄地图上的光点；默认全范围，不记录到偏好里
+  const timeBounds = useMemo(() => buildMapTimeBounds(photos), [photos]);
+  const [timeRange, setTimeRange] = useState<MapTimeRange | null>(null);
+  const effectiveRange = useMemo(() => {
+    if (!timeBounds || !timeRange) return null;
+    if (isFullMapTimeRange(timeBounds, timeRange)) return null;
+    return clampMapTimeRange(timeBounds, timeRange.start, timeRange.end);
+  }, [timeBounds, timeRange]);
+  const visiblePhotos = useMemo(
+    () => filterPhotosByMapTime(photos, effectiveRange),
+    [photos, effectiveRange]
+  );
+  const points = useMemo(() => buildGeoPoints(visiblePhotos), [visiblePhotos]);
+  const missingCount = visiblePhotos.length - points.length;
+  const showTimeSlider =
+    Boolean(timeBounds && timeBounds.max > timeBounds.min) &&
+    (points.length > 0 || effectiveRange !== null);
 
   // 地点分组：优先按最近城市（如「武汉 · 湖北」）归并，无地名时退回 0.5° 网格。
   // 与地点列表、标题里的地点数同源，避免同城照片被网格线拆成多个同名地点。
@@ -820,8 +843,90 @@ const LocationMap: React.FC<LocationMapProps> = ({
             : ''}
         </div>
 
+        {showTimeSlider && timeBounds && (
+          <div
+            data-map-overlay
+            className="glass-surface glass-surface--strong app-no-drag absolute left-1/2 top-4 z-20 w-[300px] max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-xl px-3 py-2"
+          >
+            <div className="flex items-center justify-between gap-2 text-micro text-[var(--text-secondary)]">
+              <span className="tabular-nums">
+                {formatMapTimeLabel(effectiveRange?.start ?? timeBounds.min)} —{' '}
+                {formatMapTimeLabel(effectiveRange?.end ?? timeBounds.max)}
+              </span>
+              <span className="flex items-center gap-1.5 text-[var(--text-quaternary)] tabular-nums">
+                {visiblePhotos.length} / {photos.length} 张
+                {effectiveRange && (
+                  <button
+                    type="button"
+                    onClick={() => setTimeRange(null)}
+                    className="rounded px-1 text-[var(--accent-blue)] transition-colors hover:bg-[var(--bg-glass-hover)]"
+                  >
+                    全部
+                  </button>
+                )}
+              </span>
+            </div>
+            <div className="mt-1.5 flex flex-col gap-1">
+              <label className="flex items-center gap-2 text-micro text-[var(--text-quaternary)]">
+                <span className="w-7 shrink-0">起</span>
+                <input
+                  type="range"
+                  aria-label="起始时间"
+                  min={timeBounds.min}
+                  max={timeBounds.max}
+                  step={86400000}
+                  value={effectiveRange?.start ?? timeBounds.min}
+                  onChange={(event) => {
+                    const next = Number(event.target.value);
+                    const end = effectiveRange?.end ?? timeBounds.max;
+                    setTimeRange(clampMapTimeRange(timeBounds, next, end));
+                  }}
+                  className="w-full accent-[var(--accent-blue)]"
+                />
+              </label>
+              <label className="flex items-center gap-2 text-micro text-[var(--text-quaternary)]">
+                <span className="w-7 shrink-0">止</span>
+                <input
+                  type="range"
+                  aria-label="结束时间"
+                  min={timeBounds.min}
+                  max={timeBounds.max}
+                  step={86400000}
+                  value={effectiveRange?.end ?? timeBounds.max}
+                  onChange={(event) => {
+                    const next = Number(event.target.value);
+                    const start = effectiveRange?.start ?? timeBounds.min;
+                    setTimeRange(clampMapTimeRange(timeBounds, start, next));
+                  }}
+                  className="w-full accent-[var(--accent-blue)]"
+                />
+              </label>
+            </div>
+          </div>
+        )}
+
         {isEmpty ? (
-          <LocationMapEmpty photoCount={photos.length} onBack={onBack} />
+          effectiveRange ? (
+            <div className="absolute inset-0 flex items-center justify-center px-8">
+              <div className="glass-surface glass-surface--strong max-w-sm rounded-2xl p-8 text-center">
+                <h2 className="mb-2 font-display text-display font-medium tracking-[-0.02em] text-balance text-[var(--text-primary)]">
+                  这段时间里没有带地点的照片
+                </h2>
+                <p className="mb-6 text-pretty text-body leading-relaxed text-[var(--text-secondary)]">
+                  把上方时间范围放宽，或重置回全部照片。
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setTimeRange(null)}
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-[var(--border-default)] px-4 text-body font-medium text-[var(--text-secondary)] transition-all duration-180 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
+                >
+                  重置时间范围
+                </button>
+              </div>
+            </div>
+          ) : (
+            <LocationMapEmpty photoCount={photos.length} onBack={onBack} />
+          )
         ) : (
           <>
             <MapZoomControls

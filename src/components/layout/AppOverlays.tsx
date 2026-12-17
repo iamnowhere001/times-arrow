@@ -15,6 +15,8 @@ import AlbumNameModal from '@/components/modal/AlbumNameModal';
 import ConfirmModal from '@/components/modal/ConfirmModal';
 import ShortcutsOverlay from '@/components/common/ShortcutsOverlay';
 import type { DataAssetsTab } from '@/components/modal/DataAssetsModal';
+import { computeAlbumDeleteImpact, describeAlbumDeleteImpact } from '@/lib/album/albumImpact';
+import { buildAudioPlaylist } from '@/lib/media/audioPlaylist';
 
 /**
  * 全部弹层与浮层。
@@ -134,6 +136,8 @@ export interface AppOverlaysProps {
   // 导出：关闭时要清空 exportTargets，副作用留在 App
   onCloseExport: () => void;
   exportTargets: Photo[];
+  /** 目录来源根：导出时「保留目录结构」按它还原相对子目录 */
+  exportSourceRoots?: string[];
   onExportFinish: ExportFinish;
 
   // 全屏预览
@@ -199,6 +203,7 @@ export default function AppOverlays({
   selectedPhotos,
   onCloseExport,
   exportTargets,
+  exportSourceRoots,
   onExportFinish,
   quickLookPhoto,
   onCloseQuickLook,
@@ -224,6 +229,19 @@ export default function AppOverlays({
     [photos, selectedIds]
   );
   const renameOrder = useMemo(() => Array.from(selectedIds), [selectedIds]);
+
+  /** 音频播放列表：只取当前曲目所在文件夹的音频，按文件名顺序播 */
+  const audioPlaylist = useMemo(
+    () => (quickLookPhoto ? buildAudioPlaylist(photos, quickLookPhoto) : []),
+    [photos, quickLookPhoto]
+  );
+
+  /** 删除前先算清会影响哪些手动相簿：只提示，不阻断 */
+  const deleteAlbumWarning = useMemo(() => {
+    if (!modals.deleteConfirm.isOpen) return null;
+    const selected = photos.filter((photo) => selectedIds.has(photo.id));
+    return describeAlbumDeleteImpact(computeAlbumDeleteImpact(selected, manualAlbums));
+  }, [manualAlbums, modals.deleteConfirm.isOpen, photos, selectedIds]);
 
   /**
    * 全屏预览里的实况视频来源。
@@ -285,6 +303,7 @@ export default function AppOverlays({
           onClose={modals.deleteConfirm.close}
           onConfirm={onDeleteConfirm}
           isBusy={isFileOpBusy}
+          warning={deleteAlbumWarning ? <span>{deleteAlbumWarning}</span> : undefined}
         />
       )}
 
@@ -324,6 +343,7 @@ export default function AppOverlays({
           <ExportModal
             isOpen={modals.exportModal.isOpen}
             photos={exportTargets}
+            sourceRoots={exportSourceRoots}
             onClose={onCloseExport}
             onFinish={onExportFinish}
           />
@@ -441,6 +461,8 @@ export default function AppOverlays({
                 : undefined
             }
             previousPhoto={quickLookIndex > 0 ? quickLookList[quickLookIndex - 1] : undefined}
+            audioPlaylist={audioPlaylist}
+            onSelectPhoto={onQuickLookJump}
             rankedTags={rankedTags}
             onUpdatePhoto={onUpdatePhoto}
             onNotify={onNotify}

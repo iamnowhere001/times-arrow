@@ -10,6 +10,7 @@ import {
 import {
   cancelBackup,
   createConfigBackup,
+  diagnosticsIssueDraft,
   exportConfig,
   exportDiagnostics,
   getOperationLog,
@@ -17,12 +18,13 @@ import {
   importConfig,
   listConfigBackups,
   onBackupProgress,
+  previewConfigBackup,
   relinkSource,
   restoreConfigBackup,
   startBackup,
   undoOperation,
 } from '@/services/dataAssetsService';
-import { chooseDirectory } from '@/services/fileService';
+import { chooseDirectory, copyText } from '@/services/fileService';
 import { loadPerfSnapshot } from '@/lib/dataAssets/perf';
 import { getRendererPerfReport } from '@/lib/perf/perfMetrics';
 
@@ -120,6 +122,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
   const [healthLoading, setHealthLoading] = useState(false);
   const [clearingCache, setClearingCache] = useState<'all' | 'corrupt' | null>(null);
   const [clearingRuntime, setClearingRuntime] = useState(false);
+  const [fixingHealth, setFixingHealth] = useState(false);
   // ---- 本地性能读数（只读） ----
   const [perfSnapshot, setPerfSnapshot] = useState<PerfMetricsPayload | null>(null);
   const [perfLoading, setPerfLoading] = useState(false);
@@ -128,9 +131,14 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
   const [backups, setBackups] = useState<ConfigBackupItem[]>([]);
   const [backupsLoading, setBackupsLoading] = useState(false);
   const [diagExporting, setDiagExporting] = useState(false);
+  const [draftCopying, setDraftCopying] = useState(false);
+  /** 恢复前差异预览：只对当前展开的那一份快照生效 */
+  const [backupPreview, setBackupPreview] = useState<ConfigBackupPreview | null>(null);
+  const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
 
   const loadBackups = useCallback(async () => {
     setBackupsLoading(true);
+    setBackupPreview(null);
     try {
       const res = await listConfigBackups();
       if (!res) return;
@@ -207,6 +215,31 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
       await loadHealth();
     } finally {
       setClearingRuntime(false);
+    }
+  };
+
+  /** 健康检查里单条警告的对应动作：能修的当场修，需要人判断的跳到对应页 */
+  const handleHealthWarningAction = async (action: HealthWarningAction) => {
+    if (action.kind === 'clear-corrupt-thumbs') await handleClearThumbCache('corrupt');
+    else if (action.kind === 'clear-all-thumbs') await handleClearThumbCache('all');
+    else if (action.kind === 'open-relink') setTab('relink');
+    else if (action.kind === 'open-config') setTab('config');
+    else if (action.kind === 'open-crash-log') await handleOpenCrashLog();
+  };
+
+  /** 一键修复：串行执行所有 autoFixable 的警告动作（主进程确认框仍逐项把关） */
+  const handleFixAllHealth = async () => {
+    const actions = (health?.warningActions ?? []).filter((action) => action.autoFixable);
+    if (actions.length === 0 || fixingHealth) return;
+    setFixingHealth(true);
+    try {
+      for (const action of actions) {
+        // eslint-disable-next-line no-await-in-loop — 每项都要等用户确认与落盘，不能并发
+        await handleHealthWarningAction(action);
+      }
+      await loadHealth();
+    } finally {
+      setFixingHealth(false);
     }
   };
 
@@ -373,6 +406,50 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
       window.setTimeout(() => window.location.reload(), 900);
     } finally {
       setBusy(false);
+    }
+  };
+
+  /** 恢复前对比：只读，把快照规模与当前配置并排给用户看 */
+  const handlePreviewBackup = async (id: string) => {
+    if (backupPreview?.id === id) {
+      setBackupPreview(null);
+      return;
+    }
+    setPreviewLoadingId(id);
+    try {
+      const res = await previewConfigBackup(id);
+      if (!res) return;
+      if (!res.ok) {
+        onNotify?.(res.error, 'error');
+        return;
+      }
+      if (res.data) setBackupPreview(res.data);
+    } finally {
+      setPreviewLoadingId(null);
+    }
+  };
+
+  /** 把诊断包压成 issue 草稿并复制到剪贴板，省去手抄环境信息 */
+  const handleCopyIssueDraft = async () => {
+    setDraftCopying(true);
+    try {
+      const res = await diagnosticsIssueDraft();
+      if (!res) return;
+      if (!res.ok) {
+        onNotify?.(res.error, 'error');
+        return;
+      }
+      const copied = await copyText(res.data);
+      if (!copied || !copied.ok) {
+        onNotify?.('复制失败，请重试', 'error');
+        return;
+      }
+      onNotify?.(
+        '已复制 issue 草稿（不含照片路径与密钥），粘贴到 issue 里补充复现步骤即可',
+        'success'
+      );
+    } finally {
+      setDraftCopying(false);
     }
   };
 
@@ -601,18 +678,41 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                   </div>
                 ) : (
                   <div className="rounded-xl border border-[rgba(var(--accent-orange-rgb),0.35)] bg-[rgba(var(--accent-orange-rgb),0.1)] px-4 py-3">
-                    <p className="mb-1.5 text-caption font-medium text-[var(--accent-orange)]">
-                      需要注意 {health.warnings.length} 项
-                    </p>
-                    <ul className="space-y-1">
-                      {health.warnings.map((warning) => (
-                        <li
-                          key={warning}
-                          className="text-micro leading-relaxed text-[var(--text-secondary)]"
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <p className="text-caption font-medium text-[var(--accent-orange)]">
+                        需要注意 {health.warnings.length} 项
+                      </p>
+                      {health.warningActions.some((action) => action.autoFixable) && (
+                        <button
+                          className={smallBtn}
+                          disabled={busy || !!clearingCache || fixingHealth}
+                          onClick={() => void handleFixAllHealth()}
                         >
-                          · {warning}
-                        </li>
-                      ))}
+                          {fixingHealth ? '修复中…' : '一键修复'}
+                        </button>
+                      )}
+                    </div>
+                    <ul className="space-y-1">
+                      {health.warnings.map((warning, index) => {
+                        const action = health.warningActions[index];
+                        return (
+                          <li
+                            key={`${index}-${warning}`}
+                            className="flex items-start justify-between gap-2 text-micro leading-relaxed text-[var(--text-secondary)]"
+                          >
+                            <span className="min-w-0 flex-1">· {warning}</span>
+                            {action && (
+                              <button
+                                className={`${smallBtn} shrink-0`}
+                                disabled={busy || !!clearingCache || fixingHealth}
+                                onClick={() => void handleHealthWarningAction(action)}
+                              >
+                                {action.label}
+                              </button>
+                            )}
+                          </li>
+                        );
+                      })}
                     </ul>
                   </div>
                 )}
@@ -960,6 +1060,13 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
               </button>
               <button
                 className={smallBtn}
+                disabled={draftCopying}
+                onClick={() => void handleCopyIssueDraft()}
+              >
+                {draftCopying ? '生成中…' : '复制 issue 草稿'}
+              </button>
+              <button
+                className={smallBtn}
                 disabled={backupsLoading}
                 onClick={() => void loadBackups()}
               >
@@ -1011,15 +1118,59 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
                       {item.files.length > 0 ? item.files.join(' · ') : '未记录包含的文件'}
                     </p>
                   </div>
-                  <button
-                    className={smallBtn}
-                    // 损坏的备份不能作为恢复来源：让按钮不可点，比点完再报错诚实
-                    disabled={busy || !item.parseOk}
-                    onClick={() => void handleRestoreBackup(item)}
-                  >
-                    恢复到这份
-                  </button>
+                  <div className="flex shrink-0 flex-col items-end gap-1.5">
+                    <button
+                      className={smallBtn}
+                      disabled={busy || !item.parseOk || previewLoadingId === item.id}
+                      onClick={() => void handlePreviewBackup(item.id)}
+                    >
+                      {previewLoadingId === item.id
+                        ? '对比中…'
+                        : backupPreview?.id === item.id
+                          ? '收起差异'
+                          : '对比当前'}
+                    </button>
+                    <button
+                      className={smallBtn}
+                      // 损坏的备份不能作为恢复来源：让按钮不可点，比点完再报错诚实
+                      disabled={busy || !item.parseOk}
+                      onClick={() => void handleRestoreBackup(item)}
+                    >
+                      恢复到这份
+                    </button>
+                  </div>
                 </div>
+                {backupPreview?.id === item.id && (
+                  <div className="mt-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-micro leading-relaxed text-[var(--text-secondary)]">
+                    {!backupPreview.hasConfig ? (
+                      <p className="text-[var(--accent-orange)]">
+                        这份快照里没有 config.json，恢复不会改动收藏 / 标签 / 相簿。
+                      </p>
+                    ) : backupPreview.changed.length === 0 ? (
+                      <p>与当前配置的规模一致，恢复不会改变收藏 / 标签 / 相簿等数量。</p>
+                    ) : (
+                      <>
+                        <p className="mb-1 text-[var(--text-tertiary)]">
+                          恢复后与当前对比（当前 → 快照）：
+                        </p>
+                        <ul className="space-y-0.5">
+                          {backupPreview.changed.map((diff) => {
+                            const delta = diff.snapshot - diff.current;
+                            return (
+                              <li key={diff.key} className="tabular-nums">
+                                {diff.label}：{diff.current} → {diff.snapshot}（
+                                {delta > 0 ? `多 ${delta}` : `少 ${-delta}`}）
+                              </li>
+                            );
+                          })}
+                        </ul>
+                        <p className="mt-1 text-[var(--text-quaternary)]">
+                          数字是快照里的规模，恢复后以快照为准；磁盘上的照片文件不受影响。
+                        </p>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </>
@@ -1073,7 +1224,8 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
             {summary && (
               <div className={card}>
                 <p className="text-caption text-[var(--text-secondary)]">
-                  结果：共 {summary.total} 个，复制 {summary.copied}，跳过 {summary.skipped}，失败{' '}
+                  结果：共 {summary.total} 个，复制 {summary.copied}，跳过 {summary.skipped}
+                  {summary.verified ? `（抽样校验 ${summary.verified} 个）` : ''}，失败{' '}
                   {summary.failed}
                   {summary.cancelled ? '（已取消）' : ''}
                 </p>

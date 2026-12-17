@@ -351,6 +351,11 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 窄窗布局派生 | `resolveEffectiveLayout` / `sidebarTogglePatch`（`src/lib/state/effectiveLayout.ts`） | `tests/unit/effectiveLayout.test.ts` + `tests/e2e/main-flows.spec.mjs` | 偏好只存用户意图（`leftPaneOpen` 等），可见性按窗口宽派生：侧栏是全部视图的共用导航，整页视图不渲染详情面板，不会因 `detailsPaneOpen` 偏好自动收起侧栏；图库视图里装不下「侧栏 + 详情 + 最小网格」时侧栏让位，窗口拉宽自动恢复；窄窗点「显示侧栏」先收起详情让位，不把自动收起写回偏好 |
 | 设置搜索结果键盘 | `resolveSearchResultIndex`（`src/lib/ui/searchResultNav.ts`） | `tests/unit/searchResultNav.test.ts` | 搜索态与非搜索态共用同一套上下键循环规则；结果为空不移动焦点 |
 | 撤销后的列表同步 | `src/lib/fs/undoSync.ts`（纯映射）+ `src/hooks/useUndoRestore.ts` | `tests/unit/undoSync.test.ts`、`tests/e2e/main-flows.spec.mjs` 的 ⌘Z 用例 | 撤销改了磁盘，列表必须跟着改：条目还在就换回路径 / 文件名 / `pm://` 地址，被摘除的从会话登记里放回；只调 IPC 不写回列表会让「可逆」只兑现一半 |
+| 导出预设与目录结构 | `src/lib/export/exportPresets.ts` + `electron/main/ipc/files.cjs` 的 `resolveExportDir` | `tests/unit/experienceBatch4.test.ts`、`export-copy.test.cjs` | 预设只是参数组合，不新增概念；保留结构按最深来源根还原相对子目录，逐段清洗并拒绝绝对路径与 `..`，落盘仍必须在已授权目标目录内 |
+| 删除前相簿影响 | `src/lib/album/albumImpact.ts` | `tests/unit/experienceBatch4.test.ts` | 只统计手动相簿（成员表），智能相簿按条件派生不计；只提示、不阻断，也不改删除语义 |
+| 地图时间范围 | `src/lib/geo/mapTimeRange.ts` | `tests/unit/experienceBatch4.test.ts` | 时间滑块默认全范围、只存会话内；没有可用时间的照片不参与范围，也不被筛选藏掉 |
+| 音频播放列表 | `src/lib/media/audioPlaylist.ts` | `tests/unit/experienceBatch4.test.ts` | 只收当前曲目所在文件夹的音频，按文件名自然排序，不跨文件夹拼接；切曲仍走 QuickLook 当前照片 |
+| 快照差异预览 / issue 草稿 | `electron/main/config-backup.cjs` 的 `preview`、`electron/main/diagnostics.cjs` 的 `buildIssueDraft` | `config-backup.test.cjs`、`diagnostics.test.cjs` | 预览只读、只比配置规模，不读照片；草稿只复用已脱敏报告，不含照片路径、家目录与密钥 |
 
 ---
 

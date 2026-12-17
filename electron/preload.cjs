@@ -57,10 +57,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   copyText: (text) => ipcRenderer.invoke('copy-text', text),
   /** 用系统默认应用 / 外部编辑器打开文件 */
   openPath: (filePath) => ipcRenderer.invoke('open-path', filePath),
-  /** 写入 base64 二进制文件，同名冲突自动追加序号；data.path 是最终写入路径 */
-  writeFileUnique: (targetDir, fileName, base64) => ipcRenderer.invoke('write-file-unique', targetDir, fileName, base64),
-  /** 按字节复制文件（原格式导出），同名冲突自动追加序号；data.path 是最终写入路径 */
-  copyFileUnique: (sourcePath, targetDir, fileName) => ipcRenderer.invoke('copy-file-unique', sourcePath, targetDir, fileName),
+  /** 写入 base64 二进制文件，同名冲突自动追加序号；subDir 为目标目录下的相对子目录（保留目录结构），data.path 是最终写入路径 */
+  writeFileUnique: (targetDir, fileName, base64, subDir) => ipcRenderer.invoke('write-file-unique', targetDir, fileName, base64, subDir),
+  /** 按字节复制文件（原格式导出），同名冲突自动追加序号；subDir 为相对子目录，data.path 是最终写入路径 */
+  copyFileUnique: (sourcePath, targetDir, fileName, subDir) => ipcRenderer.invoke('copy-file-unique', sourcePath, targetDir, fileName, subDir),
 
   // 媒体管线：缩略图走磁盘缓存 + pm:// 协议，元数据一次读取
   /** 递归扫描目录；scanId 用于取消 */
@@ -189,12 +189,19 @@ contextBridge.exposeInMainWorld('electronAPI', {
   /** 手动打一份配置快照 */
   createConfigBackup: () => ipcRenderer.invoke('config-backup-create'),
   /**
+   * 恢复前预览：把某份快照与当前配置做规模对比（收藏 / 标签 / 相簿 / 来源等）。
+   * 只读，不写盘；标识无效或快照损坏时返回失败。
+   */
+  previewConfigBackup: (id) => ipcRenderer.invoke('config-backup-preview', id),
+  /**
    * 用某一备份覆盖当前配置；恢复前会自动再备份当前状态。用户取消时 data 为 null。
    * 只接受主进程列出来的备份标识，不接受渲染层拼的路径。
    */
   restoreConfigBackup: (id) => ipcRenderer.invoke('config-backup-restore', id),
   /** 导出脱敏诊断包；不含照片与密钥。用户取消时 data 为 null */
   exportDiagnostics: () => ipcRenderer.invoke('export-diagnostics'),
+  /** 生成可复制的 issue 草稿（Markdown）：环境 + 健康摘要 + 下一步建议，不含照片路径与密钥 */
+  diagnosticsIssueDraft: () => ipcRenderer.invoke('diagnostics-issue-draft'),
 
   // AI 图片分析：主进程代理兼容 OpenAI 协议的接口，密钥不出主进程
   /** 单张图片分析 */

@@ -45,6 +45,8 @@ export interface UseBatchTagsParams {
 
 export interface BatchTagsResult {
   applyTag: (op: TagOperation) => Promise<void>;
+  /** 对指定照片集合打标签（如拖到侧栏标签行），不受当前选中集影响 */
+  applyTagToPhotos: (targets: readonly Photo[], op: TagOperation) => Promise<void>;
   /** 中断仍在进行中的批量操作；已处理的条目保留，Toast 会说明处理了多少 */
   cancel: () => void;
   isApplying: boolean;
@@ -74,17 +76,16 @@ export function useBatchTags({
     [setPhotos, tagsRef]
   );
 
-  const applyTag = useCallback(
-    async (op: TagOperation) => {
+  const applyTo = useCallback(
+    async (targets: readonly Photo[], op: TagOperation) => {
       const tag = normalizeTag(op.tag);
       if (!tag || isApplying) return;
 
-      const selected = photos.filter((photo) => selectedIds.has(photo.id));
-      if (selected.length === 0) {
+      if (targets.length === 0) {
         showToast('请先在图库中选择照片', 'info');
         return;
       }
-      const changes = planBatchTagChange(selected, op, assetKeyOf);
+      const changes = planBatchTagChange(targets, op, assetKeyOf);
       if (changes.length === 0) {
         showToast(op.kind === 'add' ? '所选照片都已有这个标签' : '所选照片都没有这个标签', 'info');
         return;
@@ -122,12 +123,31 @@ export function useBatchTags({
         { label: '撤销', undo: true, onClick: () => restore(applied) }
       );
     },
-    [isApplying, photos, restore, selectedIds, setPhotos, showToast, tagsRef]
+    [isApplying, restore, setPhotos, showToast, tagsRef]
+  );
+
+  const applyTag = useCallback(
+    async (op: TagOperation) => {
+      const selected = photos.filter((photo) => selectedIds.has(photo.id));
+      if (selected.length === 0) {
+        showToast('请先在图库中选择照片', 'info');
+        return;
+      }
+      await applyTo(selected, op);
+    },
+    [applyTo, photos, selectedIds, showToast]
+  );
+
+  const applyTagToPhotos = useCallback(
+    async (targets: readonly Photo[], op: TagOperation) => {
+      await applyTo(targets, op);
+    },
+    [applyTo]
   );
 
   const cancel = useCallback(() => {
     cancelRef.current = true;
   }, []);
 
-  return { applyTag, cancel, isApplying, progress, rankedTags };
+  return { applyTag, applyTagToPhotos, cancel, isApplying, progress, rankedTags };
 }

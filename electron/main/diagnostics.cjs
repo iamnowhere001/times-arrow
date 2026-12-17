@@ -105,6 +105,38 @@ function summarizeConfig(config) {
   };
 }
 
+/**
+ * 把诊断包压成一份可直接贴进 issue 的 Markdown 草稿。
+ * 只复用已经脱敏的报告：不含照片路径、用户名与密钥；复现步骤留给用户自己补。
+ */
+function buildIssueDraft(report) {
+  const lines = [];
+  lines.push('## 问题描述');
+  lines.push('');
+  lines.push('<!-- 请写清：做了什么操作、看到什么结果、期望是什么；如有报错请贴原文 -->');
+  lines.push('');
+  lines.push('## 环境');
+  lines.push(`- 应用版本：${report?.app?.version ?? 'unknown'}`);
+  lines.push(
+    `- 平台：${report?.runtime?.platform ?? 'unknown'} ${report?.runtime?.arch ?? ''}`.trim()
+  );
+  lines.push(`- Electron：${report?.runtime?.electron ?? 'unknown'}`);
+  lines.push('');
+  lines.push('## 健康检查摘要');
+  const warnings = Array.isArray(report?.health?.warnings) ? report.health.warnings : [];
+  if (warnings.length === 0) lines.push('- 未发现健康警告');
+  else for (const warning of warnings) lines.push(`- ${warning}`);
+  lines.push('');
+  lines.push('## 下一步建议');
+  const steps = Array.isArray(report?.nextSteps) ? report.nextSteps : [];
+  if (steps.length === 0) lines.push('- 无');
+  else for (const step of steps) lines.push(`- ${step}`);
+  lines.push('');
+  lines.push('---');
+  lines.push('> 本草稿由显影「数据与备份」生成，不含照片路径与 AI 密钥；提交前请再检查一遍内容。');
+  return lines.join('\n');
+}
+
 function createDiagnostics({
   app,
   userDataDir,
@@ -277,9 +309,23 @@ function createDiagnostics({
         return fail(`诊断包导出失败：${error.message}`);
       }
     });
+
+    handle('diagnostics-issue-draft', async () => {
+      try {
+        return ok(buildIssueDraft(await build()));
+      } catch (error) {
+        logger?.warn?.('[diagnostics] 生成 issue 草稿失败:', error.message);
+        return fail(`生成 issue 草稿失败：${error.message}`);
+      }
+    });
   }
 
-  return { build, exportToFile, registerIpc };
+  return {
+    build,
+    buildIssueDraft: async () => buildIssueDraft(await build()),
+    exportToFile,
+    registerIpc,
+  };
 }
 
-module.exports = { createDiagnostics, NETWORK_CHANNELS };
+module.exports = { createDiagnostics, buildIssueDraft, NETWORK_CHANNELS };

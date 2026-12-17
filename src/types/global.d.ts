@@ -113,6 +113,8 @@ declare global {
     total: number;
     copied: number;
     skipped: number;
+    /** 抽样核对内容指纹一致的文件数 */
+    verified?: number;
     failed: number;
     cancelled: boolean;
   }
@@ -122,6 +124,39 @@ declare global {
    * `parseOk` 为 false 表示这份文件已经读不出来了 —— 界面必须显式标注，
    * 不能让用户对着一个坏备份点「恢复」。
    */
+  interface ConfigBackupDiffItem {
+    key: string;
+    label: string;
+    /** 恢复后会变成的数量（快照里的值） */
+    snapshot: number;
+    /** 当前配置里的数量 */
+    current: number;
+  }
+
+  interface ConfigBackupPreview {
+    id: string;
+    at: number | null;
+    reason: string;
+    reasonLabel: string;
+    appVersion: string | null;
+    /** 快照里是否有可解析的 config.json */
+    hasConfig: boolean;
+    items: ConfigBackupDiffItem[];
+    /** 只保留数量有变化的项 */
+    changed: ConfigBackupDiffItem[];
+  }
+
+  interface HealthWarningAction {
+    kind:
+      | 'open-config'
+      | 'open-relink'
+      | 'clear-corrupt-thumbs'
+      | 'clear-all-thumbs'
+      | 'open-crash-log';
+    label: string;
+    autoFixable: boolean;
+  }
+
   interface ConfigBackupItem {
     id: string;
     at: number;
@@ -321,6 +356,8 @@ declare global {
     } | null;
     corruptBackups: { name: string; size: number; mtime: number | null }[];
     warnings: string[];
+    /** 与 warnings 同序的动作映射：每条问题都能直接对应到处理入口 */
+    warningActions: HealthWarningAction[];
   }
 
   /** 统一导入对话框的选择结果：文件与文件夹可混合多选 */

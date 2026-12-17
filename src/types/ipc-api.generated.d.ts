@@ -51,10 +51,10 @@ declare global {
     copyText: (text: string) => Promise<IpcResult<boolean>>;
     /** 用系统默认应用 / 外部编辑器打开文件 */
     openPath: (filePath: string) => Promise<IpcResult<boolean>>;
-    /** 写入 base64 二进制文件，同名冲突自动追加序号；data.path 是最终写入路径 */
-    writeFileUnique: (targetDir: string, fileName: string, base64: string) => Promise<IpcResult<{ path: string }>>;
-    /** 按字节复制文件（原格式导出），同名冲突自动追加序号；data.path 是最终写入路径 */
-    copyFileUnique: (sourcePath: string, targetDir: string, fileName: string) => Promise<IpcResult<{ path: string }>>;
+    /** 写入 base64 二进制文件，同名冲突自动追加序号；subDir 为目标目录下的相对子目录（保留目录结构），data.path 是最终写入路径 */
+    writeFileUnique: (targetDir: string, fileName: string, base64: string, subDir?: string) => Promise<IpcResult<{ path: string }>>;
+    /** 按字节复制文件（原格式导出），同名冲突自动追加序号；subDir 为相对子目录，data.path 是最终写入路径 */
+    copyFileUnique: (sourcePath: string, targetDir: string, fileName: string, subDir?: string) => Promise<IpcResult<{ path: string }>>;
     /** 递归扫描目录；scanId 用于取消 */
     scanDirectory: (dirPath: string, scanId?: string) => Promise<IpcResult<ScanDirectoryResult>>;
     /** 取消进行中的目录扫描 */
@@ -198,12 +198,19 @@ declare global {
     /** 手动打一份配置快照 */
     createConfigBackup: () => Promise<IpcResult<ConfigBackupCreateResult>>;
     /**
+     * 恢复前预览：把某份快照与当前配置做规模对比（收藏 / 标签 / 相簿 / 来源等）。
+     * 只读，不写盘；标识无效或快照损坏时返回失败。
+     */
+    previewConfigBackup: (id: string) => Promise<IpcResult<ConfigBackupPreview | null>>;
+    /**
      * 用某一备份覆盖当前配置；恢复前会自动再备份当前状态。用户取消时 data 为 null。
      * 只接受主进程列出来的备份标识，不接受渲染层拼的路径。
      */
     restoreConfigBackup: (id: string) => Promise<IpcResult<ConfigBackupRestoreResult | null>>;
     /** 导出脱敏诊断包；不含照片与密钥。用户取消时 data 为 null */
     exportDiagnostics: () => Promise<IpcResult<DiagnosticExportResult | null>>;
+    /** 生成可复制的 issue 草稿（Markdown）：环境 + 健康摘要 + 下一步建议，不含照片路径与密钥 */
+    diagnosticsIssueDraft: () => Promise<IpcResult<string>>;
     /** 单张图片分析 */
     analyzeImage: (payload: { base64: string; mimeType: string }) => Promise<IpcResult<{ description?: string; tags?: string[] } | null>>;
     /** 读取当前生效的 AI 配置；密钥只回 hasApiKey + 尾号掩码，不回明文 */

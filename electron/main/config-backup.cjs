@@ -57,6 +57,60 @@ const REASON_LABEL = {
   'pre-restore': '恢复前',
 };
 
+/** 配置里的集合规模：快照差异只比较这些可感知的数量，不导出内容本身 */
+function summarizeConfigForDiff(config) {
+  const source = config && typeof config === 'object' ? config : {};
+  const keys = (value) =>
+    value && typeof value === 'object' && !Array.isArray(value) ? Object.keys(value).length : 0;
+  const tagNames = new Set();
+  if (source.tags && typeof source.tags === 'object') {
+    for (const list of Object.values(source.tags)) {
+      if (!Array.isArray(list)) continue;
+      for (const name of list) if (typeof name === 'string' && name) tagNames.add(name);
+    }
+  }
+  const orphanCount = Object.values(source.orphans ?? {}).reduce(
+    (total, value) =>
+      total + (Array.isArray(value) ? value.length : Object.keys(value ?? {}).length),
+    0
+  );
+  return {
+    favorites: Array.isArray(source.favorites) ? source.favorites.length : 0,
+    tags: tagNames.size,
+    albums: Array.isArray(source.albums) ? source.albums.length : 0,
+    manualAlbums: Array.isArray(source.manualAlbums) ? source.manualAlbums.length : 0,
+    sources: Array.isArray(source.sources) ? source.sources.length : 0,
+    dateOverrides: keys(source.dateOverrides),
+    orphans: orphanCount,
+  };
+}
+
+const DIFF_LABELS = {
+  favorites: '收藏',
+  tags: '标签',
+  albums: '智能相簿',
+  manualAlbums: '手动相簿',
+  sources: '来源',
+  dateOverrides: '时间修正',
+  orphans: '待重连记录',
+};
+
+/**
+ * 快照与当前配置的规模差异（纯函数，供单测与恢复前预览共用）。
+ * `snapshot` 是恢复后会变成的数量，`current` 是现在的数量。
+ */
+function diffConfigSnapshots(snapshotConfig, currentConfig) {
+  const snapshot = summarizeConfigForDiff(snapshotConfig);
+  const current = summarizeConfigForDiff(currentConfig);
+  const items = Object.keys(DIFF_LABELS).map((key) => ({
+    key,
+    label: DIFF_LABELS[key],
+    snapshot: snapshot[key],
+    current: current[key],
+  }));
+  return { items, changed: items.filter((item) => item.snapshot !== item.current) };
+}
+
 function createConfigBackup({ userDataDir, logger, appVersion, dialog }) {
   const backupDir = path.join(userDataDir, BACKUP_DIR);
   const statePath = path.join(userDataDir, STATE_FILE);
@@ -244,6 +298,53 @@ function createConfigBackup({ userDataDir, logger, appVersion, dialog }) {
     }
   }
 
+  /** 恢复前预览：只读，比较这份快照与当前配置的规模差异 */
+  async function preview(id) {
+    if (typeof id !== 'string' || !NAME_RE.test(id)) {
+      throw new Error('备份标识无效');
+    }
+    const source = path.join(backupDir, id);
+    let payload;
+    try {
+      payload = JSON.parse(await fs.promises.readFile(source, 'utf8'));
+    } catch {
+      throw new Error('这份备份已损坏，无法读取');
+    }
+    if (!payload || payload.kind !== 'config-backup' || typeof payload.files !== 'object') {
+      throw new Error('这不是显影的配置备份');
+    }
+    const snapshotText = payload.files['config.json'];
+    let snapshotConfig = {};
+    let hasConfig = false;
+    if (typeof snapshotText === 'string') {
+      try {
+        snapshotConfig = JSON.parse(snapshotText);
+        hasConfig = true;
+      } catch {
+        throw new Error('备份里的 config.json 无法解析，恢复后配置会失效');
+      }
+    }
+    let currentConfig;
+    try {
+      currentConfig = JSON.parse(
+        await fs.promises.readFile(path.join(userDataDir, 'config.json'), 'utf8')
+      );
+    } catch {
+      currentConfig = {};
+    }
+    const diff = diffConfigSnapshots(snapshotConfig, currentConfig);
+    return {
+      id,
+      at: Number.isFinite(Number(payload.at)) ? Number(payload.at) : null,
+      reason: payload.reason ?? 'unknown',
+      reasonLabel: REASON_LABEL[payload.reason] ?? '其他',
+      appVersion: payload.appVersion ?? null,
+      hasConfig,
+      items: diff.items,
+      changed: diff.changed,
+    };
+  }
+
   /** 恢复：先备份当前状态，再按原文本写回 */
   async function restore(id) {
     if (typeof id !== 'string' || !NAME_RE.test(id)) {
@@ -310,6 +411,14 @@ function createConfigBackup({ userDataDir, logger, appVersion, dialog }) {
       }
     });
 
+    handle('config-backup-preview', async (event, id) => {
+      try {
+        return ok(await preview(id));
+      } catch (error) {
+        return fail(error.message);
+      }
+    });
+
     handle('config-backup-restore', async (event, id) => {
       // 先做格式校验再弹确认：非法标识不该让用户先点一次「恢复」
       if (typeof id !== 'string' || !NAME_RE.test(id)) return fail('备份标识无效');
@@ -343,6 +452,7 @@ function createConfigBackup({ userDataDir, logger, appVersion, dialog }) {
     dir: backupDir,
     list,
     create,
+    preview,
     restore,
     maybeAutoBackup,
     readLastRunVersion,
@@ -351,4 +461,12 @@ function createConfigBackup({ userDataDir, logger, appVersion, dialog }) {
   };
 }
 
-module.exports = { createConfigBackup, BACKUP_DIR, STATE_FILE, REASON_LABEL, KEEP };
+module.exports = {
+  createConfigBackup,
+  diffConfigSnapshots,
+  summarizeConfigForDiff,
+  BACKUP_DIR,
+  STATE_FILE,
+  REASON_LABEL,
+  KEEP,
+};

@@ -42,8 +42,14 @@ export const listConfigBackups = () => window.electronAPI?.listConfigBackups?.()
 /** 手动打一份配置快照 */
 export const createConfigBackup = () => window.electronAPI?.createConfigBackup?.();
 
+/** 恢复前预览：快照与当前配置的规模差异（只读） */
+export const previewConfigBackup = (id: string) => window.electronAPI?.previewConfigBackup?.(id);
+
 /** 用某一备份覆盖当前配置；主进程会二次确认并在恢复前再备份当前状态 */
 export const restoreConfigBackup = (id: string) => window.electronAPI?.restoreConfigBackup?.(id);
 
 /** 导出脱敏诊断包；不含照片与密钥 */
 export const exportDiagnostics = () => window.electronAPI?.exportDiagnostics?.();
+
+/** 生成可复制的 issue 草稿（Markdown）；不含照片路径与密钥 */
+export const diagnosticsIssueDraft = () => window.electronAPI?.diagnosticsIssueDraft?.();

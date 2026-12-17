@@ -112,6 +112,20 @@ const settleStartup = () => waitForStartup(userData);
     report.nextSteps.every((step) => typeof step === 'string' && step.length > 8)
   );
 
+  section('4.5 issue 草稿');
+  const draft = await call('diagnostics-issue-draft');
+  check('草稿生成成功', draft.ok === true, draft.error);
+  const markdown = typeof draft.data === 'string' ? draft.data : '';
+  check('带问题描述模板', markdown.includes('## 问题描述'));
+  check('带环境信息', markdown.includes('## 环境') && markdown.includes('应用版本'));
+  check(
+    '带健康摘要与下一步',
+    markdown.includes('## 健康检查摘要') && markdown.includes('## 下一步建议')
+  );
+  check('不含 API Key', !markdown.includes(SECRET));
+  check('不含照片目录路径', !markdown.includes(PHOTO_DIR));
+  check('不含家目录完整路径', !markdown.includes(HOME));
+
   section('5. 用户取消不是失败');
   fakeElectron.dialog.showSaveDialog = async () => ({ canceled: true, filePath: undefined });
   const cancelled = await call('export-diagnostics');
