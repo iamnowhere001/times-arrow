@@ -108,7 +108,7 @@ const ListRow = React.memo(
         draggable={!isExiting}
         onDragStart={(e) => onDragOut(photo, e)}
         style={{ height: rowHeight }}
-        className={`cursor-pointer border-b border-[var(--border-subtle)] transition-[opacity,background-color,color] duration-200 ease-entrance ${
+        className={`cursor-pointer border-b border-[var(--border-subtle)] transition-[opacity,background-color,color] duration-180 ease-entrance ${
           isExiting
             ? 'opacity-0 pointer-events-none'
             : isSelected
@@ -138,7 +138,7 @@ const ListRow = React.memo(
               e.stopPropagation();
               onToggleFavorite(photo.id);
             }}
-            className={`p-1.5 rounded-full transition-all duration-200 ${
+            className={`p-1.5 rounded-full transition-all duration-180 ${
               photo.isFavorite
                 ? 'text-[var(--accent-pink)] bg-[rgba(var(--accent-pink-rgb),0.15)]'
                 : 'text-[var(--text-quaternary)] hover:text-[var(--accent-pink)] hover:bg-[rgba(var(--accent-pink-rgb),0.15)]'

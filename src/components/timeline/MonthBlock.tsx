@@ -114,7 +114,7 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
       <div className="sticky top-0 z-30 mb-2 flex items-center bg-[var(--bg-primary)] py-1.5">
         <span
           aria-hidden
-          className={`absolute rounded-full transition-all duration-300 ${
+          className={`absolute rounded-full transition-all duration-240 ${
             isActive
               ? 'bg-[var(--accent-blue)] shadow-[0_0_10px_rgba(var(--accent-blue-rgb),0.6)]'
               : 'bg-[var(--border-hover)]'

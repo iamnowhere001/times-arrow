@@ -52,7 +52,7 @@ const TimelineMemories: React.FC<TimelineMemoriesProps> = ({ groups, todayLabel,
             onClick={() => onOpen(group.photos[0], group.photos)}
             aria-label={`回顾 ${group.year} 年 ${todayLabel} 的 ${group.count} 个瞬间`}
             title={`在预览里回看 ${group.year} 年 ${todayLabel} 的 ${group.count} 张照片`}
-            className="group flex min-w-[248px] max-w-[380px] flex-1 items-center gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] p-2.5 text-left shadow-[var(--shadow-sm)] transition-[transform,border-color,box-shadow] duration-200 ease-entrance hover:-translate-y-0.5 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-md)] active:translate-y-0"
+            className="group flex min-w-[248px] max-w-[380px] flex-1 items-center gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] p-2.5 text-left shadow-[var(--shadow-sm)] transition-[transform,border-color,box-shadow] duration-180 ease-entrance hover:-translate-y-0.5 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-md)] active:translate-y-0"
           >
             <span className="flex shrink-0 -space-x-2" aria-hidden>
               {group.photos.slice(0, 3).map((photo, index) => (
@@ -83,7 +83,7 @@ const TimelineMemories: React.FC<TimelineMemoriesProps> = ({ groups, todayLabel,
               </span>
             </span>
 
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] text-[var(--text-tertiary)] transition-[color,border-color,transform] duration-200 group-hover:translate-x-0.5 group-hover:border-[var(--border-hover)] group-hover:text-[var(--text-primary)]">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] text-[var(--text-tertiary)] transition-[color,border-color,transform] duration-180 group-hover:translate-x-0.5 group-hover:border-[var(--border-hover)] group-hover:text-[var(--text-primary)]">
               <Glyph size={13} strokeWidth={2}>
                 <polyline points="9 6 15 12 9 18" />
               </Glyph>

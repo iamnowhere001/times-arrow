@@ -50,7 +50,7 @@ const idleRowClass =
   'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] hover:text-[var(--text-primary)] active:bg-[var(--bg-glass-active)]';
 
 const ROW_SHAPE =
-  'w-full flex items-center rounded-sm text-body font-medium transition-all duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
+  'w-full flex items-center rounded-sm text-body font-medium transition-all duration-120 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
 
 /**
  * 来源行的重扫 / 移除按钮在悬停**或键盘聚焦**时浮出。
@@ -73,7 +73,7 @@ const Chevron: React.FC<{
     aria-expanded={expanded}
     aria-label={label}
     title={label}
-    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-transform duration-150 ${
+    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-transform duration-120 ${
       disabled ? 'opacity-30' : 'hover:bg-[var(--bg-glass-hover)]'
     } ${expanded ? 'rotate-90' : ''}`}
   >
@@ -241,7 +241,7 @@ const FolderTree: React.FC<FolderTreeProps> = ({
               className="flex h-7 min-w-0 flex-1 items-center gap-1.5 text-left focus-visible:outline-none"
             >
               <span
-                className={`shrink-0 transition-colors duration-150 ${
+                className={`shrink-0 transition-colors duration-120 ${
                   active
                     ? 'text-[var(--accent-contrast)]'
                     : 'text-[var(--text-tertiary)] group-hover/node:text-[var(--accent-cyan)]'
@@ -254,7 +254,7 @@ const FolderTree: React.FC<FolderTreeProps> = ({
                 value={node.totalCount}
                 emphasis="micro"
                 inheritColor
-                className={`ml-auto shrink-0 pl-1 transition-opacity duration-150 ${
+                className={`ml-auto shrink-0 pl-1 transition-opacity duration-120 ${
                   active ? 'opacity-75' : 'text-[var(--text-tertiary)] group-hover/node:opacity-0'
                 }`}
               />
@@ -305,7 +305,7 @@ const FolderTree: React.FC<FolderTreeProps> = ({
               className={`flex h-8 min-w-0 flex-1 items-center gap-1.5 pr-1 text-left focus-visible:outline-none ${SOURCE_ACTION_RESERVE}`}
             >
               <span
-                className={`shrink-0 transition-colors duration-150 ${
+                className={`shrink-0 transition-colors duration-120 ${
                   active
                     ? 'text-[var(--accent-contrast)]'
                     : source.unavailable
@@ -318,7 +318,7 @@ const FolderTree: React.FC<FolderTreeProps> = ({
               <span className="truncate">{source.name}</span>
               {source.unavailable ? (
                 <span
-                  className={`ml-auto shrink-0 text-[var(--accent-orange)] transition-opacity duration-150 ${SOURCE_META_HIDE}`}
+                  className={`ml-auto shrink-0 text-[var(--accent-orange)] transition-opacity duration-120 ${SOURCE_META_HIDE}`}
                 >
                   <WarningIcon />
                 </span>
@@ -327,7 +327,7 @@ const FolderTree: React.FC<FolderTreeProps> = ({
                   value={source.totalCount}
                   emphasis="micro"
                   inheritColor
-                  className={`ml-auto shrink-0 pl-1 transition-opacity duration-150 ${
+                  className={`ml-auto shrink-0 pl-1 transition-opacity duration-120 ${
                     active ? 'opacity-75' : 'text-[var(--text-tertiary)]'
                   } ${SOURCE_META_HIDE}`}
                 />
@@ -336,7 +336,7 @@ const FolderTree: React.FC<FolderTreeProps> = ({
 
             {/* 悬停动作：重扫与移除。点击行为从「重扫」改成「定位」之后，
                 重扫必须有一个显式出口，否则加了新文件就没法在应用里发现。 */}
-            <div className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 pointer-events-none transition-opacity duration-150 group-hover/source:opacity-100 group-hover/source:pointer-events-auto group-focus-within/source:opacity-100 group-focus-within/source:pointer-events-auto">
+            <div className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 pointer-events-none transition-opacity duration-120 group-hover/source:opacity-100 group-hover/source:pointer-events-auto group-focus-within/source:opacity-100 group-focus-within/source:pointer-events-auto">
               <button
                 type="button"
                 onClick={() => onRescan(source.path)}

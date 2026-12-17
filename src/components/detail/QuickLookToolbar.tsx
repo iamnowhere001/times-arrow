@@ -75,7 +75,7 @@ const QuickLookToolbar: React.FC<QuickLookToolbarProps> = ({
 }) => {
   return (
     <div
-      className={`absolute bottom-8 left-0 right-0 flex justify-center z-30 pointer-events-none transition-all duration-500 transform ${showControls ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'}`}
+      className={`absolute bottom-8 left-0 right-0 flex justify-center z-30 pointer-events-none transition-all duration-320 transform ${showControls ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'}`}
       inert={!showControls}
       onClick={(e) => e.stopPropagation()}
     >

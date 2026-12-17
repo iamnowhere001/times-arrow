@@ -433,7 +433,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({
       </div>
       <div className="mt-3 h-1 overflow-hidden rounded-full bg-[var(--bg-input)]">
         <div
-          className="h-full rounded-full bg-[var(--accent-blue)] transition-[width] duration-200"
+          className="h-full rounded-full bg-[var(--accent-blue)] transition-[width] duration-180"
           style={{ width: `${Math.max(scanPercent, 2)}%` }}
         />
       </div>
@@ -460,7 +460,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({
             </div>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--bg-input)]">
               <div
-                className="h-full rounded-full bg-[var(--accent-blue)] transition-[width] duration-200"
+                className="h-full rounded-full bg-[var(--accent-blue)] transition-[width] duration-180"
                 style={{ width: `${Math.max(model?.percent ?? 0, 2)}%` }}
               />
             </div>
@@ -552,7 +552,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({
             if (selectionMode) toggleSelection(person.id);
             else handleOpenPerson(person);
           }}
-          className={`block w-full overflow-hidden rounded-2xl border text-left transition-all duration-200 ${
+          className={`block w-full overflow-hidden rounded-2xl border text-left transition-all duration-180 ${
             selected
               ? 'border-[var(--accent-blue)] ring-2 ring-[var(--accent-blue)]/30'
               : 'border-[var(--border-subtle)] hover:border-[var(--border-hover)]'
@@ -565,7 +565,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({
                 alt={displayPersonName(person)}
                 loading="lazy"
                 draggable={false}
-                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                className="h-full w-full object-cover transition-transform duration-240 group-hover:scale-[1.03]"
               />
             ) : (
               <div className="flex h-full w-full items-center justify-center text-[var(--text-tertiary)]">
@@ -660,7 +660,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({
         onClick={handleClosePerson}
         title="返回人物列表"
         aria-label="返回人物列表"
-        className="flex h-7 shrink-0 items-center gap-0.5 rounded-md px-1.5 text-body font-medium text-[var(--text-tertiary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+        className="flex h-7 shrink-0 items-center gap-0.5 rounded-md px-1.5 text-body font-medium text-[var(--text-tertiary)] transition-colors duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
       >
         <ChevronLeftIcon size={14} strokeWidth={2} />
         全部人物
@@ -845,7 +845,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({
                           photo={photo}
                           size={320}
                           alt={photo.name}
-                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          className="h-full w-full object-cover transition-transform duration-240 group-hover:scale-[1.03]"
                         />
                         {photoSelectionMode && (
                           <span

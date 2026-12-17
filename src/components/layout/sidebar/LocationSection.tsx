@@ -94,12 +94,12 @@ const LocationSection: React.FC<LocationSectionProps> = ({
                   }`}
                 >
                   <span
-                    className={`shrink-0 ${unavailableFileCount > 0 ? 'text-[var(--accent-orange)]' : 'text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]'} transition-colors duration-150`}
+                    className={`shrink-0 ${unavailableFileCount > 0 ? 'text-[var(--accent-orange)]' : 'text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]'} transition-colors duration-120`}
                   >
                     <FileIcon />
                   </span>
                   <span className="truncate">单独添加的文件</span>
-                  <span className="ml-auto shrink-0 transition-opacity duration-150 group-hover/source:opacity-0 group-focus-within/source:opacity-0">
+                  <span className="ml-auto shrink-0 transition-opacity duration-120 group-hover/source:opacity-0 group-focus-within/source:opacity-0">
                     {unavailableFileCount > 0 ? (
                       <WarningIcon />
                     ) : (
@@ -117,7 +117,7 @@ const LocationSection: React.FC<LocationSectionProps> = ({
                   onClick={onRemoveFileSources}
                   title="移除全部单独添加的文件来源（磁盘文件不会被删除）"
                   aria-label="移除单独添加的文件来源"
-                  className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-6 h-6 rounded-md opacity-0 pointer-events-none group-hover/source:opacity-100 group-hover/source:pointer-events-auto group-focus-within/source:opacity-100 group-focus-within/source:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto text-[var(--text-tertiary)] hover:text-[var(--accent-pink)] hover:bg-[var(--bg-glass-hover)] transition-opacity duration-150"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-6 h-6 rounded-md opacity-0 pointer-events-none group-hover/source:opacity-100 group-hover/source:pointer-events-auto group-focus-within/source:opacity-100 group-focus-within/source:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto text-[var(--text-tertiary)] hover:text-[var(--accent-pink)] hover:bg-[var(--bg-glass-hover)] transition-opacity duration-120"
                 >
                   <RemoveSourceIcon />
                 </button>

@@ -38,11 +38,12 @@ describe('卡片复制按钮接线（静态断言）', () => {
 
   it('卡片只在选中且是图片时渲染复制按钮', () => {
     expect(card).toContain('const isImage = isImagePhoto(photo);');
-    expect(card).toContain('{isSelected && isImage && (');
+    expect(card).toContain('{isSelected && (');
+    expect(card).toContain('{isImage && (');
   });
 
   it('点击复制先阻止冒泡，再调用 onCopyImage(photo)', () => {
-    const start = card.indexOf('{isSelected && isImage && (');
+    const start = card.indexOf('{isSelected && (');
     const end = card.indexOf('title="删除"', start);
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
@@ -54,7 +55,7 @@ describe('卡片复制按钮接线（静态断言）', () => {
   });
 
   it('复制按钮沿用浮层几何（圆底 + 16px 图标），并有可读标签', () => {
-    const start = card.indexOf('{isSelected && isImage && (');
+    const start = card.indexOf('{isSelected && (');
     const end = card.indexOf('title="删除"', start);
     const block = card.slice(start, end);
     expect(block).toContain('${OVERLAY_BTN}');

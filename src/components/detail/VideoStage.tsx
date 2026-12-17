@@ -83,7 +83,7 @@ export const VideoStage: React.FC<{
           alt=""
           aria-hidden
           draggable={false}
-          className={`absolute inset-0 w-full h-full object-contain transition-opacity duration-500 ${
+          className={`absolute inset-0 w-full h-full object-contain transition-opacity duration-320 ${
             posterHidden ? 'opacity-0' : 'opacity-100'
           }`}
         />
@@ -92,7 +92,7 @@ export const VideoStage: React.FC<{
         ref={videoRef}
         {...videoEvents}
         aria-label={photo.name}
-        className={`object-contain bg-black transition-opacity duration-500 ${
+        className={`object-contain bg-black transition-opacity duration-320 ${
           // 未就绪时先藏起来，避免黑框盖住海报
           posterHidden ? 'opacity-100' : 'opacity-0'
         } ${fixedBox ? 'absolute inset-0 w-full h-full' : 'max-w-[92vw] max-h-[86vh]'}`}

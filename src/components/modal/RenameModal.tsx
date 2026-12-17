@@ -951,14 +951,14 @@ const RenameModal: React.FC<RenameModalProps> = ({
           <button
             onClick={onClose}
             disabled={isBusy}
-            className="px-6 py-2.5 text-body-lg font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] border border-[var(--border-default)] hover:border-[var(--border-hover)] rounded-xl transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-6 py-2.5 text-body-lg font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] border border-[var(--border-default)] hover:border-[var(--border-hover)] rounded-xl transition-all duration-180 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             取消
           </button>
           <button
             onClick={handleConfirm}
             disabled={!canConfirm}
-            className={`px-6 py-2.5 text-body-lg font-semibold rounded-xl transition-all duration-200 ${
+            className={`px-6 py-2.5 text-body-lg font-semibold rounded-xl transition-all duration-180 ${
               canConfirm
                 ? 'text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] hover:bg-[linear-gradient(135deg,var(--accent-blue-hover),var(--accent-blue))] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.3)] active:scale-[0.98]'
                 : 'text-[var(--text-quaternary)] bg-[var(--bg-input)] border border-[var(--border-subtle)] cursor-not-allowed'

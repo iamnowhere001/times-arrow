@@ -1027,7 +1027,7 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
           {isRepartitioning && (
             <div className="mx-4 mb-1 h-0.5 shrink-0 rounded-full bg-[var(--bg-glass-hover)] overflow-hidden">
               <div
-                className="h-full rounded-full bg-[var(--accent-blue)] transition-[width] duration-200 ease-out"
+                className="h-full rounded-full bg-[var(--accent-blue)] transition-[width] duration-180 ease-out"
                 style={{ width: `${Math.max(8, percent)}%` }}
               />
             </div>

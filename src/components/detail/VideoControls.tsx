@@ -119,7 +119,7 @@ export const VideoProgressBar: React.FC<{
       onPointerLeave={onPointerLeave}
       onKeyDown={handleKeyDown}
     >
-      <div className="relative w-full h-1.5 rounded-full bg-[rgba(255,255,255,0.22)] overflow-hidden transition-[height] duration-150 group-hover:h-2">
+      <div className="relative w-full h-1.5 rounded-full bg-[rgba(255,255,255,0.22)] overflow-hidden transition-[height] duration-120 group-hover:h-2">
         {/* 已缓冲 */}
         <div
           className="absolute inset-y-0 left-0 bg-[rgba(255,255,255,0.28)]"
@@ -133,7 +133,7 @@ export const VideoProgressBar: React.FC<{
       </div>
       {/* 滑柄 */}
       <div
-        className={`absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-white shadow-md transition-transform duration-150 ${
+        className={`absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-white shadow-md transition-transform duration-120 ${
           isScrubbing || hoverRatio !== null ? 'scale-100' : 'scale-0'
         }`}
         style={{ left: `calc(${progressRatio * 100}% - 7px)` }}
@@ -320,7 +320,7 @@ export const ViewControls: React.FC<{
         <VolumeIcon level={effectiveVolume} />
       </ControlButton>
       {/* 外层 pb-2 作为「过渡区」：从按钮移到滑杆时不会因为空隙丢 hover 导致闪关 */}
-      <div className="absolute bottom-full right-0 pb-2 opacity-0 translate-y-1 pointer-events-none transition-all duration-200 group-hover/volume:opacity-100 group-hover/volume:translate-y-0 group-hover/volume:pointer-events-auto group-focus-within/volume:opacity-100 group-focus-within/volume:translate-y-0 group-focus-within/volume:pointer-events-auto">
+      <div className="absolute bottom-full right-0 pb-2 opacity-0 translate-y-1 pointer-events-none transition-all duration-180 group-hover/volume:opacity-100 group-hover/volume:translate-y-0 group-hover/volume:pointer-events-auto group-focus-within/volume:opacity-100 group-focus-within/volume:translate-y-0 group-focus-within/volume:pointer-events-auto">
         <div className="glass-surface glass-surface--strong px-3 py-2 rounded-xl">
           <div className="flex items-center gap-2">
             <input

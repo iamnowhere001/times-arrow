@@ -158,7 +158,7 @@ function DuplicateGroupRow({
       }`}
     >
       {/* Group header：身份、状态与操作同处一行；一行放不下时整组操作换行 */}
-      <div className="w-full transition-colors duration-150 hover:bg-[var(--bg-glass-hover)]">
+      <div className="w-full transition-colors duration-120 hover:bg-[var(--bg-glass-hover)]">
         <div
           className={`flex items-center gap-x-2 px-3 py-2.5 ${expanded ? 'flex-wrap gap-y-1' : ''}`}
         >
@@ -175,7 +175,7 @@ function DuplicateGroupRow({
           >
             {/* 箭头专属热区：折叠时弱化、悬停 / 展开时提亮 */}
             <span
-              className={`w-6 h-6 shrink-0 rounded-md flex items-center justify-center transition-colors duration-150 ${
+              className={`w-6 h-6 shrink-0 rounded-md flex items-center justify-center transition-colors duration-120 ${
                 expanded
                   ? 'bg-[var(--bg-glass-active)] text-[var(--text-secondary)]'
                   : 'text-[var(--text-tertiary)] group-hover/row:bg-[var(--bg-glass-active)] group-hover/row:text-[var(--text-secondary)]'
@@ -260,7 +260,7 @@ function DuplicateGroupRow({
           {/* 操作与状态同一行：展开时常驻，折叠时只在悬停 / 键盘聚焦时浮现。
               折叠时保留占位，鼠标移上去不会整行重新排版。 */}
           <div
-            className={`ml-auto flex items-center gap-2 shrink-0 transition-opacity duration-200 ${
+            className={`ml-auto flex items-center gap-2 shrink-0 transition-opacity duration-180 ${
               expanded
                 ? ''
                 : 'opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100'
@@ -276,7 +276,7 @@ function DuplicateGroupRow({
           这是打开大重复库时最主要的性能与内存收益。 */}
       <div
         id={`duplicate-group-panel-${index}`}
-        className={`grid transition-[grid-template-rows] duration-300 ease-entrance ${expanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+        className={`grid transition-[grid-template-rows] duration-240 ease-entrance ${expanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
         aria-hidden={!expanded}
       >
         <div className="overflow-hidden min-h-0">

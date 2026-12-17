@@ -115,13 +115,13 @@ export const PreviewSection: React.FC<PreviewSectionProps> = ({
             type="button"
             onClick={rename.startEditing}
             title="重命名"
-            className="group/name mx-auto flex w-full items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-center transition-colors duration-150 hover:border-[var(--border-subtle)] hover:bg-[var(--bg-glass-hover)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.35)] focus-visible:outline-hidden"
+            className="group/name mx-auto flex w-full items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-center transition-colors duration-120 hover:border-[var(--border-subtle)] hover:bg-[var(--bg-glass-hover)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.35)] focus-visible:outline-hidden"
           >
             <span className="min-w-0 text-body font-medium break-all text-[var(--text-primary)]">
               {photo.name}
             </span>
             <svg
-              className="w-3.5 h-3.5 shrink-0 text-[var(--text-tertiary)] opacity-0 transition-opacity duration-150 group-hover/name:opacity-100"
+              className="w-3.5 h-3.5 shrink-0 text-[var(--text-tertiary)] opacity-0 transition-opacity duration-120 group-hover/name:opacity-100"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -146,11 +146,11 @@ export const PreviewSection: React.FC<PreviewSectionProps> = ({
           disabled={!onReveal}
           title={`在 Finder 中显示：${photo.path}`}
           aria-label={`在 Finder 中显示：${photo.path}`}
-          className="group/path mx-auto mt-0.5 flex max-w-[calc(100%-2rem)] items-center gap-1 rounded-md px-1.5 py-1 text-body text-[var(--text-tertiary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.35)] focus-visible:outline-hidden disabled:cursor-default"
+          className="group/path mx-auto mt-0.5 flex max-w-[calc(100%-2rem)] items-center gap-1 rounded-md px-1.5 py-1 text-body text-[var(--text-tertiary)] transition-colors duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.35)] focus-visible:outline-hidden disabled:cursor-default"
         >
           <span className="truncate">{shownPath}</span>
           <svg
-            className="h-3 w-3 shrink-0 opacity-0 transition-opacity duration-150 group-hover/path:opacity-100"
+            className="h-3 w-3 shrink-0 opacity-0 transition-opacity duration-120 group-hover/path:opacity-100"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"

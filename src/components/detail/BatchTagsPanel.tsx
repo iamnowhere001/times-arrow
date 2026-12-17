@@ -141,7 +141,7 @@ export const BatchTagsPanel = ({
           </div>
           <div className="mt-1.5 h-1 rounded-full bg-[var(--bg-glass-hover)] overflow-hidden">
             <div
-              className="h-full rounded-full bg-[var(--accent-blue)] transition-[width] duration-150"
+              className="h-full rounded-full bg-[var(--accent-blue)] transition-[width] duration-120"
               style={{ width: `${percent}%` }}
             />
           </div>

@@ -157,13 +157,13 @@ const FilmStrip: React.FC<FilmStripProps> = ({
       {/* 边缘渐隐：只在对应方向还有内容时显示 */}
       <div
         aria-hidden
-        className={`pointer-events-none absolute left-0 top-0 bottom-0 w-7 bg-gradient-to-r from-[var(--bg-primary)] to-transparent transition-opacity duration-200 ${
+        className={`pointer-events-none absolute left-0 top-0 bottom-0 w-7 bg-gradient-to-r from-[var(--bg-primary)] to-transparent transition-opacity duration-180 ${
           edge.left ? 'opacity-100' : 'opacity-0'
         }`}
       />
       <div
         aria-hidden
-        className={`pointer-events-none absolute right-0 top-0 bottom-0 w-7 bg-gradient-to-l from-[var(--bg-primary)] to-transparent transition-opacity duration-200 ${
+        className={`pointer-events-none absolute right-0 top-0 bottom-0 w-7 bg-gradient-to-l from-[var(--bg-primary)] to-transparent transition-opacity duration-180 ${
           edge.right ? 'opacity-100' : 'opacity-0'
         }`}
       />
@@ -174,7 +174,7 @@ const FilmStrip: React.FC<FilmStripProps> = ({
           type="button"
           aria-label={`向左查看更多（${label}）`}
           onClick={() => scrollByPage(-1)}
-          className="absolute left-1 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--bg-overlay)] text-white/80 opacity-0 shadow-md backdrop-blur-md transition-opacity duration-200 hover:text-white group-hover/strip:opacity-100 focus-visible:opacity-100"
+          className="absolute left-1 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--bg-overlay)] text-white/80 opacity-0 shadow-md backdrop-blur-md transition-opacity duration-180 hover:text-white group-hover/strip:opacity-100 focus-visible:opacity-100"
         >
           <ChevronLeftSmallIcon />
         </button>
@@ -184,7 +184,7 @@ const FilmStrip: React.FC<FilmStripProps> = ({
           type="button"
           aria-label={`向右查看更多（${label}）`}
           onClick={() => scrollByPage(1)}
-          className="absolute right-1 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--bg-overlay)] text-white/80 opacity-0 shadow-md backdrop-blur-md transition-opacity duration-200 hover:text-white group-hover/strip:opacity-100 focus-visible:opacity-100"
+          className="absolute right-1 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--bg-overlay)] text-white/80 opacity-0 shadow-md backdrop-blur-md transition-opacity duration-180 hover:text-white group-hover/strip:opacity-100 focus-visible:opacity-100"
         >
           <ChevronRightSmallIcon />
         </button>

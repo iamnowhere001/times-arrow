@@ -238,14 +238,14 @@ const SearchField: React.FC<SearchFieldProps> = ({
       }}
       placeholder={placeholder}
       aria-label={ariaLabel}
-      className="h-8 w-full rounded-sm border border-[var(--border-subtle)] bg-[var(--bg-glass)] pl-8 pr-9 text-body text-[var(--text-primary)] outline-hidden transition-colors duration-150 placeholder:text-[var(--text-quaternary)] hover:border-[var(--border-default)] focus:border-[rgba(var(--accent-blue-rgb),0.45)] focus:bg-[var(--bg-input)]"
+      className="h-8 w-full rounded-sm border border-[var(--border-subtle)] bg-[var(--bg-glass)] pl-8 pr-9 text-body text-[var(--text-primary)] outline-hidden transition-colors duration-120 placeholder:text-[var(--text-quaternary)] hover:border-[var(--border-default)] focus:border-[rgba(var(--accent-blue-rgb),0.45)] focus:bg-[var(--bg-input)]"
     />
     {value ? (
       <button
         type="button"
         onClick={() => onChange('')}
         aria-label="清空搜索"
-        className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-md text-body-lg text-[var(--text-quaternary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
+        className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-md text-body-lg text-[var(--text-quaternary)] transition-colors duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
       >
         ×
       </button>
@@ -253,7 +253,7 @@ const SearchField: React.FC<SearchFieldProps> = ({
       shortcutHint && (
         <kbd
           aria-hidden="true"
-          className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded-xs border border-[var(--border-subtle)] px-1 py-[1px] text-micro font-medium text-[var(--text-quaternary)] transition-opacity duration-150 group-focus-within:opacity-0"
+          className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded-xs border border-[var(--border-subtle)] px-1 py-[1px] text-micro font-medium text-[var(--text-quaternary)] transition-opacity duration-120 group-focus-within:opacity-0"
         >
           {shortcutHint}
         </kbd>
@@ -425,7 +425,7 @@ export default function SettingsView({
         title={item.hint}
         onClick={() => setTab(item.id)}
         onKeyDown={handleNavKeyDown}
-        className={`group mb-0.5 flex w-full items-center gap-2.5 rounded-sm px-2.5 py-[7px] text-body font-medium transition-colors duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.5)] ${
+        className={`group mb-0.5 flex w-full items-center gap-2.5 rounded-sm px-2.5 py-[7px] text-body font-medium transition-colors duration-120 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.5)] ${
           active
             ? 'bg-[var(--bg-glass-active)] font-semibold text-[var(--text-primary)]'
             : 'text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]'
@@ -433,7 +433,7 @@ export default function SettingsView({
       >
         {/* 图标裸放、不套底框：选中态只靠胶囊背景与字重区分，避免侧栏里出现两重强调 */}
         <span
-          className={`flex w-[18px] shrink-0 items-center justify-center transition-colors duration-150 ${
+          className={`flex w-[18px] shrink-0 items-center justify-center transition-colors duration-120 ${
             active
               ? 'text-[var(--accent-blue)]'
               : 'text-[var(--text-tertiary)] group-hover:text-[var(--text-secondary)]'
@@ -508,7 +508,7 @@ export default function SettingsView({
                         }}
                         type="button"
                         onClick={() => goToTab(entry.tab)}
-                        className="group flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left transition-colors duration-150 outline-hidden hover:bg-[var(--bg-sidebar-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.5)]"
+                        className="group flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left transition-colors duration-120 outline-hidden hover:bg-[var(--bg-sidebar-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.5)]"
                       >
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-body font-medium text-[var(--text-primary)]">
@@ -569,7 +569,7 @@ export default function SettingsView({
               onClick={onBack}
               aria-label="关闭设置"
               title="关闭设置（Esc）"
-              className="flex h-7 w-7 items-center justify-center rounded-sm text-[var(--text-tertiary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.5)] focus-visible:outline-hidden"
+              className="flex h-7 w-7 items-center justify-center rounded-sm text-[var(--text-tertiary)] transition-colors duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.5)] focus-visible:outline-hidden"
             >
               <CloseGlyph />
             </button>

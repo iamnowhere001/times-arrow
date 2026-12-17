@@ -220,7 +220,7 @@ export const WelcomeEmptyState: React.FC<WelcomeEmptyStateProps> = ({
               setIsDragOver(false);
             }}
             onDrop={() => setIsDragOver(false)}
-            className={`flex w-full flex-col items-center rounded-md border border-dashed px-6 py-5 transition-colors duration-200 ${
+            className={`flex w-full flex-col items-center rounded-md border border-dashed px-6 py-5 transition-colors duration-180 ${
               isDragOver
                 ? 'border-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.1)]'
                 : 'border-[var(--border-default)] bg-[var(--bg-glass)]'
@@ -232,7 +232,7 @@ export const WelcomeEmptyState: React.FC<WelcomeEmptyStateProps> = ({
             <button
               type="button"
               onClick={onImport}
-              className="mt-3 rounded-md bg-[var(--accent-blue)] px-6 py-2.5 text-body font-semibold text-[var(--accent-contrast)] shadow-sm transition-all duration-200 hover:bg-[var(--accent-blue-hover)] active:scale-[0.98]"
+              className="mt-3 rounded-md bg-[var(--accent-blue)] px-6 py-2.5 text-body font-semibold text-[var(--accent-contrast)] shadow-sm transition-all duration-180 hover:bg-[var(--accent-blue-hover)] active:scale-[0.98]"
             >
               导入文件或文件夹
             </button>
@@ -329,7 +329,7 @@ export const QuietEmptyState: React.FC<QuietEmptyStateProps> = ({
             <button
               type="button"
               onClick={onShowAll}
-              className="rounded-md border border-[var(--border-default)] bg-[var(--bg-glass)] px-5 py-2.5 text-body-lg font-medium text-[var(--text-primary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] active:scale-[0.98]"
+              className="rounded-md border border-[var(--border-default)] bg-[var(--bg-glass)] px-5 py-2.5 text-body-lg font-medium text-[var(--text-primary)] transition-all duration-180 hover:bg-[var(--bg-glass-hover)] active:scale-[0.98]"
             >
               {showAllLabel}
             </button>
@@ -338,7 +338,7 @@ export const QuietEmptyState: React.FC<QuietEmptyStateProps> = ({
             <button
               type="button"
               onClick={onClearSearch}
-              className="rounded-md border border-[var(--border-default)] bg-[var(--bg-glass)] px-5 py-2.5 text-body-lg font-medium text-[var(--text-primary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] active:scale-[0.98]"
+              className="rounded-md border border-[var(--border-default)] bg-[var(--bg-glass)] px-5 py-2.5 text-body-lg font-medium text-[var(--text-primary)] transition-all duration-180 hover:bg-[var(--bg-glass-hover)] active:scale-[0.98]"
             >
               清除搜索
             </button>

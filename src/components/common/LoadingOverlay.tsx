@@ -53,7 +53,7 @@ const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
         <div className="mt-3 h-1 overflow-hidden rounded-full bg-[var(--bg-glass-hover)]">
           {hasTotal ? (
             <div
-              className="h-full rounded-full bg-[linear-gradient(90deg,var(--accent-blue),var(--accent-cyan))] transition-[width] duration-500 ease-out"
+              className="h-full rounded-full bg-[linear-gradient(90deg,var(--accent-blue),var(--accent-cyan))] transition-[width] duration-320 ease-out"
               style={{ width: `${Math.max(2, percent)}%` }}
             />
           ) : (
@@ -79,7 +79,7 @@ const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
         {onCancel && (
           <button
             onClick={onCancel}
-            className="mt-4 h-8 w-full rounded-lg border border-[var(--border-default)] text-caption font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.99]"
+            className="mt-4 h-8 w-full rounded-lg border border-[var(--border-default)] text-caption font-medium text-[var(--text-secondary)] transition-colors duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.99]"
           >
             取消
           </button>

@@ -148,7 +148,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
           type="button"
           onClick={onConfirm}
           disabled={isBusy}
-          className="rounded-lg px-4 py-2 text-body-lg font-semibold text-[var(--accent-contrast)] transition-all duration-200 hover:opacity-90 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+          className="rounded-lg px-4 py-2 text-body-lg font-semibold text-[var(--accent-contrast)] transition-all duration-180 hover:opacity-90 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
           style={{ backgroundColor: accent }}
         >
           {isBusy ? '处理中…' : confirmLabel}

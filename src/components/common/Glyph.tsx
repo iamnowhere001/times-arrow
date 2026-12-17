@@ -30,7 +30,7 @@ export interface GlyphProps {
 
 const Glyph = ({
   size = 18,
-  strokeWidth = 1.7,
+  strokeWidth = 1.6,
   fill = 'none',
   stroke = 'currentColor',
   strokeLinejoin = 'round',

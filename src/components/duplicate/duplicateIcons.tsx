@@ -20,7 +20,7 @@ export const ChevronIcon = ({ expanded }: { expanded: boolean }) => (
   <Glyph
     size={14}
     strokeWidth={2.2}
-    className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${expanded ? 'rotate-90' : ''}`}
+    className={`h-3.5 w-3.5 shrink-0 transition-transform duration-180 ${expanded ? 'rotate-90' : ''}`}
   >
     <path d="M9 5l7 7-7 7" />
   </Glyph>

@@ -81,7 +81,7 @@ export default function PlaceListPanel({
             strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className={`transition-transform duration-200 ${collapsed ? '-rotate-90' : ''}`}
+            className={`transition-transform duration-180 ${collapsed ? '-rotate-90' : ''}`}
           >
             <polyline points="6 9 12 15 18 9"></polyline>
           </svg>

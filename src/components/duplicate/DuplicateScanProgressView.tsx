@@ -77,7 +77,7 @@ export default function DuplicateScanProgressView({
           className="h-2 rounded-full bg-[var(--bg-glass-hover)] overflow-hidden"
         >
           <div
-            className="h-full rounded-full bg-[linear-gradient(90deg,var(--accent-blue),var(--accent-blue-hover))] transition-[width] duration-200 ease-out"
+            className="h-full rounded-full bg-[linear-gradient(90deg,var(--accent-blue),var(--accent-blue-hover))] transition-[width] duration-180 ease-out"
             style={{ width: `${percent}%` }}
           />
         </div>
@@ -106,7 +106,7 @@ export default function DuplicateScanProgressView({
         <div className="mt-5 flex justify-center">
           <button
             onClick={onCancel}
-            className="px-4 py-1.5 text-caption font-medium text-[var(--text-secondary)] border border-[var(--border-default)] rounded-lg hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] transition-all duration-200 active:scale-[0.98]"
+            className="px-4 py-1.5 text-caption font-medium text-[var(--text-secondary)] border border-[var(--border-default)] rounded-lg hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] transition-all duration-180 active:scale-[0.98]"
           >
             取消检测
           </button>

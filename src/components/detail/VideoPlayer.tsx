@@ -666,7 +666,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
       {/* 控制条 */}
       {status !== 'error' && (
         <div
-          className={`absolute bottom-0 left-0 right-0 z-20 px-4 pb-3 pt-10 bg-gradient-to-t from-[rgba(0,0,0,0.82)] via-[rgba(0,0,0,0.4)] to-transparent transition-opacity duration-300 ${
+          className={`absolute bottom-0 left-0 right-0 z-20 px-4 pb-3 pt-10 bg-gradient-to-t from-[rgba(0,0,0,0.82)] via-[rgba(0,0,0,0.4)] to-transparent transition-opacity duration-240 ${
             showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'
           }`}
           onClick={(e) => e.stopPropagation()}

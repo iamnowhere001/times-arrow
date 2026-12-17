@@ -80,7 +80,7 @@ const SortControl: React.FC<SortControlProps> = ({ sortConfig, onSort }) => {
         aria-haspopup="menu"
         aria-expanded={isOpen}
         title={`排序：${current.label}（${directionLabel}）`}
-        className={`flex h-8 items-center gap-1.5 rounded-md border px-2 transition-all duration-200 active:scale-[0.97] ${
+        className={`flex h-8 items-center gap-1.5 rounded-md border px-2 transition-all duration-180 active:scale-[0.97] ${
           isOpen
             ? 'border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.15)] text-[var(--accent-blue)]'
             : 'border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]'
@@ -115,7 +115,7 @@ const SortControl: React.FC<SortControlProps> = ({ sortConfig, onSort }) => {
                   if (!active) onSort(opt.key);
                   setIsOpen(false);
                 }}
-                className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-body transition-colors duration-150 ${
+                className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-body transition-colors duration-120 ${
                   active
                     ? 'bg-[rgba(var(--accent-blue-rgb),0.14)] font-medium text-[var(--accent-blue)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]'
@@ -135,7 +135,7 @@ const SortControl: React.FC<SortControlProps> = ({ sortConfig, onSort }) => {
               onSort(sortConfig.key);
               setIsOpen(false);
             }}
-            className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-body text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+            className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-body text-[var(--text-secondary)] transition-colors duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
           >
             <SwapIcon />
             反转排序方向

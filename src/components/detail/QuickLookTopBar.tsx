@@ -39,7 +39,7 @@ const QuickLookTopBar: React.FC<QuickLookTopBarProps> = ({
   return (
     <div
       aria-hidden={!showControls}
-      className={`absolute top-6 left-0 right-0 flex justify-center z-30 transition-opacity duration-500 ${chromeClass}`}
+      className={`absolute top-6 left-0 right-0 flex justify-center z-30 transition-opacity duration-320 ${chromeClass}`}
       onClick={(e) => e.stopPropagation()}
     >
       <div className="glass-surface glass-surface--strong max-w-[min(72vw,560px)] px-6 py-2 rounded-full flex items-center gap-4 text-body-lg font-medium text-[rgba(255,255,255,0.95)]">

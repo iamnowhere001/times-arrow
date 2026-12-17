@@ -282,7 +282,7 @@ const TimelineAtlasBase: React.FC<TimelineAtlasProps> = ({
                     className="flex h-full min-w-0 flex-1 items-end justify-center"
                   >
                     <span
-                      className={`w-full max-w-[18px] rounded-t-[1px] transition-[height,background-color,opacity] duration-150 ${
+                      className={`w-full max-w-[18px] rounded-t-[1px] transition-[height,background-color,opacity] duration-120 ${
                         active
                           ? 'bg-[var(--accent-blue)] opacity-100'
                           : preview

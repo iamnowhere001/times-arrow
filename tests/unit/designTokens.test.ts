@@ -97,7 +97,7 @@ describe('字号下限（D14）', () => {
 });
 
 describe('排版与圆角阶梯（P2-1 / P2-2）', () => {
-  it('@theme 定义了完整字号阶梯与 4 档圆角', () => {
+  it('@theme 定义了完整字号阶梯与 6 档圆角（每档唯一值）', () => {
     const expected: Record<string, string> = {
       '--text-micro': '11px',
       '--text-caption': '12px',
@@ -109,16 +109,15 @@ describe('排版与圆角阶梯（P2-1 / P2-2）', () => {
       '--text-display-sm': '22px',
       '--text-display': '26px',
       '--radius-xs': '4px',
-      '--radius-sm': '8px',
-      '--radius-md': '12px',
-      '--radius-lg': '16px',
+      '--radius-sm': '6px',
+      '--radius-md': '8px',
+      '--radius-lg': '12px',
+      '--radius-xl': '16px',
+      '--radius-2xl': '20px',
     };
     for (const [token, value] of Object.entries(expected)) {
       expect(tokenValue(themeBlock, token), `${token} 应在 @theme 定义`).toBe(value);
     }
-    // 旧的大圆角档位退到 16，避免 18 / 20 / 24 混用
-    expect(tokenValue(themeBlock, '--radius-xl')).toBe('16px');
-    expect(tokenValue(themeBlock, '--radius-2xl')).toBe('16px');
   });
 
   it('主界面不再写显式 px 字号（统一走 text-* 阶梯）', () => {

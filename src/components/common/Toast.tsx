@@ -104,7 +104,7 @@ const Toast: React.FC<ToastProps> = ({ message, type = 'info', onClose, duration
     <div
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className={`glass-surface glass-surface--strong pointer-events-auto relative flex items-center gap-3 overflow-hidden rounded-2xl px-4 py-3 ring-1 transition-[transform,opacity] duration-300 ease-spring ${
+      className={`glass-surface glass-surface--strong pointer-events-auto relative flex items-center gap-3 overflow-hidden rounded-2xl px-4 py-3 ring-1 transition-[transform,opacity] duration-240 ease-spring ${
         isLeaving
           ? 'translate-y-3 opacity-0'
           : isVisible

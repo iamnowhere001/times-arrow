@@ -26,7 +26,7 @@ export default function MapZoomControls({ onZoomIn, onReset, onZoomOut }: MapZoo
         onClick={onZoomIn}
         title="放大"
         aria-label="放大"
-        className="flex h-8 w-8 items-center justify-center text-[var(--text-secondary)] transition-all duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.95]"
+        className="flex h-8 w-8 items-center justify-center text-[var(--text-secondary)] transition-all duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.95]"
       >
         <PlusIcon size={15} strokeWidth={2} />
       </button>
@@ -36,7 +36,7 @@ export default function MapZoomControls({ onZoomIn, onReset, onZoomOut }: MapZoo
         onClick={onReset}
         title="回到全部地点"
         aria-label="回到全部地点"
-        className="flex h-8 w-8 items-center justify-center text-[var(--text-secondary)] transition-all duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.95]"
+        className="flex h-8 w-8 items-center justify-center text-[var(--text-secondary)] transition-all duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.95]"
       >
         <CrosshairIcon />
       </button>
@@ -46,7 +46,7 @@ export default function MapZoomControls({ onZoomIn, onReset, onZoomOut }: MapZoo
         onClick={onZoomOut}
         title="缩小"
         aria-label="缩小"
-        className="flex h-8 w-8 items-center justify-center text-[var(--text-secondary)] transition-all duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.95]"
+        className="flex h-8 w-8 items-center justify-center text-[var(--text-secondary)] transition-all duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.95]"
       >
         <MinusIcon />
       </button>

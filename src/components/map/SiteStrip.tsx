@@ -146,7 +146,7 @@ export default function SiteStrip({ site, onClose, onOpenPhoto }: SiteStripProps
                 type="button"
                 onClick={() => onOpenPhoto(photo)}
                 title={photo.name}
-                className="group relative h-[84px] w-[84px] shrink-0 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] transition-[transform,border-color,box-shadow] duration-200 ease-entrance hover:-translate-y-0.5 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-md)] focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] active:translate-y-0"
+                className="group relative h-[84px] w-[84px] shrink-0 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] transition-[transform,border-color,box-shadow] duration-180 ease-entrance hover:-translate-y-0.5 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-md)] focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] active:translate-y-0"
               >
                 <ThumbImage
                   photo={photo}
@@ -171,11 +171,11 @@ export default function SiteStrip({ site, onClose, onOpenPhoto }: SiteStripProps
           {/* 边缘渐隐：哪一端还有照片，哪一端才亮 */}
           <div
             aria-hidden
-            className={`pointer-events-none absolute inset-y-0 left-0 w-7 bg-gradient-to-r from-[var(--bg-elevated)] to-transparent transition-opacity duration-200 ${stripEdge.left ? 'opacity-100' : 'opacity-0'}`}
+            className={`pointer-events-none absolute inset-y-0 left-0 w-7 bg-gradient-to-r from-[var(--bg-elevated)] to-transparent transition-opacity duration-180 ${stripEdge.left ? 'opacity-100' : 'opacity-0'}`}
           />
           <div
             aria-hidden
-            className={`pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[var(--bg-elevated)] to-transparent transition-opacity duration-200 ${stripEdge.right ? 'opacity-100' : 'opacity-0'}`}
+            className={`pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[var(--bg-elevated)] to-transparent transition-opacity duration-180 ${stripEdge.right ? 'opacity-100' : 'opacity-0'}`}
           />
         </div>
       </div>

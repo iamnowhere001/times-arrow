@@ -44,12 +44,12 @@
      整个界面只在这一处破例，好让时间有重量。 */
   --font-display: 'New York', ui-serif, Georgia, 'Times New Roman', serif;
 
-  /* 与 macOS 一致的「快出慢入」缓动：弹层 / 抽屉 / 悬浮控件统一用这条曲线，
-     起步即跟手、收尾长而轻，避免网页常见的 ease-in-out 拖沓感 */
-  --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
-  /* 出场（元素进入视线的落位曲线）：快启动、长尾收束。
-     与 --ease-smooth 同一档「跟手但不拖沓」，全局弹层 / 抽屉 / 列表切换共用。 */
-  --ease-entrance: cubic-bezier(0.16, 1, 0.3, 1);
+  /* 两条曲线讲清两种运动：落位（ease-out）与回弹（ease-spring）。
+     --ease-out 覆盖 Tailwind 默认的 ease-out 工具类：起步即跟手、收尾长而轻；
+     --ease-smooth / --ease-entrance 是它的旧名，保留为别名，老样式不必逐条改。 */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-smooth: cubic-bezier(0.2, 0, 0, 1);
+  --ease-entrance: cubic-bezier(0.2, 0, 0, 1);
   /* 回弹（短距离、有生命感的那一下）：只给「刚刚发生了什么」用 ——
      弹窗落位、Toast 进场、分段控件的滑块。长距离位移不用它，否则会晃。 */
   --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
@@ -109,15 +109,16 @@
   /* 中文分组标题不能靠大写拉开节奏，只给一点字距让「分组」与「行」分开 */
   --tracking-caps: 0.04em;
 
-  /* 圆角阶梯（P2-2）：4 / 8 / 12 / 16 四档 + 胶囊。
-     收敛后 rounded-sm / md / lg 与四档一一对应，rounded-xl / 2xl 退到 16，
-     不再出现 18 / 20 / 24 混用；胶囊形状只留给状态标记。 */
+  /* 圆角阶梯：4 / 6 / 8 / 12 / 16 / 20 六档 + 胶囊。
+     每一档都有唯一名字 —— 此前 lg / xl / 2xl 都是 16px，三个名字一个值，
+     76% 的圆角都落在 16px，32px 按钮套 12px 后看上去像胶囊。
+     同心规则：内圆角 = 外圆角 − 内距；控件圆角不超过控件高度的三分之一。 */
   --radius-xs: 4px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
   --radius-xl: 16px;
-  --radius-2xl: 16px;
+  --radius-2xl: 20px;
   --radius-full: 9999px;
 }
 
@@ -250,27 +251,24 @@
   --accent-contrast-soft: rgba(26, 20, 9, 0.16);
 
   --border-subtle: rgba(255, 246, 232, 0.07);
+  /* 0.5px 发丝线：玻璃边缘、照片内描边、分隔。比 1px 更轻，只负责勾边 */
+  --border-hairline: rgba(255, 246, 232, 0.06);
   --border-default: rgba(255, 246, 232, 0.12);
   --border-hover: rgba(255, 246, 232, 0.2);
   --border-sidebar-divider: rgba(255, 242, 220, 0.12);
 
-  /* 阴影统一压向暖黑，取消彩色光晕。
-     每一档都是「贴地接触影 + 弥散环境影」两层，浮层才像悬在界面上方，
-     而不是网页里那种一团均匀的 box-shadow。最外层 0.5px 描边是 macOS
-     浮窗的极细亮边，在暗色玻璃上负责勾出边界。 */
+  /* 浮起只回答「离界面多远」一件事：rest / raised / float / overlay 四档，
+     外加照片的静止与悬停两档。sm / md / lg / xl / 2xl 是四档的旧名，
+     2xl 与 xl 同值（遮罩层）。彩色 glow 全部删除 —— 暗房里只有一盏安全灯，
+     不在元素背后再点三盏。每一档都是「贴地接触影 + 弥散环境影」两层；
+     最外层 0.5px 描边是 macOS 浮窗的极细亮边，在暗色玻璃上负责勾出边界。 */
   --shadow-sm: 0 1px 1px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.24);
   --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.26), 0 6px 18px rgba(0, 0, 0, 0.3);
   --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.28), 0 14px 34px rgba(0, 0, 0, 0.34);
   --shadow-xl:
     0 4px 10px rgba(0, 0, 0, 0.3), 0 24px 56px rgba(0, 0, 0, 0.4),
     0 0 0 0.5px rgba(255, 246, 232, 0.06);
-  /* 最重的一层落影：弹窗 / QuickLook 镀铬。浅色主题在 .light-theme 另给暖棕值 */
-  --shadow-2xl:
-    0 8px 18px rgba(0, 0, 0, 0.32), 0 36px 88px rgba(0, 0, 0, 0.48),
-    0 0 0 0.5px rgba(255, 246, 232, 0.07);
-  --shadow-glow-blue: 0 6px 20px rgba(var(--safelight-rgb), 0.18);
-  --shadow-glow-purple: 0 0 24px rgba(180, 131, 60, 0.2);
-  --shadow-glow-cyan: 0 0 24px rgba(227, 184, 113, 0.18);
+  --shadow-2xl: var(--shadow-xl);
   --shadow-inner: inset 0 1px 0 rgba(255, 246, 232, 0.05);
   /* 纸面上的照片：一层贴地的接触影 + 一层弥散的落影。
      静止时照片要「放」在纸面上，而不是「贴」在上面 */
@@ -289,10 +287,15 @@
      那是 v4 的主题命名空间，backdrop-blur-sm 会生成
      blur(var(--blur-sm))，覆盖成完整滤镜值就成了非法值，整条 backdrop-filter 失效。 */
 
-  --transition-fast: 150ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  --transition-normal: 250ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  --transition-slow: 400ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  --transition-bounce: 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* 四档时长：状态响应 120 / 小元素出现 180 / 弹层与视图 240 / 必须被看见的位移 320。
+     旧名 --transition-* 保留为别名；退出永远比进入快一档。 */
+  --duration-quick: 120ms;
+  --duration-base: 180ms;
+  --duration-enter: 240ms;
+  --duration-slow: 320ms;
+  --transition-fast: 120ms var(--ease-out);
+  --transition-normal: 240ms var(--ease-out);
+  --transition-slow: 320ms var(--ease-out);
 
   --scroll-thumb: rgba(255, 246, 232, 0.14);
   --scroll-thumb-hover: rgba(255, 246, 232, 0.26);
@@ -402,6 +405,7 @@
   --accent-contrast-soft: rgba(255, 255, 255, 0.22);
 
   --border-subtle: rgba(26, 22, 17, 0.07);
+  --border-hairline: rgba(26, 22, 17, 0.06);
   --border-default: rgba(26, 22, 17, 0.11);
   --border-hover: rgba(26, 22, 17, 0.17);
   --border-sidebar-divider: rgba(110, 82, 46, 0.16);
@@ -413,12 +417,7 @@
   --shadow-xl:
     0 4px 10px rgba(26, 22, 17, 0.08), 0 28px 64px rgba(26, 22, 17, 0.12),
     0 0 0 0.5px rgba(26, 22, 17, 0.06);
-  --shadow-2xl:
-    0 8px 18px rgba(26, 22, 17, 0.1), 0 40px 96px rgba(26, 22, 17, 0.16),
-    0 0 0 0.5px rgba(26, 22, 17, 0.07);
-  --shadow-glow-blue: 0 6px 18px rgba(166, 99, 21, 0.14);
-  --shadow-glow-purple: 0 0 20px rgba(140, 90, 43, 0.16);
-  --shadow-glow-cyan: 0 0 20px rgba(138, 106, 42, 0.16);
+  --shadow-2xl: var(--shadow-xl);
   --shadow-inner: inset 0 1px 0 rgba(255, 255, 255, 0.6);
   --shadow-photo: 0 1px 2px rgba(26, 22, 17, 0.07), 0 10px 26px -14px rgba(26, 22, 17, 0.24);
   --shadow-photo-hover: 0 8px 18px rgba(26, 22, 17, 0.14), 0 18px 36px -10px rgba(26, 22, 17, 0.34);
@@ -948,19 +947,17 @@ input[type='range']::-webkit-slider-thumb:hover {
   outline: none;
 }
 :focus-visible {
-  outline: 2px solid rgba(var(--accent-blue-rgb), 0.85);
-  outline-offset: 2px;
-}
-button:focus-visible,
-[role='button']:focus-visible,
-input[type='checkbox']:focus-visible,
-input[type='radio']:focus-visible {
-  outline-offset: 1px;
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 0;
+  /* 双环：2px 琥珀实线之外再铺 4px 20% 琥珀光晕，像是灯下的一圈散光。
+     只给键盘焦点 —— 鼠标点按不出现，不打扰日常操作。 */
+  box-shadow: 0 0 0 4px rgba(var(--accent-blue-rgb), 0.2);
 }
 
 /* 窗口失焦：焦点环收掉存在感，和 macOS 原生控件一致 */
 html.window-inactive :focus-visible {
   outline-color: var(--border-hover);
+  box-shadow: none;
 }
 
 /* 键盘键位提示（快捷键提示条） */

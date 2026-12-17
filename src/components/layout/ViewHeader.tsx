@@ -44,7 +44,7 @@ export default function ViewHeader({ updatePill, progress, children }: ViewHeade
           aria-hidden="true"
         >
           <div
-            className="h-full bg-[var(--accent-blue)] transition-[width] duration-200 ease-out"
+            className="h-full bg-[var(--accent-blue)] transition-[width] duration-180 ease-out"
             style={{ width: `${Math.max(2, Math.min(100, progress))}%` }}
           />
         </div>

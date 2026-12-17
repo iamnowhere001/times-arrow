@@ -250,7 +250,7 @@ const TagManagerModal: React.FC<TagManagerModalProps> = ({ isOpen, tags, onClose
                     </div>
                   ) : (
                     <div
-                      className={`flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors duration-150 ${
+                      className={`flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors duration-120 ${
                         isMergeSource
                           ? 'bg-[rgba(var(--accent-blue-rgb),0.12)]'
                           : 'hover:bg-[var(--bg-glass-hover)]'
@@ -314,7 +314,7 @@ const TagManagerModal: React.FC<TagManagerModalProps> = ({ isOpen, tags, onClose
                           合并到此
                         </button>
                       ) : (
-                        <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover/tag:opacity-100 group-focus-within/tag:opacity-100">
+                        <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-120 group-hover/tag:opacity-100 group-focus-within/tag:opacity-100">
                           <button
                             type="button"
                             onClick={() => {

@@ -483,7 +483,7 @@ const BurstView: React.FC<BurstViewProps> = ({
             type="button"
             onClick={rescan}
             disabled={isGrouping}
-            className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 text-body font-medium text-[var(--text-secondary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
+            className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 text-body font-medium text-[var(--text-secondary)] transition-all duration-180 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
           >
             <RefreshIcon size={14} />
             重新识别
@@ -494,7 +494,7 @@ const BurstView: React.FC<BurstViewProps> = ({
               disabled={bulkTargets.length === 0}
               onClick={() => onRequestDelete(bulkTargets)}
               title={`保留每组首选（含手动指定），把其余 ${bulkTargets.length} 张交给删除确认`}
-              className="flex h-8 items-center gap-1.5 rounded-lg border border-[rgba(var(--accent-orange-rgb),0.32)] bg-[rgba(var(--accent-orange-rgb),0.1)] px-3 text-body font-medium text-[var(--text-primary)] transition-all duration-200 hover:bg-[rgba(var(--accent-orange-rgb),0.16)] disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
+              className="flex h-8 items-center gap-1.5 rounded-lg border border-[rgba(var(--accent-orange-rgb),0.32)] bg-[rgba(var(--accent-orange-rgb),0.1)] px-3 text-body font-medium text-[var(--text-primary)] transition-all duration-180 hover:bg-[rgba(var(--accent-orange-rgb),0.16)] disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
             >
               保留每组最佳
               <span className="tabular-nums opacity-75">{bulkTargets.length}</span>

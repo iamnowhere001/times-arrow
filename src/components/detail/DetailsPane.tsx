@@ -206,12 +206,12 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
   const drawerOuterClass = `relative h-full overflow-hidden ${
     isResizing
       ? ''
-      : `transition-[width] duration-300 ease-entrance ${isDetailsPaneOpen ? 'delay-0' : 'delay-[60ms]'}`
+      : `transition-[width] duration-240 ease-entrance ${isDetailsPaneOpen ? 'delay-0' : 'delay-[60ms]'}`
   }`;
   const drawerContentClass = `transition-[opacity,transform] ease-entrance ${
     isDetailsPaneOpen
-      ? 'opacity-100 translate-x-0 duration-200 delay-[80ms]'
-      : 'opacity-0 translate-x-2 duration-150 delay-0'
+      ? 'opacity-100 translate-x-0 duration-180 delay-[80ms]'
+      : 'opacity-0 translate-x-2 duration-120 delay-0'
   }`;
 
   useEffect(() => {
@@ -340,7 +340,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
       onDoubleClick={() => onWidthChange(380)}
       onKeyDown={resizeByKeyboard}
       title="拖拽调整详情面板宽度（双击复位）"
-      className="absolute left-0 top-0 z-30 h-full w-1.5 -translate-x-1/2 cursor-col-resize bg-transparent transition-colors duration-150 hover:bg-[rgba(var(--accent-blue-rgb),0.2)] focus-visible:bg-[rgba(var(--accent-blue-rgb),0.24)] focus-visible:outline-none"
+      className="absolute left-0 top-0 z-30 h-full w-1.5 -translate-x-1/2 cursor-col-resize bg-transparent transition-colors duration-120 hover:bg-[rgba(var(--accent-blue-rgb),0.2)] focus-visible:bg-[rgba(var(--accent-blue-rgb),0.24)] focus-visible:outline-none"
     />
   ) : null;
 
@@ -407,7 +407,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
             onClick={() => layoutActions.setDetailsPaneOpen(false)}
             title="关闭详情面板"
             aria-label="关闭详情面板"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--text-tertiary)] transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)] focus-visible:outline-hidden"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--text-tertiary)] transition-colors duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)] focus-visible:outline-hidden"
           >
             <Glyph size={14} strokeWidth={2}>
               <path d="M6 18L18 6M6 6l12 12" />
@@ -449,7 +449,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                     低对比「启用 / 已启用」去重复轨道已经表达过的信息。 */}
                 {isImage && (
                   <div
-                    className={`rounded-md border bg-[var(--bg-glass)] transition-colors duration-200 ${
+                    className={`rounded-md border bg-[var(--bg-glass)] transition-colors duration-180 ${
                       isExportMode
                         ? 'border-[rgba(var(--accent-blue-rgb),0.3)]'
                         : 'border-[var(--border-subtle)]'
@@ -490,14 +490,14 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                           在浅色相纸上会被读成禁用，所以补一道描边（与关于页同款） */}
                       <span
                         aria-hidden="true"
-                        className={`flex h-5 w-9 shrink-0 items-center rounded-full border px-[3px] transition-colors duration-200 ${
+                        className={`flex h-5 w-9 shrink-0 items-center rounded-full border px-[3px] transition-colors duration-180 ${
                           isExportMode
                             ? 'border-transparent bg-[var(--accent-blue)]'
                             : 'border-[var(--border-default)] bg-[var(--bg-glass-active)]'
                         }`}
                       >
                         <span
-                          className={`h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-entrance ${
+                          className={`h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-180 ease-entrance ${
                             isExportMode ? 'translate-x-[14px]' : 'translate-x-0'
                           }`}
                         />
@@ -525,7 +525,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                                 role="radio"
                                 aria-checked={exportSettings.format === fmt}
                                 onClick={() => setExportSettings((s) => ({ ...s, format: fmt }))}
-                                className={`flex-1 rounded-sm py-1 text-body font-medium transition-colors duration-150 ${
+                                className={`flex-1 rounded-sm py-1 text-body font-medium transition-colors duration-120 ${
                                   exportSettings.format === fmt
                                     ? 'bg-[var(--bg-glass-active)] text-[var(--text-primary)]'
                                     : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]'

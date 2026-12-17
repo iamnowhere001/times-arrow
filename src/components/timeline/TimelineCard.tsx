@@ -12,7 +12,7 @@ const PlayOverlay = () => (
     aria-hidden
     className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
   >
-    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white/95 ring-1 ring-white/20 backdrop-blur-[1px] transition-transform duration-300 ease-entrance group-hover:scale-110">
+    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white/95 ring-1 ring-white/20 backdrop-blur-[1px] transition-transform duration-240 ease-entrance group-hover:scale-110">
       <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
         <polygon points="6 3 20 12 6 21 6 3"></polygon>
       </svg>
@@ -131,13 +131,13 @@ const TimelineCard = memo(function TimelineCard({
       onPointerLeave={handlePointerLeave}
       title={photo.name}
       style={{ width: resolvedWidth, height }}
-      className="group relative shrink-0 snap-start overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-[var(--shadow-photo)] outline-hidden transition-[transform,box-shadow,border-color] duration-300 ease-entrance hover:z-[9] hover:-translate-y-1 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-lg)] focus-visible:z-[25] focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] focus-visible:ring-offset-0 active:translate-y-0"
+      className="group relative shrink-0 snap-start overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-[var(--shadow-photo)] outline-hidden transition-[transform,box-shadow,border-color] duration-240 ease-entrance hover:z-[9] hover:-translate-y-1 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-lg)] focus-visible:z-[25] focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] focus-visible:ring-offset-0 active:translate-y-0"
     >
       {everActive ? (
         <ThumbImage
           photo={photo}
           size={thumbSize}
-          className="animate-fadeIn h-full w-full object-cover transition-transform duration-500 ease-entrance group-hover:scale-[1.03]"
+          className="animate-fadeIn h-full w-full object-cover transition-transform duration-320 ease-entrance group-hover:scale-[1.03]"
           alt={photo.name}
         />
       ) : (
@@ -174,8 +174,8 @@ const TimelineCard = memo(function TimelineCard({
       )}
 
       {/* 悬停 / 聚焦信息层：文件名 + 拍摄时间 + 机型；文字轻轻上浮，别让整块遮罩硬切 */}
-      <span className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-end bg-gradient-to-t from-black/72 via-black/10 to-transparent p-2.5 text-left opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
-        <span className="flex translate-y-1 flex-col transition-transform duration-200 ease-out group-hover:translate-y-0 group-focus-visible:translate-y-0">
+      <span className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-end bg-gradient-to-t from-black/72 via-black/10 to-transparent p-2.5 text-left opacity-0 transition-opacity duration-180 group-hover:opacity-100 group-focus-visible:opacity-100">
+        <span className="flex translate-y-1 flex-col transition-transform duration-180 ease-out group-hover:translate-y-0 group-focus-visible:translate-y-0">
           <span className="truncate text-micro font-medium text-white/95">{photo.name}</span>
           {(dateLabel || deviceLabel) && (
             <span className="truncate font-numeric text-caption tabular-nums text-white/65">

@@ -49,14 +49,14 @@ export default function DuplicateIntroState({
           {canRestore && (
             <button
               onClick={onRestoreLastScan}
-              className="px-4 py-2 text-body-lg font-semibold rounded-xl text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.25)] transition-all duration-200 hover:brightness-110 active:scale-[0.98]"
+              className="px-4 py-2 text-body-lg font-semibold rounded-xl text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.25)] transition-all duration-180 hover:brightness-110 active:scale-[0.98]"
             >
               接着上次看
             </button>
           )}
           <button
             onClick={onRecheck}
-            className={`px-5 py-2 text-body-lg rounded-xl transition-all duration-200 active:scale-[0.98] ${
+            className={`px-5 py-2 text-body-lg rounded-xl transition-all duration-180 active:scale-[0.98] ${
               canRestore
                 ? 'font-medium text-[var(--text-secondary)] border border-[var(--border-default)] bg-[var(--bg-glass)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)]'
                 : 'font-semibold text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.25)] hover:brightness-110'

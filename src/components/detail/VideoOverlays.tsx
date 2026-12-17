@@ -32,7 +32,7 @@ export const VideoCenterPlay: React.FC<{
       onTogglePlay();
     }}
     aria-label="播放"
-    className="glass-surface absolute z-10 flex items-center justify-center w-20 h-20 rounded-full text-[rgba(255,255,255,0.95)] transition-transform duration-200 hover:scale-105 active:scale-95"
+    className="glass-surface absolute z-10 flex items-center justify-center w-20 h-20 rounded-full text-[rgba(255,255,255,0.95)] transition-transform duration-180 hover:scale-105 active:scale-95"
   >
     {currentTime >= duration - 0.5 && duration > 0 ? (
       <Glyph size={30}>
@@ -79,7 +79,7 @@ export const VideoErrorOverlay: React.FC<{
               e.stopPropagation();
               onOpenExternal();
             }}
-            className="px-3.5 py-1.5 text-caption font-medium rounded-lg text-[rgba(255,255,255,0.95)] bg-[rgba(255,255,255,0.2)] border border-[rgba(255,255,255,0.28)] hover:bg-[rgba(255,255,255,0.3)] transition-all duration-200 active:scale-[0.98]"
+            className="px-3.5 py-1.5 text-caption font-medium rounded-lg text-[rgba(255,255,255,0.95)] bg-[rgba(255,255,255,0.2)] border border-[rgba(255,255,255,0.28)] hover:bg-[rgba(255,255,255,0.3)] transition-all duration-180 active:scale-[0.98]"
           >
             用其他应用打开
           </button>
@@ -91,7 +91,7 @@ export const VideoErrorOverlay: React.FC<{
               e.stopPropagation();
               onRevealInFinder();
             }}
-            className="px-3.5 py-1.5 text-caption font-medium rounded-lg text-[rgba(255,255,255,0.82)] bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.18)] hover:bg-[rgba(255,255,255,0.16)] transition-all duration-200 active:scale-[0.98]"
+            className="px-3.5 py-1.5 text-caption font-medium rounded-lg text-[rgba(255,255,255,0.82)] bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.18)] hover:bg-[rgba(255,255,255,0.16)] transition-all duration-180 active:scale-[0.98]"
           >
             在访达中显示
           </button>

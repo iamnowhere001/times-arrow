@@ -79,7 +79,7 @@ const MovePhotosModal: React.FC<MovePhotosModalProps> = ({
                   disabled={busy}
                   onClick={() => onMove(person)}
                   title={`移动到「${displayPersonName(person)}」`}
-                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)] disabled:opacity-50"
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors duration-120 hover:bg-[var(--bg-glass-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)] disabled:opacity-50"
                 >
                   <span className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[var(--bg-card)]">
                     {person.coverUrl ? (

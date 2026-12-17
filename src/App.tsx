@@ -20,6 +20,7 @@ import { useDuplicateDetection } from '@/hooks/useDuplicateDetection';
 import { useBatchTags } from '@/hooks/useBatchTags';
 import { groupUnavailableSourcesByVolume, isPathInLibrary } from '@/lib/persistence/sources';
 import { buildFolderTree } from '@/lib/filter/folderTree';
+import { buildViewContext } from '@/lib/filter/viewContext';
 import Sidebar from '@/components/layout/Sidebar';
 import Toolbar from '@/components/layout/Toolbar';
 import SourceVolumeBanner from '@/components/layout/SourceVolumeBanner';
@@ -808,6 +809,28 @@ const App: React.FC = () => {
     // 数字用实际命中数：这批里被删掉 / 移出图库的条目不该继续计数
     return { count: visiblePhotos.length, onClear: () => setIsImportScopeOn(false) };
   }, [isImportScopeOn, recentImport, visiblePhotos.length]);
+
+  /** 顶栏内嵌轴与情境条的归属：默认态由顶栏一行说完；选中 / 收窄时才轮到情境条 */
+  const activeAlbumNameForBar =
+    activeManualAlbum?.name ?? albums.find((album) => album.id === activeAlbumId)?.name;
+  const isDefaultContextMode = useMemo(() => {
+    const ctx = buildViewContext({
+      filters,
+      searchQuery,
+      albumName: activeAlbumNameForBar,
+      location: locationBreadcrumb?.label
+        ? { label: locationBreadcrumb.label, canGoUp: !!locationBreadcrumb.canGoUp }
+        : null,
+    });
+    return selectedIds.size === 0 && !ctx.active && !importBatch;
+  }, [
+    activeAlbumNameForBar,
+    filters,
+    importBatch,
+    locationBreadcrumb,
+    searchQuery,
+    selectedIds.size,
+  ]);
 
   // 视频元数据回写（延迟合并落盘）与视图偏好落盘已随 hooks/useAppConfig 一并迁出
 
@@ -1652,6 +1675,20 @@ const App: React.FC = () => {
                   hasVideos={counts.videos > 0 || filters.durationFilter !== 'any'}
                   onFilterOpenChange={handleFilterOpenChange}
                   updatePill={updatePill}
+                  inlineView={
+                    isDefaultContextMode && visiblePhotos.length > 0
+                      ? {
+                          title: libraryViewLabel,
+                          count: visiblePhotos.length,
+                          sortConfig,
+                          onSort: handleSortChange,
+                          scale,
+                          onScaleChange: setScale,
+                          viewMode,
+                          setViewMode,
+                        }
+                      : null
+                  }
                 />
               </ErrorBoundary>
               <SourceVolumeBanner
@@ -1676,10 +1713,7 @@ const App: React.FC = () => {
                 filters={filters}
                 searchQuery={searchQuery}
                 searchHint={searchPinyinHint}
-                activeAlbumName={
-                  activeManualAlbum?.name ??
-                  albums.find((album) => album.id === activeAlbumId)?.name
-                }
+                activeAlbumName={activeAlbumNameForBar}
                 onPatch={updateFilters}
                 onResetFilters={resetFiltersWithExit}
                 onClearSearch={() => setSearchQuery('')}

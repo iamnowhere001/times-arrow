@@ -28,7 +28,7 @@ const ProgressRing: React.FC<{ percent: number }> = ({ percent }) => {
         stroke="currentColor"
         strokeDasharray={circumference}
         strokeDashoffset={offset}
-        className="text-[var(--accent-blue)] transition-[stroke-dashoffset] duration-200"
+        className="text-[var(--accent-blue)] transition-[stroke-dashoffset] duration-180"
       />
     </svg>
   );
@@ -146,7 +146,7 @@ const ActivityIndicator: React.FC = () => {
                     </div>
                     <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--bg-input)]">
                       <div
-                        className={`h-full rounded-full bg-[var(--accent-blue)] transition-[width] duration-200 ${
+                        className={`h-full rounded-full bg-[var(--accent-blue)] transition-[width] duration-180 ${
                           itemPercent === null ? 'w-1/3 animate-pulse' : ''
                         }`}
                         style={

@@ -28,7 +28,7 @@ const QuickLookCrossfade: React.FC<QuickLookCrossfadeProps> = ({
   return (
     <div
       aria-hidden
-      className={`absolute inset-0 z-0 flex items-center justify-center pointer-events-none transition-opacity duration-500 ${
+      className={`absolute inset-0 z-0 flex items-center justify-center pointer-events-none transition-opacity duration-320 ${
         hidden ? 'opacity-0' : 'opacity-100'
       }`}
       style={transform ? { transform } : undefined}

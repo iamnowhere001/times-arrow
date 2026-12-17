@@ -18,6 +18,8 @@ import { FunnelIcon } from '@/components/icons';
 import Glyph from '@/components/common/Glyph';
 import ActivityIndicator from '@/components/common/ActivityIndicator';
 import SidebarToggleButton from '@/components/layout/SidebarToggleButton';
+import ViewControls from '@/components/layout/ViewControls';
+import type { SortConfig, SortKey, ViewMode } from '@/types';
 
 interface ToolbarProps {
   /** 图库是否有照片：空库时详情面板没有内容可展示，开关一并隐藏 */
@@ -43,6 +45,22 @@ interface ToolbarProps {
   onFilterOpenChange?: (isOpen: boolean) => void;
   /** 左栏收起时补位显示的更新胶囊（展开时由侧栏顶带承担） */
   updatePill?: UpdatePillState;
+  /**
+   * 默认态的内嵌轴：视图标题 + 计数 + 浏览控制。
+   * 顶栏与情境条合成一条 48px 后，「我在看什么」与「怎么看」都落进这一行；
+   * 只有进入选中态或收窄态时，情境条才作为第二行滑出来。
+   * 空库（没有照片也没有上下文）时传 null，整条轴不出现。
+   */
+  inlineView?: {
+    title: string;
+    count: number;
+    sortConfig: SortConfig;
+    onSort: (key: SortKey) => void;
+    scale: number;
+    onScaleChange: (scale: number) => void;
+    viewMode: ViewMode;
+    setViewMode: (mode: ViewMode) => void;
+  } | null;
 }
 
 /** 工具栏用的其他图标（侧栏开关已收敛到 layout/SidebarToggleButton） */
@@ -117,9 +135,9 @@ const ToolButton: React.FC<ToolButtonProps> = ({
   const [focused, setFocused] = useState(false);
   const highlighted = hovered || focused;
   const showTooltip = highlighted && !disabled;
-  /** 顶带统一一条 40px 的高度，控件随之收成 28 / 32 两档 */
+  /** 顶带统一 48px 的高度，控件随之收成 28 / 32 两档；圆角不超过高度的三分之一 */
   const dim = size === 'sm' ? 'w-7 h-7' : 'w-8 h-8';
-  const radius = size === 'sm' ? 'rounded-lg' : 'rounded-md';
+  const radius = size === 'sm' ? 'rounded-sm' : 'rounded-md';
   const tint = !disabled && !active && !danger && highlighted ? hoverColor : undefined;
 
   return (
@@ -133,7 +151,7 @@ const ToolButton: React.FC<ToolButtonProps> = ({
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         aria-label={title}
-        className={`relative z-10 flex items-center justify-center ${dim} ${radius} border border-transparent transition-[color,background-color,border-color,transform] duration-200 ${
+        className={`relative z-10 flex items-center justify-center ${dim} ${radius} border border-transparent transition-[color,background-color,border-color,transform] duration-180 ${
           disabled
             ? 'opacity-30 cursor-not-allowed text-[var(--text-quaternary)]'
             : danger
@@ -182,6 +200,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
   hasVideos,
   onFilterOpenChange,
   updatePill,
+  inlineView,
 }) => {
   // 左右栏的开合属于布局域：工具栏直接订阅，不再由 App 逐层转发。
   // 侧栏可见性走派生结果（窄窗自动让位）；开关动作也走同一份派生，
@@ -234,7 +253,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
   return (
     <header
-      className={`app-drag h-11 shrink-0 bg-transparent border-b border-[var(--border-subtle)] shadow-[var(--shadow-toolbar)] z-20 sticky top-0 ${
+      className={`app-drag h-12 shrink-0 bg-transparent border-b border-[var(--border-subtle)] shadow-[var(--shadow-toolbar)] z-20 sticky top-0 ${
         !isLeftPaneOpen && hasMacTrafficLights ? 'pl-[var(--sidebar-safe-left)] pr-3' : 'px-3'
       }`}
     >
@@ -245,17 +264,30 @@ const Toolbar: React.FC<ToolbarProps> = ({
           {/* 侧栏开关：与整页视图顶栏共用同一枚按钮，保证跨模块位置与语义一致 */}
           <SidebarToggleButton isOpen={isLeftPaneOpen} onToggle={toggleSidebar} />
 
-          {/* 左区只留开关：方位（我当前在看什么）由下一行的情境条回答，
-              顶栏再写一遍当前视图，就是两条相邻横条在复读同一句话。
-              左栏收起后侧栏顶带一起消失，更新胶囊在这里补位，入口保持常驻。 */}
+          {/* 默认态：方位（我在看什么）就写在开关右侧，不再另占一行。
+              收窄 / 选中时由下方情境条接管这一句，这里让位。 */}
+          {inlineView && (
+            <div className="ml-1 flex min-w-0 items-baseline gap-2">
+              <span
+                className="truncate text-subhead font-semibold tracking-[-0.01em] text-[var(--text-primary)]"
+                title={inlineView.title}
+              >
+                {inlineView.title}
+              </span>
+              <span className="shrink-0 whitespace-nowrap font-numeric text-caption tabular-nums text-[var(--text-tertiary)]">
+                {inlineView.count} 项
+              </span>
+            </div>
+          )}
+          {/* 左栏收起后侧栏顶带一起消失，更新胶囊在这里补位，入口保持常驻。 */}
           {!isLeftPaneOpen && updatePill && <UpdatePill {...updatePill} />}
         </div>
 
         {/* ===== 中：搜索（⌘F 聚焦，Esc 清空）+ 筛选 ===== */}
         <div className="flex-1 min-w-0 flex justify-center items-center gap-1.5 px-2">
-          {/* 浏览控制下沉后，搜索框可以吃下腾出的宽度：默认 380，聚焦时 460 */}
-          <div className="relative w-full min-w-[140px] max-w-[380px] group transition-[max-width] duration-300 ease-entrance focus-within:max-w-[460px]">
-            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-quaternary)] group-focus-within:text-[var(--accent-cyan)] transition-[color,transform] duration-200 group-focus-within:scale-110">
+          {/* 搜索框：随时可用但不抢位 —— 默认 260，聚焦时舒展到 400 */}
+          <div className="relative w-full min-w-[140px] max-w-[260px] group transition-[max-width] duration-240 ease-out focus-within:max-w-[400px]">
+            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-quaternary)] group-focus-within:text-[var(--text-secondary)] transition-colors duration-120">
               <SearchIcon className="w-[15px] h-[15px]" />
             </span>
             <input
@@ -312,7 +344,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
                   searchInputRef.current?.blur();
                 }
               }}
-              className="w-full h-8 pl-9 pr-8 xl:pr-14 rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)] text-body text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden transition-[background-color,border-color,box-shadow] duration-200 focus:bg-[var(--bg-glass)] focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)] hover:border-[var(--border-hover)]"
+              className="w-full h-8 pl-9 pr-8 xl:pr-14 rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)] text-body text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden transition-[background-color,border-color,box-shadow] duration-120 focus:bg-[var(--bg-glass)] focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.2)] hover:border-[var(--border-hover)]"
               placeholder="搜索名称、相机、标签，支持 camera: / 2024-06"
               aria-label="搜索照片"
               role="combobox"
@@ -346,7 +378,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
                 </svg>
               </button>
             ) : (
-              <span className="absolute right-2 top-1/2 -translate-y-1/2 hidden xl:flex items-center pointer-events-none transition-opacity duration-150 group-focus-within:opacity-0">
+              <span className="absolute right-2 top-1/2 -translate-y-1/2 hidden xl:flex items-center pointer-events-none transition-opacity duration-120 group-focus-within:opacity-0">
                 <span className="kbd !h-[18px] !min-w-[18px] !px-1 !text-caption">⌘F</span>
               </span>
             )}
@@ -358,7 +390,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
                 id="search-suggestions"
                 role="listbox"
                 aria-label="搜索建议"
-                className="glass-surface glass-surface--strong absolute left-0 top-full z-50 mt-2 w-[336px] max-w-[calc(100vw-24px)] rounded-2xl p-1.5 animate-fadeIn"
+                className="glass-surface glass-surface--strong absolute left-0 top-full z-50 mt-2 w-[336px] max-w-[calc(100vw-24px)] rounded-lg p-1.5 animate-fadeIn"
                 onMouseDown={(event) => event.preventDefault()}
               >
                 <ul className="space-y-0.5">
@@ -384,7 +416,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
                               );
                               if (target >= 0) applySuggestionAt(target);
                             }}
-                            className={`flex w-full items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors duration-150 hover:bg-[var(--bg-glass-hover)] ${
+                            className={`flex w-full items-baseline gap-2 rounded-sm px-2.5 py-1.5 text-left transition-colors duration-120 hover:bg-[var(--bg-glass-hover)] ${
                               highlighted ? 'bg-[var(--bg-glass-hover)]' : ''
                             }`}
                           >
@@ -398,7 +430,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
                             )}
                           </button>
                         ) : (
-                          <div className="flex items-baseline gap-2 rounded-lg px-2.5 py-1.5">
+                          <div className="flex items-baseline gap-2 rounded-sm px-2.5 py-1.5">
                             <span className="truncate text-body text-[var(--text-secondary)]">
                               {suggestion.label}
                             </span>
@@ -430,7 +462,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
               aria-label="筛选条件"
               aria-expanded={isFilterOpen}
               aria-controls="advanced-filters"
-              className={`relative flex items-center justify-center w-8 h-8 rounded-md border border-transparent transition-all duration-200 ${
+              className={`relative flex items-center justify-center w-8 h-8 rounded-md border border-transparent transition-colors duration-120 ${
                 advancedFilterCount > 0 || isFilterOpen
                   ? SOFT_ACTIVE
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] active:bg-[var(--bg-glass-active)]'
@@ -464,10 +496,22 @@ const Toolbar: React.FC<ToolbarProps> = ({
           </div>
         </div>
 
-        {/* ===== 右：详情面板开关 =====
-            排序 / 缩放 / 网格与列表切换已下沉到情境条（视图条），
-            顶栏只保留「作用于整个应用」的动作：搜索、筛选与详情面板。 */}
+        {/* ===== 右：浏览控制 + 活动 + 详情面板开关 =====
+            排序 / 缩放 / 网格与列表切换在默认态就落在这条轴的最右端：
+            一行里同时回答「在看什么」与「怎么看」，下方不再多一条常驻横条。 */}
         <div className="flex shrink-0 items-center gap-1">
+          {inlineView && (
+            <div className="hidden md:flex">
+              <ViewControls
+                sortConfig={inlineView.sortConfig}
+                onSort={inlineView.onSort}
+                scale={inlineView.scale}
+                onScaleChange={inlineView.onScaleChange}
+                viewMode={inlineView.viewMode}
+                setViewMode={inlineView.setViewMode}
+              />
+            </div>
+          )}
           <ActivityIndicator />
           {hasPhotos && (
             <ToolButton

@@ -45,7 +45,7 @@ const QuickLookImageLayer: React.FC<QuickLookImageLayerProps> = ({
   return (
     <div
       ref={mediaRef}
-      className={`grid place-items-center transition-transform will-change-transform ${transform.dragging ? 'duration-0 ease-linear' : 'duration-500 ease-[cubic-bezier(0.19,1,0.22,1)]'}`}
+      className={`grid place-items-center transition-transform will-change-transform ${transform.dragging ? 'duration-0 ease-linear' : 'duration-320 ease-[cubic-bezier(0.19,1,0.22,1)]'}`}
       style={{
         transform: `translate(${transform.x}px, ${transform.y}px) rotate(${transform.rotation}deg) scale(${transform.scale})`,
         cursor: transform.scale > 1 ? (transform.dragging ? 'grabbing' : 'grab') : 'default',
@@ -72,7 +72,7 @@ const QuickLookImageLayer: React.FC<QuickLookImageLayerProps> = ({
             alt=""
             aria-hidden
             draggable={false}
-            className={`absolute inset-0 w-full h-full object-contain rounded-lg blur-xl transition-opacity duration-500 ${imageReady || hasOutgoing ? 'opacity-0' : 'opacity-80'}`}
+            className={`absolute inset-0 w-full h-full object-contain rounded-lg blur-xl transition-opacity duration-320 ${imageReady || hasOutgoing ? 'opacity-0' : 'opacity-80'}`}
           />
           {fullSrc && (
             <img
@@ -82,7 +82,7 @@ const QuickLookImageLayer: React.FC<QuickLookImageLayerProps> = ({
               decoding="async"
               onLoad={() => onStatus('ready')}
               onError={() => onStatus('error')}
-              className={`absolute inset-0 w-full h-full object-contain shadow-2xl rounded-lg border border-[rgba(255,255,255,0.1)] transition-opacity duration-300 ${
+              className={`absolute inset-0 w-full h-full object-contain shadow-2xl rounded-lg border border-[rgba(255,255,255,0.1)] transition-opacity duration-240 ${
                 imageFailed ? 'opacity-0' : imageReady ? 'opacity-100' : 'opacity-0'
               }`}
             />
@@ -97,7 +97,7 @@ const QuickLookImageLayer: React.FC<QuickLookImageLayerProps> = ({
             decoding="async"
             onLoad={() => onStatus('ready')}
             onError={() => onStatus('error')}
-            className={`max-w-[90vw] max-h-[85vh] object-contain shadow-2xl rounded-lg border border-[rgba(255,255,255,0.1)] transition-opacity duration-300 ${
+            className={`max-w-[90vw] max-h-[85vh] object-contain shadow-2xl rounded-lg border border-[rgba(255,255,255,0.1)] transition-opacity duration-240 ${
               imageFailed ? 'opacity-0' : imageReady ? 'opacity-100' : 'opacity-0'
             }`}
           />

@@ -49,10 +49,10 @@ const APP_ICON = new URL('../../../build/icon-source.svg', import.meta.url).href
 /** 行卡片：左侧标题 + 说明，右侧一个动作，参照「关于」页的更新列表样式 */
 const ROW_CARD = 'rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5';
 const ROW_ACTION =
-  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[9px] border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-micro font-medium text-[var(--text-primary)] transition-all duration-150 outline-hidden hover:border-[rgba(var(--accent-blue-rgb),0.35)] hover:bg-[rgba(var(--accent-blue-rgb),0.1)] hover:text-[var(--accent-blue)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[9px] border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-micro font-medium text-[var(--text-primary)] transition-all duration-120 outline-hidden hover:border-[rgba(var(--accent-blue-rgb),0.35)] hover:bg-[rgba(var(--accent-blue-rgb),0.1)] hover:text-[var(--accent-blue)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] disabled:cursor-not-allowed disabled:opacity-50';
 /** 一键更新是这一页唯一的主操作：实心主色，与「检查更新 / 取消」区分开 */
 const ROW_PRIMARY =
-  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[9px] border border-transparent bg-[var(--accent-blue)] px-3.5 py-1.5 text-micro font-semibold text-[var(--accent-contrast)] shadow-[0_2px_8px_-4px_rgba(var(--accent-blue-rgb),0.6)] transition-all duration-150 outline-hidden hover:bg-[var(--accent-blue-hover)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[9px] border border-transparent bg-[var(--accent-blue)] px-3.5 py-1.5 text-micro font-semibold text-[var(--accent-contrast)] shadow-[0_2px_8px_-4px_rgba(var(--accent-blue-rgb),0.6)] transition-all duration-120 outline-hidden hover:bg-[var(--accent-blue-hover)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] disabled:cursor-not-allowed disabled:opacity-50';
 
 const Section: React.FC<{ title: string; hint?: string; children: React.ReactNode }> = ({
   title,
@@ -79,14 +79,14 @@ const AutoCheckSwitch: React.FC<{ checked: boolean; onChange: (next: boolean) =>
     aria-checked={checked}
     aria-label="启动后自动检查更新"
     onClick={() => onChange(!checked)}
-    className={`relative inline-flex h-[19px] w-[33px] shrink-0 items-center rounded-full border transition-colors duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] ${
+    className={`relative inline-flex h-[19px] w-[33px] shrink-0 items-center rounded-full border transition-colors duration-120 outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] ${
       checked
         ? 'border-transparent bg-[var(--accent-blue)]'
         : 'border-[var(--border-default)] bg-[var(--bg-input)] hover:border-[var(--border-hover)]'
     }`}
   >
     <span
-      className={`h-[15px] w-[15px] rounded-full bg-[var(--color-paper)] shadow-sm transition-transform duration-200 ease-entrance ${
+      className={`h-[15px] w-[15px] rounded-full bg-[var(--color-paper)] shadow-sm transition-transform duration-180 ease-entrance ${
         checked ? 'translate-x-[16px]' : 'translate-x-[1px]'
       }`}
     />
@@ -230,7 +230,7 @@ const AboutView: React.FC<AboutViewProps> = ({
               {(isDownloading || isFinalizing) && (
                 <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--bg-input)]">
                   <div
-                    className="h-full rounded-full bg-[var(--accent-blue)] transition-[width] duration-200"
+                    className="h-full rounded-full bg-[var(--accent-blue)] transition-[width] duration-180"
                     style={{ width: `${Math.max(isFinalizing ? 100 : download.percent, 2)}%` }}
                   />
                 </div>

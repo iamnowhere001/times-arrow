@@ -25,7 +25,7 @@ interface IconProps {
 }
 
 /** 返回 / 上一级：左向箭头。用于整页视图的返回按钮 */
-export const ChevronLeftIcon = ({ size = 18, strokeWidth = 1.8, className }: IconProps) => (
+export const ChevronLeftIcon = ({ size = 18, strokeWidth = 1.6, className }: IconProps) => (
   <Glyph size={size} strokeWidth={strokeWidth} className={className}>
     <polyline points="15 18 9 12 15 6" />
   </Glyph>
@@ -35,7 +35,7 @@ export const ChevronLeftIcon = ({ size = 18, strokeWidth = 1.8, className }: Ico
  * 刷新 / 重置：环形箭头。
  * 「重新检测」与「清空列表」共用同一图形 —— 两者对用户都是「从头再来一次」。
  */
-export const RefreshIcon = ({ size = 16, strokeWidth = 1.7, className }: IconProps) => (
+export const RefreshIcon = ({ size = 16, strokeWidth = 1.6, className }: IconProps) => (
   <Glyph size={size} strokeWidth={strokeWidth} className={className}>
     <polyline points="23 4 23 10 17 10" />
     <polyline points="1 20 1 14 7 14" />
@@ -44,14 +44,14 @@ export const RefreshIcon = ({ size = 16, strokeWidth = 1.7, className }: IconPro
 );
 
 /** 筛选：漏斗。顶栏入口与条件条共用 */
-export const FunnelIcon = ({ size = 14, strokeWidth = 1.7, className }: IconProps) => (
+export const FunnelIcon = ({ size = 14, strokeWidth = 1.6, className }: IconProps) => (
   <Glyph size={size} strokeWidth={strokeWidth} className={className}>
     <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />
   </Glyph>
 );
 
 /** 挑片：一张照片 + 勾，表达「逐张过片、留下好的」。侧栏与顶栏共用 */
-export const CullIcon = ({ size = 17, strokeWidth = 1.7, className }: IconProps) => (
+export const CullIcon = ({ size = 17, strokeWidth = 1.6, className }: IconProps) => (
   <Glyph size={size} strokeWidth={strokeWidth} className={className}>
     <rect x="3" y="4" width="12" height="12" rx="2" />
     <path d="m7 10 2.2 2.2L13 7.5" />

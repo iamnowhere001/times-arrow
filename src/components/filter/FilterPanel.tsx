@@ -45,7 +45,7 @@ const Chip: React.FC<{
     onClick={onClick}
     title={title}
     aria-pressed={active}
-    className={`px-2.5 py-1 rounded-lg text-caption font-medium border transition-all duration-200 active:scale-[0.97] ${
+    className={`px-2.5 py-1 rounded-lg text-caption font-medium border transition-all duration-180 active:scale-[0.97] ${
       active
         ? 'border-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.14)] text-[var(--accent-blue)]'
         : 'border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]'
@@ -304,14 +304,14 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
         <button
           type="button"
           onClick={onReset}
-          className="px-3 py-1.5 text-body font-medium rounded-md text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200"
+          className="px-3 py-1.5 text-body font-medium rounded-md text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-180"
         >
           重置
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-1.5 text-body font-semibold rounded-md text-[var(--accent-contrast)] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] transition-all duration-200 active:scale-[0.98]"
+          className="px-4 py-1.5 text-body font-semibold rounded-md text-[var(--accent-contrast)] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] transition-all duration-180 active:scale-[0.98]"
         >
           完成
         </button>

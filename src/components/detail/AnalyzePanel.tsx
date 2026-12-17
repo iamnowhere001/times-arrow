@@ -31,7 +31,7 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
           onClick={() => onOpenAiSettings?.()}
           title="AI 设置（配置 API Key / 接口地址 / 模型）"
           aria-label="打开 AI 设置"
-          className="flex items-center justify-center w-6 h-6 rounded-md text-[var(--text-quaternary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200"
+          className="flex items-center justify-center w-6 h-6 rounded-md text-[var(--text-quaternary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-180"
         >
           <svg
             className="w-3.5 h-3.5"
@@ -52,7 +52,7 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
         <button
           onClick={onAnalyze}
           disabled={isAnalyzing}
-          className="w-full py-2 bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-[var(--accent-contrast)] text-body font-medium rounded-md shadow-sm transition-all duration-200 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed flex justify-center items-center gap-2"
+          className="w-full py-2 bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-[var(--accent-contrast)] text-body font-medium rounded-md shadow-sm transition-all duration-180 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed flex justify-center items-center gap-2"
         >
           {isAnalyzing ? (
             <>

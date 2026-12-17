@@ -217,7 +217,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       inert={!isOpen}
       aria-hidden={!isOpen}
       style={{ width: isOpen ? width : 0 }}
-      className={`${isOpen ? '' : 'border-0'} sidebar-glass isolate relative border-r border-[var(--border-subtle)] h-full select-none ${isResizing ? '' : 'transition-[width] duration-300 ease-entrance'} overflow-hidden shrink-0`}
+      className={`${isOpen ? '' : 'border-0'} sidebar-glass isolate relative border-r border-[var(--border-subtle)] h-full select-none ${isResizing ? '' : 'transition-[width] duration-240 ease-entrance'} overflow-hidden shrink-0`}
     >
       {/*
         玻璃底光层：只在本栏内部、垫在所有内容之下（-z-10 配合 isolate）。
@@ -229,7 +229,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       {/* 抽屉式收展：内层锁定当前宽度，收起时整块滑出而不挤压内部文字换行 */}
       <div
         style={{ width }}
-        className={`h-full flex flex-col transition-[opacity,transform] duration-200 ease-entrance ${isOpen ? 'opacity-100 translate-x-0 delay-75' : 'opacity-0 -translate-x-3'}`}
+        className={`h-full flex flex-col transition-[opacity,transform] duration-180 ease-entrance ${isOpen ? 'opacity-100 translate-x-0 delay-75' : 'opacity-0 -translate-x-3'}`}
       >
         {/*
           顶带只留红绿灯、拖拽区与右端两个常驻位（更新 / 导入）。
@@ -250,7 +250,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             onClick={onImport}
             title="导入图片、视频或文件夹（可批量多选）"
             aria-label="导入文件或文件夹"
-            className="app-no-drag flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--text-secondary)] transition-[color,background-color,transform] duration-200 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+            className="app-no-drag flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--text-secondary)] transition-[color,background-color,transform] duration-180 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
           >
             <FolderPlusIcon />
           </button>
@@ -346,13 +346,13 @@ const Sidebar: React.FC<SidebarProps> = ({
           {/* 滚动渐隐：只让「被切开的边缘」柔化，不拦截指针、不遮挡内容 */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 top-0 h-7 bg-gradient-to-b from-[var(--sidebar-fade)] to-transparent transition-opacity duration-200 ${
+            className={`pointer-events-none absolute inset-x-0 top-0 h-7 bg-gradient-to-b from-[var(--sidebar-fade)] to-transparent transition-opacity duration-180 ${
               navEdge.top ? 'opacity-100' : 'opacity-0'
             }`}
           />
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-[var(--sidebar-fade)] to-transparent transition-opacity duration-200 ${
+            className={`pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-[var(--sidebar-fade)] to-transparent transition-opacity duration-180 ${
               navEdge.bottom ? 'opacity-100' : 'opacity-0'
             }`}
           />
@@ -368,7 +368,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={onOpenSettings}
             title="通用、外观、快捷键与关于"
-            className="group flex w-full items-center gap-2.5 rounded-sm px-3 py-2 text-body font-medium text-[var(--text-secondary)] transition-all duration-150 hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] active:scale-[0.99] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
+            className="group flex w-full items-center gap-2.5 rounded-sm px-3 py-2 text-body font-medium text-[var(--text-secondary)] transition-all duration-120 hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] active:scale-[0.99] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
           >
             <span className="shrink-0 text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]">
               <SettingsIcon />

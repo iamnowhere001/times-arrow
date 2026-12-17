@@ -79,14 +79,14 @@ export const VideoInfoPanel: React.FC<VideoInfoPanelProps> = ({
               <button
                 type="button"
                 onClick={() => openWithSystem(photo.path!)}
-                className="flex-1 py-1.5 text-body font-medium rounded-md text-[var(--text-primary)] bg-[var(--bg-glass-hover)] border border-[var(--border-default)] hover:bg-[var(--bg-glass-active)] transition-all duration-200 active:scale-[0.98]"
+                className="flex-1 py-1.5 text-body font-medium rounded-md text-[var(--text-primary)] bg-[var(--bg-glass-hover)] border border-[var(--border-default)] hover:bg-[var(--bg-glass-active)] transition-all duration-180 active:scale-[0.98]"
               >
                 用其他应用打开
               </button>
               <button
                 type="button"
                 onClick={onRevealInFinder}
-                className="px-2.5 py-1.5 text-body font-medium rounded-md text-[var(--text-secondary)] border border-[var(--border-default)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200 active:scale-[0.98]"
+                className="px-2.5 py-1.5 text-body font-medium rounded-md text-[var(--text-secondary)] border border-[var(--border-default)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-180 active:scale-[0.98]"
               >
                 在访达中显示
               </button>

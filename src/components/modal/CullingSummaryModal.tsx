@@ -136,7 +136,7 @@ const CullingSummaryModal: React.FC<CullingSummaryModalProps> = ({
             <button
               type="button"
               onClick={onDeleteMarks}
-              className="rounded-lg bg-[var(--accent-pink)] px-4 py-2 text-body-lg font-semibold text-[var(--accent-contrast)] transition-all duration-200 hover:opacity-90 active:scale-[0.98]"
+              className="rounded-lg bg-[var(--accent-pink)] px-4 py-2 text-body-lg font-semibold text-[var(--accent-contrast)] transition-all duration-180 hover:opacity-90 active:scale-[0.98]"
             >
               删除 {pendingMarks} 张
             </button>
@@ -145,7 +145,7 @@ const CullingSummaryModal: React.FC<CullingSummaryModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-[var(--accent-blue)] px-4 py-2 text-body-lg font-semibold text-[var(--accent-contrast)] transition-all duration-200 hover:opacity-90 active:scale-[0.98]"
+            className="rounded-lg bg-[var(--accent-blue)] px-4 py-2 text-body-lg font-semibold text-[var(--accent-contrast)] transition-all duration-180 hover:opacity-90 active:scale-[0.98]"
           >
             完成
           </button>

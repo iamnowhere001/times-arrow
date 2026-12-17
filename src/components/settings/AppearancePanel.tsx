@@ -177,7 +177,7 @@ const ChoiceCard: React.FC<ChoiceCardProps> = ({
     aria-checked={active}
     tabIndex={active ? 0 : -1}
     onClick={onClick}
-    className={`group rounded-md border p-2.5 text-left transition-all duration-200 outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.5)] ${
+    className={`group rounded-md border p-2.5 text-left transition-all duration-180 outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.5)] ${
       active
         ? 'border-[rgba(var(--accent-blue-rgb),0.55)] bg-[rgba(var(--accent-blue-rgb),0.07)] shadow-[var(--shadow-sm)]'
         : 'border-[var(--border-subtle)] hover:border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)]'
@@ -186,7 +186,7 @@ const ChoiceCard: React.FC<ChoiceCardProps> = ({
     {children}
     <span className="mt-2.5 flex items-center gap-1.5">
       <span
-        className={`flex w-4 shrink-0 items-center justify-center transition-colors duration-150 ${
+        className={`flex w-4 shrink-0 items-center justify-center transition-colors duration-120 ${
           active
             ? 'text-[var(--accent-blue)]'
             : 'text-[var(--text-tertiary)] group-hover:text-[var(--text-secondary)]'
@@ -203,7 +203,7 @@ const ChoiceCard: React.FC<ChoiceCardProps> = ({
       </span>
       <span
         aria-hidden="true"
-        className={`ml-auto flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ${
+        className={`ml-auto flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors duration-120 ${
           active
             ? 'border-transparent bg-[var(--accent-blue)] text-[var(--accent-contrast)]'
             : 'border-[var(--border-default)] text-transparent'
@@ -373,12 +373,12 @@ export const AppearancePanel: React.FC<AppearancePanelProps> = ({
               {reduced ? '已启用' : '启用'}
             </span>
             <span
-              className={`relative h-5 w-9 rounded-full transition-colors duration-200 ${
+              className={`relative h-5 w-9 rounded-full transition-colors duration-180 ${
                 reduced ? 'bg-[var(--accent-blue)]' : 'bg-[var(--border-default)]'
               }`}
             >
               <span
-                className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-entrance ${
+                className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-180 ease-entrance ${
                   reduced ? 'translate-x-4' : 'translate-x-0'
                 }`}
               />

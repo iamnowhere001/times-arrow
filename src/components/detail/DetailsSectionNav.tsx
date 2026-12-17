@@ -105,7 +105,7 @@ export const DetailsSectionNav: React.FC<DetailsSectionNavProps> = ({
             type="button"
             onClick={() => jumpTo(section.key)}
             aria-current={isActive ? 'true' : undefined}
-            className={`relative flex items-center px-2.5 text-body font-medium transition-colors duration-150 ${
+            className={`relative flex items-center px-2.5 text-body font-medium transition-colors duration-120 ${
               isActive
                 ? 'text-[var(--text-primary)]'
                 : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]'
@@ -117,7 +117,7 @@ export const DetailsSectionNav: React.FC<DetailsSectionNavProps> = ({
                 否则两字分区会拖着一条比字宽出去一圈的下划线，看着像没对齐 */}
             <span
               aria-hidden="true"
-              className={`absolute inset-x-2.5 bottom-0 h-[2px] rounded-full bg-[var(--accent-blue)] transition-opacity duration-200 ${
+              className={`absolute inset-x-2.5 bottom-0 h-[2px] rounded-full bg-[var(--accent-blue)] transition-opacity duration-180 ${
                 isActive ? 'opacity-100' : 'opacity-0'
               }`}
             />

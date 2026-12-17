@@ -146,7 +146,7 @@ const SortIndicator: React.FC<{ active: boolean; direction: SortDirection }> = (
   direction,
 }) => (
   <span
-    className={`ml-1 inline-flex items-center justify-center w-4 h-4 transition-all duration-200 ${
+    className={`ml-1 inline-flex items-center justify-center w-4 h-4 transition-all duration-180 ${
       active
         ? 'opacity-100 text-[var(--accent-cyan)]'
         : 'opacity-0 text-[var(--text-quaternary)] group-hover:opacity-50 group-focus-visible:opacity-50'

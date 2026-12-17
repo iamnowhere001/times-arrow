@@ -1,0 +1,3010 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>显影 · 视觉精修样张</title>
+    <style>
+      /* ============================================================
+   显影 · 视觉精修样张
+   样张本身就用提案里的令牌画：一束光、一把尺、一口气。
+   ============================================================ */
+      :root {
+        --bg: #0c0b0a;
+        --surface: #131211;
+        --surface-2: #1b1917;
+        --surface-3: #262320;
+        --text: rgba(250, 247, 242, 0.94);
+        --text-2: rgba(250, 247, 242, 0.62);
+        --text-3: rgba(250, 247, 242, 0.52);
+        --text-4: rgba(250, 247, 242, 0.36);
+        --amber: #e8a33d;
+        --amber-h: #f2b75e;
+        --amber-d: #b87a22;
+        --amber-rgb: 232, 163, 61;
+        --danger: #e9585e;
+        --ok: #63c08a;
+        --warn: #f08a3c;
+        --line: rgba(255, 246, 232, 0.12);
+        --line-soft: rgba(255, 246, 232, 0.07);
+        --line-hover: rgba(255, 246, 232, 0.2);
+        --well: rgba(255, 246, 232, 0.04);
+        --well-2: rgba(255, 246, 232, 0.08);
+        --sel-bg: rgba(232, 163, 61, 0.14);
+        --focus-halo: rgba(232, 163, 61, 0.2);
+        --shadow-rest: 0 1px 1px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.24);
+        --shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.26), 0 6px 18px rgba(0, 0, 0, 0.3);
+        --shadow-float: 0 2px 6px rgba(0, 0, 0, 0.28), 0 14px 34px rgba(0, 0, 0, 0.34);
+        --shadow-overlay:
+          0 4px 10px rgba(0, 0, 0, 0.3), 0 24px 56px rgba(0, 0, 0, 0.4),
+          0 0 0 0.5px rgba(255, 246, 232, 0.06);
+        --shadow-photo: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 26px -14px rgba(0, 0, 0, 0.55);
+        --photo-ring: rgba(255, 246, 232, 0.06);
+        --glass: rgba(24, 22, 19, 0.9);
+        --nav-bg: rgba(12, 11, 10, 0.78);
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Helvetica Neue', Arial,
+          sans-serif;
+        --font-serif:
+          'New York', ui-serif, 'Songti SC', 'STSong', Georgia, 'Times New Roman', serif;
+        --font-mono: 'SF Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+        --ease-out: cubic-bezier(0.2, 0, 0, 1);
+        --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+      }
+      html[data-theme='light'] {
+        --bg: #f5f3ef;
+        --surface: #edeae4;
+        --surface-2: #e5e1d9;
+        --surface-3: #dbd6cc;
+        --text: rgba(26, 22, 17, 0.92);
+        --text-2: rgba(26, 22, 17, 0.6);
+        --text-3: rgba(26, 22, 17, 0.52);
+        --text-4: rgba(26, 22, 17, 0.4);
+        --amber: #a66315;
+        --amber-h: #b9741f;
+        --amber-d: #8a5010;
+        --amber-rgb: 166, 99, 21;
+        --danger: #c63a44;
+        --ok: #2f8a54;
+        --warn: #c56a12;
+        --line: rgba(26, 22, 17, 0.11);
+        --line-soft: rgba(26, 22, 17, 0.07);
+        --line-hover: rgba(26, 22, 17, 0.17);
+        --well: rgba(26, 22, 17, 0.04);
+        --well-2: rgba(26, 22, 17, 0.07);
+        --sel-bg: rgba(166, 99, 21, 0.11);
+        --focus-halo: rgba(166, 99, 21, 0.2);
+        --shadow-rest: 0 1px 1px rgba(26, 22, 17, 0.05), 0 2px 8px rgba(26, 22, 17, 0.06);
+        --shadow-raised: 0 1px 2px rgba(26, 22, 17, 0.06), 0 8px 20px rgba(26, 22, 17, 0.08);
+        --shadow-float: 0 2px 6px rgba(26, 22, 17, 0.07), 0 16px 36px rgba(26, 22, 17, 0.1);
+        --shadow-overlay:
+          0 4px 10px rgba(26, 22, 17, 0.08), 0 28px 64px rgba(26, 22, 17, 0.12),
+          0 0 0 0.5px rgba(26, 22, 17, 0.06);
+        --shadow-photo: 0 1px 2px rgba(26, 22, 17, 0.07), 0 10px 26px -14px rgba(26, 22, 17, 0.24);
+        --photo-ring: rgba(0, 0, 0, 0.28);
+        --glass: rgba(253, 252, 250, 0.94);
+        --nav-bg: rgba(245, 243, 239, 0.82);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: 84px;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+        font-variant-numeric: tabular-nums;
+        transition:
+          background-color 0.24s var(--ease-out),
+          color 0.24s var(--ease-out);
+      }
+      ::selection {
+        background: rgba(var(--amber-rgb), 0.28);
+      }
+      .mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+      .serif {
+        font-family: var(--font-serif);
+      }
+      a {
+        color: inherit;
+      }
+
+      /* ---------- 顶部导航 ---------- */
+      .nav {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: var(--nav-bg);
+        backdrop-filter: blur(18px) saturate(160%);
+        -webkit-backdrop-filter: blur(18px) saturate(160%);
+        border-bottom: 1px solid var(--line-soft);
+      }
+      .nav-in {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 0 28px;
+        height: 54px;
+        display: flex;
+        align-items: center;
+        gap: 24px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+        font-size: 14px;
+        letter-spacing: 0.02em;
+      }
+      .brand i {
+        width: 3px;
+        height: 14px;
+        border-radius: 2px;
+        background: var(--amber);
+        display: inline-block;
+      }
+      .brand em {
+        font-style: normal;
+        font-weight: 400;
+        font-size: 12px;
+        color: var(--text-3);
+        margin-left: 2px;
+      }
+      .nav-links {
+        margin-left: auto;
+        display: flex;
+        gap: 4px;
+      }
+      .nav-links a {
+        font-size: 12px;
+        color: var(--text-3);
+        text-decoration: none;
+        padding: 6px 10px;
+        border-radius: 8px;
+        transition:
+          color 0.12s var(--ease-out),
+          background-color 0.12s var(--ease-out);
+      }
+      .nav-links a:hover {
+        color: var(--text);
+        background: var(--well);
+      }
+      .theme-btn {
+        font: inherit;
+        font-size: 12px;
+        color: var(--text-2);
+        background: var(--well);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 12px;
+        cursor: pointer;
+        transition:
+          background-color 0.12s var(--ease-out),
+          color 0.12s var(--ease-out);
+      }
+      .theme-btn:hover {
+        background: var(--well-2);
+        color: var(--text);
+      }
+      .theme-btn:focus-visible {
+        outline: 2px solid var(--amber);
+        outline-offset: 0;
+        box-shadow: 0 0 0 4px var(--focus-halo);
+      }
+
+      /* ---------- 版式 ---------- */
+      .wrap {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 0 28px;
+      }
+      section {
+        padding-top: 96px;
+      }
+      .eyebrow {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--text-3);
+      }
+      h1 {
+        font-family: var(--font-serif);
+        font-weight: 500;
+        font-size: 64px;
+        line-height: 1.12;
+        letter-spacing: -0.02em;
+        margin: 18px 0 22px;
+      }
+      h2 {
+        font-family: var(--font-serif);
+        font-weight: 500;
+        font-size: 32px;
+        line-height: 1.25;
+        letter-spacing: -0.01em;
+        margin: 14px 0 12px;
+      }
+      h3 {
+        font-size: 15px;
+        font-weight: 600;
+        margin: 0 0 4px;
+        letter-spacing: 0.01em;
+      }
+      .lead {
+        margin: 0;
+        color: var(--text-2);
+        font-size: 15px;
+        line-height: 1.85;
+        max-width: 660px;
+      }
+      .small {
+        font-size: 12px;
+        color: var(--text-3);
+        line-height: 1.7;
+      }
+      .hr {
+        height: 1px;
+        background: var(--line-soft);
+        margin: 56px 0 0;
+        border: 0;
+      }
+
+      /* ---------- Hero ---------- */
+      .hero {
+        padding-top: 88px;
+      }
+      .hero h1 em {
+        font-style: normal;
+        color: var(--amber);
+      }
+      .laws {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-top: 44px;
+      }
+      .law {
+        background: var(--surface);
+        border: 1px solid var(--line-soft);
+        border-radius: 12px;
+        padding: 22px 22px 24px;
+        position: relative;
+        overflow: hidden;
+      }
+      .law .no {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--text-3);
+        letter-spacing: 0.12em;
+      }
+      .law h3 {
+        font-family: var(--font-serif);
+        font-weight: 500;
+        font-size: 24px;
+        letter-spacing: 0;
+        margin: 14px 0 8px;
+      }
+      .law p {
+        margin: 0;
+        color: var(--text-2);
+        font-size: 13px;
+        line-height: 1.8;
+      }
+      .law .spark {
+        position: absolute;
+        right: 20px;
+        top: 22px;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--amber);
+        opacity: 0.9;
+      }
+      .law:nth-child(2) .spark {
+        border-radius: 2px;
+        background: transparent;
+        border: 1.5px solid var(--amber);
+        width: 9px;
+        height: 9px;
+        top: 21px;
+      }
+      .law:nth-child(3) .spark {
+        width: 26px;
+        height: 2px;
+        border-radius: 2px;
+        background: var(--amber);
+        top: 25px;
+      }
+
+      /* ---------- 通用面板 ---------- */
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--line-soft);
+        border-radius: 12px;
+        padding: 26px;
+      }
+      .panel + .panel {
+        margin-top: 12px;
+      }
+      .panel-label {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        color: var(--text-3);
+        margin: 0 0 18px;
+        text-transform: uppercase;
+      }
+
+      /* ---------- 一束光 ---------- */
+      .slots {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+      }
+      .slot {
+        background: var(--bg);
+        border: 1px solid var(--line-soft);
+        border-radius: 10px;
+        padding: 18px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-height: 122px;
+      }
+      .slot .cap {
+        font-size: 12px;
+        color: var(--text-3);
+        margin-top: auto;
+      }
+      .slot .demo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 36px;
+      }
+      .srow {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        padding: 0 10px 0 10px;
+        border-radius: 8px;
+        background: var(--sel-bg);
+        position: relative;
+        flex: 1;
+        max-width: 180px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text);
+      }
+      .srow::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 7px;
+        bottom: 7px;
+        width: 2px;
+        border-radius: 2px;
+        background: var(--amber);
+      }
+      .srow svg {
+        color: var(--amber);
+        flex: none;
+      }
+      .srow .cnt {
+        margin-left: auto;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--text-3);
+        font-weight: 400;
+      }
+      .btn {
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        height: 32px;
+        padding: 0 14px;
+        border-radius: 8px;
+        border: 6px solid transparent;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition:
+          background-color 0.12s var(--ease-out),
+          color 0.12s var(--ease-out),
+          box-shadow 0.12s var(--ease-out),
+          transform 0.14s var(--ease-spring);
+      }
+      .btn-primary {
+        background: var(--amber);
+        color: #1a1409;
+        border-width: 0;
+        padding: 0 15px;
+      }
+      html[data-theme='light'] .btn-primary {
+        color: #fff;
+      }
+      .btn-primary:hover {
+        background: var(--amber-h);
+      }
+      .btn-ghost {
+        background: transparent;
+        color: var(--text-2);
+        border: 1px solid var(--line);
+      }
+      .btn-ghost:hover {
+        background: var(--well);
+        color: var(--text);
+        border-color: var(--line-hover);
+      }
+      .btn:active {
+        transform: scale(0.98);
+      }
+      .btn.is-focus {
+        outline: 2px solid var(--amber);
+        outline-offset: 0;
+        box-shadow: 0 0 0 4px var(--focus-halo);
+        color: var(--text);
+      }
+      .prog {
+        flex: 1;
+        height: 4px;
+        border-radius: 4px;
+        background: var(--well-2);
+        overflow: hidden;
+        max-width: 150px;
+      }
+      .prog span {
+        display: block;
+        height: 100%;
+        width: 62%;
+        border-radius: 4px;
+        background: var(--amber);
+      }
+      .quiet {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        margin-top: 14px;
+      }
+      .qchip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 30px;
+        padding: 0 12px;
+        border-radius: 8px;
+        font-size: 12px;
+        color: var(--text-2);
+        border: 1px solid var(--line-soft);
+        background: transparent;
+        transition:
+          background-color 0.12s var(--ease-out),
+          color 0.12s var(--ease-out);
+      }
+      .qchip.is-hover {
+        background: var(--well);
+        color: var(--text);
+      }
+      .qchip.is-muted {
+        color: var(--text-3);
+        border-color: transparent;
+      }
+      .qchip svg {
+        opacity: 0.8;
+      }
+
+      /* ---------- 色板 ---------- */
+      .sw-grid {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 10px;
+      }
+      .sw {
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid var(--line-soft);
+        background: var(--surface);
+      }
+      .sw .chip {
+        height: 62px;
+        display: flex;
+        align-items: flex-end;
+        padding: 8px 10px;
+      }
+      .sw .chip span {
+        font-size: 10px;
+        letter-spacing: 0.06em;
+        color: rgba(250, 247, 242, 0.78);
+      }
+      .sw .chip.on-paper span {
+        color: rgba(26, 22, 17, 0.6);
+      }
+      .sw .meta {
+        padding: 9px 11px 11px;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .sw .meta span:first-child {
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .sw .meta span:last-child {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        color: var(--text-3);
+      }
+      .text-scale {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+      }
+      .tone {
+        background: var(--bg);
+        border: 1px solid var(--line-soft);
+        border-radius: 10px;
+        padding: 14px 16px;
+      }
+      .tone .t1 {
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--text);
+      }
+      .tone .t2 {
+        font-size: 13px;
+        color: var(--text-2);
+        margin-top: 4px;
+      }
+      .tone .t3 {
+        font-size: 11px;
+        color: var(--text-3);
+        margin-top: 4px;
+      }
+      .tone .lab {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--text-4);
+        margin-top: 10px;
+        letter-spacing: 0.04em;
+      }
+
+      /* ---------- 三声部字体 ---------- */
+      .voices {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+      }
+      .voice {
+        background: var(--surface);
+        border: 1px solid var(--line-soft);
+        border-radius: 12px;
+        padding: 24px 24px 22px;
+        min-height: 208px;
+        display: flex;
+        flex-direction: column;
+      }
+      .voice .vhead {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 18px;
+      }
+      .voice .vname {
+        font-size: 12px;
+        color: var(--text-3);
+        letter-spacing: 0.06em;
+      }
+      .voice .vtag {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--text-4);
+      }
+      .voice .sample {
+        flex: 1;
+        display: flex;
+        align-items: center;
+      }
+      .voice .s-sans {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+      }
+      .voice .s-serif {
+        font-family: var(--font-serif);
+        font-size: 46px;
+        line-height: 1;
+        letter-spacing: -0.02em;
+        font-weight: 500;
+      }
+      .voice .s-mono {
+        font-family: var(--font-mono);
+        font-size: 13px;
+        color: var(--text-2);
+        line-height: 1.9;
+      }
+      .voice p {
+        margin: 14px 0 0;
+        font-size: 12px;
+        color: var(--text-3);
+        line-height: 1.7;
+      }
+      .scale-list {
+        margin-top: 12px;
+        background: var(--surface);
+        border: 1px solid var(--line-soft);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .scale-row {
+        display: grid;
+        grid-template-columns: 150px 1fr 210px;
+        gap: 16px;
+        align-items: baseline;
+        padding: 13px 22px;
+        border-bottom: 1px solid var(--line-soft);
+      }
+      .scale-row:last-child {
+        border-bottom: 0;
+      }
+      .scale-row .tok {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--text-3);
+      }
+      .scale-row .tok b {
+        color: var(--text);
+        font-weight: 500;
+      }
+      .scale-row .use {
+        font-size: 12px;
+        color: var(--text-3);
+        text-align: right;
+      }
+
+      /* ---------- 一把尺 ---------- */
+      .radii {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+      }
+      .rad {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
+      .rad .box {
+        width: 74px;
+        height: 54px;
+        background: var(--well);
+        border: 1px solid var(--line);
+        position: relative;
+      }
+      .rad span {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        color: var(--text-3);
+      }
+      .nest {
+        display: flex;
+        gap: 28px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .nest-box {
+        width: 64px;
+        height: 64px;
+        border-radius: 12px;
+        background: var(--well-2);
+        padding: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+      }
+      .nest-in {
+        width: 56px;
+        height: 56px;
+        border-radius: 8px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+      }
+      .btnsize {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .wrongright {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+      .wrongright .mark {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+      }
+      .wrongright.bad .mark {
+        color: var(--danger);
+      }
+      .wrongright.good .mark {
+        color: var(--ok);
+      }
+      .demo-btn32 {
+        font: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        height: 32px;
+        padding: 0 14px;
+        border: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: var(--well-2);
+        color: var(--text);
+      }
+      .demo-btn32.bad {
+        border-radius: 12px;
+      }
+      .demo-btn32.good {
+        border-radius: 8px;
+      }
+      .spacing {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .sp-row {
+        display: grid;
+        grid-template-columns: 56px 1fr 120px;
+        align-items: center;
+        gap: 12px;
+      }
+      .sp-row .n {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--text-3);
+      }
+      .sp-row .bar {
+        height: 8px;
+        border-radius: 4px;
+        background: var(--amber);
+        opacity: 0.85;
+        min-width: 4px;
+      }
+      .shadows {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 22px;
+        padding: 6px 4px 2px;
+      }
+      .sh {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+      }
+      .sh .tile {
+        width: 100%;
+        height: 72px;
+        border-radius: 10px;
+        background: var(--surface);
+      }
+      .sh span {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        color: var(--text-3);
+      }
+
+      /* ---------- 一口气 ---------- */
+      .timing {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+      }
+      .tm {
+        background: var(--bg);
+        border: 1px solid var(--line-soft);
+        border-radius: 10px;
+        padding: 14px 14px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .tm .num {
+        font-family: var(--font-mono);
+        font-size: 20px;
+        letter-spacing: -0.01em;
+      }
+      .tm .num small {
+        font-size: 11px;
+        color: var(--text-3);
+        margin-left: 2px;
+      }
+      .tm .bar {
+        height: 4px;
+        border-radius: 4px;
+        background: var(--amber);
+        opacity: 0.85;
+      }
+      .tm .use {
+        font-size: 12px;
+        color: var(--text-3);
+        line-height: 1.6;
+      }
+      .curves {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .curve {
+        background: var(--bg);
+        border: 1px solid var(--line-soft);
+        border-radius: 10px;
+        padding: 16px 18px;
+        display: flex;
+        gap: 16px;
+        align-items: center;
+      }
+      .curve svg {
+        width: 92px;
+        height: 78px;
+        flex: none;
+      }
+      .curve .cname {
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+      .curve .cuse {
+        font-size: 12px;
+        color: var(--text-3);
+        line-height: 1.7;
+        margin-top: 4px;
+      }
+      .states {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 10px;
+      }
+      .st {
+        background: var(--bg);
+        border: 1px solid var(--line-soft);
+        border-radius: 10px;
+        padding: 16px 14px 14px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+      }
+      .st .chip {
+        width: 100%;
+        height: 36px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        color: var(--text-2);
+        background: var(--surface);
+      }
+      .st .chip.is-hover {
+        background: var(--well-2);
+        border-color: var(--line-hover);
+        color: var(--text);
+        transform: translateY(-1px);
+      }
+      .st .chip.is-press {
+        background: var(--well-2);
+        transform: scale(0.98);
+      }
+      .st .chip.is-select {
+        background: var(--sel-bg);
+        border-color: rgba(var(--amber-rgb), 0.3);
+        color: var(--text);
+        box-shadow: inset 2px 0 0 var(--amber);
+      }
+      .st .chip.is-focus {
+        outline: 2px solid var(--amber);
+        outline-offset: 0;
+        box-shadow: 0 0 0 4px var(--focus-halo);
+        color: var(--text);
+      }
+      .st span.lab {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        color: var(--text-3);
+      }
+
+      /* ---------- 形态：组件 ---------- */
+      .comp {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .comp .panel {
+        min-height: 200px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+      .field {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 8px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        color: var(--text-4);
+        font-size: 13px;
+        width: 100%;
+        max-width: 320px;
+      }
+      .field svg {
+        flex: none;
+        opacity: 0.7;
+      }
+      .field.is-focus {
+        border-color: var(--amber);
+        background: var(--surface);
+        color: var(--text);
+        box-shadow: 0 0 0 4px var(--focus-halo);
+        outline: none;
+      }
+      .field .kbd {
+        margin-left: auto;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        padding: 2px 5px;
+        border-radius: 5px;
+        border: 1px solid var(--line);
+        color: var(--text-3);
+      }
+      .seg {
+        display: inline-flex;
+        padding: 2px;
+        border-radius: 9px;
+        background: var(--well);
+        gap: 2px;
+      }
+      .seg button {
+        font: inherit;
+        font-size: 12px;
+        border: 0;
+        background: transparent;
+        color: var(--text-3);
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 7px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+      }
+      .seg button.on {
+        background: var(--surface);
+        color: var(--text);
+        box-shadow:
+          var(--shadow-rest),
+          0 0 0 0.5px var(--line-soft);
+      }
+      .side-demo {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        max-width: 260px;
+      }
+      .sd {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        height: 32px;
+        padding: 0 10px 0 12px;
+        border-radius: 8px;
+        font-size: 13px;
+        color: var(--text-2);
+        position: relative;
+      }
+      .sd svg {
+        flex: none;
+        opacity: 0.85;
+      }
+      .sd .cnt {
+        margin-left: auto;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--text-3);
+      }
+      .sd.hover {
+        background: var(--well);
+        color: var(--text);
+      }
+      .sd.sel {
+        background: var(--sel-bg);
+        color: var(--text);
+        font-weight: 500;
+      }
+      .sd.sel::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 7px;
+        bottom: 7px;
+        width: 2px;
+        border-radius: 2px;
+        background: var(--amber);
+      }
+      .sd.sel svg {
+        color: var(--amber);
+        opacity: 1;
+      }
+      .sd.sel .cnt {
+        color: var(--text-2);
+      }
+
+      /* 照片卡片三态 */
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 18px;
+      }
+      .pcard {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .pcard .frame {
+        position: relative;
+        height: 132px;
+        border-radius: 8px;
+        background: var(--bg);
+        border: 1px solid var(--line-soft);
+        padding: 0;
+        overflow: visible;
+      }
+      .pcard .ph {
+        position: absolute;
+        inset: 0;
+        border-radius: 7px;
+        overflow: hidden;
+        box-shadow:
+          var(--shadow-photo),
+          inset 0 0 0 1px var(--photo-ring);
+        background: repeating-linear-gradient(135deg, #8a7a3a 0 16px, #a8924a 16px 32px);
+        transition:
+          transform 0.16s var(--ease-out),
+          box-shadow 0.16s var(--ease-out);
+      }
+      .pcard .ph.alt {
+        background: repeating-linear-gradient(135deg, #3f5d78 0 16px, #557898 16px 32px);
+      }
+      .pcard .ph.alt2 {
+        background: repeating-linear-gradient(135deg, #5b4a86 0 16px, #7a63b0 16px 32px);
+      }
+      .pcard.is-hover .ph {
+        transform: translateY(-1px);
+        box-shadow:
+          0 8px 18px rgba(0, 0, 0, 0.4),
+          0 18px 36px -10px rgba(0, 0, 0, 0.5),
+          inset 0 0 0 1px var(--photo-ring);
+      }
+      .pcard .name {
+        position: absolute;
+        left: 10px;
+        bottom: 8px;
+        font-size: 12px;
+        font-weight: 500;
+        color: #fff;
+        letter-spacing: 0.01em;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+        opacity: 0;
+        transition: opacity 0.16s var(--ease-out);
+      }
+      .pcard .scrim {
+        position: absolute;
+        inset: 0;
+        border-radius: 7px;
+        background: linear-gradient(180deg, transparent 52%, rgba(0, 0, 0, 0.62));
+        opacity: 0;
+        transition: opacity 0.16s var(--ease-out);
+      }
+      .pcard .ring {
+        position: absolute;
+        right: 8px;
+        top: 8px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        border: 1.5px solid rgba(255, 255, 255, 0.92);
+        background: rgba(0, 0, 0, 0.25);
+        backdrop-filter: blur(6px);
+        opacity: 0;
+        transition: opacity 0.16s var(--ease-out);
+      }
+      .pcard.is-hover .name,
+      .pcard.is-hover .scrim,
+      .pcard.is-hover .ring {
+        opacity: 1;
+      }
+      .pcard .selring {
+        position: absolute;
+        inset: 0;
+        border-radius: 8px;
+        border: 2px solid var(--amber);
+        opacity: 0;
+        transition: opacity 0.12s var(--ease-out);
+      }
+      .pcard .check {
+        position: absolute;
+        right: 8px;
+        top: 8px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--amber);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #1a1409;
+        opacity: 0;
+        transition: opacity 0.12s var(--ease-out);
+      }
+      .pcard.is-sel .selring,
+      .pcard.is-sel .check {
+        opacity: 1;
+      }
+      .pcard .cap {
+        font-size: 12px;
+        color: var(--text-3);
+      }
+      .pcard .cap b {
+        color: var(--text-2);
+        font-weight: 500;
+      }
+
+      /* 空状态片段 */
+      .emptyfr {
+        background: var(--surface);
+        border: 1px solid var(--line-soft);
+        border-radius: 12px;
+        padding: 44px 24px 38px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+      }
+      .emptyfr .eserif {
+        font-family: var(--font-serif);
+        font-size: 30px;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+        line-height: 1.25;
+        text-wrap: balance;
+        margin: 0 0 10px;
+      }
+      .emptyfr .esub {
+        font-size: 13px;
+        color: var(--text-2);
+        margin: 0 0 22px;
+        max-width: 380px;
+        line-height: 1.8;
+      }
+      .emptyfr .trust {
+        display: flex;
+        gap: 14px;
+        margin-top: 20px;
+        font-size: 11px;
+        color: var(--text-3);
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      .emptyfr .trust i {
+        font-style: normal;
+        font-family: var(--font-mono);
+        color: var(--text-4);
+        margin-right: 14px;
+      }
+
+      /* ---------- 对照 ---------- */
+      .cmp-fig {
+        margin: 0;
+      }
+      .cmp-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      .cmp-tag {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        letter-spacing: 0.06em;
+        padding: 3px 8px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        color: var(--text-3);
+      }
+      .cmp-tag.now {
+        color: var(--danger);
+        border-color: rgba(233, 88, 94, 0.32);
+      }
+      .cmp-tag.next {
+        color: var(--amber);
+        border-color: rgba(var(--amber-rgb), 0.4);
+      }
+      .cmp-title {
+        font-size: 13px;
+        color: var(--text-2);
+      }
+      .cmp-shot {
+        display: block;
+        width: 100%;
+        border-radius: 10px;
+        border: 1px solid var(--line-soft);
+        box-shadow: var(--shadow-raised);
+        background: #f5f3ef;
+      }
+      .cmp-note {
+        margin: 10px 0 0;
+        font-size: 12px;
+        color: var(--text-3);
+        line-height: 1.75;
+      }
+      .cmp-gap {
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text-4);
+      }
+      .cmp-list {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+        margin-top: 18px;
+      }
+      .cmp-item {
+        background: var(--surface);
+        border: 1px solid var(--line-soft);
+        border-radius: 10px;
+        padding: 14px 16px;
+      }
+      .cmp-item .k {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        color: var(--text-3);
+        letter-spacing: 0.04em;
+      }
+      .cmp-item .v {
+        font-size: 13px;
+        margin-top: 6px;
+        line-height: 1.6;
+      }
+      .cmp-item .v b {
+        color: var(--amber);
+        font-weight: 600;
+      }
+
+      /* ---------- 精修后的应用样机（固定相纸主题） ---------- */
+      .appm {
+        --a-bg: #f5f3ef;
+        --a-surface: #edeae4;
+        --a-text: rgba(26, 22, 17, 0.92);
+        --a-text2: rgba(26, 22, 17, 0.6);
+        --a-text3: rgba(26, 22, 17, 0.52);
+        --a-text4: rgba(26, 22, 17, 0.4);
+        --a-amber: #a66315;
+        --a-line: rgba(26, 22, 17, 0.1);
+        --a-soft: rgba(26, 22, 17, 0.07);
+        --a-well: rgba(26, 22, 17, 0.045);
+        --a-sel: rgba(166, 99, 21, 0.11);
+        position: relative;
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--a-bg);
+        color: var(--a-text);
+        border: 1px solid var(--a-line);
+        box-shadow: var(--shadow-raised);
+        display: flex;
+        height: 600px;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      .appm * {
+        box-sizing: border-box;
+      }
+      .appm-side {
+        width: 196px;
+        flex: none;
+        background: var(--a-surface);
+        border-right: 1px solid var(--a-soft);
+        padding: 12px 8px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .appm-brand {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        height: 30px;
+        padding: 0 8px 10px;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+      }
+      .appm-brand i {
+        width: 3px;
+        height: 13px;
+        border-radius: 2px;
+        background: var(--a-amber);
+      }
+      .appm-glab {
+        font-size: 10.5px;
+        color: var(--a-text3);
+        padding: 10px 10px 4px;
+        letter-spacing: 0.04em;
+      }
+      .appm-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 30px;
+        padding: 0 10px;
+        border-radius: 7px;
+        color: var(--a-text2);
+        position: relative;
+        white-space: nowrap;
+      }
+      .appm-row svg {
+        flex: none;
+        opacity: 0.8;
+      }
+      .appm-row .n {
+        margin-left: auto;
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        color: var(--a-text3);
+      }
+      .appm-row.sel {
+        background: var(--a-sel);
+        color: var(--a-text);
+        font-weight: 500;
+      }
+      .appm-row.sel::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 6px;
+        bottom: 6px;
+        width: 2px;
+        border-radius: 2px;
+        background: var(--a-amber);
+      }
+      .appm-row.sel svg {
+        color: var(--a-amber);
+        opacity: 1;
+      }
+      .appm-side .grow {
+        flex: 1;
+      }
+      .appm-main {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .appm-bar {
+        height: 48px;
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--a-soft);
+      }
+      .appm-ic {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        color: var(--a-text2);
+        flex: none;
+      }
+      .appm-title {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+      }
+      .appm-count {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--a-text3);
+      }
+      .appm-search {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        height: 30px;
+        width: 210px;
+        padding: 0 10px;
+        border-radius: 8px;
+        background: var(--a-well);
+        border: 1px solid var(--a-soft);
+        color: var(--a-text4);
+        font-size: 12px;
+      }
+      .appm-search .kbd {
+        margin-left: auto;
+        font-family: var(--font-mono);
+        font-size: 9.5px;
+        padding: 1px 5px;
+        border-radius: 4px;
+        border: 1px solid var(--a-soft);
+        color: var(--a-text3);
+      }
+      .appm-sort {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        height: 28px;
+        padding: 0 9px;
+        border-radius: 7px;
+        border: 1px solid var(--a-line);
+        color: var(--a-text2);
+        font-size: 11.5px;
+        white-space: nowrap;
+      }
+      .appm-seg {
+        display: flex;
+        padding: 2px;
+        border-radius: 8px;
+        background: var(--a-well);
+        gap: 1px;
+      }
+      .appm-seg span {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 24px;
+        border-radius: 6px;
+        color: var(--a-text3);
+      }
+      .appm-seg span.on {
+        background: #fff;
+        color: var(--a-text);
+        box-shadow:
+          0 1px 2px rgba(26, 22, 17, 0.08),
+          0 0 0 0.5px var(--a-soft);
+      }
+      .appm-grid {
+        flex: 1;
+        padding: 12px;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        grid-auto-rows: 112px;
+        gap: 8px;
+        align-content: start;
+      }
+      .appm-ph {
+        position: relative;
+        border-radius: 4px;
+        overflow: hidden;
+        box-shadow:
+          0 1px 2px rgba(26, 22, 17, 0.1),
+          inset 0 0 0 1px rgba(0, 0, 0, 0.16);
+      }
+      .appm-ph.c1 {
+        background: repeating-linear-gradient(135deg, #8f8a3d 0 22px, #a59f48 22px 44px);
+      }
+      .appm-ph.c2 {
+        background: repeating-linear-gradient(135deg, #2f6b6c 0 22px, #3c8686 22px 44px);
+      }
+      .appm-ph.c3 {
+        background: repeating-linear-gradient(135deg, #6a3d63 0 22px, #86497c 22px 44px);
+      }
+      .appm-ph.c4 {
+        background: repeating-linear-gradient(135deg, #7a4e52 0 22px, #966168 22px 44px);
+      }
+      .appm-ph.c5 {
+        background: repeating-linear-gradient(135deg, #4c4a86 0 22px, #5f5ca6 22px 44px);
+      }
+      .appm-ph.c6 {
+        background: repeating-linear-gradient(135deg, #3f7a52 0 22px, #4f9466 22px 44px);
+      }
+      .appm-ph.c7 {
+        background: repeating-linear-gradient(135deg, #3c5f80 0 22px, #4b789f 22px 44px);
+      }
+      .appm-ph.c8 {
+        background: repeating-linear-gradient(135deg, #6b6a33 0 22px, #858340 22px 44px);
+      }
+      .appm-ph.hover {
+        transform: translateY(-1px);
+        box-shadow:
+          0 8px 16px rgba(26, 22, 17, 0.16),
+          inset 0 0 0 1px rgba(0, 0, 0, 0.16);
+      }
+      .appm-ph .scrim {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, transparent 50%, rgba(0, 0, 0, 0.6));
+        opacity: 0;
+      }
+      .appm-ph .fname {
+        position: absolute;
+        left: 9px;
+        bottom: 7px;
+        color: #fff;
+        font-size: 11.5px;
+        font-weight: 500;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+        opacity: 0;
+      }
+      .appm-ph .pick {
+        position: absolute;
+        right: 7px;
+        top: 7px;
+        width: 19px;
+        height: 19px;
+        border-radius: 50%;
+        border: 1.5px solid rgba(255, 255, 255, 0.92);
+        background: rgba(0, 0, 0, 0.22);
+        opacity: 0;
+      }
+      .appm-ph.hover .scrim,
+      .appm-ph.hover .fname,
+      .appm-ph.hover .pick {
+        opacity: 1;
+      }
+      .appm-ph.sel {
+        box-shadow:
+          inset 0 0 0 2px var(--a-amber),
+          0 1px 2px rgba(26, 22, 17, 0.1);
+      }
+      .appm-ph.sel .check {
+        position: absolute;
+        right: 7px;
+        top: 7px;
+        width: 19px;
+        height: 19px;
+        border-radius: 50%;
+        background: var(--a-amber);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #1a1409;
+      }
+      .appm-float {
+        position: absolute;
+        left: 50%;
+        bottom: 14px;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        white-space: nowrap;
+        padding: 7px 12px;
+        border-radius: 12px;
+        background: rgba(253, 252, 250, 0.95);
+        border: 1px solid var(--a-line);
+        box-shadow: var(--shadow-float);
+        font-size: 11.5px;
+        color: var(--a-text2);
+      }
+      .appm-float b {
+        color: var(--a-text);
+        font-weight: 600;
+      }
+      .appm-float .div {
+        width: 1px;
+        height: 14px;
+        background: var(--a-line);
+      }
+      .appm-float .danger {
+        color: #c63a44;
+      }
+
+      /* ---------- 落地 ---------- */
+      .plan {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+      }
+      .ph-col {
+        background: var(--surface);
+        border: 1px solid var(--line-soft);
+        border-radius: 12px;
+        padding: 22px;
+      }
+      .ph-col .k {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        letter-spacing: 0.1em;
+        color: var(--text-3);
+      }
+      .ph-col h3 {
+        font-size: 15px;
+        margin: 10px 0 12px;
+      }
+      .ph-col ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .ph-col li {
+        font-size: 12.5px;
+        color: var(--text-2);
+        line-height: 1.65;
+        padding-left: 14px;
+        position: relative;
+      }
+      .ph-col li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 8px;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--text-4);
+      }
+      .ph-col.p0 li::before {
+        background: var(--amber);
+      }
+
+      footer {
+        margin-top: 110px;
+        border-top: 1px solid var(--line-soft);
+        padding: 30px 0 46px;
+      }
+      .foot {
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        flex-wrap: wrap;
+        font-size: 12px;
+        color: var(--text-3);
+      }
+
+      @media (max-width: 900px) {
+        h1 {
+          font-size: 44px;
+        }
+        .laws,
+        .voices,
+        .slots,
+        .text-scale,
+        .cmp-list,
+        .plan {
+          grid-template-columns: 1fr 1fr;
+        }
+        .sw-grid {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .timing,
+        .states {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .shadows {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .comp,
+        .curves {
+          grid-template-columns: 1fr;
+        }
+        .scale-row {
+          grid-template-columns: 120px 1fr;
+          gap: 8px;
+        }
+        .scale-row .use {
+          display: none;
+        }
+        .nav-links {
+          display: none;
+        }
+        .appm {
+          height: auto;
+        }
+        .appm-side {
+          display: none;
+        }
+        .appm-grid {
+          grid-auto-rows: 86px;
+        }
+        .appm-bar {
+          flex-wrap: wrap;
+          height: auto;
+          padding: 10px 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="nav">
+      <div class="nav-in">
+        <span class="brand"><i></i>显影<em>视觉精修样张</em></span>
+        <nav class="nav-links" aria-label="样张目录">
+          <a href="#light">一束光</a>
+          <a href="#type">一把尺</a>
+          <a href="#motion">一口气</a>
+          <a href="#shapes">形态</a>
+          <a href="#compare">对照</a>
+          <a href="#plan">落地</a>
+        </nav>
+        <button class="theme-btn" id="themeBtn" type="button">相纸主题</button>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <!-- ===== Hero ===== -->
+      <section class="hero" id="top">
+        <p class="eyebrow">VISUAL REFINEMENT · 2026-12-17 · 显影 0.7.9</p>
+        <h1>一束光，一把尺，<br /><em>一口气</em>。</h1>
+        <p class="lead">
+          精致感不是再加一层装饰，而是让每一处光、每一条边、每一次动，都只有一个理由。这份样张把方案里的三条设计律画出来——每一块色、每一个圆角、每一档阴影，都是提案里的取值。
+        </p>
+
+        <div class="laws">
+          <div class="law">
+            <span class="spark"></span>
+            <span class="no">01</span>
+            <h3>一束光</h3>
+            <p>
+              琥珀只出现在四个语义位：当前项、主操作、进行中、键盘焦点。其余全部交给明度与留白。
+            </p>
+          </div>
+          <div class="law">
+            <span class="spark"></span>
+            <span class="no">02</span>
+            <h3>一把尺</h3>
+            <p>
+              4pt 栅格、同心圆角、三声部字体。每个数值只归到唯一一档，不再出现 16 / 16 / 16
+              这样的同名不同命。
+            </p>
+          </div>
+          <div class="law">
+            <span class="spark"></span>
+            <span class="no">03</span>
+            <h3>一口气</h3>
+            <p>四档时长、两条曲线。静、悬、按、选、焦五种状态各只有一种画法，退出永远快于进入。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 一束光 ===== -->
+      <section id="light">
+        <p class="eyebrow">01 · 一束光</p>
+        <h2>琥珀只在四处亮</h2>
+        <p class="lead">
+          现在琥珀同时做品牌、选中、焦点、滑块、徽标与悬停描边——一屏里五六处都亮，信号就被稀释了。收成四处以后，看到琥珀就知道该看这里。
+        </p>
+
+        <div class="panel" style="margin-top: 26px">
+          <p class="panel-label">四个语义位 · 其余交给明度</p>
+          <div class="slots">
+            <div class="slot">
+              <div class="demo">
+                <div class="srow">
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <polyline points="21 15 16 10 5 21" />
+                  </svg>
+                  <span>所有照片</span><span class="cnt">14</span>
+                </div>
+              </div>
+              <p class="cap">当前项 · 左竖条 + 薄底 + 图标</p>
+            </div>
+            <div class="slot">
+              <div class="demo">
+                <button class="btn btn-primary" type="button" tabindex="-1">导入照片</button>
+              </div>
+              <p class="cap">主操作 · 每屏至多一个</p>
+            </div>
+            <div class="slot">
+              <div class="demo">
+                <div class="prog"><span></span></div>
+                <span class="mono" style="font-size: 11px; color: var(--text-3)">62%</span>
+              </div>
+              <p class="cap">进行中 · 进度与加载</p>
+            </div>
+            <div class="slot">
+              <div class="demo">
+                <button class="btn btn-ghost is-focus" type="button" tabindex="-1">重命名</button>
+              </div>
+              <p class="cap">键盘焦点 · 2px 环 + 4px 光晕</p>
+            </div>
+          </div>
+
+          <p class="panel-label" style="margin-top: 26px">其余，交给明度</p>
+          <div class="quiet">
+            <span class="qchip">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              >
+                <polygon
+                  points="12 3 14.8 8.8 21 9.7 16.5 14.1 17.6 20.3 12 17.4 6.4 20.3 7.5 14.1 3 9.7 9.2 8.8"
+                />
+              </svg>
+              <span>默认</span>
+            </span>
+            <span class="qchip is-hover">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              >
+                <polygon
+                  points="12 3 14.8 8.8 21 9.7 16.5 14.1 17.6 20.3 12 17.4 6.4 20.3 7.5 14.1 3 9.7 9.2 8.8"
+                />
+              </svg>
+              <span>悬停 · 只提亮一档，不混琥珀</span>
+            </span>
+            <span class="qchip is-muted">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              >
+                <polygon
+                  points="12 3 14.8 8.8 21 9.7 16.5 14.1 17.6 20.3 12 17.4 6.4 20.3 7.5 14.1 3 9.7 9.2 8.8"
+                />
+              </svg>
+              <span>说明性文字 · tertiary</span>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 色板 ===== -->
+      <section id="palette">
+        <p class="eyebrow">01 · 色板</p>
+        <h2>暗房、相纸、安全灯</h2>
+        <p class="lead">
+          三色骨架不动：暖石墨给暗房，暖纸白给相纸，安全灯琥珀是唯一的光。所有叠加都由明度承担，不引入第四种色相。
+        </p>
+
+        <div class="sw-grid" style="margin-top: 26px">
+          <div class="sw">
+            <div class="chip" style="background: #0c0b0a"><span>ink-900</span></div>
+            <div class="meta"><span>暗房底</span><span>#0c0b0a</span></div>
+          </div>
+          <div class="sw">
+            <div class="chip" style="background: #131211"><span>ink-800</span></div>
+            <div class="meta"><span>次级承载</span><span>#131211</span></div>
+          </div>
+          <div class="sw">
+            <div class="chip" style="background: #1b1917"><span>ink-700</span></div>
+            <div class="meta"><span>抬升面</span><span>#1b1917</span></div>
+          </div>
+          <div class="sw">
+            <div class="chip" style="background: #262320"><span>ink-600</span></div>
+            <div class="meta"><span>输入与深玻璃</span><span>#262320</span></div>
+          </div>
+          <div class="sw">
+            <div class="chip on-paper" style="background: #f5f3ef"><span>paper</span></div>
+            <div class="meta"><span>相纸底</span><span>#f5f3ef</span></div>
+          </div>
+          <div class="sw">
+            <div class="chip" style="background: #e8a33d"><span>safelight</span></div>
+            <div class="meta"><span>唯一的光</span><span>#e8a33d</span></div>
+          </div>
+          <div class="sw">
+            <div class="chip" style="background: #f2b75e"><span>hover</span></div>
+            <div class="meta"><span>主操作悬停</span><span>#f2b75e</span></div>
+          </div>
+          <div class="sw">
+            <div class="chip" style="background: #b87a22"><span>deep</span></div>
+            <div class="meta"><span>压深的琥珀</span><span>#b87a22</span></div>
+          </div>
+          <div class="sw">
+            <div class="chip" style="background: #e9585e"><span>danger</span></div>
+            <div class="meta"><span>删除 · 错误</span><span>#e9585e</span></div>
+          </div>
+          <div class="sw">
+            <div class="chip" style="background: #63c08a"><span>success</span></div>
+            <div class="meta"><span>完成 · 可用</span><span>#63c08a</span></div>
+          </div>
+          <div class="sw">
+            <div class="chip" style="background: #f08a3c"><span>warning</span></div>
+            <div class="meta"><span>提醒 · 待处理</span><span>#f08a3c</span></div>
+          </div>
+          <div class="sw">
+            <div class="chip on-paper" style="background: #a66315"><span>light 主色</span></div>
+            <div class="meta"><span>相纸上的琥珀</span><span>#a66315</span></div>
+          </div>
+        </div>
+
+        <div class="text-scale" style="margin-top: 12px">
+          <div class="tone">
+            <div class="t1">主文字 94%</div>
+            <div class="t2">次级 · 正文与说明</div>
+            <div class="t3">辅助 · 标签</div>
+            <div class="lab">TEXT / 1 · 2 · 3</div>
+          </div>
+          <div class="tone">
+            <div class="t1">主文字 92%</div>
+            <div class="t2">次级 · 正文与说明</div>
+            <div class="t3">辅助 · 标签</div>
+            <div class="lab">相纸主题同构</div>
+          </div>
+          <div
+            class="tone"
+            style="
+              grid-column: span 2;
+              display: flex;
+              flex-direction: column;
+              justify-content: center;
+            "
+          >
+            <div class="t1" style="font-weight: 400">
+              文字只用四级明度：94 / 62 / 52 / 36（暗房），92 / 60 / 52 / 40（相纸）。
+            </div>
+            <div class="t2" style="margin-top: 6px">
+              说明性正文一律用第二级；第四级只给禁用与占位，不作正文。对比度守卫已写进仓库。
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 三声部 ===== -->
+      <section id="type">
+        <p class="eyebrow">02 · 一把尺 / 字体</p>
+        <h2>三声部：操作、叙事、刻度</h2>
+        <p class="lead">
+          衬线不是装饰。时光画廊里的 New York
+          年份是整套界面最「贵」的一笔，把它写成规则：无衬线管操作与标签，衬线管时间与叙事，等宽管一切数字与刻度。
+        </p>
+
+        <div class="voices" style="margin-top: 26px">
+          <div class="voice">
+            <div class="vhead">
+              <span class="vname">无衬线 · 操作与标签</span
+              ><span class="vtag">SF PRO / PINGFANG</span>
+            </div>
+            <div class="sample"><span class="s-sans">导出 14 张照片</span></div>
+            <p>按钮、标签、说明、导航。字重只有 400 / 500 / 600 三档，层级先靠字阶，不靠加粗。</p>
+          </div>
+          <div class="voice">
+            <div class="vhead">
+              <span class="vname">衬线 · 时间与叙事</span
+              ><span class="vtag">NEW YORK / UI-SERIF</span>
+            </div>
+            <div class="sample"><span class="s-serif">2024</span></div>
+            <p>年份、月份、空状态主句、关于页标题。字距 -0.02em，不进按钮，不进标签。</p>
+          </div>
+          <div class="voice">
+            <div class="vhead">
+              <span class="vname">等宽 · 数字与刻度</span
+              ><span class="vtag">SF MONO / TABULAR</span>
+            </div>
+            <div class="sample">
+              <span class="s-mono">1,204 张 · 90.1 KB<br />2024-05-02 21:05</span>
+            </div>
+            <p>计数、时间码、EXIF、百分比。全部 tabular-nums，纵向永远对齐。</p>
+          </div>
+        </div>
+
+        <div class="scale-list">
+          <div class="scale-row">
+            <span class="tok"><b>display</b> · 26px</span
+            ><span class="serif" style="font-size: 26px; letter-spacing: -0.01em"
+              >这里还没有照片</span
+            ><span class="use">空状态主句 · 首屏标题</span>
+          </div>
+          <div class="scale-row">
+            <span class="tok"><b>display-sm</b> · 22px</span
+            ><span class="serif" style="font-size: 22px">2024 年 6 月</span
+            ><span class="use">画册月份 · 年份副行</span>
+          </div>
+          <div class="scale-row">
+            <span class="tok"><b>heading</b> · 20px</span
+            ><span style="font-size: 20px; font-weight: 600">设置 · 关于</span
+            ><span class="use">整页视图标题</span>
+          </div>
+          <div class="scale-row">
+            <span class="tok"><b>title</b> · 17px</span
+            ><span style="font-size: 17px; font-weight: 600; letter-spacing: -0.01em">重复照片</span
+            ><span class="use">页面主标题</span>
+          </div>
+          <div class="scale-row">
+            <span class="tok"><b>subhead</b> · 15px</span
+            ><span style="font-size: 15px; font-weight: 600">详情</span
+            ><span class="use">面板标题 · 视图标题</span>
+          </div>
+          <div class="scale-row">
+            <span class="tok"><b>body-lg</b> · 14px</span
+            ><span style="font-size: 14px">把文件或文件夹拖到这里</span
+            ><span class="use">正文强调 · 投放区</span>
+          </div>
+          <div class="scale-row">
+            <span class="tok"><b>body</b> · 13px</span
+            ><span style="font-size: 13px">按空格快速预览，双击进入全屏</span
+            ><span class="use">正文与控件</span>
+          </div>
+          <div class="scale-row">
+            <span class="tok"><b>caption</b> · 12px</span
+            ><span style="font-size: 12px; color: var(--text-2)">按拍摄时间排序</span
+            ><span class="use">说明 · 分组标题</span>
+          </div>
+          <div class="scale-row">
+            <span class="tok"><b>micro</b> · 11px</span
+            ><span class="mono" style="font-size: 11px; color: var(--text-2)"
+              >不改动原文件 · 全部本地</span
+            ><span class="use">辅助 · 信任要点</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 圆角 / 间距 / 阴影 ===== -->
+      <section id="scale-shapes">
+        <p class="eyebrow">02 · 一把尺 / 尺度</p>
+        <h2>同心圆角，四档浮起</h2>
+        <p class="lead">
+          现在 397 处圆角里 76% 都是 16px，lg / xl / 2xl 三个名字同一个值；32px 的按钮套 12px
+          圆角，看上去像个胶囊。恢复阶梯，让每个尺寸有唯一名字。
+        </p>
+
+        <div class="panel" style="margin-top: 26px">
+          <p class="panel-label">圆角阶梯 · 4 / 6 / 8 / 12 / 16 / 20</p>
+          <div class="radii">
+            <div class="rad">
+              <div class="box" style="border-radius: 4px"></div>
+              <span>xs · 4</span>
+            </div>
+            <div class="rad">
+              <div class="box" style="border-radius: 6px"></div>
+              <span>sm · 6</span>
+            </div>
+            <div class="rad">
+              <div class="box" style="border-radius: 8px"></div>
+              <span>md · 8</span>
+            </div>
+            <div class="rad">
+              <div class="box" style="border-radius: 12px"></div>
+              <span>lg · 12</span>
+            </div>
+            <div class="rad">
+              <div class="box" style="border-radius: 16px"></div>
+              <span>xl · 16</span>
+            </div>
+            <div class="rad">
+              <div class="box" style="border-radius: 20px"></div>
+              <span>2xl · 20</span>
+            </div>
+          </div>
+
+          <p class="panel-label" style="margin-top: 28px">同心圆角 · 内 = 外 − 内距</p>
+          <div class="nest">
+            <div class="nest-box"><div class="nest-in"></div></div>
+            <p class="small" style="max-width: 300px; margin: 0">
+              外框 12px、内距 4px，内框就是
+              8px。圆角跟着容器一起收，界面才不会出现「大圆角包小直角」的错位。
+            </p>
+            <div class="btnsize">
+              <div class="wrongright bad">
+                <button class="demo-btn32 bad" type="button" tabindex="-1">导出</button
+                ><span class="mark">× 32px 高配 12px</span>
+              </div>
+              <div class="wrongright good">
+                <button class="demo-btn32 good" type="button" tabindex="-1">导出</button
+                ><span class="mark">✓ 32px 高配 8px</span>
+              </div>
+            </div>
+          </div>
+
+          <p class="panel-label" style="margin-top: 28px">间距 · 4pt 栅格</p>
+          <div class="spacing">
+            <div class="sp-row">
+              <span class="n">4</span><span class="bar" style="width: 4px"></span
+              ><span class="small">图标与文字</span>
+            </div>
+            <div class="sp-row">
+              <span class="n">8</span><span class="bar" style="width: 8px"></span
+              ><span class="small">同行控件</span>
+            </div>
+            <div class="sp-row">
+              <span class="n">12</span><span class="bar" style="width: 12px"></span
+              ><span class="small">卡片内元素</span>
+            </div>
+            <div class="sp-row">
+              <span class="n">16</span><span class="bar" style="width: 16px"></span
+              ><span class="small">面板内边距</span>
+            </div>
+            <div class="sp-row">
+              <span class="n">24</span><span class="bar" style="width: 24px"></span
+              ><span class="small">分段之间</span>
+            </div>
+            <div class="sp-row">
+              <span class="n">32</span><span class="bar" style="width: 32px"></span
+              ><span class="small">区块之间</span>
+            </div>
+            <div class="sp-row">
+              <span class="n">48</span><span class="bar" style="width: 48px"></span
+              ><span class="small">顶栏高度 · 大留白</span>
+            </div>
+          </div>
+
+          <p class="panel-label" style="margin-top: 28px">阴影 · 同一种浮起只留一种回答</p>
+          <div class="shadows">
+            <div class="sh">
+              <div
+                class="tile"
+                style="
+                  box-shadow:
+                    var(--shadow-rest),
+                    0 0 0 0.5px var(--line-soft);
+                "
+              ></div>
+              <span>rest</span>
+            </div>
+            <div class="sh">
+              <div
+                class="tile"
+                style="
+                  box-shadow:
+                    var(--shadow-raised),
+                    0 0 0 0.5px var(--line-soft);
+                "
+              ></div>
+              <span>raised</span>
+            </div>
+            <div class="sh">
+              <div
+                class="tile"
+                style="
+                  box-shadow:
+                    var(--shadow-float),
+                    0 0 0 0.5px var(--line-soft);
+                "
+              ></div>
+              <span>float</span>
+            </div>
+            <div class="sh">
+              <div class="tile" style="box-shadow: var(--shadow-overlay)"></div>
+              <span>overlay</span>
+            </div>
+            <div class="sh">
+              <div
+                class="tile"
+                style="
+                  box-shadow:
+                    var(--shadow-photo),
+                    inset 0 0 0 1px var(--photo-ring);
+                "
+              ></div>
+              <span>photo</span>
+            </div>
+          </div>
+          <p class="small" style="margin: 18px 0 0">
+            删掉 glow-blue / glow-purple / glow-cyan 三条彩色光晕，以及 sm–2xl
+            的五种中间档。浮层最外一圈永远是一道 0.5px 发丝线，像 macOS 浮窗在暗玻璃上的亮边。
+          </p>
+        </div>
+      </section>
+
+      <!-- ===== 一口气 ===== -->
+      <section id="motion">
+        <p class="eyebrow">03 · 一口气</p>
+        <h2>四档时长，两条曲线</h2>
+        <p class="lead">
+          现在的时长有 150 / 200 / 250 / 300 / 400 / 500
+          六种，曲线有四五条。收成四档时长与两条曲线：一条负责落位，一条只给「刚刚发生了什么」。
+        </p>
+
+        <div class="timing" style="margin-top: 26px">
+          <div class="tm">
+            <span class="num">120<small>ms</small></span
+            ><span class="bar" style="width: 30%"></span
+            ><span class="use">状态响应 · hover、按下、颜色</span>
+          </div>
+          <div class="tm">
+            <span class="num">180<small>ms</small></span
+            ><span class="bar" style="width: 42%"></span><span class="use">小元素出现与收起</span>
+          </div>
+          <div class="tm">
+            <span class="num">240<small>ms</small></span
+            ><span class="bar" style="width: 56%"></span
+            ><span class="use">弹层、抽屉、视图切换</span>
+          </div>
+          <div class="tm">
+            <span class="num">320<small>ms</small></span
+            ><span class="bar" style="width: 76%"></span
+            ><span class="use">Toast 与必须被看见的位移</span>
+          </div>
+        </div>
+
+        <div class="curves" style="margin-top: 12px">
+          <div class="curve">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <path
+                d="M0 100 C20 100 0 0 100 0"
+                fill="none"
+                stroke="var(--amber)"
+                stroke-width="2.5"
+                stroke-linecap="round"
+              />
+              <line x1="0" y1="100" x2="100" y2="100" stroke="var(--line)" stroke-width="1" />
+              <line x1="0" y1="0" x2="0" y2="100" stroke="var(--line)" stroke-width="1" />
+            </svg>
+            <div>
+              <span class="cname">--ease-out</span>
+              <div class="cuse">
+                cubic-bezier(0.2, 0, 0, 1)<br />所有进入与位移：起步即跟手，收尾长而轻。
+              </div>
+            </div>
+          </div>
+          <div class="curve">
+            <svg viewBox="0 -40 100 140" aria-hidden="true">
+              <path
+                d="M0 100 C34 -36 64 0 100 0"
+                fill="none"
+                stroke="var(--amber)"
+                stroke-width="2.5"
+                stroke-linecap="round"
+              />
+              <line x1="0" y1="100" x2="100" y2="100" stroke="var(--line)" stroke-width="1" />
+              <line
+                x1="0"
+                y1="0"
+                x2="100"
+                y2="0"
+                stroke="var(--line)"
+                stroke-width="1"
+                stroke-dasharray="3 4"
+              />
+            </svg>
+            <div>
+              <span class="cname">--ease-spring</span>
+              <div class="cuse">
+                cubic-bezier(0.34, 1.36, 0.64, 1)<br />只给「刚刚发生了什么」：选中勾、Toast
+                落位、分段滑块。
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="states" style="margin-top: 12px">
+          <div class="st">
+            <div class="chip">重命名</div>
+            <span class="lab">静</span>
+          </div>
+          <div class="st">
+            <div class="chip is-hover">重命名</div>
+            <span class="lab">悬 · 浮起 1px</span>
+          </div>
+          <div class="st">
+            <div class="chip is-press">重命名</div>
+            <span class="lab">按 · 0.98</span>
+          </div>
+          <div class="st">
+            <div class="chip is-select">重命名</div>
+            <span class="lab">选 · 底 / 边 / 竖条</span>
+          </div>
+          <div class="st">
+            <div class="chip is-focus">重命名</div>
+            <span class="lab">焦 · 双环</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 形态 ===== -->
+      <section id="shapes">
+        <p class="eyebrow">03 · 形态</p>
+        <h2>一组控件，只说一种话</h2>
+        <p class="lead">
+          按钮 32px 高、8px
+          圆角、主操作只有一个；分段控件用白底滑块；侧栏选中靠竖条、薄底、文字三件事回答。
+        </p>
+
+        <div class="comp" style="margin-top: 26px">
+          <div class="panel">
+            <p class="panel-label">按钮 · 32px / 8px</p>
+            <div class="row">
+              <button class="btn btn-primary" type="button" tabindex="-1">导入照片</button>
+              <button class="btn btn-ghost" type="button" tabindex="-1">取消</button>
+              <button class="btn btn-ghost is-focus" type="button" tabindex="-1">聚焦</button>
+              <button
+                class="btn btn-ghost"
+                type="button"
+                tabindex="-1"
+                style="color: var(--danger); border-color: rgba(233, 88, 94, 0.32)"
+              >
+                删除
+              </button>
+              <button
+                class="btn btn-ghost"
+                type="button"
+                tabindex="-1"
+                disabled
+                style="opacity: 0.45"
+              >
+                禁用
+              </button>
+            </div>
+            <p class="small" style="margin-top: 18px">
+              实心琥珀每屏至多一个。危险操作只用文字与细描边，不用实心红。
+            </p>
+          </div>
+
+          <div class="panel">
+            <p class="panel-label">输入与分段</p>
+            <div class="row" style="flex-direction: column; align-items: stretch; gap: 12px">
+              <div class="field">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <line x1="16.5" y1="16.5" x2="21" y2="21" />
+                </svg>
+                <span>搜索名称、相机、标签</span><span class="kbd">⌘F</span>
+              </div>
+              <div class="field is-focus">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <line x1="16.5" y1="16.5" x2="21" y2="21" />
+                </svg>
+                <span>搜索名称、相机、标签</span><span class="kbd">⌘F</span>
+              </div>
+              <div class="seg" role="group" aria-label="视图">
+                <button type="button" class="on" tabindex="-1">
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                  >
+                    <rect x="3" y="3" width="7" height="7" rx="1" />
+                    <rect x="14" y="3" width="7" height="7" rx="1" />
+                    <rect x="14" y="14" width="7" height="7" rx="1" />
+                    <rect x="3" y="14" width="7" height="7" rx="1" />
+                  </svg>
+                  <span>网格</span>
+                </button>
+                <button type="button" tabindex="-1">
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                  >
+                    <line x1="8" y1="6" x2="21" y2="6" />
+                    <line x1="8" y1="12" x2="21" y2="12" />
+                    <line x1="8" y1="18" x2="21" y2="18" />
+                    <line x1="3" y1="6" x2="3.01" y2="6" />
+                  </svg>
+                  <span>列表</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <p class="panel-label">侧栏 · 32px 行高</p>
+            <div class="side-demo">
+              <div class="sd">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"
+                  /></svg
+                ><span>收藏夹</span><span class="cnt">12</span>
+              </div>
+              <div class="sd hover">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="2" y="5" width="14" height="14" rx="2" />
+                  <polygon points="16 10 22 7 22 17 16 14" fill="currentColor" stroke="none" /></svg
+                ><span>视频 · 悬停只提亮一档</span><span class="cnt">3</span>
+              </div>
+              <div class="sd sel">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="3" y="3" width="18" height="18" rx="2" />
+                  <circle cx="8.5" cy="8.5" r="1.5" />
+                  <polyline points="21 15 16 10 5 21" /></svg
+                ><span>所有照片</span><span class="cnt">14</span>
+              </div>
+              <div class="sd">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <polyline points="12 7 12 12 15.5 14" /></svg
+                ><span>时光画廊</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <p class="panel-label">照片卡片 · 静止 / 悬停 / 选中</p>
+            <div class="cards">
+              <div class="pcard">
+                <div class="frame"><div class="ph"></div></div>
+                <span class="cap"><b>静止</b> · 只有照片</span>
+              </div>
+              <div class="pcard is-hover">
+                <div class="frame">
+                  <div class="ph alt"></div>
+                  <div class="scrim"></div>
+                  <span class="name">IMG_0421.HEIC</span><span class="ring"></span>
+                </div>
+                <span class="cap"><b>悬停</b> · 文件名 + 选择圈</span>
+              </div>
+              <div class="pcard is-sel">
+                <div class="frame">
+                  <div class="ph alt2"></div>
+                  <span class="selring"></span
+                  ><span class="check"
+                    ><svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="3"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <polyline points="20 6 9 17 4 12" /></svg
+                  ></span>
+                </div>
+                <span class="cap"><b>选中</b> · 2px 琥珀环 + 实心勾</span>
+              </div>
+            </div>
+            <p class="small" style="margin-top: 16px">
+              收藏与删除回到右键菜单和详情面板。悬停覆盖层从最多 7 层降到 2 层；选中不再带 24px
+              内发光。
+            </p>
+          </div>
+        </div>
+
+        <div class="emptyfr" style="margin-top: 12px">
+          <p class="eserif">这里还没有照片</p>
+          <p class="esub">
+            把文件或文件夹拖进来，或者选一个文件夹开始整理。原文件不会被改动，删除会进入废纸篓。
+          </p>
+          <button
+            class="btn btn-primary"
+            type="button"
+            tabindex="-1"
+            style="height: 36px; padding: 0 20px"
+          >
+            选择文件夹
+          </button>
+          <div class="trust">
+            <span><i>|</i>不改动原文件</span>
+            <span><i>|</i>删除进废纸篓</span>
+            <span><i>|</i>全部本地，不上传</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 对照 ===== -->
+      <section id="compare">
+        <p class="eyebrow">04 · 对照</p>
+        <h2>同一块网格，精修前后</h2>
+        <p class="lead">
+          左边是现在的真实截图（1440×900，相纸主题）。右边是按三条律画出来的样机：顶栏从 88px 收成
+          48px，琥珀只在选中与主操作上亮，悬停只留文件名与选择圈。
+        </p>
+
+        <figure class="cmp-fig" style="margin-top: 26px">
+          <div class="cmp-head">
+            <span class="cmp-tag now">现在</span
+            ><span class="cmp-title">两层顶栏 88px · 悬停三枚圆形按钮 · 16px 圆角体系</span>
+          </div>
+          <img
+            class="cmp-shot"
+            src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/EZHNboSJcopg32xtSyjcdZeyn7T"
+            alt="现状截图：显影网格视图，两层顶栏与照片卡片上的多个覆盖按钮"
+            loading="lazy"
+          />
+          <p class="cmp-note">
+            第一排照片从 y≈104
+            才开始；顶栏有搜索、筛选、侧栏开关、排序、大小滑块、网格与列表切换；照片悬停时同时出现删除、收藏、选择圈、文件名条与选中环。
+          </p>
+        </figure>
+
+        <div class="cmp-gap" aria-hidden="true">
+          <svg
+            width="16"
+            height="34"
+            viewBox="0 0 16 34"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <line x1="8" y1="0" x2="8" y2="28" />
+            <polyline points="3 23 8 29 13 23" />
+          </svg>
+        </div>
+
+        <figure class="cmp-fig">
+          <div class="cmp-head">
+            <span class="cmp-tag next">精修后</span
+            ><span class="cmp-title">一条 48px 顶栏 · 一张照片一枚操作 · 同心圆角</span>
+          </div>
+          <div class="appm" aria-label="精修后的网格视图样机">
+            <div class="appm-side">
+              <div class="appm-brand"><i></i><span>显影</span></div>
+              <div class="appm-glab">位置</div>
+              <div class="appm-row">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M3 6.5A1.5 1.5 0 0 1 4.5 5h5l2 2h8A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"
+                  /></svg
+                ><span>2024 旅行</span><span class="n">14</span>
+              </div>
+              <div class="appm-glab">照片</div>
+              <div class="appm-row sel">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="3" y="3" width="18" height="18" rx="2" />
+                  <circle cx="8.5" cy="8.5" r="1.5" />
+                  <polyline points="21 15 16 10 5 21" /></svg
+                ><span>所有照片</span><span class="n">14</span>
+              </div>
+              <div class="appm-row">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"
+                  /></svg
+                ><span>收藏夹</span>
+              </div>
+              <div class="appm-row">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="2" y="5" width="14" height="14" rx="2" />
+                  <polygon points="16 10 22 7 22 17 16 14" fill="currentColor" stroke="none" /></svg
+                ><span>视频</span><span class="n">3</span>
+              </div>
+              <div class="appm-glab">视图</div>
+              <div class="appm-row">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <polyline points="12 7 12 12 15.5 14" /></svg
+                ><span>时光画廊</span>
+              </div>
+              <div class="appm-row">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z" />
+                  <circle cx="12" cy="10" r="2.4" /></svg
+                ><span>地点</span>
+              </div>
+              <div class="appm-row">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <circle cx="9" cy="8" r="3.2" />
+                  <path d="M3 20c.6-3.2 3-5 6-5s5.4 1.8 6 5" />
+                  <circle cx="17" cy="9" r="2.4" />
+                  <path d="M16.5 15.2c2.4.3 4 1.7 4.5 4.3" /></svg
+                ><span>人物</span>
+              </div>
+              <div class="appm-row">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="8" y="3" width="13" height="13" rx="2" />
+                  <path d="M16 19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2" /></svg
+                ><span>重复照片</span>
+              </div>
+              <div class="grow"></div>
+              <div class="appm-row">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <circle cx="12" cy="12" r="3" />
+                  <path
+                    d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"
+                  /></svg
+                ><span>设置</span>
+              </div>
+            </div>
+
+            <div class="appm-main">
+              <div class="appm-bar">
+                <span class="appm-ic">
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <line x1="9" y1="4" x2="9" y2="20" />
+                  </svg>
+                </span>
+                <span class="appm-title">所有照片</span>
+                <span class="appm-count">14 项</span>
+                <span class="appm-search">
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                  >
+                    <circle cx="11" cy="11" r="7" />
+                    <line x1="16.5" y1="16.5" x2="21" y2="21" />
+                  </svg>
+                  <span>搜索名称、相机、标签</span><span class="kbd">⌘F</span>
+                </span>
+                <span class="appm-sort">
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <polyline points="8 4 8 20" />
+                    <polyline points="4 8 8 4 12 8" />
+                    <polyline points="16 20 16 4" />
+                    <polyline points="12 16 16 20 20 16" />
+                  </svg>
+                  <span>拍摄时间</span>
+                </span>
+                <span class="appm-seg">
+                  <span class="on"
+                    ><svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                    >
+                      <rect x="3" y="3" width="7" height="7" rx="1" />
+                      <rect x="14" y="3" width="7" height="7" rx="1" />
+                      <rect x="14" y="14" width="7" height="7" rx="1" />
+                      <rect x="3" y="14" width="7" height="7" rx="1" /></svg
+                  ></span>
+                  <span
+                    ><svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linecap="round"
+                    >
+                      <line x1="8" y1="6" x2="21" y2="6" />
+                      <line x1="8" y1="12" x2="21" y2="12" />
+                      <line x1="8" y1="18" x2="21" y2="18" />
+                      <line x1="3" y1="6" x2="3.01" y2="6" /></svg
+                  ></span>
+                </span>
+              </div>
+
+              <div class="appm-grid">
+                <div class="appm-ph c1"></div>
+                <div class="appm-ph c2"></div>
+                <div class="appm-ph c3"></div>
+                <div class="appm-ph c4"></div>
+                <div class="appm-ph c5"></div>
+                <div class="appm-ph c6 hover">
+                  <div class="scrim"></div>
+                  <span class="fname">city-001.png</span><span class="pick"></span>
+                </div>
+                <div class="appm-ph c7 sel">
+                  <span class="check"
+                    ><svg
+                      width="11"
+                      height="11"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="3"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <polyline points="20 6 9 17 4 12" /></svg
+                  ></span>
+                </div>
+                <div class="appm-ph c8"></div>
+                <div class="appm-ph c4"></div>
+                <div class="appm-ph c1"></div>
+                <div class="appm-ph c6"></div>
+                <div class="appm-ph c3"></div>
+              </div>
+            </div>
+
+            <div class="appm-float">
+              <span><b>已选 1 项</b></span>
+              <span class="div"></span>
+              <span>全选</span>
+              <span>挑片</span>
+              <span>收藏</span>
+              <span>重命名</span>
+              <span>导出</span>
+              <span class="div"></span>
+              <span class="danger">删除</span>
+            </div>
+          </div>
+          <p class="cmp-note">
+            顶栏
+            48px：侧栏开关、标题、计数、搜索、排序、视图切换都在一条线上；选中后的操作不再是第二行，而是浮在网格底部的胶片条。照片从工具栏下方
+            0px 处开始。
+          </p>
+        </figure>
+
+        <div class="cmp-list">
+          <div class="cmp-item">
+            <span class="k">CHROME</span>
+            <div class="v"><b>88 → 48</b> px，两层顶栏合成一条</div>
+          </div>
+          <div class="cmp-item">
+            <span class="k">ACCENT</span>
+            <div class="v"><b>4</b> 个语义位，其余交给明度</div>
+          </div>
+          <div class="cmp-item">
+            <span class="k">OVERLAY</span>
+            <div class="v"><b>7 → 2</b> 层，hover 只留文件名与选择圈</div>
+          </div>
+          <div class="cmp-item">
+            <span class="k">RADIUS</span>
+            <div class="v"><b>16 → 8</b> px，控件圆角 ≤ 高度 ÷ 3.5</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 落地 ===== -->
+      <section id="plan">
+        <p class="eyebrow">05 · 落地</p>
+        <h2>先清债，再收界面，最后做记忆点</h2>
+        <p class="lead">
+          三步都能单独落、单独验。每步的验收都靠现有守卫测试与静态度量脚本，不靠「我觉得变好了」。
+        </p>
+
+        <div class="plan" style="margin-top: 26px">
+          <div class="ph-col p0">
+            <span class="k">P0 · 令牌清债</span>
+            <h3>改一处，全仓跟随</h3>
+            <ul>
+              <li>圆角阶梯恢复可辨识：xs 4 / sm 6 / md 8 / lg 12 / xl 16 / 2xl 20</li>
+              <li>阴影 12 收到 6，删掉 glow-blue / purple / cyan</li>
+              <li>时长收成 120 / 180 / 240 / 320，曲线收成两条</li>
+              <li>Glyph 默认线宽 1.6，发丝线令牌 hairline 0.5px</li>
+            </ul>
+          </div>
+          <div class="ph-col">
+            <span class="k">P1 · 高频界面</span>
+            <h3>每天都会看到的三块</h3>
+            <ul>
+              <li>顶栏合成一条 48px；ContextBar 改浮层胶片条</li>
+              <li>照片卡片只留一枚操作：选择圈；选中去内发光</li>
+              <li>侧栏行高 32px，选中改为竖条 + 薄底</li>
+              <li>详情面板档案化：左对齐文件名、发丝线、预览内描边</li>
+            </ul>
+          </div>
+          <div class="ph-col">
+            <span class="k">P2 · 记忆点</span>
+            <h3>让人记住的那几笔</h3>
+            <ul>
+              <li>空状态主句交给衬线，投放区换成相纸底</li>
+              <li>画册语法复用到关于页、空状态、时光画廊三处</li>
+              <li>焦点双环：2px 琥珀 + 4px 20% 光晕</li>
+              <li>三条可量化指标复算：圆角占比、阴影数、覆盖层数</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap foot">
+        <span>显影 · 本地照片整理工作台 — 视觉精修样张</span>
+        <span class="mono">2026-12-17 · 令牌来源 src/styles/styles.css</span>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var btn = document.getElementById('themeBtn');
+        try {
+          var saved = localStorage.getItem('pmspec-theme');
+          if (saved === 'light' || saved === 'dark') root.dataset.theme = saved;
+        } catch (e) {}
+        function sync() {
+          btn.textContent = root.dataset.theme === 'light' ? '暗房主题' : '相纸主题';
+        }
+        sync();
+        btn.addEventListener('click', function () {
+          root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+          try {
+            localStorage.setItem('pmspec-theme', root.dataset.theme);
+          } catch (e) {}
+          sync();
+        });
+      })();
+    </script>
+  </body>
+</html>

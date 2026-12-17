@@ -221,7 +221,7 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
                       type="button"
                       onClick={onOpenTagManager}
                       title="管理标签：重命名 / 合并 / 删除"
-                      className="rounded-md px-1.5 py-0.5 text-micro font-medium text-[var(--text-tertiary)] hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] transition-colors duration-150"
+                      className="rounded-md px-1.5 py-0.5 text-micro font-medium text-[var(--text-tertiary)] hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] transition-colors duration-120"
                     >
                       管理
                     </button>
@@ -246,7 +246,7 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
                           }`}
                         >
                           <span
-                            className={`shrink-0 transition-colors duration-150 ${
+                            className={`shrink-0 transition-colors duration-120 ${
                               active
                                 ? 'text-[var(--accent-blue)]'
                                 : 'text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]'
@@ -451,7 +451,7 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
                             onClick={() => startRename(album)}
                             title={`重命名相簿「${album.name}」`}
                             aria-label={`重命名相簿 ${album.name}`}
-                            className={`flex items-center justify-center w-6 h-6 rounded-md transition-colors duration-150 ${
+                            className={`flex items-center justify-center w-6 h-6 rounded-md transition-colors duration-120 ${
                               active
                                 ? 'text-[var(--accent-contrast)] opacity-80 hover:opacity-100 hover:bg-[var(--accent-contrast-soft)]'
                                 : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)]'
@@ -475,7 +475,7 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
                             onClick={() => onDeleteAlbum(album.id)}
                             title={`删除相簿「${album.name}」`}
                             aria-label={`删除相簿 ${album.name}`}
-                            className={`flex items-center justify-center w-6 h-6 rounded-md transition-colors duration-150 ${
+                            className={`flex items-center justify-center w-6 h-6 rounded-md transition-colors duration-120 ${
                               active
                                 ? 'text-[var(--accent-contrast)] opacity-80 hover:opacity-100 hover:bg-[var(--accent-contrast-soft)]'
                                 : 'text-[var(--accent-pink)] hover:bg-[rgba(var(--accent-pink-rgb),0.14)]'
@@ -514,7 +514,7 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
           }`}
         >
           <span
-            className={`shrink-0 transition-colors duration-150 ${
+            className={`shrink-0 transition-colors duration-120 ${
               hasPhotos
                 ? 'text-[var(--text-tertiary)] group-hover:text-[var(--accent-pink)]'
                 : 'text-[var(--text-quaternary)]'
@@ -528,7 +528,7 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
               value={counts.all}
               emphasis="micro"
               inheritColor
-              className="ml-auto shrink-0 text-[var(--text-quaternary)] transition-colors duration-150 group-hover:text-[var(--accent-pink)]"
+              className="ml-auto shrink-0 text-[var(--text-quaternary)] transition-colors duration-120 group-hover:text-[var(--accent-pink)]"
             />
           )}
         </button>

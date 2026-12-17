@@ -92,7 +92,7 @@ const EmptyState: React.FC<{ onBack: () => void }> = ({ onBack }) => (
       <button
         type="button"
         onClick={onBack}
-        className="rounded-xl border border-[var(--border-default)] px-4 py-2 text-body-lg font-medium text-[var(--text-secondary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
+        className="rounded-xl border border-[var(--border-default)] px-4 py-2 text-body-lg font-medium text-[var(--text-secondary)] transition-all duration-180 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
       >
         返回图库去导入
       </button>
@@ -623,7 +623,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
               <div
                 ref={spineFillRef}
                 aria-hidden
-                className="pointer-events-none absolute top-0 rounded-full bg-gradient-to-b from-[var(--accent-blue)] to-[rgba(var(--accent-blue-rgb),0.35)] transition-[height] duration-300 ease-out motion-reduce:transition-none"
+                className="pointer-events-none absolute top-0 rounded-full bg-gradient-to-b from-[var(--accent-blue)] to-[rgba(var(--accent-blue-rgb),0.35)] transition-[height] duration-240 ease-out motion-reduce:transition-none"
                 style={{ left: SPINE_LEFT, width: SPINE_WIDTH, height: '0%' }}
               />
 
@@ -676,7 +676,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
                   <div className="sticky top-0 z-30 mb-2 flex items-center bg-[var(--bg-primary)] py-1.5">
                     <span
                       aria-hidden
-                      className={`absolute rounded-full transition-all duration-300 ${
+                      className={`absolute rounded-full transition-all duration-240 ${
                         activeMonthKey === 'unknown'
                           ? 'bg-[var(--accent-blue)] shadow-[0_0_10px_rgba(var(--accent-blue-rgb),0.6)]'
                           : 'bg-[var(--border-hover)]'
@@ -748,7 +748,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
           }}
           aria-hidden={!showBackToTop}
           tabIndex={showBackToTop ? 0 : -1}
-          className={`glass-surface glass-surface--strong app-no-drag absolute bottom-6 left-1/2 z-20 flex h-8 -translate-x-1/2 items-center gap-1.5 rounded-full px-3.5 text-body font-medium text-[var(--text-secondary)] transition-all duration-300 hover:text-[var(--text-primary)] active:scale-[0.98] ${
+          className={`glass-surface glass-surface--strong app-no-drag absolute bottom-6 left-1/2 z-20 flex h-8 -translate-x-1/2 items-center gap-1.5 rounded-full px-3.5 text-body font-medium text-[var(--text-secondary)] transition-all duration-240 hover:text-[var(--text-primary)] active:scale-[0.98] ${
             showBackToTop
               ? 'translate-y-0 opacity-100'
               : 'pointer-events-none translate-y-2 opacity-0'

@@ -43,7 +43,7 @@ const UpdatePill: React.FC<UpdatePillProps> = ({
     title={title}
     aria-label={title}
     aria-busy={busy}
-    className={`app-no-drag relative overflow-hidden inline-flex h-[26px] shrink-0 items-center justify-center gap-1.5 rounded-full border px-3.5 text-micro font-semibold transition-[opacity,transform,box-shadow,background-color,border-color] duration-150 outline-hidden active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-elevated)] ${
+    className={`app-no-drag relative overflow-hidden inline-flex h-[26px] shrink-0 items-center justify-center gap-1.5 rounded-full border px-3.5 text-micro font-semibold transition-[opacity,transform,box-shadow,background-color,border-color] duration-120 outline-hidden active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-elevated)] ${
       ready
         ? 'border-transparent bg-[var(--accent-blue)] text-[var(--accent-contrast)] shadow-[0_2px_8px_-4px_rgba(var(--accent-blue-rgb),0.6)] hover:bg-[var(--accent-blue-hover)]'
         : 'border-[rgba(var(--accent-blue-rgb),0.45)] bg-[rgba(var(--accent-blue-rgb),0.08)] text-[var(--accent-blue)] hover:bg-[rgba(var(--accent-blue-rgb),0.14)]'
@@ -54,7 +54,7 @@ const UpdatePill: React.FC<UpdatePillProps> = ({
     {typeof progress === 'number' && progress > 0 && !ready && (
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 left-0 bg-[rgba(var(--accent-blue-rgb),0.2)] transition-[width] duration-200"
+        className="pointer-events-none absolute inset-y-0 left-0 bg-[rgba(var(--accent-blue-rgb),0.2)] transition-[width] duration-180"
         style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
       />
     )}

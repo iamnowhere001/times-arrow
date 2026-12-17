@@ -18,7 +18,7 @@ interface ChangelogViewProps {
 const CARD = 'rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]';
 
 const ROW_ACTION =
-  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[9px] border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-micro font-medium text-[var(--text-primary)] transition-all duration-150 outline-hidden hover:border-[rgba(var(--accent-blue-rgb),0.35)] hover:bg-[rgba(var(--accent-blue-rgb),0.1)] hover:text-[var(--accent-blue)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[9px] border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-micro font-medium text-[var(--text-primary)] transition-all duration-120 outline-hidden hover:border-[rgba(var(--accent-blue-rgb),0.35)] hover:bg-[rgba(var(--accent-blue-rgb),0.1)] hover:text-[var(--accent-blue)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] disabled:cursor-not-allowed disabled:opacity-50';
 
 const BADGE_CURRENT =
   'rounded-full border border-[rgba(var(--accent-green-rgb),0.3)] bg-[rgba(var(--accent-green-rgb),0.12)] px-2 py-0.5 text-caption text-[var(--accent-green)]';
@@ -34,7 +34,7 @@ const ChevronIcon: React.FC<{ open: boolean }> = ({ open }) => (
     strokeLinecap="round"
     strokeLinejoin="round"
     aria-hidden="true"
-    className={`shrink-0 transition-transform duration-150 ${open ? 'rotate-90' : ''}`}
+    className={`shrink-0 transition-transform duration-120 ${open ? 'rotate-90' : ''}`}
   >
     <polyline points="9 5 16 12 9 19" />
   </svg>
@@ -98,7 +98,7 @@ const ChangelogView: React.FC<ChangelogViewProps> = ({ currentVersion, onOpenRel
                 aria-expanded={open}
                 aria-controls={panelId}
                 onClick={() => toggle(release.version)}
-                className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left transition-colors duration-150 outline-hidden hover:bg-[var(--bg-glass-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
+                className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left transition-colors duration-120 outline-hidden hover:bg-[var(--bg-glass-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
               >
                 <span className="text-[var(--text-tertiary)]">
                   <ChevronIcon open={open} />

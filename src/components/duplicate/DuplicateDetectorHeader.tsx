@@ -42,7 +42,7 @@ export default function DuplicateDetectorHeader({
           disabled={busy}
           title="检测参数、排序与报告"
           aria-label="打开检测参数与报告"
-          className="xl:hidden flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 text-body font-medium text-[var(--text-secondary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
+          className="xl:hidden flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 text-body font-medium text-[var(--text-secondary)] transition-all duration-180 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
         >
           <svg
             className="h-4 w-4"
@@ -63,7 +63,7 @@ export default function DuplicateDetectorHeader({
           type="button"
           onClick={onRecheck}
           disabled={busy}
-          className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 text-body font-medium text-[var(--text-secondary)] transition-all duration-200 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
+          className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 text-body font-medium text-[var(--text-secondary)] transition-all duration-180 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
         >
           <RefreshIcon size={14} />
           重新检测
@@ -75,7 +75,7 @@ export default function DuplicateDetectorHeader({
           onClick={onStartCulling}
           disabled={busy}
           title="回到图库逐张过片；重复照片的清理结果会保留"
-          className="flex h-8 items-center gap-1.5 rounded-lg border border-[rgba(var(--accent-blue-rgb),0.28)] bg-[rgba(var(--accent-blue-rgb),0.1)] px-3 text-body font-medium text-[var(--accent-blue)] transition-all duration-200 hover:bg-[rgba(var(--accent-blue-rgb),0.16)] hover:text-[var(--accent-blue)] disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
+          className="flex h-8 items-center gap-1.5 rounded-lg border border-[rgba(var(--accent-blue-rgb),0.28)] bg-[rgba(var(--accent-blue-rgb),0.1)] px-3 text-body font-medium text-[var(--accent-blue)] transition-all duration-180 hover:bg-[rgba(var(--accent-blue-rgb),0.16)] hover:text-[var(--accent-blue)] disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]"
         >
           <CullIcon size={14} strokeWidth={1.9} />
           去挑片

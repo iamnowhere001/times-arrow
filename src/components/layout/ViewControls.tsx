@@ -68,7 +68,7 @@ const ViewModeButton = ({
     title={title}
     aria-label={title}
     aria-pressed={active}
-    className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-lg transition-colors duration-150 ${
+    className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-sm transition-colors duration-120 ${
       active
         ? 'text-[var(--accent-blue)]'
         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -129,7 +129,7 @@ const ViewControls = ({
           几何与按钮同档（28×28 / 圆角 8 / 间距 2），切换时只有一块色在移动。 */}
       <span
         aria-hidden="true"
-        className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-7 rounded-lg bg-[var(--select-bg)] ring-1 ring-inset ring-[var(--select-border)] shadow-[0_1px_4px_-2px_rgba(var(--accent-blue-rgb),0.35)] transition-transform duration-300 ease-spring ${
+        className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-7 rounded-sm bg-[var(--select-bg)] ring-1 ring-inset ring-[var(--select-border)] shadow-[0_1px_4px_-2px_rgba(var(--accent-blue-rgb),0.35)] transition-transform duration-240 ease-out ${
           viewMode === 'list' ? 'translate-x-[30px]' : 'translate-x-0'
         }`}
       />

@@ -47,8 +47,8 @@ export default function DuplicateCleanState({
               onClick={suggestion.onClick}
               className={
                 index === 0
-                  ? 'px-5 py-2 text-body-lg font-semibold text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] rounded-xl shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.25)] hover:brightness-110 transition-all duration-200 active:scale-[0.98]'
-                  : 'px-5 py-2 text-body-lg font-medium text-[var(--text-secondary)] border border-[var(--border-default)] bg-[var(--bg-glass)] rounded-xl hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200 active:scale-[0.98]'
+                  ? 'px-5 py-2 text-body-lg font-semibold text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] rounded-xl shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.25)] hover:brightness-110 transition-all duration-180 active:scale-[0.98]'
+                  : 'px-5 py-2 text-body-lg font-medium text-[var(--text-secondary)] border border-[var(--border-default)] bg-[var(--bg-glass)] rounded-xl hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-180 active:scale-[0.98]'
               }
             >
               {suggestion.label}
@@ -56,7 +56,7 @@ export default function DuplicateCleanState({
           ))}
           <button
             onClick={onRecheck}
-            className="px-5 py-2 text-body-lg font-medium text-[var(--text-secondary)] border border-[var(--border-default)] bg-[var(--bg-glass)] rounded-xl hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-200 active:scale-[0.98]"
+            className="px-5 py-2 text-body-lg font-medium text-[var(--text-secondary)] border border-[var(--border-default)] bg-[var(--bg-glass)] rounded-xl hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-180 active:scale-[0.98]"
           >
             重新检测
           </button>

@@ -100,7 +100,7 @@ const YearSectionBase: React.FC<YearSectionProps> = ({
                 onClick={() => onJumpMonth(key)}
                 title={`${MONTH_LABELS[month]} · ${count > 0 ? `${count} 项` : '暂无内容'}`}
                 aria-label={`跳到 ${group.year} 年 ${MONTH_LABELS[month]}${count > 0 ? `，共 ${count} 项` : '，暂无内容'}`}
-                className={`relative w-[4px] origin-bottom rounded-t-[1px] transition-[height,background-color,transform] duration-200 before:absolute before:inset-y-0 before:-inset-x-0.5 before:content-[''] ${
+                className={`relative w-[4px] origin-bottom rounded-t-[1px] transition-[height,background-color,transform] duration-180 before:absolute before:inset-y-0 before:-inset-x-0.5 before:content-[''] ${
                   isCurrent
                     ? 'bg-[var(--accent-blue)]'
                     : count > 0

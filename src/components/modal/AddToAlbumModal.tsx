@@ -85,7 +85,7 @@ const AddToAlbumModal: React.FC<AddToAlbumModalProps> = ({
                     title={
                       allInside ? '所选照片都已在本书中' : `新增 ${added} 张到「${album.name}」`
                     }
-                    className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors duration-150 ${
+                    className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors duration-120 ${
                       allInside
                         ? 'cursor-default opacity-50'
                         : 'hover:bg-[var(--bg-glass-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]'
@@ -136,7 +136,7 @@ const AddToAlbumModal: React.FC<AddToAlbumModalProps> = ({
             onClose();
             onCreate();
           }}
-          className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-caption font-medium text-[var(--accent-blue)] transition-colors duration-150 hover:bg-[rgba(var(--accent-blue-rgb),0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+          className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-caption font-medium text-[var(--accent-blue)] transition-colors duration-120 hover:bg-[rgba(var(--accent-blue-rgb),0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
         >
           <svg
             className="h-3.5 w-3.5"

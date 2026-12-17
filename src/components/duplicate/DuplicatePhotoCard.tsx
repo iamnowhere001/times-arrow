@@ -110,7 +110,7 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
           onToggle(photo);
         }
       }}
-      className={`group relative rounded-lg overflow-hidden border-2 cursor-pointer outline-hidden transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] ${
+      className={`group relative rounded-lg overflow-hidden border-2 cursor-pointer outline-hidden transition-colors duration-120 focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] ${
         marked
           ? 'border-[var(--accent-pink)]'
           : keep
@@ -134,14 +134,14 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
         {/* 选择圈：与图库页同一套圆形语言；本页「标记」= 待删除，因此选中用粉色而非蓝色。
             点击由整张卡片接管（卡片本身就是 role="checkbox"），这里只做状态显示。 */}
         <span
-          className={`absolute top-1.5 left-1.5 w-6 h-6 rounded-full border-2 flex items-center justify-center backdrop-blur-md transition-all duration-200 ease-entrance ${
+          className={`absolute top-1.5 left-1.5 w-6 h-6 rounded-full border-2 flex items-center justify-center backdrop-blur-md transition-all duration-180 ease-entrance ${
             marked
               ? 'border-[var(--accent-pink)] bg-[var(--accent-pink)] text-[var(--accent-contrast)] shadow-lg shadow-[rgba(var(--accent-pink-rgb),0.45)] scale-100'
               : 'border-[rgba(255,255,255,0.85)] bg-[rgba(0,0,0,0.35)] text-transparent group-hover:scale-105'
           }`}
         >
           <svg
-            className={`w-3.5 h-3.5 transition-transform duration-200 ease-entrance ${marked ? 'scale-100' : 'scale-50'}`}
+            className={`w-3.5 h-3.5 transition-transform duration-180 ease-entrance ${marked ? 'scale-100' : 'scale-50'}`}
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -207,7 +207,7 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
               onKeep(photo);
             }}
             onKeyDown={(e) => e.stopPropagation()}
-            className="absolute left-1.5 bottom-1.5 px-2 py-1 rounded-lg text-caption font-medium bg-[rgba(0,0,0,0.55)] text-white backdrop-blur-xs opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 hover:bg-[var(--accent-green)] hover:text-[var(--accent-contrast)]"
+            className="absolute left-1.5 bottom-1.5 px-2 py-1 rounded-lg text-caption font-medium bg-[rgba(0,0,0,0.55)] text-white backdrop-blur-xs opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-120 hover:bg-[var(--accent-green)] hover:text-[var(--accent-contrast)]"
             title="保留这张，其余标记为待删除"
           >
             保留这张

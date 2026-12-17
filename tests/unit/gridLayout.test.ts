@@ -203,12 +203,13 @@ describe('布局常量与渲染层的一致性（静态断言）', () => {
     expect(source).toContain('e.target === e.currentTarget || e.target === contentRef.current');
   });
 
-  it('悬停微交互：内层媒体 1.04 倍缩放、加深落影与相机标识接入', () => {
+  it('悬停微交互：卡片轻抬 1px、描边提亮，不再缩放或叠相机标识', () => {
     const source = readGrid();
     const css = readFileSync(resolve(ROOT, 'src/styles/styles.css'), 'utf8');
-    expect(source).toContain('group-hover:scale-[1.04]');
-    expect(source).toContain('group-hover:shadow-[var(--shadow-photo-hover)]');
-    expect(source).toContain('cameraKeyOf(photo)');
-    expect(css).toContain('--shadow-photo-hover:');
+    expect(source).toContain('group-hover:-translate-y-px');
+    expect(source).toContain('group-hover:border-[var(--border-hover)]');
+    expect(source).not.toContain('group-hover:scale-[1.04]');
+    expect(source).not.toContain('cameraKeyOf(photo)');
+    expect(css).toContain('--shadow-photo:');
   });
 });

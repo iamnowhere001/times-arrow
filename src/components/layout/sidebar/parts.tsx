@@ -20,7 +20,7 @@ export const GROUP_CARD = 'py-0.5';
 export const GROUP_DIVIDER = 'my-1.5 mx-1 border-t border-[var(--border-sidebar-divider)]';
 
 export const ROW_BASE =
-  'group w-full flex items-center rounded-sm font-medium transition-all duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
+  'group w-full flex items-center rounded-sm font-medium transition-all duration-120 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
 export const ROW_STATE = (active: boolean, disabled?: boolean) =>
   active
     ? 'bg-[var(--select-bg)] text-[var(--select-text)] shadow-[inset_0_0_0_1px_var(--select-border)]'
@@ -29,7 +29,7 @@ export const ROW_STATE = (active: boolean, disabled?: boolean) =>
       : 'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] hover:text-[var(--text-primary)] active:bg-[var(--bg-glass-active)]';
 /** 图标静止时只作「行首标尺」存在，不参与彩色叙事；悬停才给一点琥珀 */
 export const ROW_ICON = (active: boolean, dim?: boolean) =>
-  `shrink-0 transition-colors duration-150 ${
+  `shrink-0 transition-colors duration-120 ${
     active
       ? 'text-[var(--select-icon)]'
       : dim
@@ -86,7 +86,7 @@ export const NavRow: React.FC<NavRowProps> = ({
           value={count}
           emphasis="micro"
           inheritColor
-          className={`ml-auto shrink-0 transition-colors duration-150 ${
+          className={`ml-auto shrink-0 transition-colors duration-120 ${
             active
               ? 'opacity-75'
               : 'text-[var(--text-tertiary)] group-hover:text-[var(--text-secondary)]'
@@ -113,7 +113,7 @@ export const IconMini: React.FC<{
     disabled={disabled}
     title={label}
     aria-label={label}
-    className={`flex items-center justify-center w-5 h-5 rounded-md transition-colors duration-150 ${
+    className={`flex items-center justify-center w-5 h-5 rounded-md transition-colors duration-120 ${
       disabled
         ? 'text-[var(--text-quaternary)] opacity-30 cursor-not-allowed'
         : active
@@ -165,7 +165,7 @@ export const DisclosureLabel: React.FC<{
     >
       <span
         aria-hidden="true"
-        className={`shrink-0 text-[var(--text-quaternary)] transition-transform duration-150 ${open ? 'rotate-90' : ''}`}
+        className={`shrink-0 text-[var(--text-quaternary)] transition-transform duration-120 ${open ? 'rotate-90' : ''}`}
       >
         <Glyph size={10} strokeWidth={2.2}>
           <polyline points="9 5 16 12 9 19" />
@@ -200,7 +200,7 @@ export const SectionActionButton: React.FC<{
     onClick={onClick}
     title={title}
     aria-label={label}
-    className={`flex items-center justify-center ${size === 'md' ? 'w-6 h-6 -mr-0.5' : 'w-5 h-5'} rounded-md text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-150`}
+    className={`flex items-center justify-center ${size === 'md' ? 'w-6 h-6 -mr-0.5' : 'w-5 h-5'} rounded-md text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-120`}
   >
     <PlusIcon />
   </button>
@@ -329,14 +329,14 @@ export const AlbumRow: React.FC<{
           value={count}
           emphasis="micro"
           inheritColor
-          className={`ml-auto shrink-0 transition-opacity duration-150 group-hover/album:opacity-0 group-focus-within/album:opacity-0 ${
+          className={`ml-auto shrink-0 transition-opacity duration-120 group-hover/album:opacity-0 group-focus-within/album:opacity-0 ${
             active ? 'opacity-75' : 'text-[var(--text-tertiary)]'
           }`}
         />
       </button>
     )}
     {!editing && actions && (
-      <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5 opacity-0 pointer-events-none group-hover/album:opacity-100 group-hover/album:pointer-events-auto group-focus-within/album:opacity-100 group-focus-within/album:pointer-events-auto transition-opacity duration-150">
+      <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5 opacity-0 pointer-events-none group-hover/album:opacity-100 group-hover/album:pointer-events-auto group-focus-within/album:opacity-100 group-focus-within/album:pointer-events-auto transition-opacity duration-120">
         {actions}
       </div>
     )}
@@ -359,9 +359,9 @@ export const EmptyAlbumButton: React.FC<{
     type="button"
     onClick={onClick}
     title={title}
-    className="group/empty mt-0.5 w-full flex items-center gap-2.5 h-8 px-2 rounded-sm border border-dashed border-[var(--border-default)] text-body text-[var(--text-tertiary)] hover:border-[rgba(var(--accent-blue-rgb),0.3)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-150"
+    className="group/empty mt-0.5 w-full flex items-center gap-2.5 h-8 px-2 rounded-sm border border-dashed border-[var(--border-default)] text-body text-[var(--text-tertiary)] hover:border-[rgba(var(--accent-blue-rgb),0.3)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-120"
   >
-    <span className="shrink-0 flex items-center justify-center w-[18px] transition-colors duration-150 group-hover/empty:text-[var(--accent-cyan)]">
+    <span className="shrink-0 flex items-center justify-center w-[18px] transition-colors duration-120 group-hover/empty:text-[var(--accent-cyan)]">
       <PlusIcon />
     </span>
     <span className="truncate">{label}</span>

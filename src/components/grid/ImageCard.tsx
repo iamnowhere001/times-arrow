@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Photo } from '@/types';
 import { extOfName, formatVideoDuration, isAudioPhoto, isImagePhoto, isVideoPhoto } from '@/utils';
-import { cameraKeyOf } from '@/lib/filter/filters';
 import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
 import { useVideoPoster } from '@/hooks/useVideoPoster';
 import { useDevicePixelRatio } from '@/hooks/useDevicePixelRatio';
@@ -66,38 +65,21 @@ interface ImageCardProps {
 }
 
 /**
- * 缩略图浮层控件（选择 / 删除 / 收藏）共用同一套几何参数：
+ * 缩略图浮层控件（选择 / 复制 / 删除）共用同一套几何参数：
  * 三个按钮尺寸、圆角、描边、图标盒子完全相同，任意组合下都等大、居中、水平对齐。
  * - 28px 圆底 + 16px 图标：缩略图缩到很小时仍留有可点面积，图标也不会糊成一团；
  * - 半透明黑底 + 1px 白描边：亮底、暗底照片上都有稳定对比度；
- * - 选择 / 收藏平时隐藏，hover 或选中时才出现，不遮挡照片本身。
+ * - 选择 / 操作按钮平时隐藏，hover 或选中时才出现，不遮挡照片本身。
  *
  * 注意这里**不含** `backdrop-blur`：它会给每个卡片常驻一块合成层，
  * 一屏几十张就是上百块要参与滚动合成的滤镜。只在实际可见的状态里加，
  * 视觉不变，静态时不再为看不见的按钮付出代价。
  */
 const OVERLAY_BTN =
-  'flex items-center justify-center w-7 h-7 rounded-full border border-[rgba(255,255,255,0.24)] bg-[rgba(0,0,0,0.42)] text-white transition-all duration-200 hover:scale-[1.06] active:scale-[0.94] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.6)]';
+  'flex items-center justify-center w-7 h-7 rounded-full border border-[rgba(255,255,255,0.24)] bg-[rgba(0,0,0,0.42)] text-white transition-all duration-180 hover:scale-[1.06] active:scale-[0.94] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.6)]';
 
 /** 图标盒子统一 16px：几何上对齐，视觉重量再靠 strokeWidth 微调 */
 const OVERLAY_ICON = 'w-4 h-4';
-
-/** 悬停信息条里的极简相机轮廓：只标注「这行是机型」，不承担角标职能 */
-const CameraGlyph = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
-  <svg
-    className={className}
-    fill="none"
-    stroke="currentColor"
-    viewBox="0 0 24 24"
-    strokeWidth="1.9"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-    <circle cx="12" cy="13" r="4" />
-  </svg>
-);
 
 const ImageCard = React.memo(
   ({
@@ -107,7 +89,6 @@ const ImageCard = React.memo(
     onRange,
     onOpen,
     onMenu,
-    onToggleFavorite,
     onCopyImage,
     onShowDeleteConfirm,
     onDragOut,
@@ -220,8 +201,6 @@ const ImageCard = React.memo(
 
     // 视频时长角标：元数据只能由播放器加载后上报，未就绪时不显示（而不是显示 0:00）
     const durationLabel = isVideo ? formatVideoDuration(photo.duration) : '';
-    // 统一相机标识（厂商 + 机型，自动去重前缀）；缺省 EXIF 时返回 null
-    const cameraLabel = cameraKeyOf(photo);
 
     /**
      * 比例已知 → 按原形状完整显示（截屏里的文字、人脸边缘都不能裁）；
@@ -245,101 +224,88 @@ const ImageCard = React.memo(
         draggable={!isExiting}
         onDragStart={(e) => onDragOut(photo, e)}
         style={enterDelay !== undefined ? { animationDelay: `${enterDelay}ms` } : undefined}
-        className={`group relative flex flex-col items-center p-px rounded-xs cursor-pointer w-full h-full transition-[transform,opacity,background-color,box-shadow] duration-300 ease-entrance ${enterDelay !== undefined ? 'animate-fadeInUp ' : ''}${
-          isExiting
-            ? 'opacity-0 scale-[0.92] pointer-events-none'
-            : isSelected
-              ? 'shadow-[0_4px_18px_-8px_rgba(var(--accent-blue-rgb),0.4)]'
-              : 'hover:bg-[var(--bg-glass)]'
+        className={`group relative flex flex-col items-center p-px rounded-xs cursor-pointer w-full h-full transition-[transform,opacity] duration-180 ease-out ${enterDelay !== undefined ? 'animate-fadeInUp ' : ''}${
+          isExiting ? 'opacity-0 scale-[0.92] pointer-events-none' : ''
         }`}
       >
+        {/* 照片本身：静止只有照片与一道发丝内描边；悬停浮起 1px、描边提亮一档，
+            投影保持 --shadow-photo 不变 —— 「浮起」只有一种回答。 */}
         <div
-          className={`relative flex-1 min-h-0 w-full rounded-[2px] overflow-hidden bg-[var(--bg-card)] border shadow-[var(--shadow-photo)] transition-[border-color,box-shadow] duration-300 ease-entrance ${
+          className={`relative flex-1 min-h-0 w-full rounded-[3px] overflow-hidden bg-[var(--bg-card)] border shadow-[var(--shadow-photo)] transition-[border-color,transform] duration-120 ease-out group-hover:-translate-y-px ${
             isSelected
-              ? 'border-transparent group-hover:shadow-[var(--shadow-photo-hover)]'
-              : 'border-[var(--border-subtle)] group-hover:border-[var(--border-hover)] group-hover:shadow-[var(--shadow-photo-hover)]'
+              ? 'border-transparent'
+              : 'border-[var(--border-subtle)] group-hover:border-[var(--border-hover)]'
           }`}
         >
-          {/* 选择圈：入场做淡入 + 轻微放大，与右侧两个按钮同尺寸、同顶边对齐 */}
-          <div
-            className={`absolute top-1.5 left-1.5 z-10 transition-[opacity,transform] duration-200 ease-entrance ${
+          {/* 选择圈：静止时不存在；悬停才浮现一枚 20px 细环，选中变成实心琥珀勾。
+              它回答「我选了没有」，所以不需要底、不需要模糊、也不需要第二个按钮。 */}
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={isSelected}
+            aria-label={isSelected ? '取消选择' : '选择'}
+            title={isSelected ? '取消选择' : '选择'}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect(photo.id, true);
+            }}
+            className={`absolute top-1.5 left-1.5 z-10 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full transition-[opacity,transform,background-color,border-color] duration-120 ease-out ${
               isSelected
-                ? 'opacity-100 scale-100'
-                : 'opacity-0 scale-90 group-hover:opacity-100 group-hover:scale-100 group-focus-within:opacity-100 group-focus-within:scale-100'
+                ? 'opacity-100 scale-100 border border-[var(--accent-blue)] bg-[var(--accent-blue)] text-[var(--accent-contrast)]'
+                : 'opacity-0 scale-95 border border-[rgba(255,255,255,0.85)] bg-[rgba(0,0,0,0.28)] text-transparent group-hover:opacity-100 group-hover:scale-100 group-focus-within:opacity-100 hover:border-white hover:bg-[rgba(0,0,0,0.5)]'
             }`}
           >
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={isSelected}
-              aria-label={isSelected ? '取消选择' : '选择'}
-              title={isSelected ? '取消选择' : '选择'}
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelect(photo.id, true);
-              }}
-              className={`${OVERLAY_BTN} cursor-pointer ${
-                isSelected
-                  ? 'backdrop-blur-md border-[rgba(255,246,232,0.55)] bg-[var(--accent-blue)] text-[var(--accent-contrast)] shadow-[0_2px_8px_-2px_rgba(0,0,0,0.5)]'
-                  : 'text-transparent group-hover:backdrop-blur-md hover:border-white hover:bg-[rgba(0,0,0,0.65)]'
-              }`}
+            <svg
+              className={`h-3 w-3 transition-[transform] duration-120 ease-out ${isSelected ? 'scale-100' : 'scale-50'}`}
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              {/* 勾选出现在圆心：从小放大 + 回弹，让「选中」这个动作看得见。
-                描边比右侧线性图标粗一档，补偿实心底上的视觉重量差 */}
-              <svg
-                className={`${OVERLAY_ICON} transition-transform duration-200 ease-entrance ${isSelected ? 'scale-100' : 'scale-50'}`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M5 13l4 4L19 7" />
-              </svg>
-            </button>
-          </div>
+              <path d="M5 13l4 4L19 7" />
+            </svg>
+          </button>
 
-          {/* 复制 + 删除 + 收藏：放在同一个右对齐的 flex 行里，
-            左侧按钮出现/消失时只向左扩展，收藏按钮的位置始终不变 */}
-          <div className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1.5">
-            {/* 复制：只对图片出现（视频 / 音频写不进图片剪贴板，不渲染会落空的按钮）；
-                选中后与删除并排出现，语义是「复制这一张」——多选时也只看这一张 */}
-            {isSelected && isImage && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onCopyImage(photo);
-                }}
-                className={`${OVERLAY_BTN} cursor-pointer backdrop-blur-md hover:border-[rgba(var(--accent-blue-rgb),0.75)] hover:bg-[rgba(var(--accent-blue-rgb),0.35)] hover:shadow-[0_2px_10px_-2px_rgba(var(--accent-blue-rgb),0.55)]`}
-                title="复制图片"
-                aria-label="复制图片"
-              >
-                {/* 两张错位叠放的圆角方片：标准「复制」语义，线宽与右侧删除 / 收藏一致 */}
-                <svg
-                  className={OVERLAY_ICON}
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
+          {/* 选中后的操作：只留「复制这张」与「删除」两个 —— 收藏在右键菜单与详情面板里。
+              静止与悬停时这一区不存在，照片上不挂任何常驻仪表。 */}
+          {isSelected && (
+            <div className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1.5 animate-fadeIn">
+              {isImage && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCopyImage(photo);
+                  }}
+                  className={`${OVERLAY_BTN} cursor-pointer hover:border-[rgba(var(--accent-blue-rgb),0.75)] hover:bg-[rgba(var(--accent-blue-rgb),0.35)]`}
+                  title="复制图片"
+                  aria-label="复制图片"
                 >
-                  <rect x="9" y="9" width="11" height="11" rx="2" />
-                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                </svg>
-              </button>
-            )}
+                  {/* 两张错位叠放的圆角方片：标准「复制」语义，线宽与右侧删除一致 */}
+                  <svg
+                    className={OVERLAY_ICON}
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="9" y="9" width="11" height="11" rx="2" />
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                  </svg>
+                </button>
+              )}
 
-            {isSelected && (
               <button
                 onClick={(e) => {
                   e.stopPropagation();
                   onShowDeleteConfirm();
                 }}
-                className={`${OVERLAY_BTN} backdrop-blur-md hover:text-[var(--accent-pink)] hover:border-[rgba(var(--accent-pink-rgb),0.7)] hover:bg-[rgba(var(--accent-pink-rgb),0.28)]`}
+                className={`${OVERLAY_BTN} hover:text-[var(--accent-pink)] hover:border-[rgba(var(--accent-pink-rgb),0.7)] hover:bg-[rgba(var(--accent-pink-rgb),0.28)]`}
                 title="删除"
                 aria-label="删除选中"
               >
@@ -352,38 +318,8 @@ const ImageCard = React.memo(
                   />
                 </svg>
               </button>
-            )}
-
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleFavorite(photo.id);
-              }}
-              className={`${OVERLAY_BTN} ${
-                photo.isFavorite
-                  ? 'backdrop-blur-md border-[rgba(var(--accent-pink-rgb),0.55)] bg-[rgba(var(--accent-pink-rgb),0.25)] text-[var(--accent-pink)] shadow-lg shadow-[rgba(var(--accent-pink-rgb),0.25)] hover:bg-[rgba(var(--accent-pink-rgb),0.35)]'
-                  : isSelected
-                    ? 'backdrop-blur-md opacity-100 hover:border-white hover:bg-[rgba(0,0,0,0.65)]'
-                    : 'opacity-0 group-hover:backdrop-blur-md group-hover:opacity-100 group-focus-within:opacity-100 hover:border-white hover:bg-[rgba(0,0,0,0.65)]'
-              }`}
-              title="收藏"
-              aria-label="收藏"
-            >
-              <svg
-                className={OVERLAY_ICON}
-                fill={photo.isFavorite ? 'currentColor' : 'none'}
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
-                ></path>
-              </svg>
-            </button>
-          </div>
+            </div>
+          )}
 
           {/* 未加载：一张空白的相纸，不转圈。
               一屏几十张卡片同时旋转，是全应用最吵的画面，也和「界面退后」相反；
@@ -433,10 +369,8 @@ const ImageCard = React.memo(
               preload="metadata"
               muted
               playsInline
-              className={`w-full h-full ${fitClass} transition-[opacity,transform] duration-300 ease-entrance ${
-                loaded
-                  ? 'opacity-100 scale-100 group-hover:scale-[1.04] group-hover:duration-500'
-                  : 'opacity-0 scale-105'
+              className={`w-full h-full ${fitClass} transition-[opacity,transform] duration-240 ease-entrance ${
+                loaded ? 'opacity-100 scale-100 ' : 'opacity-0 scale-105'
               }`}
               onLoadedData={handleImageLoad}
               onError={handleImageError}
@@ -446,10 +380,8 @@ const ImageCard = React.memo(
               ref={imgRef}
               src={mediaSrc ?? undefined}
               alt={photo.name}
-              className={`w-full h-full ${fitClass} transition-[opacity,transform] duration-300 ease-entrance ${
-                loaded
-                  ? 'opacity-100 scale-100 group-hover:scale-[1.04] group-hover:duration-500'
-                  : 'opacity-0 scale-105'
+              className={`w-full h-full ${fitClass} transition-[opacity,transform] duration-240 ease-entrance ${
+                loaded ? 'opacity-100 scale-100 ' : 'opacity-0 scale-105'
               }`}
               loading="lazy"
               decoding="async"
@@ -464,7 +396,7 @@ const ImageCard = React.memo(
               选中 / 取消选中都看得见它来去；内层再压一道极淡琥珀光，让选中的照片「亮起来」 */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 z-[4] rounded-[inherit] ring-2 ring-inset ring-[var(--accent-blue)] shadow-[inset_0_0_0_1px_rgba(255,246,232,0.24),inset_0_0_24px_-12px_rgba(var(--accent-blue-rgb),0.55)] transition-opacity duration-200 ease-entrance ${
+            className={`pointer-events-none absolute inset-0 z-[4] rounded-[inherit] ring-2 ring-inset ring-[var(--accent-blue)] shadow-[inset_0_0_0_1px_rgba(255,246,232,0.24)] transition-opacity duration-120 ease-out ${
               isSelected ? 'opacity-100' : 'opacity-0'
             }`}
           />
@@ -488,28 +420,17 @@ const ImageCard = React.memo(
             </div>
           )}
 
-          {/* 视频播放标识：让静态首帧一眼可辨 */}
-          {isVideo && !loadError && (
-            <div className="absolute inset-0 z-[5] flex items-center justify-center pointer-events-none">
-              <span className="w-11 h-11 rounded-full bg-[rgba(0,0,0,0.45)] backdrop-blur-md border border-[rgba(255,255,255,0.25)] flex items-center justify-center text-white shadow-lg transition-transform duration-300 group-hover:scale-110">
-                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M8 5v14l11-7z" />
-                </svg>
-              </span>
-            </div>
-          )}
-
           {/* 音频格式角标：音频没有时长可显示（时长只在播放后由播放器读到），
               用格式代替，比一个空的 0:00 诚实 */}
           {isAudio && !loadError && (
-            <div className="absolute bottom-1.5 left-1.5 z-[7] px-1.5 py-0.5 rounded-sm bg-[rgba(0,0,0,0.55)] text-white font-numeric text-body font-medium uppercase backdrop-blur-md shadow-xs">
+            <div className="pointer-events-none absolute bottom-1.5 right-2 z-[7] font-numeric text-micro font-medium uppercase tracking-[0.02em] text-[rgba(255,255,255,0.86)] [text-shadow:0_1px_2px_rgba(0,0,0,0.75)]">
               {extOfName(photo.name)}
             </div>
           )}
 
-          {/* 时长角标：贴在左下角，位于文件名浮层之上 */}
+          {/* 时长：11px 等宽贴在右下角，不铺底、不模糊 —— 只在照片上落一个字 */}
           {isVideo && durationLabel && !loadError && (
-            <div className="absolute bottom-1.5 left-1.5 z-[7] px-1.5 py-0.5 rounded-sm bg-[rgba(0,0,0,0.55)] text-white font-numeric text-body font-medium tabular-nums backdrop-blur-md shadow-xs">
+            <div className="pointer-events-none absolute bottom-1.5 right-2 z-[7] font-numeric text-micro font-medium tabular-nums text-[rgba(255,255,255,0.86)] [text-shadow:0_1px_2px_rgba(0,0,0,0.75)]">
               {durationLabel}
             </div>
           )}
@@ -519,31 +440,20 @@ const ImageCard = React.memo(
               与时长角标、文件名条抢同一块视觉预算，而信息是重复的。 */}
 
           {/* 文件名与相机型号浮层：悬停或选中时贴在图底渐显，左侧让开时长角标 */}
+          {/* 文件名：悬停时贴图底渐显的一条 40px 底衬 + 一行小字。
+              相机型号与拍摄信息不在照片上重复 —— 它们在详情面板与右键菜单里。 */}
           {!loadError && (
             <div
-              className={`pointer-events-none absolute inset-x-0 bottom-0 z-[6] ${
-                durationLabel || isAudio ? 'pl-14' : 'pl-2.5'
-              } pr-2.5 pt-7 pb-2 bg-[linear-gradient(to_top,rgba(0,0,0,0.78),rgba(0,0,0,0.42)_58%,transparent)] transition-[opacity,transform] duration-300 ease-entrance ${
-                isSelected
-                  ? 'opacity-100 translate-y-0'
-                  : 'opacity-0 translate-y-1.5 group-hover:translate-y-0 group-hover:opacity-100'
+              className={`pointer-events-none absolute inset-x-0 bottom-0 z-[6] flex h-10 items-end pl-2.5 pr-14 pb-1.5 bg-[linear-gradient(to_top,rgba(0,0,0,0.62),transparent)] transition-opacity duration-120 ease-out ${
+                isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
               }`}
             >
               <p
                 title={photo.name}
-                className="text-body leading-tight font-medium tracking-[0.01em] truncate text-white"
+                className="truncate text-caption font-medium leading-tight text-white"
               >
                 {photo.name}
               </p>
-              {cameraLabel && (
-                <p
-                  title={cameraLabel}
-                  className="mt-0.5 flex items-center gap-1 text-body leading-tight text-[rgba(255,255,255,0.75)] truncate"
-                >
-                  <CameraGlyph className="w-3 h-3 shrink-0 opacity-85" />
-                  <span className="truncate">{cameraLabel}</span>
-                </p>
-              )}
             </div>
           )}
         </div>

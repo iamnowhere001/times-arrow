@@ -54,7 +54,7 @@ const ComparePane: React.FC<ComparePaneProps> = ({
             src={src}
             alt={photo.name}
             draggable={false}
-            className="max-h-full max-w-full select-none object-contain transition-transform duration-150"
+            className="max-h-full max-w-full select-none object-contain transition-transform duration-120"
             style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
           />
         ) : (
