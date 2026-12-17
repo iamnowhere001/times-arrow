@@ -1,6 +1,6 @@
 # 隐私说明
 
-> **最后更新**：2026-12-15 · **适用版本**：0.7.9
+> **最后更新**：2026-12-15 · **适用版本**：0.7.10
 > **事实源**：`electron/main/ai.cjs`、`electron/main/updater.cjs`、`electron/main/face/model-store.cjs`、`electron/main/security.cjs`
 > 本文回答：显影会碰你哪些数据、什么时候联网、哪些事它不做。**不回答**功能怎么用（→ [`README.md`](../README.md)）、文件落在哪个字段（→ [`data-model.md`](./data-model.md)）。
 

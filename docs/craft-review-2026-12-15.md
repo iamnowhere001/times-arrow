@@ -1,6 +1,6 @@
 # 工艺与界面细节复审 · 2026-12-15
 
-> **最后更新**：2026-12-15 · **适用版本**：0.7.9
+> **最后更新**：2026-12-15 · **适用版本**：0.7.10
 > **事实源**：`src/components/`、`electron/main/menu.cjs`、`src/lib/ui/sectionScroll.ts` 的当前实现，以及 2026-12-15 本机真实 Electron 的截图与 DOM 实测
 > **本文不回答**：工程与架构的对抗性审查（→ [`critical-review-2026-12-11.md`](./critical-review-2026-12-11.md)）、展示与交互的第一轮审查（→ [`design-review-2026-12.md`](./design-review-2026-12.md)）、版本排期（→ [`ROADMAP.md`](../ROADMAP.md) §4）。
 
