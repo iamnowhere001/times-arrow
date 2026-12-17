@@ -11,7 +11,7 @@
 
 开工就按这个顺序：
 
-1. `npm install` → `npm run check`：先确认基线是绿的；失败先读 `.logs/verify.log` 的 `error TS` / `FAIL` 行。
+1. `npm install` → `npm run check`：先确认基线是绿的；失败跑 `npm run verify:fails` 看要点，再按需 `grep` 日志对应行。
 2. 读 [`docs/README.md`](./docs/README.md) 的「按任务阅读矩阵」，找到你要改的那一格，再读对应任务卡。
 3. 用 `grep -rn`（macOS 自带；装了 ripgrep 可用 `rg -n`）找现有实现与测试，**先复用唯一入口**，不要另起一套。
 
@@ -33,7 +33,7 @@
 | 技术栈 | Electron 45 · React 19 · TypeScript 7 · Vite 8 · Tailwind CSS 4；主进程 CommonJS（`electron/**/*.cjs`），渲染进程 TS ESM（`src/`） |
 | 数据目录 | macOS：`~/Library/Application Support/PhotoMinder/` |
 | 当前版本 | `0.7.10`（2026-12-17 发布，tag `v0.7.10`） |
-| 当前批次 | **无在飞产品批次**：体验优化批（时光画廊 v3、QuickLook 两段取图与浏览体验、连拍手动保留与画质评分、拼音搜索、F45 长任务反馈与本地性能读数）随 v0.7.10 发出；「顺手」批（F90 / F91 / F81 尾 / F92）随 v0.7.9 发出，F92 已出包确认 `[x]`、其余待人工走查；尾款剩余为人工实测（F81 p95、F82、F84、F44 尾、F88、F89）。下一批候选：搬得走（F47 / K5）与开源就绪（O1–O4）可并行。产品优先级以 §4 为准，任务状态以 §10 为准；`[x]` 是验收结论（ADR-035） |
+| 当前批次 | **无在飞产品批次**；最近发出、尾款人工实测与下一批候选只以 [`ROADMAP.md`](./ROADMAP.md) §10 为准（`[x]` 是验收结论，ADR-035）。不在本文件复述批次清单，避免两处漂移 |
 | 质量基线 | `npm run check` 全绿；测试数量以命令输出为准，不写死 |
 
 行为以 [`README.md`](./README.md) 为准；架构、数据模型与关键取舍分别以 [`docs/architecture.md`](./docs/architecture.md)、[`docs/data-model.md`](./docs/data-model.md)、[`docs/decisions.md`](./docs/decisions.md) 为准；能连哪些外部服务见 [`docs/external.md`](./docs/external.md)。
@@ -48,6 +48,8 @@
 | `npm run dev` | 仅 Web（`http://127.0.0.1:3000`） |
 | `npm run electron:dev` | Electron 桌面应用（指向 `127.0.0.1:3000`） |
 | `npm run check` | **提交前只跑这个**：`verify` 的静默包装，全量日志落 `.logs/verify.log`，成功只回一行；agent 默认入口 |
+| `npm run verify:fails` | 不重跑验证，只读 `.logs/verify.log` 抽去重后的失败要点（前 30 条） |
+| `npm run verify:stats` | 读 `.logs/verify-runs.log`：命令级通过率与耗时趋势（不参与判定） |
 | `npm run test:unit -- <关键字>` | 只跑文件名匹配的单测（秒级） |
 | `npm run test:main -- <关键字>` | 只跑文件名匹配的主进程测试 |
 | `npm run verify` | 要看完整输出时：`typecheck` + `lint` + `format:check` + `test` |
@@ -56,7 +58,7 @@
 
 其余脚本（发版、冒烟、恢复演练、体积基线）、测试分层、lint 为什么只有一个工具、本机沙箱限制、棘轮规则，统一见 [`docs/quality.md`](./docs/quality.md) —— 那里是命令的唯一源，本表只列 agent 高频项。
 
-**输出纪律**：不要把上千行命令输出贴进上下文；`npm run check` 失败时只看摘要与 `.logs/verify.log` 里的失败行。要定点调试，用 `test:unit` / `test:main` 的关键字过滤，不要反复跑全量。
+**输出纪律**：不要把上千行命令输出贴进上下文；`npm run check` 失败时跑 `npm run verify:fails` 看要点，需要更多上下文再用 `grep -n` 查 `.logs/verify.log` 的对应行。要定点调试，用 `test:unit` / `test:main` 的关键字过滤，不要反复跑全量；命令输出只取尾部或失败行（`| tail -40`），不贴 >50 行日志。
 
 ---
 
@@ -173,11 +175,13 @@
 ### 5.1 代理工作协议（省上下文，也省返工）
 
 1. **一任务一会话 + 一分支**。任务收尾 commit 后开新会话；不要在一个长会话里连做多个任务（上下文越长越贵、越容易跑偏）。
-2. **搜索外派**：跨 10 个以上文件的「在哪 / 谁在用」用 explore 子代理，主会话只收结论。
-3. **读文件纪律**：先 `grep -rn` 定位再按行段读；不要整读 >800 行的文件，不要 `cat` 整个目录。
-4. **先跑最小验证**：改纯逻辑先 `npm run test:unit -- <关键字>`，收尾才 `npm run check`；不要每改一行跑全量。
-5. **按任务卡开工**：`docs/tasks/` 里有一页式的改动面、必读、验证命令；没有任务卡时先补一页再动手（模板见 [`docs/tasks/README.md`](./docs/tasks/README.md)）。
-6. **文档只改事实源**：不要顺手重排或全量格式化文档 —— 数千行 diff 会让下一次读到的全是噪声。
+2. **没有任务卡不开工**：先按 [`docs/tasks/README.md`](./docs/tasks/README.md) 的模板写一页卡（目标、白名单、唯一入口、验证阶梯、停止条件）；单文件 XS 改动用 ROADMAP 那一行即可。卡写不出来通常说明还没想清楚。
+3. **读取范围**：开工必读 ≤ 2 篇；单次读取 ≤ 200 行片段；>400 行文件不整读，先 `grep -n` 定位函数再读；[`docs/decisions.md`](./docs/decisions.md) / [`docs/architecture.md`](./docs/architecture.md) 只读相关 ADR / §，不整篇读。
+4. **搜索外派**：跨 10 个以上文件的「在哪 / 谁在用 / 唯一入口是谁」用 Explore 子 Agent，主会话只收结论；子 Agent 只回 `路径:行号 + 符号签名 + 一句话`（≤30 行，不贴原文）。派发模板见 [`docs/tasks/README.md`](./docs/tasks/README.md) §5。
+5. **先最小验证**：改纯逻辑先 `npm run test:unit -- <关键字>`，主进程改 `npm run test:main -- <关键字>`，收尾才 `npm run check`；`check` 失败跑 `npm run verify:fails` 看要点，不整读日志、不重复跑全量。
+6. **重试与停止**：同一条命令 / 同一类错误失败 2 次即停下换方案；同一任务验证 ≤ 3 轮。诊断 2 轮仍未定位、需要改白名单外文件、触碰 §4 不变式或新增依赖 → **停下向人升级**，写清已排除的假设。
+7. **输出裁剪**：命令输出只取尾部或失败行（`| tail -40`、`verify:fails`），不贴 >50 行日志；最终汇报 ≤ 15 行：改动、验证结果、白名单核对、未验证项（未跑就写「未取得 + 原因」，不写 `[x]`）。
+8. **文档只改事实源**：不要顺手重排或全量格式化文档 —— 数千行 diff 会让下一次读到的全是噪声。
 
 ### 5.2 改动前
 
@@ -260,29 +264,10 @@
 
 ## 10. 快速定位
 
-| 我要改… | 先看 |
-| --- | --- |
-| 导入 / 扫描 / 缩略图 / EXIF | `electron/main/media-pipeline.cjs`、`src/hooks/useIngestPipeline.ts`、`src/hooks/useLibraryImport.ts`、`src/hooks/useDragAndDrop.ts` |
-| 文件重命名 / 删除 / 移动 / 导出 | `src/hooks/useFileOperations.ts`、`src/lib/fs/fileOperations.ts`、`src/lib/fs/renamePlan.ts`、`electron/main/data-assets.cjs` |
-| 收藏 / 标签 / 相簿 / 时间修正 | `src/hooks/usePersistedLibraryData.ts`、`src/lib/persistence/persistence.ts`、`src/lib/media/photoIdentity.ts`、`src/lib/tags/tagAdmin.ts` |
-| 搜索 / 筛选 / 位置 | `src/lib/filter/filters.ts`、`src/lib/filter/location.ts`、`src/components/filter/FilterPanel.tsx` |
-| 虚拟网格 / 列表 / 卡片 | `src/components/grid/ImageGrid.tsx`、`VirtualGrid.tsx`、`VirtualList.tsx`、`ImageCard.tsx`、`src/hooks/useVirtualViewport.ts` |
-| QuickLook / 视频 | `src/components/detail/QuickLook.tsx`、`VideoPlayer.tsx`、`src/hooks/useQuickLook.ts` |
-| 时光画廊 / 地图 / 人物 | `src/components/timeline/TimelineGallery.tsx`、`src/components/map/LocationMap.tsx`、`src/components/people/PeopleView.tsx`、`src/lib/geo/`、`src/lib/people/`、`electron/main/face/` |
-| 重复检测 | `src/components/duplicate/DuplicateDetector.tsx`、`src/lib/duplicate/duplicateDetection.ts`、`electron/lib/dhash.cjs` |
-| 连拍挑选 / 画质 | `src/components/culling/BurstView.tsx`、`src/lib/culling/burst.ts`、`src/lib/culling/quality.ts` |
-| AI / 检查更新 | `electron/main/ai.cjs`、`updater.cjs`、`src/services/aiService.ts`、`src/hooks/useUpdateChecker.ts`、`src/components/modal/AiSettingsModal.tsx` / `src/components/about/AboutView.tsx`（设置 · 关于） |
-| 设置 / 关于 / 更新入口 | `src/components/settings/SettingsView.tsx`、`src/components/about/AboutView.tsx`、`src/hooks/useUpdateChecker.ts` |
-| 数据与备份 / 诊断包 | `src/components/modal/DataAssetsModal.tsx`、`electron/main/data-assets.cjs`、`electron/main/config-backup.cjs`、`electron/main/diagnostics.cjs` |
-| 主题 / 视觉 | `src/styles/styles.css`、`src/components/common/`、`src/components/icons/` |
-| 布局 / 窄窗侧栏让位 | `src/lib/state/effectiveLayout.ts`、`src/hooks/useEffectiveLayout.ts`、`src/lib/state/layout.ts` |
-| 设置页搜索与导航 | `src/components/settings/SettingsView.tsx`、`src/lib/ui/searchResultNav.ts` |
-| 打包 / 体积 | `package.json` 的 `build` 字段、`build/afterPack.js`、`build/recompressDmg.js`、`build/makeUpdateChecksums.js` |
-| 应用菜单能触发什么 | `electron/main/menu.cjs`（发送端）+ `src/hooks/useAppMenuEvents.ts`（订阅端），两处对照 |
-| 加一个弹窗 / 改整页视图 | 开关加在 `src/hooks/useAppModals.ts`；渲染加在 `src/components/layout/AppOverlays.tsx` 或 `AppViews.tsx` |
-| 安全边界 | `electron/main/authorization.cjs`、`electron/lib/csp.cjs`、`docs/architecture.md` §4.6、`docs/decisions.md` ADR-004 / ADR-005 / ADR-017 |
+逐文件的模块定位表在 [`docs/README.md`](./docs/README.md) §1「按模块补充定位」——需要时再按那一格去读，不要整份拉进上下文。本节只留两条最容易走错的：
 
-**新增一类东西**（整页视图 / hook / IPC 通道 / 持久化字段 / 纯逻辑与测试 / 主进程测试 / 文件操作 / 主题）的分步清单，见 [`docs/architecture.md`](./docs/architecture.md) §6。
+- **新增一类东西**（整页视图 / hook / IPC 通道 / 持久化字段 / 纯逻辑与测试 / 主进程测试 / 文件操作 / 主题）的分步清单，见 [`docs/architecture.md`](./docs/architecture.md) §6。
+- 安全边界：`electron/main/authorization.cjs`、`electron/lib/csp.cjs`、`docs/architecture.md` §4.6、`docs/decisions.md` ADR-004 / ADR-005 / ADR-017。
 
 ---
 

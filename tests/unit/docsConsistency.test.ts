@@ -361,6 +361,43 @@ describe('文档一致性', () => {
   });
 
   /**
+   * 任务卡结构守卫。
+   *
+   * 「唯一入口 / 验证阶梯 / 停止升级」是防返工的三栏：少了它们，agent 只能
+   * 通读文档自己拼方案，或者另写一套并行实现。卡交付后可按 §2 删除或缩成一行，
+   * 所以这里只约束「当前仓库里还在的卡」。
+   */
+  it('任务卡模板与在用卡片都包含防返工章节', () => {
+    const required = [
+      '## 目标',
+      '## 改动面（白名单）',
+      '## 唯一入口（禁止另写）',
+      '## 验证阶梯',
+      '## 停止 / 升级条件',
+      '## 验收信号',
+      '## 收尾',
+    ];
+    const template = read('docs/tasks/README.md');
+    const templateMissing = required.filter((heading) => !template.includes(heading));
+    expect(templateMissing, `任务卡模板缺少：${templateMissing.join('、')}`).toEqual([]);
+
+    // F69 是 Agent 接手审计记录，不是工作卡
+    const EXEMPT = new Set(['README.md', 'F69.md']);
+    const cards = readdirSync(resolve(ROOT, 'docs/tasks')).filter(
+      (name) => name.endsWith('.md') && !EXEMPT.has(name)
+    );
+    expect(cards.length, 'docs/tasks 下没有可检查的任务卡').toBeGreaterThan(0);
+
+    const broken: string[] = [];
+    for (const name of cards) {
+      const source = read(`docs/tasks/${name}`);
+      const missing = required.filter((heading) => !source.includes(heading));
+      if (missing.length > 0) broken.push(`${name}: ${missing.join('、')}`);
+    }
+    expect(broken, `任务卡缺少必需章节：\n${broken.join('\n')}`).toEqual([]);
+  });
+
+  /**
    * 文档 / 约定守卫的预算（棘轮）。
    *
    * 这类测试拦的是真实漂移（版本号、链接、品牌口径），但成本是「改一处代码要同步五处」。

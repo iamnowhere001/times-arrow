@@ -20,6 +20,11 @@ npm run verify >"$LOG" 2>&1
 status=$?
 elapsed=$(( $(date +%s) - start ))
 
+# 每次验证只追加一行，供 `npm run verify:stats` 读命令级通过率与耗时；
+# 只落到 .logs/（已 gitignore），不进仓库，也不参与任何判定。
+if [ "$status" -eq 0 ]; then outcome=OK; else outcome=FAIL; fi
+printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$outcome" "$elapsed" >> "$ROOT/.logs/verify-runs.log"
+
 if [ "$status" -eq 0 ]; then
   echo "OK verify ${elapsed}s"
   exit 0

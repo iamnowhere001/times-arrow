@@ -14,6 +14,8 @@
 | --- | --- | --- |
 | `npm run verify` | `typecheck` + `lint` + `format:check` + `test` | 每次提交前（默认） |
 | `npm run check` | `verify` 的静默包装：日志落 `.logs/verify.log`，成功只回一行 | agent / 脚本调用（省上下文，判定标准不变） |
+| `npm run verify:fails` | 不重跑验证，从 `.logs/verify.log` 抽去重后的失败要点（前 30 条） | `check` 失败后定位；agent 默认后续动作 |
+| `npm run verify:stats` | 读 `.logs/verify-runs.log`：命令级通过率、平均 / 中位耗时 | 回看验证成本趋势（不参与判定） |
 | `npm run verify:full` | `verify` + `build` | 改构建 / 打包 / 入口时 |
 | `npm run verify:ci` | `npm ci` → `verify` → 恢复演练 → `build` | 干净机器 / 换机复现；与 CI 同链路 |
 | `npm run release:check` | 清单对账 → 真启动冒烟（**不产出安装包**） | 打包前的预检 |
@@ -38,6 +40,7 @@ agent 把整段读进上下文等于每次验证烧掉上万 token，而且噪�
 
 - 成功：`OK verify 7s`（一行）；
 - 失败：`error TS` / `×` / `FAIL` / `AssertionError` 命中行（前 40 条）+ 日志末尾 40 行；
+  agent 只想要失败要点时跑 `npm run verify:fails`（只读同一份日志、去重、不重跑、不带末尾输出）；
 - 全量日志永远在 `.logs/verify.log`（已 gitignore），复核用 `grep -n "error TS" .logs/verify.log`。
 
 它不替代 `verify`：脚本调用的仍是同一条命令，`release.sh` / CI 也继续用 `verify`。
@@ -205,6 +208,15 @@ tsgolint 走 `require()` 的跨模块推断在 CJS 侧不可靠（实测 7 处�
 
 不要在文档里写死测试数量：直接看 `npm run test:unit` / `npm run test:main` 的输出。
 历史文档里的数字是**当时快照**，保留不回改；当前基线只认 `npm run verify` 的退出码与输出。
+
+### Agent 效率读数
+
+| 指标 | 怎么取 |
+| --- | --- |
+| 验证命令通过率 / 耗时 | `npm run verify:stats`（每次 `npm run check` 向 `.logs/verify-runs.log` 追加一行，仅命令级近似） |
+| 单任务 token / 轮次 | 会话记录，任务卡收尾时人工记一句；本地无法自动采集 |
+| 返工率 | `git show --stat` 对照任务卡白名单 + 人工走查打回次数 |
+| 任务卡覆盖与证据完整率 | `docs/tasks/` 在用卡数 vs 当期任务；`[x]` 必须附命令输出或截图，否则记「未取得 + 原因」 |
 
 ---
 

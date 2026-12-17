@@ -36,6 +36,32 @@
 **新贡献者第一次进入**：按 `AGENTS.md` → `architecture.md` → `data-model.md` → `ipc.md` → `quality.md` 顺序通读一遍，之后按上表取用。
 **写提交说明 / 复盘**：[`CHANGELOG.md`](../CHANGELOG.md)。
 
+### 按模块补充定位（从 AGENTS.md 迁入的逐文件入口）
+
+| 我要改… | 先看 |
+| --- | --- |
+| 导入 / 扫描 / 缩略图 / EXIF | `electron/main/media-pipeline.cjs`、`src/hooks/useIngestPipeline.ts`、`src/hooks/useLibraryImport.ts`、`src/hooks/useDragAndDrop.ts` |
+| 文件重命名 / 删除 / 移动 / 导出 | `src/hooks/useFileOperations.ts`、`src/lib/fs/fileOperations.ts`、`src/lib/fs/renamePlan.ts`、`electron/main/data-assets.cjs` |
+| 收藏 / 标签 / 相簿 / 时间修正 | `src/hooks/usePersistedLibraryData.ts`、`src/lib/persistence/persistence.ts`、`src/lib/media/photoIdentity.ts`、`src/lib/tags/tagAdmin.ts` |
+| 搜索 / 筛选 / 位置 | `src/lib/filter/filters.ts`、`src/lib/filter/location.ts`、`src/components/filter/FilterPanel.tsx` |
+| 虚拟网格 / 列表 / 卡片 | `src/components/grid/ImageGrid.tsx`、`VirtualGrid.tsx`、`VirtualList.tsx`、`ImageCard.tsx`、`src/hooks/useVirtualViewport.ts` |
+| QuickLook / 视频 | `src/components/detail/QuickLook.tsx`、`VideoPlayer.tsx`、`src/hooks/useQuickLook.ts` |
+| 时光画廊 / 地图 / 人物 | `src/components/timeline/TimelineGallery.tsx`、`src/components/map/LocationMap.tsx`、`src/components/people/PeopleView.tsx`、`src/lib/geo/`、`src/lib/people/`、`electron/main/face/` |
+| 重复检测 | `src/components/duplicate/DuplicateDetector.tsx`、`src/lib/duplicate/duplicateDetection.ts`、`electron/lib/dhash.cjs` |
+| 连拍挑选 / 画质 | `src/components/culling/BurstView.tsx`、`src/lib/culling/burst.ts`、`src/lib/culling/quality.ts` |
+| AI / 检查更新 | `electron/main/ai.cjs`、`updater.cjs`、`src/services/aiService.ts`、`src/hooks/useUpdateChecker.ts`、`src/components/modal/AiSettingsModal.tsx` / `src/components/about/AboutView.tsx`（设置 · 关于） |
+| 设置 / 关于 / 更新入口 | `src/components/settings/SettingsView.tsx`、`src/components/about/AboutView.tsx`、`src/hooks/useUpdateChecker.ts` |
+| 数据与备份 / 诊断包 | `src/components/modal/DataAssetsModal.tsx`、`electron/main/data-assets.cjs`、`electron/main/config-backup.cjs`、`electron/main/diagnostics.cjs` |
+| 主题 / 视觉 | `src/styles/styles.css`、`src/components/common/`、`src/components/icons/` |
+| 布局 / 窄窗侧栏让位 | `src/lib/state/effectiveLayout.ts`、`src/hooks/useEffectiveLayout.ts`、`src/lib/state/layout.ts` |
+| 设置页搜索与导航 | `src/components/settings/SettingsView.tsx`、`src/lib/ui/searchResultNav.ts` |
+| 打包 / 体积 | `package.json` 的 `build` 字段、`build/afterPack.js`、`build/recompressDmg.js`、`build/makeUpdateChecksums.js` |
+| 应用菜单能触发什么 | `electron/main/menu.cjs`（发送端）+ `src/hooks/useAppMenuEvents.ts`（订阅端），两处对照 |
+| 加一个弹窗 / 改整页视图 | 开关加在 `src/hooks/useAppModals.ts`；渲染加在 `src/components/layout/AppOverlays.tsx` 或 `AppViews.tsx` |
+| 安全边界 | `electron/main/authorization.cjs`、`electron/lib/csp.cjs`、`docs/architecture.md` §4.6、`docs/decisions.md` ADR-004 / ADR-005 / ADR-017 |
+
+新增一类东西（整页视图 / hook / IPC 通道 / 持久化字段 / 纯逻辑与测试 / 主进程测试 / 文件操作 / 主题）的分步清单，见 [`architecture.md`](./architecture.md) §6。
+
 ### 必读与参考
 
 文档分两层，**通读不是默认动作**：
