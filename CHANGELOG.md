@@ -77,6 +77,15 @@
 
 - **连拍卡片全部显示「画质未评分」**：读取缩略图像素时未声明匿名跨源，画布被污染导致 `getImageData` 失败、所有照片评分都被判为失败；现已修复，并对仍无法解码的照片显示「无法评分」与一键重试，卡片也会标出「偏糊 / 曝光欠佳」。
 
+### 发布验证（2026-12-17）
+
+- 环境：macOS arm64，Node v26.15.0；`npm run check` 全绿，`npm run release:checklist` 机器项全绿，真启动冒烟以 `test:smoke:no-sandbox` 变体通过（0 CSP 违规 / 0 控制台错误）——本机 Chromium sandbox 无法初始化，正式分发前建议在普通终端补跑 `npm run verify:release`。
+- 出包：electron-builder 26.18.1 经宿主代理下载 Electron 分发包两次触发 600s 超时；沿用已校验的本地 Electron zip（`-c.electronDist` 跳过下载）完成打包，随后补跑 `recompressDmg.js` / `makeUpdateChecksums.js` / `capture-baseline.mjs --write`。冒烟、清单、校验和与产物验证均真实通过。
+- 资产：DMG `PhotoMinder-0.7.10-arm64.dmg` **90.3MB**（94,721,122 字节），SHA256 `8dc94bf6…65699`；ZIP `PhotoMinder-0.7.10-arm64.zip` 116.2MB（121,867,889 字节），SHA256 `abd1543a…41e5ffc`；`shasum -a 256 -c` 本地复核两件均 OK，`codesign --verify --deep --strict` 通过（ad-hoc）。zip 顶层即 `PhotoMinder.app`（更新 helper 依赖此结构）。
+- DMG 挂载确认含「打开前请读.txt」（右键打开 / `xattr -cr` / SHA256 校验 / 原因说明），F92 的出包确认项延续达成。产物 `Info.plist`：`CFBundleDisplayName`「显影」、版本 `0.7.10`、`CFBundleIdentifier` `com.photominder.app`。
+- 体积较 v0.7.9：dist +11.7%、DMG +0.2%、ZIP +0.6%（体验批次的 QuickLook / 时光画廊 / 重复检测体验组件增长；无异常增长），基线条目已写入 `docs/release-baseline.json`。
+- 待人工确认：⚠ 6 项人工清单（首启放行、主链路四步、误操作恢复、换机迁移、可用性与外观、分发完整性）仍需人做。F90 / F91 / F81 尾仍记 `[~]`（待人工走查）。
+
 ## [0.7.9] — 2026-12-16（已发布，tag `v0.7.9`）
 
 主题：**顺手**。把整理台上几处「本该顺手完成」的动作补齐——重复照片能连续过组并逐步撤销、侧栏在所有模块常驻、窄窗自动让位给网格；同时修掉竖图发糊、EXIF 跨 64 KB 边界丢失等一批「看着对、用起来不对」的问题，并把「顺手」批的拖入相簿、人像拆回、最近条件与 DMG 放行说明一并发出。
