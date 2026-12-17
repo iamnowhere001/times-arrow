@@ -1,6 +1,6 @@
 # 质量基线
 
-> **最后更新**：2026-12-15 · **适用版本**：0.7.10
+> **最后更新**：2026-12-17 · **适用版本**：0.7.10
 > **事实源**：`package.json` 的 `scripts`、`tests/`、`vitest.config.mts`
 >
 > **一条命令证明没改坏：`npm run verify`。**
@@ -100,6 +100,8 @@ tsgolint 走 `require()` 的跨模块推断在 CJS 侧不可靠（实测 7 处�
 - 所有 Markdown 链接可解析；
 - 文档中反引号引用的仓库路径真实存在；
 - `docs/` 每篇分层文档都有「最后更新 / 适用版本」；
+- `docs/` 顶层文档与根入口文档全部登记在 `docs/README.md` 的文档地图；
+- `README.md` 保留必备章节标题（重排不破引用锚点）；
 - 架构文档覆盖 `electron/main`、`electron/lib` 的全部模块与 `src/lib` 的领域目录；
 - 根 `CHANGELOG.md` 只保留当前主线系列（0.7.x 及以后），更早版本在 `docs/archive/` 且不重复维护（ADR-036）。
 

@@ -212,7 +212,7 @@
 - 需要**一起改的代码位置**（IPC 契约清单与生成物、持久化、主题令牌、品牌口径）→ [`docs/architecture.md`](./docs/architecture.md) §9。
 - 只在 `README.md` / `AGENTS.md` 写**稳定口径**，不要复制字段名、通道清单、测试数量等会漂移的清单；清单归代码与守卫。
 
-`docs/` 下每篇分层文档开头必须有「最后更新 / 适用版本」，本地链接与反引号里的仓库路径必须存在（`tests/unit/docsConsistency.test.ts` 会检查）。`AGENTS.md` 的章节号被 `docs/` 与测试按 `§4.x` 引用，改结构前先全仓搜一遍引用。
+`docs/` 下每篇分层文档开头必须有「最后更新 / 适用版本」，本地链接与反引号里的仓库路径必须存在（`tests/unit/docsConsistency.test.ts` 会检查）。`docs/` 顶层新增文档必须先登记到 [`docs/README.md`](./docs/README.md)（守卫检查覆盖）；`README.md` 的必备章节标题被守卫钉住，重排时保留。`AGENTS.md` 的章节号被 `docs/` 与测试按 `§4.x` 引用，改结构前先全仓搜一遍引用。
 
 **归档与数字**（ADR-036）：根 `CHANGELOG.md` 只保留当前主线系列（0.7.x 及以后），更早版本搬进 `docs/archive/`（只搬不改写，修相对链接）；分层文档不写死行数 / 调用点数等会漂移的数字，需要时写命令。
 

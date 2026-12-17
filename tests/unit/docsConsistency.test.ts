@@ -285,6 +285,50 @@ describe('文档一致性', () => {
     expect(stale, `指向已删除 TODO.md 的编号引用：\n${stale.join('\n')}`).toEqual([]);
   });
 
+  /**
+   * 文档地图覆盖全部顶层文档（治理，2026-12-17）。
+   *
+   * `docs/` 下新增一篇文档却忘了登记到地图，读者与 agent 都找不到它 ——
+   * 这比断链更隐蔽，因为文件确实存在。根文档同理：入口文档必须能从地图走进去。
+   */
+  it('docs/ 顶层文档与根入口文档全部登记在文档地图', () => {
+    const map = read('docs/README.md');
+    const topLevel = readdirSync(resolve(ROOT, 'docs'), { withFileTypes: true })
+      .filter((entry) => entry.isFile() && extname(entry.name) === '.md')
+      .map((entry) => entry.name);
+    expect(topLevel.length, 'docs/ 顶层文档扫描为空，守卫已空转').toBeGreaterThan(5);
+
+    const missing = topLevel.filter((name) => !map.includes(name));
+    expect(missing, `docs/README.md 未登记：${missing.join(', ')}`).toEqual([]);
+    for (const rootDoc of ROOT_DOCS) {
+      expect(map, `docs/README.md 未引用根文档 ${rootDoc}`).toContain(rootDoc);
+    }
+  });
+
+  /**
+   * README 必备章节（治理，2026-12-17）。
+   *
+   * 「项目状态」被 docs/README 与 ROADMAP §11.2 按标题引用，其余章节是用户手册的
+   * 固定导航。重排 README 时允许改内容与顺序，但不允许悄悄删掉这些标题。
+   */
+  it('README 保留必备章节标题', () => {
+    const readme = read('README.md');
+    const required = [
+      '项目状态',
+      '快速开始',
+      '功能',
+      '快捷键',
+      '配置与数据',
+      '隐私与安全',
+      '技术架构',
+      '已知限制',
+      '常见问题',
+      '许可证',
+    ];
+    const missing = required.filter((title) => !new RegExp(`^## ${title}$`, 'm').test(readme));
+    expect(missing, `README 缺少章节：${missing.join(', ')}`).toEqual([]);
+  });
+
   /** 新增 `src/lib/<domain>` 目录却没进架构文档，是 agent 最容易踩的导航空洞。 */
   it('架构文档覆盖 src/lib 的领域目录', () => {
     const architecture = read('docs/architecture.md');

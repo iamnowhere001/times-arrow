@@ -485,7 +485,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 数据资产 | `tests/main-process/data-assets.test.cjs` | 指纹与路径无关、导入导出、重连 |
 | 崩溃 / 健康 | `crash-report.test.cjs` / `data-health.test.cjs` | 异常落盘、提示一次、健康汇总 |
 | 品牌 | `tests/unit/branding.test.ts` | 显示名与 `productName` / `appId` / `payload.app` 边界 |
-| 文档一致 | `tests/unit/docsConsistency.test.ts` | 版本号一致、文档链接存在、模块清单不遗漏 |
+| 文档一致 | `tests/unit/docsConsistency.test.ts` | 版本号一致、文档链接存在、模块清单不遗漏、文档地图覆盖、README 必备章节 |
 | 设计令牌 | `tests/unit/designTokens.test.ts` | 令牌单一来源、无硬编码色值 |
 | 侧栏 IA | `tests/unit/sidebarIA.test.ts` | 分组名与顺序 |
 | 关于与更新日志 | `tests/unit/aboutContent.test.ts` / `aboutUpdateFlow.test.ts` | 版本记录、更新交互与页签路由 |
