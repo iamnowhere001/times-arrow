@@ -12,6 +12,7 @@ import { Photo } from '@/types';
 import { useVirtualViewport } from '@/hooks/useVirtualViewport';
 // 网格几何的唯一入口：常量、行布局、行定位都从这里取（几何错误有纯函数单测守着）
 import { buildGridLayout, findRowAt, CARD_CHROME_HEIGHT } from '@/lib/grid/justifiedLayout';
+import { collectMarqueeHits, type MarqueeBox } from '@/lib/grid/marqueeSelection';
 
 /**
  * 「今天 / 昨天」的日期串缓存。
@@ -384,12 +385,6 @@ const VirtualGrid = forwardRef<
      * 与拖放导入不冲突：外部文件拖入走 HTML5 drag 事件，根本不产生 pointerdown，
      * 两套手势在事件层就已经分开。
      * ----------------------------------------------------------------------- */
-    interface MarqueeBox {
-      x1: number;
-      y1: number;
-      x2: number;
-      y2: number;
-    }
     interface DragState {
       originX: number;
       originY: number;
@@ -430,30 +425,6 @@ const VirtualGrid = forwardRef<
         });
       },
       [applyMarquee]
-    );
-
-    /** 与框相交的卡片：按行优先顺序返回，与列表顺序一致（锚点取第一张） */
-    const collectHits = useCallback(
-      (box: MarqueeBox): string[] => {
-        if (rows.length === 0) return [];
-        const left = Math.min(box.x1, box.x2);
-        const right = Math.max(box.x1, box.x2);
-        const top = Math.min(box.y1, box.y2);
-        const bottom = Math.max(box.y1, box.y2);
-        const first = Math.max(0, findRowAt(rows, top));
-        const last = Math.min(rows.length - 1, findRowAt(rows, bottom));
-        const ids: string[] = [];
-        for (let r = first; r <= last; r += 1) {
-          const row = rows[r];
-          if (!row) continue;
-          if (row.top + row.height <= top || row.top >= bottom) continue;
-          for (const cell of row.cells) {
-            if (cell.left + cell.width > left && cell.left < right) ids.push(cell.photo.id);
-          }
-        }
-        return ids;
-      },
-      [rows]
     );
 
     /** 拖到视口上下边缘时自动滚动，否则「选到屏幕外」这件事做不到 */
@@ -498,9 +469,9 @@ const VirtualGrid = forwardRef<
         window.setTimeout(() => {
           suppressClickRef.current = false;
         }, 0);
-        onMarqueeSelect?.(collectHits(box), additive ? 'add' : 'replace');
+        onMarqueeSelect?.(collectMarqueeHits(rows, box), additive ? 'add' : 'replace');
       },
-      [applyMarquee, collectHits, onMarqueeSelect]
+      [applyMarquee, onMarqueeSelect, rows]
     );
 
     const handleMarqueePointerDown = useCallback(
@@ -613,6 +584,12 @@ const VirtualGrid = forwardRef<
       return nodes;
     }, [rows, startRow, endRow, children]);
 
+    /** 框选过程中实时命中数：与松手后提交的命中集合同一份纯函数 */
+    const marqueeCount = useMemo(
+      () => (marquee ? collectMarqueeHits(rows, marquee).length : 0),
+      [marquee, rows]
+    );
+
     // 顶部日期胶囊：仅当用户向下滚动超过首行、且提供了格式化函数时出现。
     // 取“最上方已滚动到的首行”对应的照片，随滚动实时换文案。
     let topCapsule: { label: string; timestamp: number } | null = null;
@@ -693,17 +670,35 @@ const VirtualGrid = forwardRef<
           className={marquee ? 'select-none' : undefined}
         >
           {marquee && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute rounded-[2px] border border-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.12)] shadow-[0_0_0_1px_rgba(var(--accent-blue-rgb),0.2)]"
-              style={{
-                left: Math.min(marquee.x1, marquee.x2),
-                top: Math.min(marquee.y1, marquee.y2),
-                width: Math.abs(marquee.x2 - marquee.x1),
-                height: Math.abs(marquee.y2 - marquee.y1),
-                zIndex: 40,
-              }}
-            />
+            <>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute rounded-[2px] border border-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.12)] shadow-[0_0_0_1px_rgba(var(--accent-blue-rgb),0.2)]"
+                style={{
+                  left: Math.min(marquee.x1, marquee.x2),
+                  top: Math.min(marquee.y1, marquee.y2),
+                  width: Math.abs(marquee.x2 - marquee.x1),
+                  height: Math.abs(marquee.y2 - marquee.y1),
+                  zIndex: 40,
+                }}
+              />
+              <div
+                data-testid="marquee-count"
+                role="status"
+                aria-live="polite"
+                className="glass-surface glass-surface--strong pointer-events-none absolute z-[41] flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-caption font-medium text-[var(--text-primary)] shadow-lg"
+                style={{
+                  left: Math.max(4, Math.min(marquee.x1, marquee.x2)),
+                  top: Math.max(4, Math.min(marquee.y1, marquee.y2) - 30),
+                }}
+              >
+                已框选
+                <span className="font-numeric font-semibold tabular-nums text-[var(--accent-blue)]">
+                  {marqueeCount}
+                </span>
+                张
+              </div>
+            </>
           )}
           {visible}
         </div>

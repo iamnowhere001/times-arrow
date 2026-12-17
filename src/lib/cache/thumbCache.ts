@@ -18,18 +18,19 @@ import { resolveHeicThumbnail } from '@/lib/heic/heicThumbnail';
  *   （视频首帧兜底时是完整 JPEG base64，必须严格限量，否则几百个视频就能吃掉几百 MB）。
  */
 
-/** 与主进程默认缩略图尺寸保持一致 */
+/** 默认缩略图档位：卡片按需提升清晰度、哈希 / 去重基线都用这一档 */
 export const BASE_THUMB_SIZE = 320;
 /**
- * 落盘档位：5 档，覆盖「小图 / 常规 / 大图 / Retina 大图 / 4K 宽图与全景」。
+ * 落盘档位：6 档，覆盖「胶片条 / 小图 / 常规 / 大图 / Retina 大图 / 4K 宽图与全景」。
  *
  * 旧实现按 160px 步进（320…1280 共 7 档），缩放滑块每进一档就多一份落盘副本 ——
  * 卡片宽度随宽高比变化，实际会用到其中大多数档位，缓存体积因此被放大。
- * 现在只保留 5 档：普通卡片在 Retina（2x）与 4K 缩放下最多用到 1024；
+ * 现在保留 6 档：160 只给 QuickLook 胶片条这种 72px 级小格；
+ * 普通卡片在 Retina（2x）与 4K 缩放下最多用到 1024；
  * 只有 16:9 宽图 / 全景这类最长边超过 1024 物理像素的卡片才会请求 1600 / 2560，
  * 不会让整库都多出大副本。改这里必须同步 `media/thumbnail-service.cjs` 的 THUMB_SIZE_STEPS。
  */
-const THUMB_SIZE_STEPS = [320, 640, 1024, 1600, 2560] as const;
+const THUMB_SIZE_STEPS = [160, 320, 640, 1024, 1600, 2560] as const;
 const MAX_THUMB_SIZE = THUMB_SIZE_STEPS[THUMB_SIZE_STEPS.length - 1];
 
 /** 渲染进程侧并发上限：略高于主进程 thumbLimiter，保证主进程始终处于饱和 */
@@ -108,7 +109,7 @@ let generation = 0;
  * 原图，且同一档位由整库共享；超过最大档位时统一落到最大档（不放大原图）。
  */
 export function quantizeThumbSize(px: number): number {
-  const clamped = Math.max(BASE_THUMB_SIZE, Math.min(MAX_THUMB_SIZE, Math.round(px || 0)));
+  const clamped = Math.max(THUMB_SIZE_STEPS[0], Math.min(MAX_THUMB_SIZE, Math.round(px || 0)));
   for (const step of THUMB_SIZE_STEPS) {
     if (step >= clamped) return step;
   }

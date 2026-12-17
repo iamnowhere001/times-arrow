@@ -7,7 +7,8 @@ import { BASE_THUMB_SIZE, quantizeThumbSize, thumbRequestSize } from '@/lib/cach
  * 缩略图落盘档位与请求尺寸（2026-12 审查 2.2 + 清晰度修复 + 4K 适配）。
  *
  * 四件事必须同时成立：
- * 1. 只有 **5 档** —— 旧实现是 7 档，缩放滑块每进一档就多一份落盘副本；
+ * 1. 只有 **6 档** —— 旧实现是 7 档，缩放滑块每进一档就多一份落盘副本；
+ *    唯一低于 320 的 160 档只给 QuickLook 胶片条；
  * 2. 渲染层与主进程的档位表**完全一致** —— 不一致时「探测磁盘上有没有这张缩略图」
  *    会永远落空，重复检测就退化成读原图解码（万级库上差一个数量级）；
  * 3. 档位**向上取整**，且请求尺寸按渲染盒最长边计算 —— 主进程把 maxSize 套在最长边上，
@@ -16,7 +17,7 @@ import { BASE_THUMB_SIZE, quantizeThumbSize, thumbRequestSize } from '@/lib/cach
  */
 
 const ROOT = resolve(process.cwd());
-const STEPS = [320, 640, 1024, 1600, 2560];
+const STEPS = [160, 320, 640, 1024, 1600, 2560];
 
 const stepsIn = (file: string, pattern: RegExp): number[] => {
   const source = readFileSync(join(ROOT, file), 'utf8');
@@ -29,13 +30,14 @@ const stepsIn = (file: string, pattern: RegExp): number[] => {
 };
 
 describe('缩略图档位', () => {
-  it('渲染层只有 5 档，覆盖到 4K 宽图', () => {
+  it('渲染层只有 6 档，最低 160 只给胶片条', () => {
     const steps = stepsIn(
       'src/lib/cache/thumbCache.ts',
       /THUMB_SIZE_STEPS = \[([^\]]+)\] as const/
     );
     expect(steps).toEqual(STEPS);
-    expect(steps[0]).toBe(BASE_THUMB_SIZE);
+    expect(steps[0]).toBe(160);
+    expect(steps).toContain(BASE_THUMB_SIZE);
   });
 
   it('主进程的档位表与渲染层一致', () => {
@@ -52,10 +54,12 @@ describe('缩略图档位', () => {
 
   it('量化结果落在档位内，且向上取整（绝不选小于请求像素的档位）', () => {
     const allowed = new Set(STEPS);
-    for (const px of [0, 100, 320, 350, 480, 639, 640, 700, 900, 1024, 2000, 4000]) {
+    for (const px of [0, 100, 160, 320, 321, 350, 480, 639, 640, 700, 900, 1024, 2000, 4000]) {
       expect(allowed.has(quantizeThumbSize(px)), `${px} → ${quantizeThumbSize(px)}`).toBe(true);
     }
-    expect(quantizeThumbSize(0)).toBe(320);
+    expect(quantizeThumbSize(0)).toBe(160);
+    expect(quantizeThumbSize(160)).toBe(160);
+    expect(quantizeThumbSize(161)).toBe(320);
     expect(quantizeThumbSize(320)).toBe(320);
     expect(quantizeThumbSize(321)).toBe(640);
     expect(quantizeThumbSize(350)).toBe(640);

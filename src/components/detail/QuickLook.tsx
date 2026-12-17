@@ -9,7 +9,12 @@ import QuickLookImageLayer from '@/components/detail/QuickLookImageLayer';
 import QuickLookStatusOverlay from '@/components/detail/QuickLookStatusOverlay';
 import QuickLookToolbar from '@/components/detail/QuickLookToolbar';
 import QuickLookTopBar from '@/components/detail/QuickLookTopBar';
+import QuickLookFilmstrip from '@/components/detail/QuickLookFilmstrip';
+import QuickLookTagPopover from '@/components/detail/QuickLookTagPopover';
+import QuickLookInfoOverlay from '@/components/detail/QuickLookInfoOverlay';
+import QuickLookCompareView from '@/components/detail/QuickLookCompareView';
 import { useAdjacentPreload } from '@/hooks/useAdjacentPreload';
+import { useCompareViewport } from '@/hooks/useCompareViewport';
 import { useModalA11y } from '@/hooks/useModalA11y';
 import { usePhotoCrossfade } from '@/hooks/usePhotoCrossfade';
 import { usePhotoFullSrc } from '@/hooks/usePhotoFullSrc';
@@ -18,8 +23,11 @@ import { usePhotoZoom } from '@/hooks/usePhotoZoom';
 import { useSlideshow } from '@/hooks/useSlideshow';
 import { cullingProgress } from '@/lib/culling/culling';
 import { peekAnyThumbUrl } from '@/lib/cache/thumbCache';
+import { isImagePhoto } from '@/lib/media/mediaTypes';
 import { recordPerfSample } from '@/lib/perf/perfMetrics';
 import { shouldLoadFullOriginal } from '@/lib/media/quickLookPreview';
+import type { RankedTag } from '@/lib/tags/tagOperations';
+import type { ToastAction, ToastType } from '@/types/toast';
 import { revealInFolder } from '@/services/fileService';
 
 interface QuickLookProps {
@@ -62,6 +70,20 @@ interface QuickLookProps {
     onUnmark: () => void;
     onCommit: () => void;
   };
+  /** 胶片条：当前翻页范围与当前索引（`G` 开关；打开时滚到当前张） */
+  filmstrip?: {
+    photos: Photo[];
+    currentIndex: number;
+    onJump: (photo: Photo) => void;
+  };
+  /** 上一张照片：按住 `C` 与它并排对比（不提供写操作） */
+  previousPhoto?: Photo;
+  /** 全库标签频次：QuickLook 内 `T` 打标签的建议来源 */
+  rankedTags?: RankedTag[];
+  /** 标签落盘（按内容指纹）；不提供时 `T` 浮层不启用 */
+  onUpdatePhoto?: (id: string, data: Partial<Photo>) => void;
+  /** Toast 通道（打标签后的撤销提示） */
+  onNotify?: (message: string, type?: ToastType, action?: ToastAction) => void;
 }
 
 /**
@@ -89,6 +111,11 @@ const QuickLook: React.FC<QuickLookProps> = ({
   preloadSources,
   liveVideo,
   culling,
+  filmstrip,
+  previousPhoto,
+  rankedTags,
+  onUpdatePhoto,
+  onNotify,
 }) => {
   // 大图加载状态：按 photo.id 记录，避免上一张的 load 事件误判当前这张（HEIC / 大图解码较慢）
   const [mediaStatus, setMediaStatus] = useState<{ id: string; state: 'ready' | 'error' } | null>(
@@ -115,6 +142,30 @@ const QuickLook: React.FC<QuickLookProps> = ({
   /** 容器层面的可播性预期：非 native 时给一次性提示（而非长期占据画面） */
   const playbackOutlook = isVideo ? videoPlaybackOutlook(photo.name) : 'native';
   const [showCodecHint, setShowCodecHint] = useState(playbackOutlook !== 'native');
+
+  /* --------------------------- 浏览浮层（胶片条 / 标签 / 信息 / 对比） --------------------------- */
+  const [showFilmstrip, setShowFilmstrip] = useState(false);
+  const [showTagPopover, setShowTagPopover] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
+  const [compareHeld, setCompareHeld] = useState(false);
+  const canTag = Boolean(rankedTags && onUpdatePhoto);
+  const canCompare = Boolean(
+    previousPhoto && isImagePhoto(photo) && isImagePhoto(previousPhoto) && !isVideo
+  );
+  const compareOpen = compareHeld && canCompare && Boolean(previousPhoto);
+
+  // 换图时收起随当前张的编辑浮层，避免输入框内容跟到下一张
+  useEffect(() => {
+    setShowTagPopover(false);
+    setCompareHeld(false);
+  }, [photo.id]);
+
+  const compareViewport = useCompareViewport({
+    isOpen: compareOpen,
+    resetKey: `${previousPhoto?.id ?? ''}|${photo.id}`,
+    paneCount: 2,
+  });
+  const compareHandleKeyDown = compareViewport.handleKeyDown;
 
   // 兼容性提示只出现一次，8 秒后自动退场，不干扰观看
   useEffect(() => {
@@ -259,6 +310,8 @@ const QuickLook: React.FC<QuickLookProps> = ({
       // ⌘R 旋转图片、⌘0 重置缩放，与系统习惯直接冲突
       if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
       const target = e.target as HTMLElement | null;
+      // 文本输入优先：标签输入框里敲 T / I / G / C 是文字，不是快捷键
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
       const isInteractive = target?.closest(
         'button, input, select, textarea, a, [contenteditable="true"], [role="menuitemradio"]'
       );
@@ -270,6 +323,35 @@ const QuickLook: React.FC<QuickLookProps> = ({
 
       // 全屏时 Esc 交给浏览器退出全屏，不能让预览被一并关掉
       if (e.key === 'Escape' && document.fullscreenElement) return;
+
+      // 按住 C：与上一张并排对比；对比态的方向键 / 缩放交给 CompareViewport，
+      // 不能再触发翻页或收藏 —— 对比只做「看」，不碰挑片 / 去重状态。
+      if (e.key === 'c' || e.key === 'C') {
+        if (canCompare) {
+          e.preventDefault();
+          setCompareHeld(true);
+        }
+        return;
+      }
+      if (compareOpen) {
+        const handled = [
+          'ArrowLeft',
+          'ArrowRight',
+          'ArrowUp',
+          'ArrowDown',
+          '+',
+          '=',
+          '-',
+          '_',
+          '0',
+          ' ',
+          'Enter',
+        ].includes(e.key);
+        if (handled) {
+          compareHandleKeyDown(e as unknown as React.KeyboardEvent);
+          return;
+        }
+      }
 
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
@@ -354,6 +436,26 @@ const QuickLook: React.FC<QuickLookProps> = ({
         case 'Z':
           if (culling && !e.metaKey && !e.ctrlKey && !e.altKey) culling.onUnmark();
           break;
+        // 浏览内浮层：胶片条、标签输入、EXIF + 直方图，三者都不离开全屏
+        case 'g':
+        case 'G':
+          if (filmstrip) {
+            e.preventDefault();
+            setShowFilmstrip((prev) => !prev);
+          }
+          break;
+        case 't':
+        case 'T':
+          if (canTag) {
+            e.preventDefault();
+            setShowTagPopover((prev) => !prev);
+          }
+          break;
+        case 'i':
+        case 'I':
+          e.preventDefault();
+          setShowInfo((prev) => !prev);
+          break;
         case ' ':
           e.preventDefault();
           if (playback) playback.togglePlay();
@@ -378,6 +480,11 @@ const QuickLook: React.FC<QuickLookProps> = ({
       resetViewAll,
       toggleSlideshow,
       culling,
+      canCompare,
+      canTag,
+      compareOpen,
+      compareHandleKeyDown,
+      filmstrip,
     ]
   );
 
@@ -385,6 +492,20 @@ const QuickLook: React.FC<QuickLookProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
+
+  // 松开 C（或窗口失焦）立即退出并排对比，避免按键状态粘住
+  useEffect(() => {
+    const handleKeyUp = (event: KeyboardEvent) => {
+      if (event.key === 'c' || event.key === 'C') setCompareHeld(false);
+    };
+    const handleBlur = () => setCompareHeld(false);
+    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', handleBlur);
+    return () => {
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', handleBlur);
+    };
+  }, []);
 
   /* ------------------------------ 控制条显隐 ------------------------------ */
   const [showControls, setShowControls] = useState(true);
@@ -717,6 +838,37 @@ const QuickLook: React.FC<QuickLookProps> = ({
           </div>
         )}
       </div>
+
+      {/* 按住 C：与上一张并排；松开回到单张预览，不提供保留 / 标记等写操作 */}
+      {compareOpen && previousPhoto && (
+        <QuickLookCompareView previous={previousPhoto} current={photo} viewport={compareViewport} />
+      )}
+
+      {/* EXIF + 当前画面直方图：I 开关，固定在左上角不遮挡中心 */}
+      <QuickLookInfoOverlay photo={photo} src={imageSrc} show={showInfo} />
+
+      {/* 全屏内打标签：T 开关，复用 TagEditor 与 handleUpdatePhoto 落盘链路 */}
+      {showTagPopover && rankedTags && onUpdatePhoto && (
+        <QuickLookTagPopover
+          photo={photo}
+          rankedTags={rankedTags}
+          onUpdatePhoto={onUpdatePhoto}
+          onNotify={onNotify}
+          onClose={() => setShowTagPopover(false)}
+        />
+      )}
+
+      {/* 胶片条：G 开关，只渲染视口附近十几格（160 尺寸缩略图，不占 high 槽位） */}
+      {filmstrip && showFilmstrip && (
+        <div inert={!showControls} className="contents">
+          <QuickLookFilmstrip
+            photos={filmstrip.photos}
+            currentIndex={filmstrip.currentIndex}
+            onJump={(target) => filmstrip.onJump(target)}
+            raised={Boolean(culling)}
+          />
+        </div>
+      )}
 
       {/* 视频自带的控制条已足够完整，这里只在图片模式下给底部工具栏 */}
       {!isVideo && (

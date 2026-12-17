@@ -5,7 +5,14 @@ import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
 import { useVideoPoster } from '@/hooks/useVideoPoster';
 import { useDevicePixelRatio } from '@/hooks/useDevicePixelRatio';
 import { createLruCache } from '@/lib/cache/cacheManager';
-import { invalidateThumbUrl, thumbRequestSize } from '@/lib/cache/thumbCache';
+import {
+  invalidateThumbUrl,
+  peekThumbUrl,
+  requestThumbnail,
+  thumbRequestSize,
+} from '@/lib/cache/thumbCache';
+import { cardInfoDensity } from '@/lib/grid/cardDensity';
+import { CARD_PEEK_DELAY_MS, CARD_PEEK_SIZE, prefersReducedMotion } from '@/lib/ui/cardPeek';
 
 /**
  * 「这张图已经解码并显示过」的地址集合。
@@ -55,7 +62,7 @@ interface ImageCardProps {
   isExiting: boolean;
   /** 首屏入场的交错延迟（ms）；undefined 表示不参与入场动画 */
   enterDelay?: number;
-  /** 快速滚动中：延后请求缩略图，停稳后再补（v0.7.2） */
+  /** 快速滚动中：延后请求缩略图，停稳后再补 */
   deferLoad?: boolean;
   /**
    * 缩略图载入后回报实测宽高比（宽 / 高）。
@@ -104,6 +111,7 @@ const ImageCard = React.memo(
     const isVideo = isVideoPhoto(photo);
     const isAudio = isAudioPhoto(photo);
     const isImage = isImagePhoto(photo);
+    const infoDensity = cardInfoDensity(cardWidth);
 
     // 磁盘缩略图按需解析：进入视口才请求，按「渲染盒最长边 × 屏幕像素比」自动提升清晰度。
     // 只用宽度会让竖图（手机截屏 / 竖拍）被严重低估 —— 缩略图按最长边缩放，竖图的最长边是高度。
@@ -114,6 +122,77 @@ const ImageCard = React.memo(
     // 视频首帧：命中缩略图直接当图片用；否则退化为 <video> 静帧
     const poster = useVideoPoster(photo, targetSize);
     const mediaSrc = isVideo ? poster.src : src;
+
+    /**
+     * 悬停 peek：停 500ms 后用 2560 档预览在卡片原位浮一层，
+     * 移开 / 快速滚动 / 卸载时立即取消。只走 low 优先级，不占视口内请求的槽位；
+     * 视频不在这里自动播放，仍只显示首帧与时长。
+     */
+    const [peekSrc, setPeekSrc] = useState<string | null>(null);
+    const [peekReduceMotion, setPeekReduceMotion] = useState(false);
+    const peekTimerRef = useRef<number | null>(null);
+    const peekCancelRef = useRef<(() => void) | null>(null);
+    const peekGenerationRef = useRef(0);
+
+    const clearPeekTimer = useCallback(() => {
+      if (peekTimerRef.current !== null) {
+        window.clearTimeout(peekTimerRef.current);
+        peekTimerRef.current = null;
+      }
+      if (peekCancelRef.current) {
+        peekCancelRef.current();
+        peekCancelRef.current = null;
+      }
+      peekGenerationRef.current += 1;
+    }, []);
+
+    const cancelPeek = useCallback(() => {
+      clearPeekTimer();
+      setPeekSrc(null);
+    }, [clearPeekTimer]);
+
+    const handlePeekEnter = useCallback(() => {
+      if (!isImage || deferLoad || !photo.path) return;
+      clearPeekTimer();
+      const generation = peekGenerationRef.current;
+      peekTimerRef.current = window.setTimeout(() => {
+        peekTimerRef.current = null;
+        const filePath = photo.path;
+        if (!filePath) return;
+        const key = `${filePath}|${CARD_PEEK_SIZE}`;
+        const cached = peekThumbUrl(key);
+        if (cached) {
+          setPeekReduceMotion(prefersReducedMotion());
+          setPeekSrc(cached);
+          return;
+        }
+        const request = requestThumbnail(filePath, CARD_PEEK_SIZE, { priority: 'low' });
+        peekCancelRef.current = request.cancel;
+        void request.promise.then((url) => {
+          if (peekGenerationRef.current !== generation) return;
+          peekCancelRef.current = null;
+          if (!url) return;
+          setPeekReduceMotion(prefersReducedMotion());
+          setPeekSrc(url);
+        });
+      }, CARD_PEEK_DELAY_MS);
+    }, [clearPeekTimer, deferLoad, isImage, photo.path]);
+
+    const handlePeekLeave = useCallback(() => {
+      cancelPeek();
+    }, [cancelPeek]);
+
+    // 快速滚动开始 / 结束时把还没浮出的预览掐掉：滚动过程中请求大图只会挤占队列
+    useEffect(() => {
+      if (deferLoad) cancelPeek();
+    }, [cancelPeek, deferLoad]);
+
+    useEffect(
+      () => () => {
+        clearPeekTimer();
+      },
+      [clearPeekTimer]
+    );
 
     /**
      * 初始已加载状态从缓存推断：这张地址在本会话里显示过，就直接以终态出现，
@@ -188,8 +267,8 @@ const ImageCard = React.memo(
 
     /**
      * 兜底 `<video>` 也不能无限转圈：容器不被支持时 Chromium 可能既不触发
-     * loadeddata 也不触发 error，卡片就会一直停在骨架上（v0.7.2 修复）。
-     * 给它一个上限，超时按「无法预览」处理，并给出用系统播放器打开的提示。
+     * loadeddata 也不触发 error，卡片就会一直停在骨架上。给它一个上限，
+     * 超时按「无法预览」处理，并给出用系统播放器打开的提示。
      */
     useEffect(() => {
       if (!useVideoElement || loaded || loadError) return;
@@ -208,6 +287,9 @@ const ImageCard = React.memo(
      * 用 contain 的话一张 3:4 竖图会在 1:1 卡片里空出两侧，满屏都是白洞。
      */
     const fitClass = photo.dimensions || photo.gridAspect ? 'object-contain' : 'object-cover';
+    const tags = photo.tags ?? [];
+    const showFavoriteMark = infoDensity !== 'small' && photo.isFavorite && !isSelected;
+    const labelAlwaysVisible = infoDensity === 'large';
 
     return (
       <div
@@ -215,16 +297,21 @@ const ImageCard = React.memo(
         /* e2e 用文件名定位「那一张」：卡片本身没有文字，图片地址是会话内的 blob/pm 协议，
            只有文件名在测试与用户眼里是同一个稳定标识。 */
         data-photo-name={photo.name}
+        data-info-density={infoDensity}
         onClick={handleClick}
         onDoubleClick={() => onOpen(photo)}
         onContextMenu={(e) => onMenu(e, photo)}
+        onPointerEnter={handlePeekEnter}
+        onPointerLeave={handlePeekLeave}
+        onPointerCancel={handlePeekLeave}
         /* 整张卡片是一个拖拽源：拖到访达是导出，拖到侧栏文件夹是移动。
            内部 <img> 显式 draggable={false}，否则浏览器会把图片自身当拖拽源，
            拖出来的残影是缩略图本身、且会触发全局导入遮罩。 */
         draggable={!isExiting}
+        onDragCapture={cancelPeek}
         onDragStart={(e) => onDragOut(photo, e)}
         style={enterDelay !== undefined ? { animationDelay: `${enterDelay}ms` } : undefined}
-        className={`group relative flex flex-col items-center p-px rounded-xs cursor-pointer w-full h-full transition-[transform,opacity] duration-180 ease-out ${enterDelay !== undefined ? 'animate-fadeInUp ' : ''}${
+        className={`group relative flex flex-col items-center p-px rounded-xs cursor-pointer w-full h-full transition-[transform,opacity] duration-180 ease-out ${enterDelay !== undefined ? 'animate-fadeIn ' : ''}${
           isExiting ? 'opacity-0 scale-[0.92] pointer-events-none' : ''
         }`}
       >
@@ -237,6 +324,25 @@ const ImageCard = React.memo(
               : 'border-[var(--photo-ring)] group-hover:border-[var(--border-hover)]'
           }`}
         >
+          {/* 悬停 peek：停 500ms 后原位浮出 2560 档预览，移开即收。
+              减少动态效果时直接出现，不播淡入。 */}
+          {peekSrc && !loadError && (
+            <div
+              data-testid="card-peek"
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 z-[5] flex items-center justify-center bg-[rgba(12,11,10,0.86)] ${
+                peekReduceMotion ? '' : 'animate-fadeIn'
+              }`}
+            >
+              <img
+                src={peekSrc}
+                alt=""
+                draggable={false}
+                className="max-h-full max-w-full object-contain"
+              />
+            </div>
+          )}
+
           {/* 选择圈：静止时不存在；悬停才在右上角浮现一枚 20px 细环，选中变成实心琥珀勾。
               它回答「我选了没有」，所以不需要底、不需要模糊、也不需要第二个按钮。
               选中后的复制 / 删除移到左上角，右上角始终只回答「选没选」。 */}
@@ -268,6 +374,20 @@ const ImageCard = React.memo(
               <path d="M5 13l4 4L19 7" />
             </svg>
           </button>
+
+          {/* 密度信息层级：中档只露收藏态；小档只留图，信息进悬停条。
+              全部叠在图片区内部，不改变卡片占位高度，切档不会让布局跳动。 */}
+          {showFavoriteMark && (
+            <span
+              aria-label="已收藏"
+              title="已收藏"
+              className="pointer-events-none absolute top-1.5 left-1.5 z-[7] flex h-5 w-5 items-center justify-center rounded-full bg-[rgba(0,0,0,0.42)] text-[var(--accent-pink)] shadow-sm"
+            >
+              <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5A5.5 5.5 0 0 1 7.5 3c1.74 0 3.41.81 4.5 2.09A6 6 0 0 1 16.5 3 5.5 5.5 0 0 1 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+              </svg>
+            </span>
+          )}
 
           {/* 选中后的操作：只留「复制这张」与「删除」两个 —— 收藏在右键菜单与详情面板里。
               静止与悬停时这一区不存在，照片上不挂任何常驻仪表。 */}
@@ -436,25 +556,43 @@ const ImageCard = React.memo(
             </div>
           )}
 
-          {/* 相机机型只留在下方的悬停信息条里。
-              原先这里还有一个常驻的圆形角标：一屏两百张照片就是两百个图标，
-              与时长角标、文件名条抢同一块视觉预算，而信息是重复的。 */}
-
-          {/* 文件名与相机型号浮层：悬停或选中时贴在图底渐显，左侧让开时长角标 */}
-          {/* 文件名：悬停时贴图底渐显的一条 40px 底衬 + 一行小字。
-              相机型号与拍摄信息不在照片上重复 —— 它们在详情面板与右键菜单里。 */}
+          {/* 文件名与标签点浮层：大档常显文件名 + 标签点；中档收藏态另见左上角；
+              小档默认只留图，悬停时这条信息才浮出来。 */}
           {!loadError && (
             <div
               className={`pointer-events-none absolute inset-x-0 bottom-0 z-[6] flex h-10 items-end pl-2.5 pr-14 pb-1.5 bg-[linear-gradient(to_top,rgba(0,0,0,0.62),transparent)] transition-opacity duration-120 ease-out ${
-                isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                labelAlwaysVisible || isSelected
+                  ? 'opacity-100'
+                  : 'opacity-0 group-hover:opacity-100'
               }`}
             >
-              <p
-                title={photo.name}
-                className="truncate text-caption font-medium leading-tight text-white"
-              >
-                {photo.name}
-              </p>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <p
+                  title={photo.name}
+                  className="truncate text-caption font-medium leading-tight text-white"
+                >
+                  {photo.name}
+                </p>
+                {labelAlwaysVisible && tags.length > 0 && (
+                  <span
+                    aria-label={`${tags.length} 个标签`}
+                    className="flex shrink-0 items-center gap-0.5"
+                  >
+                    {tags.slice(0, 3).map((tag) => (
+                      <span
+                        key={tag}
+                        title={`#${tag}`}
+                        className="h-1.5 w-1.5 rounded-full bg-[var(--accent-cyan)] ring-1 ring-[rgba(0,0,0,0.4)]"
+                      />
+                    ))}
+                    {tags.length > 3 && (
+                      <span className="font-numeric text-micro font-medium text-[rgba(255,255,255,0.72)]">
+                        +{tags.length - 3}
+                      </span>
+                    )}
+                  </span>
+                )}
+              </div>
             </div>
           )}
         </div>

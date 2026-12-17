@@ -295,7 +295,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 
 | 约定 | 做法 | 落点 |
 | --- | --- | --- |
-| 缩略图 | 按需生成（卡片进视口才请求），不在导入时批量预生成；并发上限 + 同 key 去重 + 先解码后替换避免闪烁；请求尺寸按**渲染盒最长边 × DPR** 计算并**向上取档**（不放大显示，DPR 变化随窗口重算）；磁盘缓存按**字节预算**淘汰（普通 1 GiB / 整图预览 1.5 GiB），落盘 5 档（320 / 640 / 1024 / 1600 / 2560，后两档只给 Retina 宽图 / 4K 全景）；缩放用 `best` 重采样、JPEG 88，文件名带代际前缀 `t4-`，key 按内容指纹 `fileId`（重命名 / 移动不重建、重复照片共用一份）；旧代际在首屏后空闲清理时按名字删除 | `src/lib/cache/thumbCache.ts`、`src/components/grid/ThumbnailImage.tsx`、`electron/main/media-pipeline.cjs` |
+| 缩略图 | 按需生成（卡片进视口才请求），不在导入时批量预生成；并发上限 + 同 key 去重 + 先解码后替换避免闪烁；请求尺寸按**渲染盒最长边 × DPR** 计算并**向上取档**（不放大显示，DPR 变化随窗口重算）；磁盘缓存按**字节预算**淘汰（普通 1 GiB / 整图预览 1.5 GiB），落盘 6 档（160 / 320 / 640 / 1024 / 1600 / 2560，160 只给 QuickLook 胶片条，后两档只给 Retina 宽图 / 4K 全景）；缩放用 `best` 重采样、JPEG 88，文件名带代际前缀 `t4-`，key 按内容指纹 `fileId`（重命名 / 移动不重建、重复照片共用一份）；旧代际在首屏后空闲清理时按名字删除 | `src/lib/cache/thumbCache.ts`、`src/components/grid/ThumbnailImage.tsx`、`electron/main/media-pipeline.cjs` |
 | 详情预览 | 面板只取 1024 档缩略图，「看」与「放大」解耦；全尺寸解码只发生在 QuickLook | `src/components/detail/DetailsPreview.tsx`、`src/components/detail/QuickLook.tsx` |
 | 整图预览 | HEIC / `.livp` 转码按显示上限编码（最长边 2560、q0.82），不再按原分辨率落盘；缓存文件名带**代际前缀**（`full-v3-…` / `livp-v3-…`），key 按内容指纹 `fileId`；旧代际在首屏后空闲清理与定时清理时按名字删除、后续按需重建 | `electron/main/media/full-preview.cjs`、`electron/main/media-pipeline.cjs` |
 | 性能读数 | 主进程把阶段耗时（扫描 / 元数据 / 导入准备 / 缩略图生成 / 整图预览 / 清理）、缓存命中计数、读写字节与事件循环延迟只留在内存环形缓冲；渲染层用 `performance` 采样启动首屏 / 搜索 / 详情首帧 / QuickLook 首帧。只读展示在「数据与备份 · 健康检查」折叠区，诊断包只带汇总数字，不带路径 | `electron/main/perf.cjs`、`src/lib/perf/perfMetrics.ts`、`src/components/modal/DataAssetsModal.tsx` |

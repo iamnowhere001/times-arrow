@@ -1724,6 +1724,9 @@ const App: React.FC = () => {
                 onClearSelection={handleClearSelection}
                 onSelectAll={handleSelectAllVisible}
                 onFavoriteSelected={handleFavoriteSelected}
+                onBatchTag={applyBatchTag}
+                rankedTags={rankedTags}
+                isBatchTagApplying={isApplyingBatchTags}
                 onAddToAlbum={() => openAddToAlbum(selectedPhotos)}
                 onRemoveFromAlbum={
                   activeManualAlbum
@@ -1932,6 +1935,7 @@ const App: React.FC = () => {
         onQuickLookPrev={handleQuickLookPrev}
         onQuickLookJump={setQuickLookPhoto}
         onToggleFavorite={toggleFavorite}
+        onUpdatePhoto={handleUpdatePhoto}
         culling={
           isCulling
             ? {

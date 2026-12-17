@@ -3,7 +3,7 @@ import type { ManualAlbum, Photo, PhotoFilters, SmartAlbum } from '@/types';
 import { isLivpName } from '@/lib/media/mediaTypes';
 import { pmLivpVideoUrl } from '@/lib/fs/pathUtils';
 import type { ContextMenuItem } from '@/types/contextMenu';
-import type { ToastData } from '@/types/toast';
+import type { ToastAction, ToastData, ToastType } from '@/types/toast';
 import type { AppModals } from '@/hooks/useAppModals';
 import type { RankedTag } from '@/lib/tags/tagOperations';
 import type { TagAdminRequest } from '@/lib/tags/tagAdmin';
@@ -102,7 +102,7 @@ export interface AppOverlaysProps {
   onClearListConfirm: ClearListConfirm;
 
   // 设置类共用的提示通道
-  onNotify: (message: string, type?: 'success' | 'info' | 'error' | 'warning') => void;
+  onNotify: (message: string, type?: ToastType, action?: ToastAction) => void;
 
   onSaveAlbum: SaveAlbumSave;
   filters: PhotoFilters;
@@ -156,6 +156,8 @@ export interface AppOverlaysProps {
     onUnmark: () => void;
     onCommit: () => void;
   };
+  /** QuickLook 内打标签按内容指纹落盘（与详情面板同一入口） */
+  onUpdatePhoto?: (id: string, data: Partial<Photo>) => void;
 }
 
 export default function AppOverlays({
@@ -205,6 +207,7 @@ export default function AppOverlays({
   onQuickLookJump,
   onToggleFavorite,
   culling,
+  onUpdatePhoto,
 }: AppOverlaysProps) {
   /**
    * 这两个数组原先在 JSX 里每次渲染现算，引用每次都变。
@@ -424,6 +427,19 @@ export default function AppOverlays({
             preloadSources={quickLookPreloadSources}
             liveVideo={quickLookLiveVideo}
             culling={culling}
+            filmstrip={
+              quickLookList.length > 0
+                ? {
+                    photos: quickLookList,
+                    currentIndex: quickLookIndex,
+                    onJump: onQuickLookJump,
+                  }
+                : undefined
+            }
+            previousPhoto={quickLookIndex > 0 ? quickLookList[quickLookIndex - 1] : undefined}
+            rankedTags={rankedTags}
+            onUpdatePhoto={onUpdatePhoto}
+            onNotify={onNotify}
           />
         </Deferred>
       )}

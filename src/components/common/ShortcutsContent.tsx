@@ -57,6 +57,10 @@ const GROUPS: ShortcutGroup[] = [
     rows: [
       { keys: [['→'], ['PgDn']], desc: '下一张' },
       { keys: [['←'], ['H'], ['PgUp']], desc: '上一张' },
+      { keys: [['G']], desc: '胶片条开关（滚到当前张）' },
+      { keys: [['T']], desc: '标签输入（含建议与撤销）' },
+      { keys: [['I']], desc: 'EXIF 与直方图浮层' },
+      { keys: [['按住', 'C']], desc: '与上一张并排对比' },
       { keys: [['+'], ['-']], desc: '放大 / 缩小（滚轮亦可）' },
       { keys: [['0']], desc: '重置缩放与旋转' },
       { keys: [['R']], desc: '顺时针旋转（⇧R 逆时针）' },

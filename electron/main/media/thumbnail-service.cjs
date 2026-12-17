@@ -617,7 +617,8 @@ function createThumbnailService({
   const thumbKeySet = new Set();
   /** key 集合是否已完整加载：就绪后「不在集合里」等同于「磁盘上没有」，不必再逐档 access */
   let thumbKeysReady = false;
-  const THUMB_SIZE_STEPS = [320, 640, 1024, 1600, 2560];
+  // 160 只给 QuickLook 胶片条这类 72px 小格；其余卡片与哈希仍用 320 及以上的档位
+  const THUMB_SIZE_STEPS = [160, 320, 640, 1024, 1600, 2560];
   /**
    * key 集合的上限。它只是「某个 key 是否已落盘」的索引，
    * 每个 key 约 40 字节，但长会话里反复切换缩略图尺寸会让它单调增长，必须封顶。

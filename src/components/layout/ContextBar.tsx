@@ -4,6 +4,8 @@ import { buildViewContext, type ViewContextChip } from '@/lib/filter/viewContext
 import { FunnelIcon } from '@/components/icons';
 import Glyph from '@/components/common/Glyph';
 import ViewControls from '@/components/layout/ViewControls';
+import BatchTagMenu from '@/components/layout/BatchTagMenu';
+import type { RankedTag, TagOperation } from '@/lib/tags/tagOperations';
 
 interface ContextBarProps {
   /**
@@ -57,6 +59,10 @@ interface ContextBarProps {
   onClearSelection: () => void;
   onSelectAll: () => void;
   onFavoriteSelected: () => void;
+  /** 批量添加标签（与详情面板的批量标签共用 useBatchTags.applyTag 链路） */
+  onBatchTag?: (op: TagOperation) => void;
+  rankedTags?: RankedTag[];
+  isBatchTagApplying?: boolean;
   onBatchRename?: () => void;
   onMoveSelected?: () => void;
   onExportSelected?: () => void;
@@ -334,6 +340,9 @@ const ContextBar: React.FC<ContextBarProps> = ({
   onClearSelection,
   onSelectAll,
   onFavoriteSelected,
+  onBatchTag,
+  rankedTags,
+  isBatchTagApplying,
   onBatchRename,
   onMoveSelected,
   onExportSelected,
@@ -578,6 +587,13 @@ const ContextBar: React.FC<ContextBarProps> = ({
               title="收藏 / 取消收藏选中项（⌘⇧F）"
               tone="pink"
             />
+            {onBatchTag && rankedTags && (
+              <BatchTagMenu
+                rankedTags={rankedTags}
+                isApplying={isBatchTagApplying}
+                onApply={onBatchTag}
+              />
+            )}
             {onAddToAlbum && (
               <BarAction
                 onClick={onAddToAlbum}

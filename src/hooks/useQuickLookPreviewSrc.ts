@@ -28,7 +28,9 @@ const initialPreview = (photo: Photo, enabled: boolean): PreviewState => {
   const key = `${photo.path}|${QUICK_LOOK_PREVIEW_SIZE}`;
   return {
     id: photo.id,
-    src: peekThumbUrl(key) ?? peekAnyThumbUrl(photo.path) ?? null,
+    // 未命中 2560 档时先铺已有小图（photo.thumbnail / 网格解析过的任意档），
+    // 首帧不出现空白；2560 就绪后再无缝替换。
+    src: peekThumbUrl(key) ?? photo.thumbnail ?? peekAnyThumbUrl(photo.path) ?? null,
   };
 };
 
@@ -58,7 +60,7 @@ export function useQuickLookPreviewSrc(
     // 已有任意档位（或 photo.thumbnail）先铺底；没有就交给占位转圈
     setPreview((prev) => {
       if (prev.id === photo.id) return prev;
-      return { id: photo.id, src: peekAnyThumbUrl(filePath) ?? null };
+      return { id: photo.id, src: photo.thumbnail || peekAnyThumbUrl(filePath) || null };
     });
 
     let cancelled = false;
@@ -72,7 +74,7 @@ export function useQuickLookPreviewSrc(
       cancelled = true;
       request.cancel();
     };
-  }, [enabled, photo.id, photo.path, photo.url]);
+  }, [enabled, photo.id, photo.path, photo.thumbnail, photo.url]);
 
   return { previewSrc: preview.id === photo.id ? preview.src : null };
 }
