@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ModalShell from '@/components/common/ModalShell';
 import { formatBytes } from '@/lib/format/format';
 import {
@@ -135,6 +135,8 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
   /** 恢复前差异预览：只对当前展开的那一份快照生效 */
   const [backupPreview, setBackupPreview] = useState<ConfigBackupPreview | null>(null);
   const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
+  /** 预览请求序号：只接受最后一次点击的结果，避免快点在后的旧响应覆盖新响应 */
+  const previewSeqRef = useRef(0);
 
   const loadBackups = useCallback(async () => {
     setBackupsLoading(true);
@@ -411,13 +413,17 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
 
   /** 恢复前对比：只读，把快照规模与当前配置并排给用户看 */
   const handlePreviewBackup = async (id: string) => {
+    // 每次点击都作废上一次：折叠或改点另一份时，旧请求即使晚到也不能覆盖最新结果
+    const seq = ++previewSeqRef.current;
     if (backupPreview?.id === id) {
       setBackupPreview(null);
+      setPreviewLoadingId(null);
       return;
     }
     setPreviewLoadingId(id);
     try {
       const res = await previewConfigBackup(id);
+      if (seq !== previewSeqRef.current) return;
       if (!res) return;
       if (!res.ok) {
         onNotify?.(res.error, 'error');
@@ -425,7 +431,7 @@ const DataAssetsModal: React.FC<DataAssetsModalProps> = ({
       }
       if (res.data) setBackupPreview(res.data);
     } finally {
-      setPreviewLoadingId(null);
+      if (seq === previewSeqRef.current) setPreviewLoadingId(null);
     }
   };
 

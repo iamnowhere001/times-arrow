@@ -157,6 +157,77 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({
   const subtitle = [tags?.artist, tags?.album].filter(Boolean).join(' · ');
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
 
+  // 切歌入口在正常态与错误态都要可用：一首格式不支持的曲目不能成为死胡同，
+  // 否则用户只能退出预览再重新进，同文件夹里其余能播的曲子也听不到。
+  const prevTrackButton =
+    tracks.length > 1 ? (
+      <button
+        type="button"
+        disabled={!previousTrack || !onSelectTrack}
+        onClick={() => previousTrack && onSelectTrack?.(previousTrack)}
+        aria-label="上一首"
+        title="上一首"
+        className="w-9 h-9 rounded-full flex items-center justify-center text-[rgba(255,255,255,0.75)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M6 5h2.2v14H6zM19 6l-9 6 9 6V6z" />
+        </svg>
+      </button>
+    ) : null;
+  const nextTrackButton =
+    tracks.length > 1 ? (
+      <button
+        type="button"
+        disabled={!nextTrack || !onSelectTrack}
+        onClick={() => nextTrack && onSelectTrack?.(nextTrack)}
+        aria-label="下一首"
+        title="下一首"
+        className="w-9 h-9 rounded-full flex items-center justify-center text-[rgba(255,255,255,0.75)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M15.8 5H18v14h-2.2zM5 6l9 6-9 6V6z" />
+        </svg>
+      </button>
+    ) : null;
+  const playlistBlock =
+    tracks.length > 1 ? (
+      <div className="mt-4 w-full text-left">
+        <div className="mb-1.5 flex items-center justify-between text-micro text-[rgba(255,255,255,0.45)]">
+          <span>同文件夹播放列表 · {tracks.length} 首</span>
+          <span className="tabular-nums">
+            {trackIndex >= 0 ? trackIndex + 1 : '—'} / {tracks.length}
+          </span>
+        </div>
+        <ul className="max-h-[min(112px,16vh)] overflow-y-auto rounded-lg border border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.04)] p-1">
+          {tracks.map((track, index) => {
+            const active = track.id === photo.id;
+            return (
+              <li key={track.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!active) onSelectTrack?.(track);
+                  }}
+                  aria-current={active ? 'true' : undefined}
+                  title={track.name}
+                  className={`flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-caption transition-colors ${
+                    active
+                      ? 'bg-[rgba(var(--accent-blue-rgb),0.22)] text-[rgba(255,255,255,0.95)]'
+                      : 'text-[rgba(255,255,255,0.62)] hover:bg-[rgba(255,255,255,0.08)] hover:text-white'
+                  }`}
+                >
+                  <span className="w-4 shrink-0 text-micro tabular-nums opacity-60">
+                    {index + 1}
+                  </span>
+                  <span className="truncate">{track.name}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    ) : null;
+
   return (
     <div
       className="relative flex flex-col items-center justify-center w-full h-full gap-6 px-8 bg-black"
@@ -220,6 +291,16 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({
               )}
             </div>
           )}
+          {tracks.length > 1 && (
+            <div className="mt-3 flex items-center justify-center gap-4">
+              {prevTrackButton}
+              <span className="text-micro text-[rgba(255,255,255,0.5)] tabular-nums">
+                切到下一首可播放的曲目 · {trackIndex >= 0 ? trackIndex + 1 : '—'}/{tracks.length}
+              </span>
+              {nextTrackButton}
+            </div>
+          )}
+          {playlistBlock}
         </div>
       ) : (
         <div className="w-[min(460px,80vw)]">
@@ -281,20 +362,7 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({
               </svg>
             </button>
 
-            {tracks.length > 1 && (
-              <button
-                type="button"
-                disabled={!previousTrack || !onSelectTrack}
-                onClick={() => previousTrack && onSelectTrack?.(previousTrack)}
-                aria-label="上一首"
-                title="上一首"
-                className="w-9 h-9 rounded-full flex items-center justify-center text-[rgba(255,255,255,0.75)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M6 5h2.2v14H6zM19 6l-9 6 9 6V6z" />
-                </svg>
-              </button>
-            )}
+            {prevTrackButton}
 
             <button
               type="button"
@@ -314,20 +382,7 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({
               )}
             </button>
 
-            {tracks.length > 1 && (
-              <button
-                type="button"
-                disabled={!nextTrack || !onSelectTrack}
-                onClick={() => nextTrack && onSelectTrack?.(nextTrack)}
-                aria-label="下一首"
-                title="下一首"
-                className="w-9 h-9 rounded-full flex items-center justify-center text-[rgba(255,255,255,0.75)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M15.8 5H18v14h-2.2zM5 6l9 6-9 6V6z" />
-                </svg>
-              </button>
-            )}
+            {nextTrackButton}
 
             <button
               type="button"
@@ -384,43 +439,7 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({
             </p>
           )}
 
-          {tracks.length > 1 && (
-            <div className="mt-4 w-full text-left">
-              <div className="mb-1.5 flex items-center justify-between text-micro text-[rgba(255,255,255,0.45)]">
-                <span>同文件夹播放列表 · {tracks.length} 首</span>
-                <span className="tabular-nums">
-                  {trackIndex >= 0 ? trackIndex + 1 : '—'} / {tracks.length}
-                </span>
-              </div>
-              <ul className="max-h-[min(112px,16vh)] overflow-y-auto rounded-lg border border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.04)] p-1">
-                {tracks.map((track, index) => {
-                  const active = track.id === photo.id;
-                  return (
-                    <li key={track.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!active) onSelectTrack?.(track);
-                        }}
-                        aria-current={active ? 'true' : undefined}
-                        title={track.name}
-                        className={`flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-caption transition-colors ${
-                          active
-                            ? 'bg-[rgba(var(--accent-blue-rgb),0.22)] text-[rgba(255,255,255,0.95)]'
-                            : 'text-[rgba(255,255,255,0.62)] hover:bg-[rgba(255,255,255,0.08)] hover:text-white'
-                        }`}
-                      >
-                        <span className="w-4 shrink-0 text-micro tabular-nums opacity-60">
-                          {index + 1}
-                        </span>
-                        <span className="truncate">{track.name}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
+          {playlistBlock}
         </div>
       )}
 

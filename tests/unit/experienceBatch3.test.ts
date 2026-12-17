@@ -15,6 +15,7 @@ import {
   sortPhotosByKeepRule,
 } from '@/lib/duplicate/keepRule';
 import { buildDuplicateInsights } from '@/lib/duplicate/insights';
+import { recordIgnoredGroup } from '@/lib/duplicate/ignoredGroups';
 import {
   MARKED_LIST_FILE_NAME,
   buildMarkedListCsv,
@@ -338,5 +339,73 @@ describe('阈值即时预测与边扫边出组', () => {
     expect(partials.length).toBeGreaterThanOrEqual(2);
     expect(partials[0]).toBe(1);
     expect(groups).toHaveLength(1);
+  });
+
+  it('音频 / 视频不参与重复预测（不能用 !isVideoPhoto 把音频当图片）', () => {
+    const audioA = photo({ id: 'a1', fileId: 'same-audio', kind: 'audio', name: 'a.mp3' });
+    const audioB = photo({ id: 'a2', fileId: 'same-audio', kind: 'audio', name: 'b.mp3' });
+    const videoA = photo({ id: 'v1', fileId: 'same-video', kind: 'video', name: 'a.mov' });
+    const videoB = photo({ id: 'v2', fileId: 'same-video', kind: 'video', name: 'b.mov' });
+    const hashOf = () => '0000000000000000';
+    const prediction = predictDuplicateGroups([audioA, audioB, videoA, videoB], {
+      threshold: 10,
+      hashOf,
+    });
+    expect(prediction).toMatchObject({ groupCount: 0, releasableCount: 0 });
+  });
+});
+
+describe('挑片分组：无拍摄时间的照片', () => {
+  it('无时间的照片各自成组，不被并进同一天', () => {
+    const photos = [
+      photo({ id: 'n1', dateTaken: 0, lastModified: 0 }),
+      photo({ id: 'n2', dateTaken: 0, lastModified: 0 }),
+      photo({ id: 'n3', dateTaken: 0, lastModified: 0 }),
+    ];
+    const groups = buildCullingGroups(photos);
+    // 三张都无时间：必须各自一组，否则 Shift+X 会一次选中全部
+    expect(groups).toEqual([
+      { start: 0, end: 0 },
+      { start: 1, end: 1 },
+      { start: 2, end: 2 },
+    ]);
+    expect(jumpCullingGroup(photos, 0, 1)).toBe(1);
+  });
+
+  it('无时间的照片夹在有时间的中间，仍按各自成组切开', () => {
+    const day = localTime(2024, 5, 1, 10, 0);
+    const photos = [
+      photo({ id: 't1', dateTaken: day }),
+      photo({ id: 'n1', dateTaken: 0, lastModified: 0 }),
+      photo({ id: 't2', dateTaken: day + 1000 }),
+    ];
+    expect(buildCullingGroups(photos)).toEqual([
+      { start: 0, end: 0 },
+      { start: 1, end: 1 },
+      { start: 2, end: 2 },
+    ]);
+  });
+});
+
+describe('阈值预测与忽略组同口径', () => {
+  const hashes = new Map([
+    ['a', '0000000000000000'],
+    ['b', '0000000000000000'],
+  ]);
+  const pair = () => [
+    photo({ id: 'a', fileId: 'id-a', name: 'a.jpg', size: 1000 }),
+    photo({ id: 'b', fileId: 'id-b', name: 'b.jpg', size: 1000 }),
+  ];
+  const opts = { threshold: 10, hashOf: (item: Photo) => hashes.get(item.id) ?? null };
+
+  it('未忽略时预测出 1 组', () => {
+    expect(predictDuplicateGroups(pair(), opts)?.groupCount).toBe(1);
+  });
+
+  it('传入已忽略的组键后，该组不计入预测', () => {
+    const ignored = recordIgnoredGroup([], pair());
+    expect(ignored).not.toBeNull();
+    const prediction = predictDuplicateGroups(pair(), { ...opts, ignoredGroups: ignored! });
+    expect(prediction).toMatchObject({ groupCount: 0, releasableCount: 0 });
   });
 });

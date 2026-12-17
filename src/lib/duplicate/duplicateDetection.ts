@@ -32,6 +32,7 @@ import {
   type DuplicateGroup,
   type DuplicateGroupKind,
   type DuplicateKeepRule,
+  type IgnoredDuplicateGroup,
 } from '@/types';
 import { BASE_THUMB_SIZE, cachedThumbUrl, peekDiskThumbnails } from '@/lib/cache/thumbCache';
 import { mapWithConcurrency, yieldToMain } from '@/lib/concurrency';
@@ -42,7 +43,7 @@ import {
   normalizeKeepRule,
   sortPhotosByKeepRule,
 } from './keepRule';
-import { isHeicName, isVideoPhoto } from '@/lib/media/mediaTypes';
+import { isHeicName, isImagePhoto } from '@/lib/media/mediaTypes';
 import {
   imageHashCache,
   hashKeyOf,
@@ -59,6 +60,7 @@ import {
   flushHashIndex,
   type PackedHash,
 } from '@/lib/media/photoHash';
+import { filterIgnoredGroups } from './ignoredGroups';
 
 export type HashedEntry = { photo: Photo; hash: string };
 
@@ -820,8 +822,8 @@ export const findDuplicatePhotos = async (
   options: DuplicateDetectOptions | number = {},
   onProgress?: DuplicateProgressHandler
 ): Promise<DuplicateGroup[]> => {
-  // 视频不参与重复检测：逐帧比对既慢又无意义
-  photos = photos.filter((photo) => !isVideoPhoto(photo));
+  // 只有图片参与重复检测：视频逐帧比对慢且无意义，音频没有画面可比对
+  photos = photos.filter((photo) => isImagePhoto(photo));
   if (photos.length < 2) return [];
 
   const normalizedOptions: DuplicateDetectOptions =
@@ -1074,6 +1076,11 @@ export interface PredictDuplicateOptions {
   now?: () => number;
   /** 指纹来源：默认读取内存里的检测缓存（测试可注入） */
   hashOf?: (photo: Photo) => string | null;
+  /**
+   * 已忽略的组：预测须与当前界面同口径（正式结果已过滤忽略组），
+   * 否则「已忽略的组」会被算进预测，让增减数字失真。
+   */
+  ignoredGroups?: readonly IgnoredDuplicateGroup[];
 }
 
 const summarizePrediction = (groups: readonly DuplicateGroup[]): DuplicatePrediction => {
@@ -1108,7 +1115,7 @@ export const predictDuplicateGroups = (
   const sameFolderOnly = options.sameFolderOnly ?? false;
   const exactOnly = options.exactOnly ?? false;
 
-  const images = photos.filter((photo) => !isVideoPhoto(photo));
+  const images = photos.filter((photo) => isImagePhoto(photo));
   if (images.length < 2) return summarizePrediction([]);
 
   const identical = groupByIdenticalContent(images, keepRule);
@@ -1148,9 +1155,13 @@ export const predictDuplicateGroups = (
     for (const cluster of clusters) result.push(makeGroup(cluster, 'similar', keepRule));
   }
 
-  const finalGroups = sameFolderOnly
+  const grouped = sameFolderOnly
     ? result.flatMap((group) => splitGroupByFolder(group, keepRule))
     : result;
+  // 与正式结果同口径：已忽略的组不计入预测，增减数字才有意义
+  const finalGroups = options.ignoredGroups?.length
+    ? filterIgnoredGroups(grouped, options.ignoredGroups).visible
+    : grouped;
   const summary = summarizePrediction(finalGroups);
   return { ...summary, partial };
 };

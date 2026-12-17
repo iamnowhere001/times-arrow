@@ -9,7 +9,7 @@ import type { Photo } from '@/types';
 import { cameraKeyOf } from '@/lib/filter/filters';
 import { BURST_MAX_GAP_MS, BURST_MAX_HAMMING } from '@/lib/culling/burst';
 import { hammingDistance } from '@/lib/media/photoHash';
-import { calendarDayKey, photoTakenTime } from '@/lib/media/photoTime';
+import { calendarDayKey, hasUsableTime, photoTakenTime } from '@/lib/media/photoTime';
 
 /** 标记一张照片待删（返回新 Set，避免就地修改引发 React 漏渲染） */
 export function markForDelete(marked: ReadonlySet<string>, id: string): Set<string> {
@@ -39,8 +39,14 @@ export interface CullingGroupRange {
   end: number;
 }
 
-const sameCullingDay = (a: Photo, b: Photo): boolean =>
-  calendarDayKey(photoTakenTime(a) || 0) === calendarDayKey(photoTakenTime(b) || 0);
+const sameCullingDay = (a: Photo, b: Photo): boolean => {
+  const timeA = photoTakenTime(a);
+  const timeB = photoTakenTime(b);
+  // 无时间的照片各自成组：不能让缺失时间把它们全挤进同一天（1970-01-01），
+  // 否则区间标记会一次选中整批、按组跳转也失去意义。与 formsBurstLink 的口径一致。
+  if (!hasUsableTime(timeA) || !hasUsableTime(timeB)) return false;
+  return calendarDayKey(timeA) === calendarDayKey(timeB);
+};
 
 /**
  * 相邻两张是否连成同一串连拍。

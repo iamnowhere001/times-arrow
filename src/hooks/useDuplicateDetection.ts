@@ -650,6 +650,7 @@ export function useDuplicateDetection(
         exactOnly: duplicateExactOnly,
         keepRule: duplicateKeepRule,
         budgetMs: 120,
+        ignoredGroups: ignoredGroupsRef.current,
       });
       if (!prediction) {
         setDuplicatePrediction(null);
