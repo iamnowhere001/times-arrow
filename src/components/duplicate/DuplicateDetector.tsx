@@ -1,11 +1,26 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { Photo, type DuplicateGroup, type DuplicateScope, type DuplicateSortMode } from '@/types';
+import {
+  Photo,
+  type DuplicateGroup,
+  type DuplicateKeepRule,
+  type DuplicateScope,
+  type DuplicateSortMode,
+} from '@/types';
 import { type DuplicateScanProgress } from '@/utils';
 import type { ToastType } from '@/types/toast';
 import type { UpdatePillState } from '@/components/common/UpdatePill';
 import DeleteConfirmModal from '@/components/modal/DeleteConfirmModal';
 import { DUPLICATE_SIMILARITY_MIN } from '@/lib/duplicate/constants';
 import { scanOverallPercentOf } from '@/lib/duplicate/scanProgress';
+import { keepRuleLabelOf } from '@/lib/duplicate/keepRule';
+import type { DuplicateThresholdPreview } from '@/lib/duplicate/prediction';
+import {
+  MARKED_LIST_FILE_NAME,
+  buildMarkedListCsv,
+  buildMarkedListText,
+  encodeTextToBase64,
+} from '@/lib/duplicate/markedList';
+import { chooseDirectory, copyText, writeFileUnique } from '@/services/fileService';
 import {
   hashFileContentsViaIpc,
   planIdenticalDeletions,
@@ -23,6 +38,7 @@ import DuplicateDetectorHeader from './DuplicateDetectorHeader';
 import DuplicateContextBar from './DuplicateContextBar';
 import DuplicateGroupRow from './DuplicateGroupRow';
 import DuplicateScanProgressView from './DuplicateScanProgressView';
+import DuplicateStreamingBar from './DuplicateStreamingBar';
 import DuplicateIntroState from './DuplicateIntroState';
 import DuplicateCleanState from './DuplicateCleanState';
 import DuplicateSettingsPanel from './DuplicateSettingsPanel';
@@ -61,6 +77,11 @@ interface DuplicateDetectorProps {
   /** 只找完全重复：不解码，只比对内容指纹 */
   exactOnly: boolean;
   onExactOnlyChange: (value: boolean) => void;
+  /** 每组推荐保留哪一张 */
+  keepRule: DuplicateKeepRule;
+  onKeepRuleChange: (rule: DuplicateKeepRule) => void;
+  /** 调阈值时的即时预测（复用指纹缓存、限时） */
+  similarityPreview: DuplicateThresholdPreview | null;
   /** 比对范围：全库跨目录 / 仅同目录 / 仅选中 */
   scope: DuplicateScope;
   onScopeChange: (scope: DuplicateScope) => void;
@@ -114,6 +135,9 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   onSimilarityChange,
   exactOnly,
   onExactOnlyChange,
+  keepRule,
+  onKeepRuleChange,
+  similarityPreview,
   scope,
   onScopeChange,
   updatePill,
@@ -363,10 +387,10 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
    * `didInitExpansionRef` 在初始化后即为 true，只有新一轮检测开始才复位。
    */
   useEffect(() => {
-    if (isProcessing || orderedGroups.length === 0 || didInitExpansionRef.current) return;
+    if (orderedGroups.length === 0 || didInitExpansionRef.current) return;
     didInitExpansionRef.current = true;
     setExpandedGroups(defaultExpandedKeys(orderedGroups));
-  }, [isProcessing, orderedGroups]);
+  }, [orderedGroups]);
 
   /** 照片 id → 所属组 key：单选改保留、删除保留项时都要反查 */
   const groupKeyByPhoto = useMemo(() => {
@@ -381,7 +405,10 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
 
   const allPhotos = useMemo(() => orderedGroups.flatMap((group) => group.photos), [orderedGroups]);
 
-  const groupMeta = useMemo(() => computeGroupMeta(orderedGroups), [orderedGroups]);
+  const groupMeta = useMemo(
+    () => computeGroupMeta(orderedGroups, keepRule),
+    [orderedGroups, keepRule]
+  );
 
   /** 组 key → 在有序列表里的下标：筛选后仍要读到对应的 meta 与已标记数 */
   const groupIndexByKey = useMemo(() => {
@@ -670,9 +697,56 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
    * 主图库删除有二次确认、这里没有，风险不对等。
    */
   const handleConfirmDelete = useCallback(() => {
-    if (markedPhotos.length === 0 || isVerifying) return;
+    if (markedPhotos.length === 0 || isVerifying || isProcessing) return;
     setIsDeleteConfirmOpen(true);
-  }, [isVerifying, markedPhotos.length]);
+  }, [isProcessing, isVerifying, markedPhotos.length]);
+
+  /** 待删清单 → 复制到剪贴板：每行一条完整路径（无磁盘路径时退回文件名） */
+  const handleCopyMarked = useCallback(async () => {
+    if (markedPhotos.length === 0) return;
+    const text = buildMarkedListText(markedPhotos);
+    try {
+      const result = await copyText(text);
+      if (result) {
+        if (!result.ok) throw new Error(result.error);
+      } else {
+        await navigator.clipboard.writeText(text);
+      }
+      onNotify(`已复制 ${markedPhotos.length} 条待删清单`, 'success');
+    } catch {
+      onNotify('复制待删清单失败', 'error');
+    }
+  }, [markedPhotos, onNotify]);
+
+  /** 待删清单 → 导出 CSV：目录由用户通过系统选择框授权，同名由主进程追加序号 */
+  const handleExportMarked = useCallback(async () => {
+    if (markedPhotos.length === 0) return;
+    const chosen = await chooseDirectory({ allowCreate: true });
+    if (!chosen) {
+      onNotify('当前环境无法选择导出目录', 'error');
+      return;
+    }
+    if (!chosen.ok) {
+      onNotify(`导出失败：${chosen.error}`, 'error');
+      return;
+    }
+    if (!chosen.data) return;
+    const csv = `\uFEFF${buildMarkedListCsv(markedPhotos)}`;
+    const written = await writeFileUnique(
+      chosen.data,
+      MARKED_LIST_FILE_NAME,
+      encodeTextToBase64(csv)
+    );
+    if (!written) {
+      onNotify('导出失败：应用内部连接已断开', 'error');
+      return;
+    }
+    if (!written.ok) {
+      onNotify(`导出失败：${written.error}`, 'error');
+      return;
+    }
+    onNotify(`已导出 ${markedPhotos.length} 条待删清单到 ${written.data.path}`, 'success');
+  }, [markedPhotos, onNotify]);
 
   /**
    * 确认删除：先为「完全重复」组做全文校验，再真正落盘。
@@ -920,6 +994,8 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   const allExpanded =
     visibleGroups.length > 0 &&
     visibleGroups.every((group) => expandedGroups.has(groupKeyOf(group)));
+  /** 边扫边出组：已出组的阶段把整页进度换成顶部细进度条，列表照常可展开与标记 */
+  const streamingWithGroups = isProcessing && orderedGroups.length > 0;
   const inSelectionMode = markedPhotos.length > 0;
   /** 「待处理」筛选下已经没有组可处理：画一条终点线，而不是给一片空白 */
   const queueFinished =
@@ -1018,9 +1094,16 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
             canUndo={undoCount > 0}
             onUndo={handleUndo}
             onClearSelection={handleClearSelection}
+            onCopyMarked={() => {
+              void handleCopyMarked();
+            }}
+            onExportMarked={() => {
+              void handleExportMarked();
+            }}
             onConfirmDelete={handleConfirmDelete}
             onExpandAll={handleExpandAll}
             onKeepAllOriginals={handleKeepAllOriginals}
+            keepRuleLabel={keepRuleLabelOf(keepRule)}
           />
 
           {/* 重新分组：结果列表原地保留，只在顶部叠一条细进度，方便连续微调阈值 */}
@@ -1069,7 +1152,16 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
 
           {/* 内容区 */}
           <div ref={listContainerRef} className="flex-1 overflow-y-auto custom-scrollbar">
-            {isProcessing && <DuplicateScanProgressView progress={progress} onCancel={onCancel} />}
+            {streamingWithGroups && (
+              <DuplicateStreamingBar
+                progress={progress}
+                groupCount={orderedGroups.length}
+                onCancel={onCancel}
+              />
+            )}
+            {isProcessing && !streamingWithGroups && (
+              <DuplicateScanProgressView progress={progress} onCancel={onCancel} />
+            )}
 
             {!isProcessing && duplicateGroups.length === 0 && progress === null && (
               <DuplicateIntroState
@@ -1099,8 +1191,8 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
               />
             )}
 
-            {/* 分组结果 */}
-            {!isProcessing && orderedGroups.length > 0 && !queueFinished && (
+            {/* 分组结果：完整检测或边扫边出组都可展开与标记 */}
+            {(isProcessing || !queueFinished) && orderedGroups.length > 0 && (
               <div className="px-4 pb-4 space-y-3">
                 {visibleGroups.map((group, groupIndex) => {
                   const groupKey = groupKeyOf(group);
@@ -1155,11 +1247,15 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
             onScopeChange={onScopeChange}
             exactOnly={exactOnly}
             onExactOnlyChange={onExactOnlyChange}
+            keepRule={keepRule}
+            onKeepRuleChange={onKeepRuleChange}
+            similarityPreview={similarityPreview}
             selectedCount={selectedCount}
             scanReport={scanReport}
             ignoredGroups={ignoredGroups}
             onRestoreIgnored={onRestoreIgnored}
             photos={photos}
+            groups={duplicateGroups}
             sortMode={sortMode}
             onSortModeChange={setSortMode}
           />
@@ -1176,11 +1272,15 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
         onScopeChange={onScopeChange}
         exactOnly={exactOnly}
         onExactOnlyChange={onExactOnlyChange}
+        keepRule={keepRule}
+        onKeepRuleChange={onKeepRuleChange}
+        similarityPreview={similarityPreview}
         selectedCount={selectedCount}
         scanReport={scanReport}
         ignoredGroups={ignoredGroups}
         onRestoreIgnored={onRestoreIgnored}
         photos={photos}
+        groups={duplicateGroups}
         sortMode={sortMode}
         onSortModeChange={setSortMode}
       />
@@ -1195,6 +1295,7 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
             : ''
         }
         keepDecided={compareGroup ? keepIds.has(groupKeyOf(compareGroup)) : false}
+        keepRule={keepRule}
         onKeep={handleKeepFromCompare}
         onClose={() => setCompareKey(null)}
         onPrevGroup={hasPrevCompare ? () => handleCompareStep(-1) : undefined}

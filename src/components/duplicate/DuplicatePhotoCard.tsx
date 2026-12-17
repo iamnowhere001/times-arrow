@@ -168,11 +168,11 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
                   ? '推荐项已被标记为待删，暂以这张为保留项'
                   : showCaveat
                     ? `${caveat?.detail}；建议先并排对比再决定`
-                    : '按拍摄 / 创建时间推荐保留的原图'
+                    : '按当前保留规则推荐保留的一张'
             }
           >
             {showCaveat && <WarningIcon size={10} />}
-            {keepDecided || fallbackKeep ? '保留' : showCaveat ? '建议保留' : '原图 · 建议保留'}
+            {keepDecided || fallbackKeep ? '保留' : '建议保留'}
           </div>
         )}
 

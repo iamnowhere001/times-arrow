@@ -21,6 +21,9 @@ export const copyFileUnique = (sourcePath: string, targetDir: string, fileName: 
 export const chooseDirectory = (options?: { allowCreate?: boolean }) =>
   window.electronAPI?.chooseDirectory?.(options);
 
+/** 复制纯文本到系统剪贴板；接口不可用时返回 undefined */
+export const copyText = (text: string) => window.electronAPI?.copyText?.(text);
+
 /** 在访达中定位文件；保持「发后不理」的原语义，失败由主进程记录 */
 export const revealInFolder = (path: string): void => {
   const api = window.electronAPI;

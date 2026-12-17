@@ -107,7 +107,7 @@ function DuplicateGroupRow({
       <button
         onClick={() => onKeepOriginal(group)}
         className="text-caption text-[var(--accent-green)] hover:opacity-80 transition-opacity px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-active)] whitespace-nowrap"
-        title={`保留建议的原图，其余 ${copyCount} 张标记为待删除`}
+        title={`保留按当前规则推荐的那张，其余 ${copyCount} 张标记为待删除`}
       >
         留这张
       </button>
@@ -254,7 +254,7 @@ function DuplicateGroupRow({
             <span
               className={`${expanded ? 'inline' : 'hidden min-[1100px]:inline'} text-caption text-[var(--text-tertiary)] min-w-0 truncate tabular-nums`}
             >
-              原图 {formatDateTime(photoOriginalTime(original))}
+              保留 {formatDateTime(photoOriginalTime(original))}
             </span>
           </button>
           {/* 操作与状态同一行：展开时常驻，折叠时只在悬停 / 键盘聚焦时浮现。

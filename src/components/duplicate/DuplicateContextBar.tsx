@@ -28,9 +28,13 @@ interface DuplicateContextBarProps {
   canUndo: boolean;
   onUndo: () => void;
   onClearSelection: () => void;
+  onCopyMarked: () => void;
+  onExportMarked: () => void;
   onConfirmDelete: () => void;
   onExpandAll: () => void;
   onKeepAllOriginals: () => void;
+  /** 当前保留规则的短标签（概览图例用） */
+  keepRuleLabel: string;
 }
 
 /** 只看待处理的筛选开关：概览与待删清单里都要在，否则筛选一开就「看不见自己开了筛选」 */
@@ -82,9 +86,12 @@ export default function DuplicateContextBar({
   canUndo,
   onUndo,
   onClearSelection,
+  onCopyMarked,
+  onExportMarked,
   onConfirmDelete,
   onExpandAll,
   onKeepAllOriginals,
+  keepRuleLabel,
 }: DuplicateContextBarProps) {
   return (
     <div
@@ -133,6 +140,20 @@ export default function DuplicateContextBar({
               </button>
             )}
             <button
+              onClick={onCopyMarked}
+              title="把待删照片的完整路径复制到剪贴板（没有路径时用文件名）"
+              className="text-caption font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-hover)] transition-all duration-180 whitespace-nowrap"
+            >
+              复制清单
+            </button>
+            <button
+              onClick={onExportMarked}
+              title="把待删清单导出为 CSV（文件名 / 路径 / 大小）"
+              className="text-caption font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-hover)] transition-all duration-180 whitespace-nowrap"
+            >
+              导出清单
+            </button>
+            <button
               onClick={onClearSelection}
               className="text-caption font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)] px-2 py-1 rounded-lg hover:bg-[var(--bg-glass-hover)] transition-all duration-180 whitespace-nowrap"
             >
@@ -144,7 +165,9 @@ export default function DuplicateContextBar({
 
           <button
             onClick={onConfirmDelete}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 text-caption font-semibold text-[var(--accent-contrast)] bg-[var(--accent-pink)] hover:brightness-110 rounded-lg shadow-lg transition-all duration-180 active:scale-[0.98] whitespace-nowrap"
+            disabled={isProcessing}
+            title={isProcessing ? '检测完成后才能删除' : undefined}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 text-caption font-semibold text-[var(--accent-contrast)] bg-[var(--accent-pink)] hover:brightness-110 rounded-lg shadow-lg transition-all duration-180 active:scale-[0.98] whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:brightness-100"
           >
             <svg
               className="w-3.5 h-3.5"
@@ -162,7 +185,7 @@ export default function DuplicateContextBar({
       ) : (
         <>
           <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-            {isProcessing ? (
+            {isProcessing && groupCount === 0 ? (
               <span className="text-body-lg font-semibold text-[var(--text-primary)] whitespace-nowrap">
                 正在检测…
               </span>
@@ -223,7 +246,7 @@ export default function DuplicateContextBar({
               onClick={onKeepAllOriginals}
               disabled={groupCount === 0}
               className="flex items-center gap-1.5 text-caption font-semibold px-3 py-1.5 rounded-lg text-[var(--accent-contrast)] bg-[var(--accent-green)] hover:brightness-110 shadow-lg transition-all duration-180 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
-              title="每组保留建议的原图，其余拷贝标记为待删除；有更大副本的组会留给你逐组确认"
+              title="每组保留按当前规则推荐的那张，其余拷贝标记为待删除；有更大副本的组会留给你逐组确认"
             >
               <svg
                 className="w-3.5 h-3.5"
@@ -236,13 +259,13 @@ export default function DuplicateContextBar({
               >
                 <polyline points="20 6 9 17 4 12"></polyline>
               </svg>
-              只留每组原图
+              只留每组推荐项
             </button>
             {groupCount > 0 && (
               <div className="hidden xl:flex items-center gap-3 text-caption text-[var(--text-tertiary)] ml-2 pl-3 border-l border-[var(--border-subtle)]">
                 <span className="flex items-center gap-1">
                   <span className="w-2.5 h-2.5 rounded-xs bg-[var(--accent-green)]" />
-                  原图（最早）
+                  建议保留（{keepRuleLabel}）
                 </span>
                 <span className="flex items-center gap-1">
                   <span className="w-2.5 h-2.5 rounded-xs bg-[var(--accent-pink)]" />

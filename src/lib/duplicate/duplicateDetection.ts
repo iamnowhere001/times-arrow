@@ -27,10 +27,21 @@
  * 全程可取消，并在比对分片之间让出主线程 —— 否则大库检测期间列表滚动会明显卡顿。
  */
 
-import { Photo, type DuplicateGroup, type DuplicateGroupKind } from '@/types';
+import {
+  Photo,
+  type DuplicateGroup,
+  type DuplicateGroupKind,
+  type DuplicateKeepRule,
+} from '@/types';
 import { BASE_THUMB_SIZE, cachedThumbUrl, peekDiskThumbnails } from '@/lib/cache/thumbCache';
 import { mapWithConcurrency, yieldToMain } from '@/lib/concurrency';
 import { compareByOriginalTime, createCompareByOriginalTime } from '@/lib/media/photoTime';
+import {
+  DEFAULT_KEEP_RULE,
+  compareByKeepRule,
+  normalizeKeepRule,
+  sortPhotosByKeepRule,
+} from './keepRule';
 import { isHeicName, isVideoPhoto } from '@/lib/media/mediaTypes';
 import {
   imageHashCache,
@@ -140,7 +151,8 @@ const FAST_HASH_SUPPORTED = typeof createImageBitmap === 'function';
  * 的 sha256 截断得到，跨目录、跨文件名都稳定。没有指纹的照片（拖放降级）不参与。
  */
 export const groupByIdenticalContent = (
-  photos: Photo[]
+  photos: Photo[],
+  keepRule: DuplicateKeepRule = DEFAULT_KEEP_RULE
 ): { groups: DuplicateGroup[]; consumedIds: Set<string> } => {
   const buckets = new Map<string, Photo[]>();
   for (const photo of photos) {
@@ -156,7 +168,7 @@ export const groupByIdenticalContent = (
     if (bucket.length < 2) continue;
     bucket.forEach((photo) => consumedIds.add(photo.id));
     groups.push({
-      photos: markRecommended(bucket),
+      photos: markRecommended(bucket, keepRule),
       kind: 'identical',
       minSimilarity: 100,
     });
@@ -229,8 +241,11 @@ export const selectSimilarCandidates = (
  * 排序键见 `compareByOriginalTime`：时间相同也有面积 / 体积 / 文件名三级次级键，
  * 因此同组共享 EXIF 时间时仍能决出**唯一**推荐项。
  */
-export const markRecommended = (group: Photo[]): Photo[] => {
-  const sorted = [...group].sort(compareByOriginalTime);
+export const markRecommended = (
+  group: Photo[],
+  keepRule: DuplicateKeepRule = DEFAULT_KEEP_RULE
+): Photo[] => {
+  const sorted = sortPhotosByKeepRule(group, keepRule);
   const recommended = sorted[0];
   return sorted.map((photo) => ({ ...photo, isRecommended: photo.id === recommended.id }));
 };
@@ -265,8 +280,15 @@ export const minPairwiseSimilarity = (photos: Photo[]): number | null => {
 };
 
 /** 把若干哈希条目变成分组：组内排序 + 推荐项 + 组类型 + 最低相似度 */
-const makeGroup = (entries: HashedEntry[], kind: DuplicateGroupKind): DuplicateGroup => {
-  const photos = markRecommended(entries.map((entry) => ({ ...entry.photo, hash: entry.hash })));
+const makeGroup = (
+  entries: HashedEntry[],
+  kind: DuplicateGroupKind,
+  keepRule: DuplicateKeepRule = DEFAULT_KEEP_RULE
+): DuplicateGroup => {
+  const photos = markRecommended(
+    entries.map((entry) => ({ ...entry.photo, hash: entry.hash })),
+    keepRule
+  );
   return {
     photos,
     kind,
@@ -282,9 +304,10 @@ const makeGroup = (entries: HashedEntry[], kind: DuplicateGroupKind): DuplicateG
 export const refineGroup = (
   photos: Photo[],
   kind: DuplicateGroupKind,
-  fallbackMinSimilarity: number
+  fallbackMinSimilarity: number,
+  keepRule: DuplicateKeepRule = DEFAULT_KEEP_RULE
 ): DuplicateGroup => {
-  const marked = markRecommended(photos);
+  const marked = markRecommended(photos, keepRule);
   if (kind !== 'similar') return { photos: marked, kind, minSimilarity: 100 };
   return {
     photos: marked,
@@ -318,21 +341,29 @@ export const clusterEntriesByCompleteLinkage = async (
   hooks: {
     onAnchor?: (done: number, total: number) => void;
     shouldCancel?: () => boolean;
+    /** 每成出一组就回调一次：供边扫边出组在同一份结果上增量渲染 */
+    onGroup?: (members: HashedEntry[]) => void;
+    /** 保留规则决定锚点顺序：推荐项天然位于组首，成组更符合用户的保留直觉 */
+    keepRule?: DuplicateKeepRule;
   } = {}
 ): Promise<HashedEntry[][]> => {
   // 每张图只解析一次哈希。后续要做的是几十万到几百万次距离计算，
   // 每次都重新解析 16 个十六进制字符是纯粹的重复劳动。
   const packed = entries.map((entry) => packHash(entry.hash));
   const distanceOf = makeEntryDistance(entries, packed);
-  const adjacency = buildCandidateAdjacency(entries, threshold, distanceOf);
+  const adjacency = buildCandidateAdjacency(entries, threshold, distanceOf) ?? new Map();
   const rank = new Map<number, number>();
+  const keepRule = hooks.keepRule ?? DEFAULT_KEEP_RULE;
   // 记忆化比较器：万级索引排序时避免反复读时间字段与调用 localeCompare
   const compareOriginal = createCompareByOriginalTime();
+  const compareKeep = compareByKeepRule(keepRule);
   const order = entries
     .map((_, index) => index)
     .sort(
       (a, b) =>
-        compareOriginal(entries[a].photo, entries[b].photo) ||
+        (keepRule === DEFAULT_KEEP_RULE
+          ? compareOriginal(entries[a].photo, entries[b].photo)
+          : compareKeep(entries[a].photo, entries[b].photo)) ||
         entries[a].hash.localeCompare(entries[b].hash)
     );
   order.forEach((index, position) => rank.set(index, position));
@@ -363,7 +394,11 @@ export const clusterEntriesByCompleteLinkage = async (
       }
     }
 
-    if (members.length > 1) groups.push(members.map((index) => entries[index]));
+    if (members.length > 1) {
+      const group = members.map((index) => entries[index]);
+      groups.push(group);
+      hooks.onGroup?.(group);
+    }
     hooks.onAnchor?.(position + 1, order.length);
     if ((position + 1) % ANCHOR_YIELD_EVERY === 0) await yieldToMain();
   }
@@ -426,8 +461,10 @@ const segmentMasks = (tolerance: number): number[] => {
 const buildCandidateAdjacency = (
   entries: HashedEntry[],
   threshold: number,
-  distanceOf: EntryDistance
-): Map<number, Set<number>> => {
+  distanceOf: EntryDistance,
+  deadline?: number,
+  now: () => number = Date.now
+): Map<number, Set<number>> | null => {
   const adjacency = new Map<number, Set<number>>();
   const segmentsList = entries.map((entry) => hashSegments(entry.hash));
   const buckets = new Map<number, number[]>();
@@ -460,6 +497,7 @@ const buildCandidateAdjacency = (
   const isFull = (index: number) => (adjacency.get(index)?.size ?? 0) >= MAX_NEIGHBORS_PER_ENTRY;
 
   for (let index = 0; index < entries.length; index += 1) {
+    if (deadline !== undefined && (index & 63) === 0 && now() > deadline) return null;
     const segments = segmentsList[index];
     if (!segments) continue;
     // 候选已满：link() 对任何对象都会立刻返回，继续扫桶纯属空转
@@ -725,6 +763,10 @@ export interface DuplicateDetectOptions {
   sameFolderOnly?: boolean;
   /** 只找完全重复：按内容指纹分组，不解码、不做近重复比对 */
   exactOnly?: boolean;
+  /** 每组推荐保留哪一张（默认最早拍摄） */
+  keepRule?: DuplicateKeepRule;
+  /** 边扫边出组：数据还在扫描时也拿得到当前已确定的分组（可能不完整） */
+  onPartialGroups?: (groups: DuplicateGroup[]) => void;
   /**
    * 取消信号。abort 后检测会在下一个分片边界停下并抛出 DuplicateScanAbortError。
    * 大库检测耗时较长，没有它时用户点取消后任务仍会在后台跑完，持续占用 CPU 与内存。
@@ -741,7 +783,10 @@ export const photoFolder = (photo: Photo): string => {
 };
 
 /** 按目录把一组重复拆开，仅保留同目录内仍 ≥2 张的子组 */
-const splitGroupByFolder = (group: DuplicateGroup): DuplicateGroup[] => {
+const splitGroupByFolder = (
+  group: DuplicateGroup,
+  keepRule: DuplicateKeepRule = DEFAULT_KEEP_RULE
+): DuplicateGroup[] => {
   const buckets = new Map<string, Photo[]>();
   for (const photo of group.photos) {
     const dir = photoFolder(photo);
@@ -751,7 +796,7 @@ const splitGroupByFolder = (group: DuplicateGroup): DuplicateGroup[] => {
   }
   return [...buckets.values()]
     .filter((bucket) => bucket.length > 1)
-    .map((bucket) => refineGroup(bucket, group.kind, group.minSimilarity));
+    .map((bucket) => refineGroup(bucket, group.kind, group.minSimilarity, keepRule));
 };
 
 /** 组排序：完全重复在前，其次大组优先，最后按组首照片的原始时间 */
@@ -779,14 +824,16 @@ export const findDuplicatePhotos = async (
   photos = photos.filter((photo) => !isVideoPhoto(photo));
   if (photos.length < 2) return [];
 
+  const normalizedOptions: DuplicateDetectOptions =
+    typeof options === 'number' ? { threshold: options } : options;
   const {
     threshold = 10,
     sameFolderOnly = false,
     exactOnly = false,
     signal,
-  } = typeof options === 'number'
-    ? { threshold: options, sameFolderOnly: false, exactOnly: false, signal: undefined }
-    : options;
+    onPartialGroups,
+  } = normalizedOptions;
+  const runKeepRule = normalizeKeepRule(normalizedOptions.keepRule);
 
   const shouldCancel = () => signal?.aborted === true;
   const assertLive = () => {
@@ -805,6 +852,23 @@ export const findDuplicatePhotos = async (
   let compareDone = 0;
   let compareTotal = 0;
   let lastEmitAt = 0;
+  let lastPartialAt = 0;
+
+  /**
+   * 把当前已确定的分组发给界面：完全重复与哈希一致的组立即可见，
+   * 近重复每成出一组再刷新一次，但限制频率，避免频繁重排整页。
+   * 仅同目录模式要先把跨目录组按目录拆开，保证中途数字与最终结果同口径。
+   */
+  const emitPartial = (force = false) => {
+    if (!onPartialGroups) return;
+    const now = Date.now();
+    if (!force && now - lastPartialAt < 250) return;
+    lastPartialAt = now;
+    const ordered = [...result].sort(compareGroups);
+    onPartialGroups(
+      sameFolderOnly ? ordered.flatMap((group) => splitGroupByFolder(group, runKeepRule)) : ordered
+    );
+  };
 
   const report = (nextPhase: DuplicateScanPhase = phase, force = false) => {
     phase = nextPhase;
@@ -838,11 +902,12 @@ export const findDuplicatePhotos = async (
   report('exact', true);
 
   // 0) 完全重复快速通道：不解码，跨目录、跨文件名
-  const identical = groupByIdenticalContent(photos);
+  const identical = groupByIdenticalContent(photos, runKeepRule);
   skipStats.identical = identical.consumedIds.size;
   identicalGroups = identical.groups.length;
   const result: DuplicateGroup[] = [...identical.groups];
   report('exact', true);
+  emitPartial(true);
   assertLive();
 
   if (!exactOnly) {
@@ -897,24 +962,28 @@ export const findDuplicatePhotos = async (
     for (const bucket of hashBuckets.values()) {
       if (bucket.length < 2) continue;
       bucket.forEach((entry) => consumed.add(entry.photo.id));
-      result.push(makeGroup(bucket, 'exact'));
+      result.push(makeGroup(bucket, 'exact', runKeepRule));
     }
+    emitPartial(true);
 
     // 4) 近重复：多索引枚举候选对 + 完整链接成组
     const rest = entries.filter((entry) => !consumed.has(entry.photo.id));
     compareTotal = rest.length;
     report('comparing', true);
 
-    const clusters = await clusterEntriesByCompleteLinkage(rest, threshold, {
+    await clusterEntriesByCompleteLinkage(rest, threshold, {
       shouldCancel,
+      keepRule: runKeepRule,
+      onGroup: (cluster) => {
+        result.push(makeGroup(cluster, 'similar', runKeepRule));
+        emitPartial();
+      },
       onAnchor: (done) => {
         compareDone = done;
         report('comparing');
       },
     });
     assertLive();
-
-    for (const cluster of clusters) result.push(makeGroup(cluster, 'similar'));
 
     // 本轮新算出的指纹立即落盘：下次启动后同内容照片直接命中，不再解码
     flushHashIndex();
@@ -924,5 +993,164 @@ export const findDuplicatePhotos = async (
 
   const ordered = result.sort(compareGroups);
   // 仅同目录模式：把跨目录聚合出的重复组按目录重新拆开
-  return sameFolderOnly ? ordered.flatMap(splitGroupByFolder) : ordered;
+  const finalGroups = sameFolderOnly
+    ? ordered.flatMap((group) => splitGroupByFolder(group, runKeepRule))
+    : ordered;
+  onPartialGroups?.(finalGroups);
+  return finalGroups;
+};
+
+/**
+ * 同步版完整链接聚类：只给「调阈值时的即时预测」用，带时间预算。
+ * 超时返回 null（调用方退回松手后的正式重分组），绝不长时间阻塞渲染线程。
+ */
+const clusterEntriesByCompleteLinkageSync = (
+  entries: HashedEntry[],
+  threshold: number,
+  deadline: number,
+  now: () => number,
+  keepRule: DuplicateKeepRule
+): HashedEntry[][] | null => {
+  if (entries.length === 0) return [];
+  const packed = entries.map((entry) => packHash(entry.hash));
+  const distanceOf = makeEntryDistance(entries, packed);
+  const adjacency = buildCandidateAdjacency(entries, threshold, distanceOf, deadline, now);
+  if (!adjacency) return null;
+
+  const compareKeep = compareByKeepRule(keepRule);
+  const order = entries
+    .map((_, index) => index)
+    .sort(
+      (a, b) =>
+        compareKeep(entries[a].photo, entries[b].photo) ||
+        entries[a].hash.localeCompare(entries[b].hash)
+    );
+  const rank = new Map<number, number>();
+  order.forEach((index, position) => rank.set(index, position));
+
+  const taken = new Set<number>();
+  const groups: HashedEntry[][] = [];
+  for (let position = 0; position < order.length; position += 1) {
+    if ((position & 31) === 0 && now() > deadline) return null;
+    const anchor = order[position];
+    if (taken.has(anchor)) continue;
+    taken.add(anchor);
+    const members = [anchor];
+    const neighbours = [...(adjacency.get(anchor) ?? [])]
+      .filter((index) => !taken.has(index))
+      .sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0));
+    for (const candidate of neighbours) {
+      if (taken.has(candidate)) continue;
+      const compatible = members.every((member) => distanceOf(member, candidate) <= threshold);
+      if (compatible) {
+        members.push(candidate);
+        taken.add(candidate);
+      }
+    }
+    if (members.length > 1) groups.push(members.map((index) => entries[index]));
+  }
+  return groups;
+};
+
+export interface DuplicatePrediction {
+  /** 按当前阈值预计得到的分组数 */
+  groupCount: number;
+  /** 预计可清理张数（每组除推荐项外） */
+  releasableCount: number;
+  /** 预计可释放字节数 */
+  releasableBytes: number;
+  /** 有候选照片缺少已缓存的指纹：数字只是下限 */
+  partial: boolean;
+}
+
+export interface PredictDuplicateOptions {
+  /** 汉明距离阈值（bit） */
+  threshold?: number;
+  sameFolderOnly?: boolean;
+  exactOnly?: boolean;
+  keepRule?: DuplicateKeepRule;
+  /** 预测时间预算，默认 120ms；超时返回 null 由调用方退回正式重分组 */
+  budgetMs?: number;
+  now?: () => number;
+  /** 指纹来源：默认读取内存里的检测缓存（测试可注入） */
+  hashOf?: (photo: Photo) => string | null;
+}
+
+const summarizePrediction = (groups: readonly DuplicateGroup[]): DuplicatePrediction => {
+  let releasableCount = 0;
+  let releasableBytes = 0;
+  for (const group of groups) {
+    const recommended = group.photos.find((photo) => photo.isRecommended) ?? group.photos[0];
+    for (const photo of group.photos) {
+      if (photo.id === recommended?.id) continue;
+      releasableCount += 1;
+      releasableBytes += photo.size || 0;
+    }
+  }
+  return { groupCount: groups.length, releasableCount, releasableBytes, partial: false };
+};
+
+/**
+ * 调阈值时的即时预测：只复用已缓存的指纹，不触发任何解码与 I/O。
+ *
+ * 与正式管线共用同一套成组规则（完全重复 → 指纹一致 → 多索引 + 完整链接），
+ * 因此阈值不变时预测数字与正式结果一致；超过预算时返回 null，界面退回「松手后更新」。
+ */
+export const predictDuplicateGroups = (
+  photos: Photo[],
+  options: PredictDuplicateOptions = {}
+): DuplicatePrediction | null => {
+  const now = options.now ?? Date.now;
+  const budgetMs = Math.max(1, options.budgetMs ?? 120);
+  const deadline = now() + budgetMs;
+  const keepRule = normalizeKeepRule(options.keepRule);
+  const threshold = options.threshold ?? 10;
+  const sameFolderOnly = options.sameFolderOnly ?? false;
+  const exactOnly = options.exactOnly ?? false;
+
+  const images = photos.filter((photo) => !isVideoPhoto(photo));
+  if (images.length < 2) return summarizePrediction([]);
+
+  const identical = groupByIdenticalContent(images, keepRule);
+  const result: DuplicateGroup[] = [...identical.groups];
+  let partial = false;
+
+  if (!exactOnly) {
+    const remaining = images.filter((photo) => !identical.consumedIds.has(photo.id));
+    const { candidates } = selectSimilarCandidates(remaining);
+    const hashOf =
+      options.hashOf ?? ((photo: Photo) => imageHashCache.get(hashKeyOf(photo)) ?? null);
+    const entries: HashedEntry[] = [];
+    for (let index = 0; index < candidates.length; index += 1) {
+      if ((index & 127) === 0 && now() > deadline) return null;
+      const photo = candidates[index];
+      const hash = hashOf(photo);
+      if (hash) entries.push({ photo, hash });
+      else partial = true;
+    }
+
+    const hashBuckets = new Map<string, HashedEntry[]>();
+    for (const entry of entries) {
+      const bucket = hashBuckets.get(entry.hash);
+      if (bucket) bucket.push(entry);
+      else hashBuckets.set(entry.hash, [entry]);
+    }
+    const consumed = new Set<string>();
+    for (const bucket of hashBuckets.values()) {
+      if (bucket.length < 2) continue;
+      bucket.forEach((entry) => consumed.add(entry.photo.id));
+      result.push(makeGroup(bucket, 'exact', keepRule));
+    }
+
+    const rest = entries.filter((entry) => !consumed.has(entry.photo.id));
+    const clusters = clusterEntriesByCompleteLinkageSync(rest, threshold, deadline, now, keepRule);
+    if (!clusters) return null;
+    for (const cluster of clusters) result.push(makeGroup(cluster, 'similar', keepRule));
+  }
+
+  const finalGroups = sameFolderOnly
+    ? result.flatMap((group) => splitGroupByFolder(group, keepRule))
+    : result;
+  const summary = summarizePrediction(finalGroups);
+  return { ...summary, partial };
 };

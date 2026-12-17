@@ -152,8 +152,12 @@ export interface AppOverlaysProps {
   culling?: {
     marked: boolean;
     markedCount: number;
+    markedPhotos: Photo[];
+    startedAt: number;
     onMark: () => void;
+    onMarkRange: () => void;
     onUnmark: () => void;
+    onUnmarkPhoto: (id: string) => void;
     onCommit: () => void;
   };
   /** QuickLook 内打标签按内容指纹落盘（与详情面板同一入口） */

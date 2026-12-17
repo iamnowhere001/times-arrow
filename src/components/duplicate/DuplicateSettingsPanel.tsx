@@ -1,8 +1,16 @@
-import type { Photo, DuplicateScope, DuplicateSortMode } from '@/types';
+import type {
+  Photo,
+  DuplicateGroup,
+  DuplicateKeepRule,
+  DuplicateScope,
+  DuplicateSortMode,
+} from '@/types';
 import DuplicateReportPanel from '@/components/duplicate/DuplicateReportPanel';
 import { DUPLICATE_SIMILARITY_MAX, DUPLICATE_SIMILARITY_MIN } from '@/lib/duplicate/constants';
 import type { DuplicateScanReport, IgnoredDuplicateGroup } from '@/lib/duplicate/ignoredGroups';
 import { DUPLICATE_SORT_OPTIONS } from './duplicateModel';
+import { DUPLICATE_KEEP_RULE_OPTIONS } from '@/lib/duplicate/keepRule';
+import { formatThresholdPreview, type DuplicateThresholdPreview } from '@/lib/duplicate/prediction';
 
 interface DuplicateSettingsPanelProps {
   similarity: number;
@@ -12,11 +20,18 @@ interface DuplicateSettingsPanelProps {
   /** 只找完全重复：不解码，只比对内容指纹 */
   exactOnly: boolean;
   onExactOnlyChange: (value: boolean) => void;
+  /** 每组推荐保留哪一张 */
+  keepRule: DuplicateKeepRule;
+  onKeepRuleChange: (rule: DuplicateKeepRule) => void;
+  /** 调阈值时的即时预测：复用指纹缓存、限时计算；超时为 null */
+  similarityPreview?: DuplicateThresholdPreview | null;
   selectedCount: number;
   scanReport: DuplicateScanReport;
   ignoredGroups: IgnoredDuplicateGroup[];
   onRestoreIgnored: (key: string) => void;
   photos: Photo[];
+  /** 当前分组：报告里的「重复来源」按文件夹 / 相机聚合它 */
+  groups: DuplicateGroup[];
   sortMode: DuplicateSortMode;
   onSortModeChange: (mode: DuplicateSortMode) => void;
   /** sidebar = 宽窗右栏；drawer = 窄窗抽屉里嵌入（宽度与滚动由外层给） */
@@ -31,11 +46,15 @@ export default function DuplicateSettingsPanel({
   onScopeChange,
   exactOnly,
   onExactOnlyChange,
+  keepRule,
+  onKeepRuleChange,
+  similarityPreview,
   selectedCount,
   scanReport,
   ignoredGroups,
   onRestoreIgnored,
   photos,
+  groups,
   sortMode,
   onSortModeChange,
   variant = 'sidebar',
@@ -80,6 +99,18 @@ export default function DuplicateSettingsPanel({
             <span>更宽松 · 找得多</span>
             <span>更严格 · 找得准</span>
           </div>
+          {!exactOnly &&
+            similarityPreview &&
+            similarityPreview.similarity === similarity &&
+            similarityPreview.keepRule === keepRule && (
+              <p
+                data-testid="similarity-preview"
+                className="mt-2 rounded-lg border border-[rgba(var(--accent-cyan-rgb),0.25)] bg-[rgba(var(--accent-cyan-rgb),0.08)] px-2.5 py-1.5 text-micro leading-relaxed text-[var(--text-secondary)] tabular-nums"
+                title="只复用已缓存的指纹，不重新解码；松手后按新阈值正式重分组"
+              >
+                {formatThresholdPreview(similarityPreview)}
+              </p>
+            )}
         </div>
 
         {/* 完全重复是「零风险」的那一档：内容指纹一致，连解码都不需要，秒级出结果 */}
@@ -137,6 +168,34 @@ export default function DuplicateSettingsPanel({
 
       <section className="px-4 py-4 border-b border-[var(--border-subtle)]">
         <h2 className="text-micro font-semibold uppercase tracking-wider text-[var(--text-quaternary)] mb-3">
+          保留规则
+        </h2>
+        <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="保留规则">
+          {DUPLICATE_KEEP_RULE_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => onKeepRuleChange(option.value)}
+              aria-pressed={keepRule === option.value}
+              title={option.hint}
+              className={`rounded-lg border px-2 py-1.5 text-caption font-medium text-center truncate transition-colors ${
+                keepRule === option.value
+                  ? 'border-[rgba(var(--accent-blue-rgb),0.35)] bg-[rgba(var(--accent-blue-rgb),0.12)] text-[var(--accent-blue)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)]'
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-micro leading-relaxed text-[var(--text-quaternary)]">
+          {DUPLICATE_KEEP_RULE_OPTIONS.find((option) => option.value === keepRule)?.hint}
+          ；切换后按新规则重新推荐并重排组内照片。
+        </p>
+      </section>
+
+      <section className="px-4 py-4 border-b border-[var(--border-subtle)]">
+        <h2 className="text-micro font-semibold uppercase tracking-wider text-[var(--text-quaternary)] mb-3">
           结果排序
         </h2>
         <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="结果排序">
@@ -167,6 +226,7 @@ export default function DuplicateSettingsPanel({
         ignoredGroups={ignoredGroups}
         onRestoreIgnored={onRestoreIgnored}
         photos={photos}
+        groups={groups}
       />
     </>
   );

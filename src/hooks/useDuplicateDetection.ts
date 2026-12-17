@@ -23,7 +23,13 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react';
-import { DuplicateScope, Photo, type DuplicateGroup, type IgnoredDuplicateGroup } from '@/types';
+import {
+  DuplicateScope,
+  Photo,
+  type DuplicateGroup,
+  type DuplicateKeepRule,
+  type IgnoredDuplicateGroup,
+} from '@/types';
 import {
   findDuplicatePhotos,
   refineGroup,
@@ -41,6 +47,7 @@ import {
   groupIdentityKey,
   normalizeIgnoredGroups,
   recordIgnoredGroup,
+  releasableSizeOf,
   removeIgnoredGroup,
   type DuplicateScanReport,
 } from '@/lib/duplicate/ignoredGroups';
@@ -56,6 +63,9 @@ import { movePhotosToTrash } from '@/lib/fs/fileOperations';
 import { bridgeUnavailableText } from '@/lib/platform/runtime';
 import { finishActivity, reportActivity } from '@/lib/state/activity';
 import { scanOverallPercentOf } from '@/lib/duplicate/scanProgress';
+import { DEFAULT_KEEP_RULE } from '@/lib/duplicate/keepRule';
+import { predictDuplicateGroups } from '@/lib/duplicate/duplicateDetection';
+import type { DuplicateThresholdPreview } from '@/lib/duplicate/prediction';
 import { markTrashExplained, shouldExplainTrash } from '@/lib/fs/trashNotice';
 import { ToastAction, type ToastType } from '@/types/toast';
 
@@ -95,6 +105,11 @@ export interface DuplicateDetectionResult {
   /** 只找完全重复：不解码，只按内容指纹分组 */
   duplicateExactOnly: boolean;
   setDuplicateExactOnly: Dispatch<SetStateAction<boolean>>;
+  /** 每组推荐保留哪一张：最早拍摄 / 文件最大 / 分辨率最高 */
+  duplicateKeepRule: DuplicateKeepRule;
+  setDuplicateKeepRule: Dispatch<SetStateAction<DuplicateKeepRule>>;
+  /** 调阈值时的即时预测（复用指纹缓存、限时）；未拖动或超时为 null */
+  duplicatePrediction: DuplicateThresholdPreview | null;
   /** 上次检测结果快照（含参数与组数），用于首屏摘要 */
   lastScanDescription: string | null;
   /** 把上次结果按内容指纹接回当前图库并进入页面 */
@@ -159,11 +174,16 @@ export function useDuplicateDetection(
   const [duplicateSimilarity, setDuplicateSimilarity] = useState(DUPLICATE_SIMILARITY_DEFAULT);
   const [duplicateScope, setDuplicateScope] = useState<DuplicateScope>('all');
   const [duplicateExactOnly, setDuplicateExactOnly] = useState(false);
+  const [duplicateKeepRule, setDuplicateKeepRule] = useState<DuplicateKeepRule>(DEFAULT_KEEP_RULE);
+  const [duplicatePrediction, setDuplicatePrediction] = useState<DuplicateThresholdPreview | null>(
+    null
+  );
   /** 最近一次实际生效的检测参数：用于判断参数变化后是否需要自动重跑 */
   const lastDuplicateOptionsRef = useRef<{
     similarity: number;
     scope: DuplicateScope;
     exactOnly: boolean;
+    keepRule: DuplicateKeepRule;
   } | null>(null);
   const duplicateRecheckTimerRef = useRef<number | null>(null);
   /** 进行中的重复检测：取消时 abort，检测管线会在下一个分片边界停下并释放 */
@@ -212,6 +232,7 @@ export function useDuplicateDetection(
           similarity: duplicateSimilarity,
           scope: duplicateScope,
           exactOnly: duplicateExactOnly,
+          keepRule: duplicateKeepRule,
         },
       });
     }, 600);
@@ -222,7 +243,7 @@ export function useDuplicateDetection(
         duplicatePrefsTimerRef.current = null;
       }
     };
-  }, [isConfigLoaded, duplicateSimilarity, duplicateScope, duplicateExactOnly]);
+  }, [isConfigLoaded, duplicateSimilarity, duplicateScope, duplicateExactOnly, duplicateKeepRule]);
 
   // 启动时读一次忽略集与上次快照。等 isConfigLoaded 是因为配置读取完成前可能拿到空对象，
   // 此时若发生写回，会用空集覆盖掉已存记录。
@@ -290,12 +311,18 @@ export function useDuplicateDetection(
   // 检测：支持传入阈值 / 范围覆盖（参数变化时自动重跑）
   const handleCheckDuplicates = useCallback(
     async (
-      override?: { similarity?: number; scope?: DuplicateScope; exactOnly?: boolean },
+      override?: {
+        similarity?: number;
+        scope?: DuplicateScope;
+        exactOnly?: boolean;
+        keepRule?: DuplicateKeepRule;
+      },
       mode: 'full' | 'repartition' = 'full'
     ) => {
       const runSimilarity = override?.similarity ?? duplicateSimilarity;
       const runScope = override?.scope ?? duplicateScope;
       const runExactOnly = override?.exactOnly ?? duplicateExactOnly;
+      const runKeepRule = override?.keepRule ?? duplicateKeepRule;
 
       // 「只检测选中项」与另外两种范围共用同一个控件：先收敛到选中集，再排除视频。
       // 不足 2 张时明确说明，不切页、也不把空结果说成「没有相似项」。
@@ -365,7 +392,18 @@ export function useDuplicateDetection(
             threshold: similarityToDistance(runSimilarity),
             sameFolderOnly: runScope === 'sameFolder',
             exactOnly: runExactOnly,
+            keepRule: runKeepRule,
             signal: controller.signal,
+            onPartialGroups: isRepartition
+              ? undefined
+              : (partialGroups) => {
+                  if (controller.signal.aborted) return;
+                  const { visible: partialVisible } = filterIgnoredGroups(
+                    partialGroups,
+                    ignoredGroupsRef.current
+                  );
+                  setDuplicateGroups(partialVisible);
+                },
           },
           (progress) => {
             latestProgress.current = progress;
@@ -422,6 +460,7 @@ export function useDuplicateDetection(
           similarity: runSimilarity,
           scope: runScope,
           exactOnly: runExactOnly,
+          keepRule: runKeepRule,
         };
         // 被新一轮接管时不要收尾：那一轮的进度条刚立起来，标成 done 会让它看起来瞬间完成
         const supersededByNewRun =
@@ -482,6 +521,7 @@ export function useDuplicateDetection(
       duplicateSimilarity,
       duplicateScope,
       duplicateExactOnly,
+      duplicateKeepRule,
       showToast,
       onEnterDuplicates,
       persistSnapshot,
@@ -528,7 +568,8 @@ export function useDuplicateDetection(
     if (
       last.similarity === duplicateSimilarity &&
       last.scope === duplicateScope &&
-      last.exactOnly === duplicateExactOnly
+      last.exactOnly === duplicateExactOnly &&
+      last.keepRule === duplicateKeepRule
     ) {
       return;
     }
@@ -543,6 +584,7 @@ export function useDuplicateDetection(
           similarity: duplicateSimilarity,
           scope: duplicateScope,
           exactOnly: duplicateExactOnly,
+          keepRule: duplicateKeepRule,
         },
         'repartition'
       );
@@ -558,21 +600,99 @@ export function useDuplicateDetection(
     duplicateSimilarity,
     duplicateScope,
     duplicateExactOnly,
+    duplicateKeepRule,
     isDuplicateDetectorOpen,
     isProcessingDuplicates,
     isRepartitioningDuplicates,
     handleCheckDuplicates,
   ]);
 
+  /**
+   * 调阈值 / 范围 / 保留规则时的即时预测：只用已缓存的指纹在预算内重算，
+   * 显示「与当前结果相比多几组、可清理多几张」。正式重分组仍在 300ms 后接管；
+   * 预测超时返回 null，界面退回「松手后更新」，不会拖慢滑块。
+   */
+  useEffect(() => {
+    if (
+      !isDuplicateDetectorOpen ||
+      isProcessingDuplicates ||
+      isRepartitioningDuplicates ||
+      duplicateExactOnly
+    ) {
+      setDuplicatePrediction(null);
+      return;
+    }
+    const last = lastDuplicateOptionsRef.current;
+    if (!last) return;
+    if (
+      last.similarity === duplicateSimilarity &&
+      last.scope === duplicateScope &&
+      last.exactOnly === duplicateExactOnly &&
+      last.keepRule === duplicateKeepRule
+    ) {
+      setDuplicatePrediction(null);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      const scopePhotos =
+        duplicateScope === 'selected'
+          ? photos.filter((photo) => selectedIdsRef.current.has(photo.id))
+          : photos;
+      const imagePhotos = scopePhotos.filter((photo) => isImagePhoto(photo));
+      if (imagePhotos.length < 2) {
+        setDuplicatePrediction(null);
+        return;
+      }
+      const prediction = predictDuplicateGroups(imagePhotos, {
+        threshold: similarityToDistance(duplicateSimilarity),
+        sameFolderOnly: duplicateScope === 'sameFolder',
+        exactOnly: duplicateExactOnly,
+        keepRule: duplicateKeepRule,
+        budgetMs: 120,
+      });
+      if (!prediction) {
+        setDuplicatePrediction(null);
+        return;
+      }
+      const current = releasableSizeOf(duplicateGroupsRef.current);
+      setDuplicatePrediction({
+        similarity: duplicateSimilarity,
+        keepRule: duplicateKeepRule,
+        groupCount: prediction.groupCount,
+        deltaGroups: prediction.groupCount - duplicateGroupsRef.current.length,
+        releasableCount: prediction.releasableCount,
+        deltaReleasable: prediction.releasableCount - current.count,
+        partial: prediction.partial,
+      });
+    }, 60);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    duplicateSimilarity,
+    duplicateScope,
+    duplicateExactOnly,
+    duplicateKeepRule,
+    isDuplicateDetectorOpen,
+    isProcessingDuplicates,
+    isRepartitioningDuplicates,
+    photos,
+  ]);
+
   /** 按删除结果收敛检测分组：去掉已删条目、丢弃不足 2 张的组、重算最低相似度与推荐项 */
-  const pruneDuplicateGroups = useCallback((ids: Set<string>) => {
-    setDuplicateGroups((prev) =>
-      prev
-        .map((group) => ({ group, photos: group.photos.filter((p) => !ids.has(p.id)) }))
-        .filter(({ photos }) => photos.length > 1)
-        .map(({ group, photos }) => refineGroup(photos, group.kind, group.minSimilarity))
-    );
-  }, []);
+  const pruneDuplicateGroups = useCallback(
+    (ids: Set<string>) => {
+      setDuplicateGroups((prev) =>
+        prev
+          .map((group) => ({ group, photos: group.photos.filter((p) => !ids.has(p.id)) }))
+          .filter(({ photos }) => photos.length > 1)
+          .map(({ group, photos }) =>
+            refineGroup(photos, group.kind, group.minSimilarity, duplicateKeepRule)
+          )
+      );
+    },
+    [duplicateKeepRule]
+  );
 
   /** 标记「这组不是重复」：按内容指纹持久化、从当前列表移除，Toast 给现场撤销出口 */
   const handleIgnoreGroup = useCallback(
@@ -637,6 +757,7 @@ export function useDuplicateDetection(
       similarity: snapshot.similarity,
       scope: snapshot.scope,
       exactOnly: snapshot.exactOnly,
+      keepRule: duplicateKeepRule,
     };
     scanSummaryRef.current = {
       scanned: snapshot.scanned,
@@ -644,7 +765,11 @@ export function useDuplicateDetection(
       skipStats: EMPTY_SKIP_STATS,
     };
     clearDecisionSession();
-    setDuplicateGroups(groups);
+    setDuplicateGroups(
+      groups.map((group) =>
+        refineGroup(group.photos, group.kind, group.minSimilarity, duplicateKeepRule)
+      )
+    );
     setDuplicateProgress({
       processed: snapshot.scanned,
       total: snapshot.scanned,
@@ -660,7 +785,7 @@ export function useDuplicateDetection(
     if (missing > 0) {
       showToast(`已接回 ${recovered} 组，另有 ${missing} 组的照片已不在图库`, 'info');
     }
-  }, [photos, onEnterDuplicates, showToast]);
+  }, [photos, onEnterDuplicates, showToast, duplicateKeepRule]);
 
   // 删除用户在重复检测面板中手动勾选的照片；
   // 删除后同步收敛检测结果，并重算每组的「推荐保留」项，弹窗保持打开以便继续处理
@@ -693,7 +818,9 @@ export function useDuplicateDetection(
               photos: group.photos.filter((p) => !deletedIds.has(p.id)),
             }))
             .filter(({ photos }) => photos.length > 1)
-            .map(({ group, photos }) => refineGroup(photos, group.kind, group.minSimilarity))
+            .map(({ group, photos }) =>
+              refineGroup(photos, group.kind, group.minSimilarity, duplicateKeepRule)
+            )
         );
       });
     }
@@ -742,6 +869,9 @@ export function useDuplicateDetection(
     setDuplicateScope,
     duplicateExactOnly,
     setDuplicateExactOnly,
+    duplicateKeepRule,
+    setDuplicateKeepRule,
+    duplicatePrediction,
     lastScanDescription,
     handleRestoreLastScan,
     handleCheckDuplicates,

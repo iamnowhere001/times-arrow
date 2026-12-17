@@ -13,6 +13,7 @@ import QuickLookFilmstrip from '@/components/detail/QuickLookFilmstrip';
 import QuickLookTagPopover from '@/components/detail/QuickLookTagPopover';
 import QuickLookInfoOverlay from '@/components/detail/QuickLookInfoOverlay';
 import QuickLookCompareView from '@/components/detail/QuickLookCompareView';
+import QuickLookCullingBasket from '@/components/detail/QuickLookCullingBasket';
 import { useAdjacentPreload } from '@/hooks/useAdjacentPreload';
 import { useCompareViewport } from '@/hooks/useCompareViewport';
 import { useModalA11y } from '@/hooks/useModalA11y';
@@ -21,7 +22,12 @@ import { usePhotoFullSrc } from '@/hooks/usePhotoFullSrc';
 import { useQuickLookPreviewSrc } from '@/hooks/useQuickLookPreviewSrc';
 import { usePhotoZoom } from '@/hooks/usePhotoZoom';
 import { useSlideshow } from '@/hooks/useSlideshow';
-import { cullingProgress } from '@/lib/culling/culling';
+import {
+  cullingPace,
+  cullingProgress,
+  formatCullingDuration,
+  jumpCullingGroup,
+} from '@/lib/culling/culling';
 import { peekAnyThumbUrl } from '@/lib/cache/thumbCache';
 import { isImagePhoto } from '@/lib/media/mediaTypes';
 import { recordPerfSample } from '@/lib/perf/perfMetrics';
@@ -66,8 +72,15 @@ interface QuickLookProps {
     marked: boolean;
     /** 本轮已标记的总数 */
     markedCount: number;
+    /** 已标删的照片（待删篮缩略图条；点任意一张撤销该张） */
+    markedPhotos: Photo[];
+    /** 本轮开始时间（节奏与剩余时间估算的基准） */
+    startedAt: number;
     onMark: () => void;
+    /** Shift+X：标记当前到所在日期 / 连拍组末尾 */
+    onMarkRange: () => void;
     onUnmark: () => void;
+    onUnmarkPhoto: (id: string) => void;
     onCommit: () => void;
   };
   /** 胶片条：当前翻页范围与当前索引（`G` 开关；打开时滚到当前张） */
@@ -148,6 +161,16 @@ const QuickLook: React.FC<QuickLookProps> = ({
   const [showTagPopover, setShowTagPopover] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
   const [compareHeld, setCompareHeld] = useState(false);
+  // 挑片节奏每秒重算一次：均速与剩余时间需要随时间走动，而不是只在翻页时更新
+  const [cullingNow, setCullingNow] = useState(() => Date.now());
+  const cullingActive = Boolean(culling);
+  const cullingStartedAt = culling?.startedAt ?? 0;
+  useEffect(() => {
+    if (!cullingActive) return;
+    setCullingNow(Date.now());
+    const timer = window.setInterval(() => setCullingNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [cullingActive, cullingStartedAt]);
   const canTag = Boolean(rankedTags && onUpdatePhoto);
   const canCompare = Boolean(
     previousPhoto && isImagePhoto(photo) && isImagePhoto(previousPhoto) && !isVideo
@@ -306,6 +329,25 @@ const QuickLook: React.FC<QuickLookProps> = ({
         culling.onCommit();
         return;
       }
+      // 挑片：⌘→ / ⌘← 按日期或连拍组跳到下一组 / 上一组（不需要逐张翻）
+      if (
+        culling &&
+        (e.metaKey || e.ctrlKey) &&
+        !e.shiftKey &&
+        !e.altKey &&
+        (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
+      ) {
+        e.preventDefault();
+        const photos = filmstrip?.photos ?? [];
+        const index =
+          typeof currentIndex === 'number' && currentIndex >= 0
+            ? currentIndex
+            : photos.findIndex((item) => item.id === photo.id);
+        const target = jumpCullingGroup(photos, index, e.key === 'ArrowRight' ? 1 : -1);
+        const targetPhoto = target >= 0 ? photos[target] : undefined;
+        if (targetPhoto && filmstrip) filmstrip.onJump(targetPhoto);
+        return;
+      }
       // 带修饰键的组合留给系统 / 应用级快捷键：否则 ⌘F 会被当成「收藏」、
       // ⌘R 旋转图片、⌘0 重置缩放，与系统习惯直接冲突
       if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
@@ -430,7 +472,11 @@ const QuickLook: React.FC<QuickLookProps> = ({
         // 挑片模式：X 标记当前并前进，Z 撤销当前标记；都不带修饰键，避免和全局快捷键抢
         case 'x':
         case 'X':
-          if (culling && !e.metaKey && !e.ctrlKey && !e.altKey) culling.onMark();
+          if (culling && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            // Shift+X：标记当前到所在组末尾；普通 X 仍逐张标记并前进
+            if (e.shiftKey) culling.onMarkRange();
+            else culling.onMark();
+          }
           break;
         case 'z':
         case 'Z':
@@ -485,6 +531,8 @@ const QuickLook: React.FC<QuickLookProps> = ({
       compareOpen,
       compareHandleKeyDown,
       filmstrip,
+      currentIndex,
+      photo.id,
     ]
   );
 
@@ -892,36 +940,74 @@ const QuickLook: React.FC<QuickLookProps> = ({
         />
       )}
 
-      {/* 挑片进度带：键盘工作流的主反馈，不随鼠标闲置隐藏 */}
+      {/* 挑片进度带 + 待删篮：键盘工作流的主反馈，不随鼠标闲置隐藏 */}
       {culling && (
         <div
-          className="glass-surface glass-surface--strong absolute bottom-24 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl px-3 py-2"
+          className="absolute bottom-24 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col items-center gap-2"
           onClick={(e) => e.stopPropagation()}
         >
-          <span className="whitespace-nowrap font-numeric text-body tabular-nums text-[rgba(255,255,255,0.75)]">
-            第 {cullingProgress(totalCount ?? 0, currentIndex ?? -1, culling.markedCount).seen} /{' '}
-            {totalCount ?? 0} 张
-          </span>
-          <span className="h-4 w-px shrink-0 bg-[rgba(255,255,255,0.18)]" />
-          <span className="whitespace-nowrap text-body text-[rgba(255,255,255,0.75)]">
-            标记删除{' '}
-            <span className="font-numeric font-semibold text-[var(--accent-pink)]">
-              {culling.markedCount}
-            </span>
-          </span>
-          <span className="hidden items-center gap-1 text-micro text-[rgba(255,255,255,0.5)] lg:flex">
-            <kbd className="kbd">X</kbd> 标记 <kbd className="kbd">Z</kbd> 撤销{' '}
-            <kbd className="kbd">F</kbd> 收藏
-          </span>
-          <button
-            type="button"
-            onClick={culling.onCommit}
-            disabled={culling.markedCount === 0}
-            title="删除全部标记（⌘⌫）"
-            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--accent-pink)] px-2.5 py-1.5 text-body font-semibold text-[var(--accent-contrast)] transition-all hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            删除标记 <span className="font-numeric">⌘⌫</span>
-          </button>
+          {culling.markedPhotos.length > 0 && (
+            <QuickLookCullingBasket
+              photos={culling.markedPhotos}
+              onUnmark={culling.onUnmarkPhoto}
+            />
+          )}
+          <div className="glass-surface glass-surface--strong flex max-w-full items-center gap-3 rounded-xl px-3 py-2">
+            {(() => {
+              const progress = cullingProgress(
+                totalCount ?? 0,
+                currentIndex ?? -1,
+                culling.markedCount
+              );
+              const pace = cullingPace({
+                elapsedMs: Math.max(0, cullingNow - culling.startedAt),
+                seen: progress.seen,
+                total: progress.total,
+              });
+              return (
+                <>
+                  <span className="whitespace-nowrap font-numeric text-body tabular-nums text-[rgba(255,255,255,0.75)]">
+                    第 {progress.seen} / {progress.total} 张
+                  </span>
+                  <span className="h-4 w-px shrink-0 bg-[rgba(255,255,255,0.18)]" />
+                  <span className="whitespace-nowrap text-body text-[rgba(255,255,255,0.75)]">
+                    标记删除{' '}
+                    <span className="font-numeric font-semibold text-[var(--accent-pink)]">
+                      {culling.markedCount}
+                    </span>
+                  </span>
+                  {pace.perPhotoMs !== null && (
+                    <>
+                      <span className="hidden h-4 w-px shrink-0 bg-[rgba(255,255,255,0.18)] md:block" />
+                      <span
+                        data-testid="culling-pace"
+                        className="hidden whitespace-nowrap text-caption tabular-nums text-[rgba(255,255,255,0.6)] md:inline"
+                        title="按本轮已看张数估算；仅本机计时，不写盘"
+                      >
+                        均速 {formatCullingDuration(pace.perPhotoMs)}/张
+                        {pace.remainingMs !== null && pace.remaining > 0
+                          ? ` · 剩余约 ${formatCullingDuration(pace.remainingMs)}`
+                          : ''}
+                      </span>
+                    </>
+                  )}
+                  <span className="hidden items-center gap-1 text-micro text-[rgba(255,255,255,0.5)] xl:flex">
+                    <kbd className="kbd">X</kbd> 标记 <kbd className="kbd">⇧X</kbd> 整组{' '}
+                    <kbd className="kbd">Z</kbd> 撤销 <kbd className="kbd">⌘→</kbd> 下一组
+                  </span>
+                </>
+              );
+            })()}
+            <button
+              type="button"
+              onClick={culling.onCommit}
+              disabled={culling.markedCount === 0}
+              title="删除全部标记（⌘⌫）"
+              className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--accent-pink)] px-2.5 py-1.5 text-body font-semibold text-[var(--accent-contrast)] transition-all hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              删除标记 <span className="font-numeric">⌘⌫</span>
+            </button>
+          </div>
         </div>
       )}
 

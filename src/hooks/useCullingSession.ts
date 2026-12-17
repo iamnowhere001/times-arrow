@@ -12,8 +12,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Photo } from '@/types';
 import {
+  buildCullingGroups,
   buildCullingSummary,
   markForDelete,
+  markManyForDelete,
   pickNextAfterRemoval,
   unmarkForDelete,
   type CullingSummary,
@@ -53,11 +55,17 @@ export interface CullingSessionResult {
   isCulling: boolean;
   cullingMarkedIds: Set<string>;
   cullingSummaryData: CullingSummaryData | null;
+  /** 本轮挑片开始时间（节奏与剩余时间估算的基准） */
+  cullingStartedAt: number;
   handleStartCulling: () => void;
   /** 关闭全屏预览：挑片中先收尾总结，否则只关预览 */
   handleCloseQuickLook: () => void;
   handleCullingMark: () => void;
+  /** Shift+X：标记当前到所在日期 / 连拍组末尾 */
+  handleCullingMarkRange: () => void;
   handleCullingUnmark: () => void;
+  /** 待删篮里点某张：撤销那一张的标记 */
+  handleCullingUnmarkId: (id: string) => void;
   handleCullingCommit: () => void;
   closeCullingSummary: () => void;
   handleSummaryContinue: () => void;
@@ -88,6 +96,7 @@ export function useCullingSession({
   const [cullingSeenIds, setCullingSeenIds] = useState<Set<string>>(new Set());
   const [cullingDeletedCount, setCullingDeletedCount] = useState(0);
   const [cullingTotal, setCullingTotal] = useState(0);
+  const [cullingStartedAt, setCullingStartedAt] = useState(0);
   const [cullingSummaryData, setCullingSummaryData] = useState<CullingSummaryData | null>(null);
   const [pendingCullingAfterDuplicates, setPendingCullingAfterDuplicates] = useState(false);
 
@@ -110,6 +119,7 @@ export function useCullingSession({
       setCullingSeenIds(new Set());
       setCullingDeletedCount(0);
       setCullingTotal(visiblePhotos.length);
+      setCullingStartedAt(Date.now());
       setIsCulling(true);
       setQuickLookPhoto(start);
     },
@@ -172,6 +182,7 @@ export function useCullingSession({
       setCullingSeenIds(new Set());
       setCullingDeletedCount(0);
       setCullingTotal(0);
+      setCullingStartedAt(0);
       setQuickLookPhoto(null);
     },
     [
@@ -208,11 +219,31 @@ export function useCullingSession({
     if (quickLookIndex >= 0 && quickLookIndex < quickLookList.length - 1) handleQuickLookNext();
   }, [handleQuickLookNext, quickLookIndex, quickLookList.length, quickLookPhoto]);
 
+  /** Shift+X：标记当前到所在组（当天或一段连拍）的末尾，然后跳到下一组 */
+  const handleCullingMarkRange = useCallback(() => {
+    if (!quickLookPhoto) return;
+    const index = quickLookList.findIndex((photo) => photo.id === quickLookPhoto.id);
+    if (index < 0) return;
+    const group = buildCullingGroups(quickLookList).find(
+      (range) => index >= range.start && index <= range.end
+    );
+    const end = group ? group.end : index;
+    const ids = quickLookList.slice(index, end + 1).map((photo) => photo.id);
+    setCullingMarkedIds((prev) => markManyForDelete(prev, ids));
+    const next = end + 1 < quickLookList.length ? quickLookList[end + 1] : null;
+    if (next) setQuickLookPhoto(next);
+  }, [quickLookList, quickLookPhoto, setQuickLookPhoto]);
+
   /** Z：撤销当前这张的待删标记 */
   const handleCullingUnmark = useCallback(() => {
     if (!quickLookPhoto) return;
     setCullingMarkedIds((prev) => unmarkForDelete(prev, quickLookPhoto.id));
   }, [quickLookPhoto]);
+
+  /** 待删篮里点某一张：只撤销那一张的标记 */
+  const handleCullingUnmarkId = useCallback((id: string) => {
+    setCullingMarkedIds((prev) => unmarkForDelete(prev, id));
+  }, []);
 
   /** ⌘⌫：一次删除全部标记；失败项保留标记，全部删完则进入总结 */
   const handleCullingCommit = useCallback(async () => {
@@ -289,10 +320,13 @@ export function useCullingSession({
     isCulling,
     cullingMarkedIds,
     cullingSummaryData,
+    cullingStartedAt,
     handleStartCulling,
     handleCloseQuickLook,
     handleCullingMark,
+    handleCullingMarkRange,
     handleCullingUnmark,
+    handleCullingUnmarkId,
     handleCullingCommit,
     closeCullingSummary,
     handleSummaryContinue,

@@ -7,11 +7,12 @@
  */
 
 import { useMemo, useState } from 'react';
-import type { Photo } from '@/types';
+import type { DuplicateGroup, Photo } from '@/types';
 import { formatBytes } from '@/lib/format/format';
 import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
 import { Stat, StatPill } from '@/components/common/Stat';
 import type { DuplicateScanReport, IgnoredDuplicateGroup } from '@/lib/duplicate/ignoredGroups';
+import { buildDuplicateInsights, type DuplicateSourceInsight } from '@/lib/duplicate/insights';
 
 interface DuplicateReportPanelProps {
   report: DuplicateScanReport;
@@ -22,6 +23,8 @@ interface DuplicateReportPanelProps {
    * 忽略记录只存了 fileId 与文件名，不存图片本身 —— 照片被删掉时封面就该消失。
    */
   photos: Photo[];
+  /** 当前分组：按文件夹 / 相机聚合出「重复来源」 */
+  groups: DuplicateGroup[];
 }
 
 /** 忽略时间只精确到日：这里要认出「哪次标记的」，不需要时分秒 */
@@ -73,13 +76,45 @@ const MissingCover = () => (
   </span>
 );
 
+const SourceInsightList = ({
+  title,
+  items,
+}: {
+  title: string;
+  items: DuplicateSourceInsight[];
+}) => {
+  if (items.length === 0) return null;
+  return (
+    <div className="mt-3">
+      <p className="text-micro font-medium text-[var(--text-tertiary)]">{title}</p>
+      <ul className="mt-1.5 space-y-1.5">
+        {items.map((item) => (
+          <li
+            key={item.label}
+            className="flex items-baseline justify-between gap-2 text-caption"
+            title={`${item.label}：${item.groupCount} 组 · ${item.photoCount} 张 · 可清理 ${item.releasableCount} 张`}
+          >
+            <span className="min-w-0 truncate text-[var(--text-secondary)]">{item.label}</span>
+            <span className="shrink-0 tabular-nums text-[var(--text-quaternary)]">
+              {item.groupCount} 组 · 可清理 {item.releasableCount} 张
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
 export const DuplicateReportPanel = ({
   report,
   ignoredGroups,
   onRestoreIgnored,
   photos,
+  groups,
 }: DuplicateReportPanelProps) => {
   const [isIgnoredListOpen, setIsIgnoredListOpen] = useState(false);
+  const insights = useMemo(() => buildDuplicateInsights(groups), [groups]);
+  const hasInsights = insights.byFolder.length > 0 || insights.byCamera.length > 0;
 
   /**
    * 只有真的展开「已忽略」列表时才建索引：上万张照片建一次 Map 不贵，
@@ -144,10 +179,23 @@ export const DuplicateReportPanel = ({
         )}
 
         <p className="mt-4 text-micro leading-relaxed text-[var(--text-quaternary)]">
-          推荐保留项按「拍摄 → 创建 → 修改时间 → 尺寸 → 体积 →
-          文件名」排出，与地图和详情页用同一套判断。 删除只会移入废纸篓，随时可以还原。
+          推荐保留项按当前「保留规则」排出（默认拍摄 → 创建 → 修改时间 → 尺寸 → 体积 →
+          文件名），与地图和详情页用同一套判断。 删除只会移入废纸篓，随时可以还原。
         </p>
       </section>
+
+      {hasInsights && (
+        <section className="px-4 py-4 border-t border-[var(--border-subtle)]">
+          <h2 className="text-micro font-semibold uppercase tracking-wider text-[var(--text-quaternary)] mb-1">
+            重复来源
+          </h2>
+          <p className="text-micro leading-relaxed text-[var(--text-quaternary)]">
+            按可清理张数取前 3 名，回答「重复是从哪儿来的」。
+          </p>
+          <SourceInsightList title="按文件夹" items={insights.byFolder} />
+          <SourceInsightList title="按相机" items={insights.byCamera} />
+        </section>
+      )}
 
       {ignoredGroups.length > 0 && (
         <section className="px-4 py-4 border-t border-[var(--border-subtle)]">

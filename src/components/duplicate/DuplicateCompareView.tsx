@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import type { DuplicateGroup, Photo } from '@/types';
+import type { DuplicateGroup, DuplicateKeepRule, Photo } from '@/types';
 import { formatBytes } from '@/utils';
 import { useCompareViewport } from '@/hooks/useCompareViewport';
 import ComparePane from '@/components/common/ComparePane';
@@ -15,6 +15,8 @@ interface DuplicateCompareViewProps {
   keepId: string;
   /** 保留项是否来自用户显式选择（否则可能是推荐项被标记后的临时保留项） */
   keepDecided: boolean;
+  /** 当前保留规则：决定「推荐依据」按哪一档解释 */
+  keepRule?: DuplicateKeepRule;
   onKeep: (photo: Photo) => void;
   onClose: () => void;
   /** 不关对比、直接切到相邻一组继续核实；到边界时不传 */
@@ -64,6 +66,7 @@ export default function DuplicateCompareView({
   group,
   keepId,
   keepDecided,
+  keepRule = 'earliest',
   onKeep,
   onClose,
   onPrevGroup,
@@ -88,7 +91,10 @@ export default function DuplicateCompareView({
     () => (group ? (group.photos.find((photo) => photo.isRecommended) ?? group.photos[0]) : null),
     [group]
   );
-  const reason = useMemo(() => (group ? recommendationReasonOf(group) : null), [group]);
+  const reason = useMemo(
+    () => (group ? recommendationReasonOf(group, keepRule) : null),
+    [group, keepRule]
+  );
   const caveat = useMemo(() => (group ? recommendationCaveatOf(group) : null), [group]);
   const kept = photos.find((photo) => photo.id === keepId) ?? null;
   const keptIsOriginal = Boolean(original && kept && original.id === kept.id);

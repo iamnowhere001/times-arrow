@@ -5,6 +5,12 @@
  * 真正落盘仍走 useFileOperations 的废纸篓链路。
  */
 
+import type { Photo } from '@/types';
+import { cameraKeyOf } from '@/lib/filter/filters';
+import { BURST_MAX_GAP_MS, BURST_MAX_HAMMING } from '@/lib/culling/burst';
+import { hammingDistance } from '@/lib/media/photoHash';
+import { calendarDayKey, photoTakenTime } from '@/lib/media/photoTime';
+
 /** 标记一张照片待删（返回新 Set，避免就地修改引发 React 漏渲染） */
 export function markForDelete(marked: ReadonlySet<string>, id: string): Set<string> {
   const next = new Set(marked);
@@ -17,6 +23,158 @@ export function unmarkForDelete(marked: ReadonlySet<string>, id: string): Set<st
   const next = new Set(marked);
   next.delete(id);
   return next;
+}
+
+/** 一次标记多张（区间标记用）；返回新 Set，不修改入参 */
+export function markManyForDelete(marked: ReadonlySet<string>, ids: Iterable<string>): Set<string> {
+  const next = new Set(marked);
+  for (const id of ids) next.add(id);
+  return next;
+}
+
+/** 挑片分组：同一天的非连拍段，或一段连拍（组内范围闭区间） */
+export interface CullingGroupRange {
+  start: number;
+  /** 闭区间末端下标 */
+  end: number;
+}
+
+const sameCullingDay = (a: Photo, b: Photo): boolean =>
+  calendarDayKey(photoTakenTime(a) || 0) === calendarDayKey(photoTakenTime(b) || 0);
+
+/**
+ * 相邻两张是否连成同一串连拍。
+ *
+ * 条件与连拍挑选页（lib/culling/burst）保持同口径：拍摄间隔 ≤ 2 秒、
+ * 同一台相机、感知哈希汉明距离 ≤ 10。哈希尚未算出时不猜，退回按日期分组。
+ */
+const formsBurstLink = (previous: Photo, current: Photo): boolean => {
+  const timeA = photoTakenTime(previous);
+  const timeB = photoTakenTime(current);
+  if (!timeA || !timeB) return false;
+  if (Math.abs(timeB - timeA) > BURST_MAX_GAP_MS) return false;
+  const cameraA = cameraKeyOf(previous);
+  const cameraB = cameraKeyOf(current);
+  if (!cameraA || cameraA !== cameraB) return false;
+  if (!previous.hash || !current.hash) return false;
+  return hammingDistance(previous.hash, current.hash) <= BURST_MAX_HAMMING;
+};
+
+/**
+ * 把挑片列表切成组：日期变化必断组；同一天里成串的连拍单独成组。
+ * 既给 `Shift+X` 提供「区间末尾」，也给 `⌘→/⌘←` 提供跳转目标。
+ */
+export function buildCullingGroups(photos: readonly Photo[]): CullingGroupRange[] {
+  const ranges: CullingGroupRange[] = [];
+  if (photos.length === 0) return ranges;
+
+  let dayStart = 0;
+  while (dayStart < photos.length) {
+    let dayEnd = dayStart;
+    while (dayEnd + 1 < photos.length && sameCullingDay(photos[dayEnd], photos[dayEnd + 1])) {
+      dayEnd += 1;
+    }
+
+    const links: boolean[] = [];
+    for (let i = dayStart; i < dayEnd; i += 1) {
+      links.push(formsBurstLink(photos[i], photos[i + 1]));
+    }
+
+    const bursts: CullingGroupRange[] = [];
+    let cursor = 0;
+    while (cursor < links.length) {
+      if (!links[cursor]) {
+        cursor += 1;
+        continue;
+      }
+      let end = cursor;
+      while (end < links.length && links[end]) end += 1;
+      bursts.push({ start: dayStart + cursor, end: dayStart + end });
+      cursor = end;
+    }
+
+    let chunkStart = dayStart;
+    for (const burst of bursts) {
+      if (burst.start > chunkStart) {
+        ranges.push({ start: chunkStart, end: burst.start - 1 });
+      }
+      ranges.push(burst);
+      chunkStart = burst.end + 1;
+    }
+    if (chunkStart <= dayEnd) ranges.push({ start: chunkStart, end: dayEnd });
+
+    dayStart = dayEnd + 1;
+  }
+  return ranges;
+}
+
+/** 当前下标所在的挑片组；越界返回 null */
+export function cullingGroupAt(photos: readonly Photo[], index: number): CullingGroupRange | null {
+  if (index < 0 || index >= photos.length) return null;
+  const groups = buildCullingGroups(photos);
+  return groups.find((group) => index >= group.start && index <= group.end) ?? null;
+}
+
+/**
+ * 按组跳转：`direction = 1` 去下一组的首张，`-1` 去上一组的首张。
+ * 没有可跳的组时返回 -1，由调用方保持原位。
+ */
+export function jumpCullingGroup(
+  photos: readonly Photo[],
+  index: number,
+  direction: 1 | -1
+): number {
+  if (index < 0 || index >= photos.length) return -1;
+  const groups = buildCullingGroups(photos);
+  const currentIndex = groups.findIndex((group) => index >= group.start && index <= group.end);
+  if (currentIndex < 0) return -1;
+  const target = groups[currentIndex + direction];
+  return target ? target.start : -1;
+}
+
+export interface CullingPace {
+  /** 平均每张耗时（毫秒）；尚未看过任何一张时为 null */
+  perPhotoMs: number | null;
+  /** 按当前均速估算的剩余时间（毫秒）；无法估算时为 null */
+  remainingMs: number | null;
+  /** 尚未看过的张数（不为负） */
+  remaining: number;
+}
+
+/**
+ * 挑片节奏：按本轮已用时与已看张数给出均速与剩余估计。
+ * 只是参考值，不写盘；索引越界或时间为 0 时返回 null，不编造数字。
+ */
+export function cullingPace(input: {
+  elapsedMs: number;
+  seen: number;
+  total: number;
+}): CullingPace {
+  const total = Math.max(0, input.total);
+  const seen = Math.max(0, input.seen);
+  const remaining = Math.max(0, total - seen);
+  if (seen === 0 || total === 0 || input.elapsedMs <= 0 || !Number.isFinite(input.elapsedMs)) {
+    return { perPhotoMs: null, remainingMs: null, remaining };
+  }
+  const perPhotoMs = input.elapsedMs / seen;
+  return {
+    perPhotoMs,
+    remainingMs: perPhotoMs * remaining,
+    remaining,
+  };
+}
+
+/** 把毫秒格式化成「45 秒」「3 分 20 秒」；不足 1 秒按 1 秒显示 */
+export function formatCullingDuration(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return '0 秒';
+  const totalSeconds = Math.max(1, Math.round(ms / 1000));
+  if (totalSeconds < 60) return `${totalSeconds} 秒`;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes < 60) return seconds === 0 ? `${minutes} 分` : `${minutes} 分 ${seconds} 秒`;
+  const hours = Math.floor(minutes / 60);
+  const restMinutes = minutes % 60;
+  return restMinutes === 0 ? `${hours} 小时` : `${hours} 小时 ${restMinutes} 分`;
 }
 
 export interface CullingProgress {

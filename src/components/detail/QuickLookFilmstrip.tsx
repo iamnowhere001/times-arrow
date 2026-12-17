@@ -204,7 +204,7 @@ const QuickLookFilmstrip: React.FC<QuickLookFilmstripProps> = ({
     <div
       data-testid="quicklook-filmstrip"
       className={`absolute left-1/2 z-20 flex max-w-[min(720px,calc(100vw-12rem)))] -translate-x-1/2 flex-col rounded-xl border border-[rgba(255,255,255,0.14)] bg-[rgba(12,11,10,0.72)] p-1.5 backdrop-blur-xl ${
-        raised ? 'bottom-44' : 'bottom-24'
+        raised ? 'bottom-56' : 'bottom-24'
       }`}
       onClick={(e) => e.stopPropagation()}
     >

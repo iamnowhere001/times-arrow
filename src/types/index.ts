@@ -230,6 +230,15 @@ export interface ViewPreferences {
   lastLocation?: LastLocationSnapshot | null;
 }
 
+/**
+ * 重复组的保留推荐规则。
+ *
+ * 默认仍是「最早」（拍摄 → 创建 → 修改时间 → 尺寸 → 体积 → 文件名），
+ * 让喜欢「原始件优先」的人不用改设置；另两档把「文件最大」或「分辨率最高」
+ * 提到最前，用户可以在参数面板里切换，结果按同一规则重新分组。
+ */
+export type DuplicateKeepRule = 'earliest' | 'largest' | 'highestResolution';
+
 /** 重复检测参数 */
 export interface DuplicatePreferences {
   /** 相似度阈值（百分比 80–100） */
@@ -237,6 +246,8 @@ export interface DuplicatePreferences {
   scope?: DuplicateScope;
   /** 只找完全重复（按内容指纹分组，不解码） */
   exactOnly?: boolean;
+  /** 每组推荐保留哪一张：最早 / 文件最大 / 分辨率最高 */
+  keepRule?: DuplicateKeepRule;
 }
 
 /**
@@ -252,7 +263,7 @@ export interface DuplicatePreferences {
  */
 export type DuplicateGroupKind = 'identical' | 'exact' | 'similar';
 
-/** 一组重复照片。组内已按「谁更原始」升序，第一张即推荐保留项（带 isRecommended） */
+/** 一组重复照片。组内已按当前保留规则排序，第一张即推荐保留项（带 isRecommended） */
 export interface DuplicateGroup {
   photos: Photo[];
   kind: DuplicateGroupKind;

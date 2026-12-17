@@ -1,4 +1,10 @@
-import type { DuplicateGroup, DuplicateGroupKind, DuplicateSortMode, Photo } from '@/types';
+import type {
+  DuplicateGroup,
+  DuplicateGroupKind,
+  DuplicateKeepRule,
+  DuplicateSortMode,
+  Photo,
+} from '@/types';
 import { hammingDistance, photoOriginalTime } from '@/utils';
 import { formatBytes } from '@/lib/format/format';
 import { groupKeyOf } from '@/lib/duplicate/groupKey';
@@ -111,7 +117,10 @@ export interface RecommendationReason {
  * 并把差距算出来。只在「严格优于组内每一张」时才算数 ——
  * 有一张并列就说明这一档没有分出胜负，必须继续往下找。
  */
-export const recommendationReasonOf = (group: DuplicateGroup): RecommendationReason | null => {
+export const recommendationReasonOf = (
+  group: DuplicateGroup,
+  rule: DuplicateKeepRule = 'earliest'
+): RecommendationReason | null => {
   const original = recommendedOf(group.photos);
   if (!original || group.photos.length < 2) return null;
   const others = group.photos.filter((photo) => photo.id !== original.id);
@@ -139,49 +148,70 @@ export const recommendationReasonOf = (group: DuplicateGroup): RecommendationRea
     };
   };
 
-  const byTaken = timeBasis('dateTaken', 'taken', '拍摄最早');
-  if (byTaken) return byTaken;
-  const byCreated = timeBasis('dateCreated', 'created', '创建最早');
-  if (byCreated) return byCreated;
-  const byModified = timeBasis('lastModified', 'modified', '修改最早');
-  if (byModified) return byModified;
+  const timeReason = (): RecommendationReason | null =>
+    timeBasis('dateTaken', 'taken', '拍摄最早') ??
+    timeBasis('dateCreated', 'created', '创建最早') ??
+    timeBasis('lastModified', 'modified', '修改最早');
 
-  const myArea = areaOf(original);
-  const maxOtherArea = Math.max(...others.map(areaOf));
-  if (myArea > 0 && myArea > maxOtherArea) {
-    return {
-      basis: 'area',
-      label: '分辨率最高',
-      detail:
-        maxOtherArea > 0
-          ? `比其余最大的一张多 ${percentMore(myArea, maxOtherArea)}% 像素`
-          : '其余照片尺寸未知',
-    };
+  const areaReason = (): RecommendationReason | null => {
+    const myArea = areaOf(original);
+    const maxOtherArea = Math.max(...others.map(areaOf));
+    if (myArea > 0 && myArea > maxOtherArea) {
+      return {
+        basis: 'area',
+        label: '分辨率最高',
+        detail:
+          maxOtherArea > 0
+            ? `比其余最大的一张多 ${percentMore(myArea, maxOtherArea)}% 像素`
+            : '其余照片尺寸未知',
+      };
+    }
+    return null;
+  };
+
+  const sizeReason = (): RecommendationReason | null => {
+    const mySize = original.size || 0;
+    const maxOtherSize = Math.max(...others.map((photo) => photo.size || 0));
+    if (mySize > 0 && mySize > maxOtherSize) {
+      return {
+        basis: 'size',
+        label: '文件最大',
+        detail:
+          maxOtherSize > 0
+            ? `比其余最大的一份多 ${percentMore(mySize, maxOtherSize)}%`
+            : '其余照片体积未知',
+      };
+    }
+    return null;
+  };
+
+  const nameReason = (): RecommendationReason | null => {
+    const myName = original.name || '';
+    if (myName && others.every((photo) => myName.localeCompare(photo.name || '', 'zh-CN') < 0)) {
+      return {
+        basis: 'name',
+        label: '文件名靠前',
+        detail: '时间、尺寸与体积都相同，按文件名排序',
+      };
+    }
+    return null;
+  };
+
+  const stableReason = (): RecommendationReason => ({
+    basis: 'stable',
+    label: '元数据相同',
+    detail: '按稳定顺序取第一张',
+  });
+
+  // 依据的优先级必须与当前保留规则的比较器一致，否则界面会编出一个
+  // 看似合理、但解释不了「为什么留这张」的理由。
+  if (rule === 'highestResolution') {
+    return areaReason() ?? sizeReason() ?? timeReason() ?? nameReason() ?? stableReason();
   }
-
-  const mySize = original.size || 0;
-  const maxOtherSize = Math.max(...others.map((photo) => photo.size || 0));
-  if (mySize > 0 && mySize > maxOtherSize) {
-    return {
-      basis: 'size',
-      label: '文件最大',
-      detail:
-        maxOtherSize > 0
-          ? `比其余最大的一份多 ${percentMore(mySize, maxOtherSize)}%`
-          : '其余照片体积未知',
-    };
+  if (rule === 'largest') {
+    return sizeReason() ?? areaReason() ?? timeReason() ?? nameReason() ?? stableReason();
   }
-
-  const myName = original.name || '';
-  if (myName && others.every((photo) => myName.localeCompare(photo.name || '', 'zh-CN') < 0)) {
-    return {
-      basis: 'name',
-      label: '文件名靠前',
-      detail: '时间、尺寸与体积都相同，按文件名排序',
-    };
-  }
-
-  return { basis: 'stable', label: '元数据相同', detail: '按稳定顺序取第一张' };
+  return timeReason() ?? areaReason() ?? sizeReason() ?? nameReason() ?? stableReason();
 };
 
 /**
@@ -354,7 +384,7 @@ export const summarizeMarked = (
 };
 
 export interface GroupMeta {
-  /** 建议保留的那张（组内最早，由 compareByOriginalTime 决出） */
+  /** 建议保留的那张（由当前保留规则决出） */
   original: Photo;
   /** 其余照片相对保留项的相似度；保留项自身固定 100 */
   sims: Map<string, number>;
@@ -372,7 +402,10 @@ export interface GroupMeta {
  * 组内最低相似度不再在这里算：它是分组的产物（完整链接保证组内两两达标），
  * 由检测管线随组返回，界面直接用 —— 两处各算一次才会出现「69% 与 ≥ 80%」。
  */
-export const computeGroupMeta = (groups: DuplicateGroup[]): GroupMeta[] =>
+export const computeGroupMeta = (
+  groups: DuplicateGroup[],
+  keepRule: DuplicateKeepRule = 'earliest'
+): GroupMeta[] =>
   groups.map((group) => {
     const original = recommendedOf(group.photos) ?? group.photos[0];
     const sims = new Map<string, number>();
@@ -387,7 +420,7 @@ export const computeGroupMeta = (groups: DuplicateGroup[]): GroupMeta[] =>
     return {
       original,
       sims,
-      reason: recommendationReasonOf(group),
+      reason: recommendationReasonOf(group, keepRule),
       caveat: recommendationCaveatOf(group),
     };
   });

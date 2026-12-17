@@ -14,6 +14,7 @@
 import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import {
   AiCacheEntry,
+  DuplicateKeepRule,
   DuplicateScope,
   LastLocationSnapshot,
   LibraryLocation,
@@ -43,6 +44,7 @@ import {
   videoMetaKeyOf,
 } from '@/lib/media/videoMeta';
 import { DUPLICATE_SIMILARITY_MAX, DUPLICATE_SIMILARITY_MIN } from '@/lib/duplicate/constants';
+import { normalizeKeepRule } from '@/lib/duplicate/keepRule';
 import { ToastAction, type ToastType } from '@/types/toast';
 import type { Theme } from '@/hooks/useThemeMode';
 
@@ -76,6 +78,7 @@ export interface UseAppConfigParams {
   setDetailsPaneWidth: (width: number) => void;
   setDuplicateSimilarity: Dispatch<SetStateAction<number>>;
   setDuplicateScope: Dispatch<SetStateAction<DuplicateScope>>;
+  setDuplicateKeepRule: Dispatch<SetStateAction<DuplicateKeepRule>>;
   /** 配置是否已读取完成：完成前不写偏好，避免用默认值覆盖已存配置 */
   isConfigLoaded: boolean;
   setIsConfigLoaded: Dispatch<SetStateAction<boolean>>;
@@ -131,6 +134,7 @@ export function useAppConfig({
   setDetailsPaneWidth,
   setDuplicateSimilarity,
   setDuplicateScope,
+  setDuplicateKeepRule,
   isConfigLoaded,
   setIsConfigLoaded,
   onOnboardingState,
@@ -303,6 +307,9 @@ export function useAppConfig({
         // 因此读取时忽略它，回落到默认的 'all'。
         if (duplicate.scope === 'all' || duplicate.scope === 'sameFolder') {
           setDuplicateScope(duplicate.scope);
+        }
+        if (duplicate.keepRule !== undefined) {
+          setDuplicateKeepRule(normalizeKeepRule(duplicate.keepRule));
         }
       }
 
