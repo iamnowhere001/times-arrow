@@ -55,10 +55,10 @@ export const PreviewSection: React.FC<PreviewSectionProps> = ({
   })();
 
   return (
-    <div className="relative flex w-full flex-col items-center border-b border-[var(--border-subtle)] pb-3">
+    <div className="relative flex w-full flex-col border-b-[0.5px] border-[var(--border-hairline)] pb-3">
       <div
         key={photo.id}
-        className="group relative w-full animate-fadeIn overflow-hidden bg-[var(--bg-secondary)]"
+        className="group relative w-full animate-fadeIn overflow-hidden bg-[var(--bg-secondary)] after:pointer-events-none after:absolute after:inset-0 after:z-[8] after:shadow-[inset_0_0_0_1px_rgba(0,0,0,0.45)]"
       >
         {isVideo ? (
           <video
@@ -102,12 +102,12 @@ export const PreviewSection: React.FC<PreviewSectionProps> = ({
               onBlur={() => rename.handleRenameSubmit(false)}
               onKeyDown={rename.handleNameKeyDown}
               aria-invalid={Boolean(nameError)}
-              className={`w-full rounded-md border bg-[var(--bg-input)] px-2.5 py-1 text-center text-body font-medium text-[var(--text-primary)] outline-hidden transition-shadow focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.35)] ${
+              className={`w-full rounded-md border bg-[var(--bg-input)] px-2.5 py-1 text-left text-subhead font-semibold text-[var(--text-primary)] outline-hidden transition-shadow focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.35)] ${
                 nameError ? 'border-[var(--accent-pink)]' : 'border-[var(--accent-blue)]'
               }`}
             />
             {nameError && (
-              <p className="mt-1 text-center text-body text-[var(--accent-pink)]">{nameError}</p>
+              <p className="mt-1 text-left text-body text-[var(--accent-pink)]">{nameError}</p>
             )}
           </div>
         ) : (
@@ -115,9 +115,9 @@ export const PreviewSection: React.FC<PreviewSectionProps> = ({
             type="button"
             onClick={rename.startEditing}
             title="重命名"
-            className="group/name mx-auto flex w-full items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-center transition-colors duration-120 hover:border-[var(--border-subtle)] hover:bg-[var(--bg-glass-hover)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.35)] focus-visible:outline-hidden"
+            className="group/name flex w-full items-center gap-1.5 rounded-md border border-transparent px-1 py-0.5 text-left transition-colors duration-120 hover:border-[var(--border-subtle)] hover:bg-[var(--bg-glass-hover)] focus-visible:outline-hidden"
           >
-            <span className="min-w-0 text-body font-medium break-all text-[var(--text-primary)]">
+            <span className="min-w-0 text-subhead font-semibold tracking-[-0.01em] break-all text-[var(--text-primary)]">
               {photo.name}
             </span>
             <svg
@@ -140,28 +140,30 @@ export const PreviewSection: React.FC<PreviewSectionProps> = ({
       {/* 位置：原先是纯文本，看得到却去不了。做成按钮后它就是「在 Finder 中显示」，
           hover 才浮出图标 —— 常驻一个图标会让这行比文件名还抢眼 */}
       {photo.path && (
-        <button
-          type="button"
-          onClick={onReveal}
-          disabled={!onReveal}
-          title={`在 Finder 中显示：${photo.path}`}
-          aria-label={`在 Finder 中显示：${photo.path}`}
-          className="group/path mx-auto mt-0.5 flex max-w-[calc(100%-2rem)] items-center gap-1 rounded-md px-1.5 py-1 text-body text-[var(--text-tertiary)] transition-colors duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.35)] focus-visible:outline-hidden disabled:cursor-default"
-        >
-          <span className="truncate">{shownPath}</span>
-          <svg
-            className="h-3 w-3 shrink-0 opacity-0 transition-opacity duration-120 group-hover/path:opacity-100"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
+        <div className="mt-0.5 w-full px-4">
+          <button
+            type="button"
+            onClick={onReveal}
+            disabled={!onReveal}
+            title={`在 Finder 中显示：${photo.path}`}
+            aria-label={`在 Finder 中显示：${photo.path}`}
+            className="group/path flex max-w-full items-center gap-1 rounded-md px-1 py-0.5 text-left font-numeric text-caption tabular-nums text-[var(--text-tertiary)] transition-colors duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)] focus-visible:outline-hidden disabled:cursor-default"
           >
-            <path d="M3 7a2 2 0 012-2h3.6a2 2 0 011.6.8l1 1.4a2 2 0 001.6.8H19a2 2 0 012 2v7a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-          </svg>
-        </button>
+            <span className="truncate">{shownPath}</span>
+            <svg
+              className="h-3 w-3 shrink-0 opacity-0 transition-opacity duration-120 group-hover/path:opacity-100"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 7a2 2 0 012-2h3.6a2 2 0 011.6.8l1 1.4a2 2 0 001.6.8H19a2 2 0 012 2v7a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+            </svg>
+          </button>
+        </div>
       )}
     </div>
   );

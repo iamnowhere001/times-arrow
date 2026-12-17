@@ -115,9 +115,7 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
         <span
           aria-hidden
           className={`absolute rounded-full transition-all duration-240 ${
-            isActive
-              ? 'bg-[var(--accent-blue)] shadow-[0_0_10px_rgba(var(--accent-blue-rgb),0.6)]'
-              : 'bg-[var(--border-hover)]'
+            isActive ? 'bg-[var(--accent-blue)]' : 'bg-[var(--border-hover)]'
           }`}
           style={{
             left: MONTH_DOT_LEFT,
@@ -127,7 +125,7 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
             transform: 'translateY(-50%)',
           }}
         />
-        <span className="inline-flex h-7 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)] pl-3 pr-2 shadow-[var(--shadow-sm)]">
+        <span className="inline-flex h-7 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)] pl-3 pr-2 shadow-[var(--shadow-sm)] transition-colors duration-120 hover:bg-[var(--bg-glass-hover)]">
           <span className="font-numeric text-caption tabular-nums text-[var(--text-quaternary)]">
             {month.year}
           </span>
@@ -192,7 +190,7 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
                   >
                     <div className="skeleton h-3 w-16 rounded-[3px]" />
                     <div className="skeleton h-2.5 w-8 rounded-[3px]" />
-                    <div className="h-px flex-1 bg-gradient-to-r from-[var(--border-subtle)] to-transparent" />
+                    <div className="h-px flex-1 bg-[var(--border-hairline)]" />
                   </div>
                   <div className="flex flex-col" style={{ gap: MOSAIC_GAP }}>
                     {day.layout.rows.slice(0, 6).map((row, rowIndex) => (

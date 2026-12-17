@@ -365,7 +365,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
               onClick={() => setMode(tab.value)}
               className={`py-2 text-body-lg font-medium rounded-lg transition-all ${
                 mode === tab.value
-                  ? 'bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] text-[var(--accent-contrast)] shadow-xs'
+                  ? 'bg-[var(--accent-blue)] text-[var(--accent-contrast)] shadow-xs'
                   : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] hover:bg-[var(--bg-glass)]'
               }`}
             >
@@ -960,7 +960,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
             disabled={!canConfirm}
             className={`px-6 py-2.5 text-body-lg font-semibold rounded-xl transition-all duration-180 ${
               canConfirm
-                ? 'text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] hover:bg-[linear-gradient(135deg,var(--accent-blue-hover),var(--accent-blue))] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.3)] active:scale-[0.98]'
+                ? 'text-[var(--accent-contrast)] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] shadow-lg active:scale-[0.98]'
                 : 'text-[var(--text-quaternary)] bg-[var(--bg-input)] border border-[var(--border-subtle)] cursor-not-allowed'
             }`}
           >

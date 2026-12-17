@@ -27,7 +27,7 @@ export const VideoInfoPanel: React.FC<VideoInfoPanelProps> = ({
   onRevealInFinder,
 }) => {
   return (
-    <div className="border-t border-[var(--border-subtle)] pt-4 animate-fadeIn">
+    <div className="border-t-[0.5px] border-[var(--border-hairline)] pt-4 animate-fadeIn">
       <label className="section-label">视频信息</label>
       <div className="mt-3 space-y-2.5 text-body">
         <div className="flex justify-between">

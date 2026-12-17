@@ -123,7 +123,7 @@ const PREFETCH_COUNT = 24;
 
 /** 首屏入场的交错参数：只给第一批卡片排延迟，避免大库里几百张集体淡入 */
 const INTRO_COUNT = 12;
-const INTRO_STAGGER_MS = 8;
+const INTRO_STAGGER_MS = 20;
 /** 入场播完后立刻撤销标记：否则虚拟化重挂载卡片时会反复重播 */
 const INTRO_CLEAR_MS = 1200;
 const NO_INTRO_DELAYS: Map<string, number> = new Map();

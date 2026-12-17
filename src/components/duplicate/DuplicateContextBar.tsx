@@ -90,7 +90,7 @@ export default function DuplicateContextBar({
     <div
       className={`my-3 mx-4 shrink-0 rounded-xl border px-3.5 py-2 flex items-center gap-2.5 min-h-[46px] transition-all duration-240 ${
         inSelectionMode
-          ? 'bg-[rgba(var(--accent-pink-rgb),0.08)] border-[rgba(var(--accent-pink-rgb),0.25)] shadow-lg shadow-[rgba(var(--accent-pink-rgb),0.1)]'
+          ? 'bg-[rgba(var(--accent-pink-rgb),0.08)] border-[rgba(var(--accent-pink-rgb),0.25)] shadow-lg'
           : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)]'
       }`}
     >
@@ -144,7 +144,7 @@ export default function DuplicateContextBar({
 
           <button
             onClick={onConfirmDelete}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 text-caption font-semibold text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-pink),var(--accent-pink-deep))] hover:brightness-110 rounded-lg shadow-lg shadow-[rgba(var(--accent-pink-rgb),0.25)] transition-all duration-180 active:scale-[0.98] whitespace-nowrap"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 text-caption font-semibold text-[var(--accent-contrast)] bg-[var(--accent-pink)] hover:brightness-110 rounded-lg shadow-lg transition-all duration-180 active:scale-[0.98] whitespace-nowrap"
           >
             <svg
               className="w-3.5 h-3.5"
@@ -222,7 +222,7 @@ export default function DuplicateContextBar({
             <button
               onClick={onKeepAllOriginals}
               disabled={groupCount === 0}
-              className="flex items-center gap-1.5 text-caption font-semibold px-3 py-1.5 rounded-lg text-[var(--accent-contrast)] bg-[var(--accent-green)] hover:brightness-110 shadow-lg shadow-[rgba(var(--accent-green-rgb),0.25)] transition-all duration-180 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+              className="flex items-center gap-1.5 text-caption font-semibold px-3 py-1.5 rounded-lg text-[var(--accent-contrast)] bg-[var(--accent-green)] hover:brightness-110 shadow-lg transition-all duration-180 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
               title="每组保留建议的原图，其余拷贝标记为待删除；有更大副本的组会留给你逐组确认"
             >
               <svg

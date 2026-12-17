@@ -131,7 +131,7 @@ const TimelineCard = memo(function TimelineCard({
       onPointerLeave={handlePointerLeave}
       title={photo.name}
       style={{ width: resolvedWidth, height }}
-      className="group relative shrink-0 snap-start overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-[var(--shadow-photo)] outline-hidden transition-[transform,box-shadow,border-color] duration-240 ease-entrance hover:z-[9] hover:-translate-y-1 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-lg)] focus-visible:z-[25] focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] focus-visible:ring-offset-0 active:translate-y-0"
+      className="group relative shrink-0 snap-start overflow-hidden rounded-[6px] border border-[var(--photo-ring)] bg-[var(--bg-card)] shadow-[var(--shadow-photo)] outline-hidden transition-[transform,box-shadow,border-color] duration-240 ease-entrance hover:z-[9] hover:-translate-y-1 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-lg)] focus-visible:z-[25] focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] focus-visible:ring-offset-0 active:translate-y-0"
     >
       {everActive ? (
         <ThumbImage

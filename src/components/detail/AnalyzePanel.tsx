@@ -20,7 +20,7 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
   onOpenAiSettings,
 }) => {
   return (
-    <div className="border-t border-[var(--border-subtle)] pt-4">
+    <div className="border-t-[0.5px] border-[var(--border-hairline)] pt-4">
       <div className="flex items-center justify-between mb-3">
         <label className="section-label flex items-center gap-1.5">
           <span aria-hidden="true" className="h-1 w-1 rounded-full bg-[var(--accent-blue)]" />
@@ -52,7 +52,7 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
         <button
           onClick={onAnalyze}
           disabled={isAnalyzing}
-          className="w-full py-2 bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-[var(--accent-contrast)] text-body font-medium rounded-md shadow-sm transition-all duration-180 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed flex justify-center items-center gap-2"
+          className="flex w-full items-center justify-center gap-2 rounded-md bg-[var(--accent-blue)] py-2 text-body font-medium text-[var(--accent-contrast)] shadow-sm transition-all duration-180 hover:bg-[var(--accent-blue-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
         >
           {isAnalyzing ? (
             <>
@@ -66,7 +66,7 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
       )}
 
       {(photo.aiDescription || photo.aiTags) && (
-        <div className="bg-[var(--bg-input)] rounded-md p-3.5 border border-[var(--border-subtle)] animate-fadeInUp">
+        <div className="bg-[var(--bg-input)] rounded-md p-3.5 animate-fadeInUp">
           {photo.aiDescription && (
             <p className="text-body text-[var(--text-primary)] italic mb-3 leading-relaxed">
               “{photo.aiDescription}”

@@ -116,7 +116,7 @@ const ViewControls = ({
         onClick={() => onScaleChange(1)}
         title="恢复 100% 网格大小"
         aria-label={`网格大小 ${Math.round(scale * 100)}%，点击恢复 100%`}
-        className="w-9 shrink-0 text-right font-numeric text-body tabular-nums text-[var(--text-tertiary)] transition-colors hover:text-[var(--accent-blue)]"
+        className="w-9 shrink-0 text-right font-numeric text-body tabular-nums text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-primary)]"
       >
         {Math.round(scale * 100)}%
       </button>

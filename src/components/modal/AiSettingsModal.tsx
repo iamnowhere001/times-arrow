@@ -383,7 +383,7 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
           <button
             onClick={handleSave}
             disabled={!electronReady || isSaving || isLoading}
-            className="px-6 py-2.5 text-body-lg font-semibold rounded-xl transition-all duration-180 text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.3)] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+            className="px-6 py-2.5 text-body-lg font-semibold rounded-xl transition-all duration-180 text-[var(--accent-contrast)] bg-[var(--accent-blue)] shadow-lg active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
             {isSaving && (
               <span className="w-3.5 h-3.5 rounded-full border-2 border-white/30 border-t-white animate-spin" />

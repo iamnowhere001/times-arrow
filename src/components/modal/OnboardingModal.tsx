@@ -172,7 +172,7 @@ const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClose, onPi
                 if (isLast) onPickFolder();
                 else setStep((s) => s + 1);
               }}
-              className="px-4 py-2 text-body-lg font-semibold rounded-lg text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] transition-all active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
+              className="px-4 py-2 text-body-lg font-semibold rounded-lg text-[var(--accent-contrast)] bg-[var(--accent-blue)] transition-all active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
             >
               {isLast ? '选择照片文件夹' : '继续'}
             </button>

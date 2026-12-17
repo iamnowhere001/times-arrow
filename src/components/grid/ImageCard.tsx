@@ -234,11 +234,12 @@ const ImageCard = React.memo(
           className={`relative flex-1 min-h-0 w-full rounded-[3px] overflow-hidden bg-[var(--bg-card)] border shadow-[var(--shadow-photo)] transition-[border-color,transform] duration-120 ease-out group-hover:-translate-y-px ${
             isSelected
               ? 'border-transparent'
-              : 'border-[var(--border-subtle)] group-hover:border-[var(--border-hover)]'
+              : 'border-[var(--photo-ring)] group-hover:border-[var(--border-hover)]'
           }`}
         >
-          {/* 选择圈：静止时不存在；悬停才浮现一枚 20px 细环，选中变成实心琥珀勾。
-              它回答「我选了没有」，所以不需要底、不需要模糊、也不需要第二个按钮。 */}
+          {/* 选择圈：静止时不存在；悬停才在右上角浮现一枚 20px 细环，选中变成实心琥珀勾。
+              它回答「我选了没有」，所以不需要底、不需要模糊、也不需要第二个按钮。
+              选中后的复制 / 删除移到左上角，右上角始终只回答「选没选」。 */}
           <button
             type="button"
             role="checkbox"
@@ -249,7 +250,7 @@ const ImageCard = React.memo(
               e.stopPropagation();
               onSelect(photo.id, true);
             }}
-            className={`absolute top-1.5 left-1.5 z-10 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full transition-[opacity,transform,background-color,border-color] duration-120 ease-out ${
+            className={`absolute top-1.5 right-1.5 z-10 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full transition-[opacity,transform,background-color,border-color] duration-120 ease-out ${
               isSelected
                 ? 'opacity-100 scale-100 border border-[var(--accent-blue)] bg-[var(--accent-blue)] text-[var(--accent-contrast)]'
                 : 'opacity-0 scale-95 border border-[rgba(255,255,255,0.85)] bg-[rgba(0,0,0,0.28)] text-transparent group-hover:opacity-100 group-hover:scale-100 group-focus-within:opacity-100 hover:border-white hover:bg-[rgba(0,0,0,0.5)]'
@@ -271,7 +272,7 @@ const ImageCard = React.memo(
           {/* 选中后的操作：只留「复制这张」与「删除」两个 —— 收藏在右键菜单与详情面板里。
               静止与悬停时这一区不存在，照片上不挂任何常驻仪表。 */}
           {isSelected && (
-            <div className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1.5 animate-fadeIn">
+            <div className="absolute top-1.5 left-1.5 z-10 flex items-center gap-1.5 animate-fadeIn">
               {isImage && (
                 <button
                   type="button"
@@ -328,7 +329,7 @@ const ImageCard = React.memo(
           {(!loaded || mediaPending) && !loadError && (
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-[var(--bg-card)] ring-1 ring-inset ring-[rgba(255,246,232,0.03)]"
+              className="absolute inset-0 bg-[var(--bg-card)] ring-1 ring-inset ring-[var(--photo-ring)]"
             />
           )}
 
@@ -369,7 +370,7 @@ const ImageCard = React.memo(
               preload="metadata"
               muted
               playsInline
-              className={`w-full h-full ${fitClass} transition-[opacity,transform] duration-240 ease-entrance ${
+              className={`w-full h-full ${fitClass} transition-[opacity,transform] duration-240 ease-out ${
                 loaded ? 'opacity-100 scale-100 ' : 'opacity-0 scale-105'
               }`}
               onLoadedData={handleImageLoad}
@@ -380,7 +381,7 @@ const ImageCard = React.memo(
               ref={imgRef}
               src={mediaSrc ?? undefined}
               alt={photo.name}
-              className={`w-full h-full ${fitClass} transition-[opacity,transform] duration-240 ease-entrance ${
+              className={`w-full h-full ${fitClass} transition-[opacity,transform] duration-240 ease-out ${
                 loaded ? 'opacity-100 scale-100 ' : 'opacity-0 scale-105'
               }`}
               loading="lazy"
@@ -393,10 +394,10 @@ const ImageCard = React.memo(
           )}
 
           {/* 选中环独立成一层：用透明度过渡取代「conditional ring」的硬切，
-              选中 / 取消选中都看得见它来去；内层再压一道极淡琥珀光，让选中的照片「亮起来」 */}
+              选中 / 取消选中都看得见它来去；只有 2px 琥珀内描边，不再叠加内发光 */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 z-[4] rounded-[inherit] ring-2 ring-inset ring-[var(--accent-blue)] shadow-[inset_0_0_0_1px_rgba(255,246,232,0.24)] transition-opacity duration-120 ease-out ${
+            className={`pointer-events-none absolute inset-0 z-[4] rounded-[inherit] ring-2 ring-inset ring-[var(--accent-blue)] transition-opacity duration-120 ease-out ${
               isSelected ? 'opacity-100' : 'opacity-0'
             }`}
           />
@@ -404,7 +405,7 @@ const ImageCard = React.memo(
           {/* 音频底板：有封面时被封面完全盖住，没有封面时它就是这张卡片的样子。
               不做「先查有没有封面再决定画什么」——那要多一次状态与一帧闪烁。 */}
           {isAudio && !loadError && (
-            <div className="absolute inset-0 z-[3] flex items-center justify-center bg-[linear-gradient(135deg,rgba(var(--accent-blue-rgb),0.12),rgba(0,0,0,0.05))]">
+            <div className="absolute inset-0 z-[3] flex items-center justify-center bg-[var(--bg-secondary)]">
               <svg
                 className="w-10 h-10 text-[var(--text-quaternary)]"
                 viewBox="0 0 24 24"

@@ -60,7 +60,7 @@ export default function DuplicateScanProgressView({
           <span className="text-caption text-[var(--text-secondary)] tabular-nums">
             {scanCounterTextOf(progress)}
           </span>
-          <span className="text-xl font-semibold text-[var(--accent-blue)] tabular-nums leading-none">
+          <span className="font-numeric text-title font-semibold tabular-nums leading-none text-[var(--accent-blue)]">
             {percent}%
           </span>
         </div>
@@ -77,7 +77,7 @@ export default function DuplicateScanProgressView({
           className="h-2 rounded-full bg-[var(--bg-glass-hover)] overflow-hidden"
         >
           <div
-            className="h-full rounded-full bg-[linear-gradient(90deg,var(--accent-blue),var(--accent-blue-hover))] transition-[width] duration-180 ease-out"
+            className="h-full rounded-full bg-[var(--accent-blue)] transition-[width] duration-180 ease-out"
             style={{ width: `${percent}%` }}
           />
         </div>

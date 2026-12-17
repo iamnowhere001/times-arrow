@@ -57,20 +57,20 @@
   /* 动画令牌与下方 @keyframes 一一对应。
      刻意把 @keyframes 放在 @theme 之外（全局）：这样 animate-* 工具类与
      手写 animation 的类共用同一份关键帧，不会出现「两处同名 keyframes 值不同」的漂移。 */
-  --animate-fadeIn: fadeIn 200ms var(--ease-entrance) both;
-  --animate-fadeInUp: fadeInUp 260ms var(--ease-entrance) both;
+  --animate-fadeIn: fadeIn 180ms var(--ease-out) both;
+  --animate-fadeInUp: fadeInUp 240ms var(--ease-out) both;
   /* 视图切换（图库 ↔ 整页视图）：只淡入 + 4px 落位。
      刻意不带 fill-mode —— 动画结束后 transform 必须回到 none，
      否则外层容器会一直保留 containing block，里面用 fixed 定位的浮层会改按它对齐。 */
-  --animate-viewIn: viewIn 240ms var(--ease-entrance);
+  --animate-viewIn: viewIn 240ms var(--ease-out);
   /* 弹层落位：从 0.97 起跳，比原来的 0.96 更收敛，回弹也只在最后 1~2px 内发生 */
-  --animate-scaleIn: popIn 220ms var(--ease-spring) both;
-  --animate-popIn: popIn 160ms var(--ease-spring) both;
+  --animate-scaleIn: popIn 240ms var(--ease-spring) both;
+  --animate-popIn: popIn 180ms var(--ease-spring) both;
   --animate-toastIn: toastIn 320ms var(--ease-spring) both;
   /* 全屏遮罩只做透明度：它铺满视口，一旦带上位移，开场 200ms 会从边缘漏出一条缝 */
   --animate-overlayIn: overlayIn 180ms ease-out both;
   /* 右侧抽屉（窄窗参数面板）：短距离从右滑入，不做长距离甩动 */
-  --animate-drawerIn: drawerIn 240ms var(--ease-entrance) both;
+  --animate-drawerIn: drawerIn 240ms var(--ease-out) both;
   /* 空状态插画的呼吸：位移只有 3px、周期 6s，用来证明界面「醒着」而不是在催促 */
   --animate-float: float 6s ease-in-out infinite;
 
@@ -165,13 +165,10 @@
   --bg-glass: rgba(255, 246, 232, 0.05);
   --bg-glass-hover: rgba(255, 244, 224, 0.09);
   --bg-glass-active: rgba(255, 246, 232, 0.13);
-  /* 侧栏轻量分组与暗房微琥珀悬停：暖玻璃底面配合极淡安全灯琥珀光感 */
+  /* 侧栏轻量分组与悬停：悬停只提亮一档中性明度，不混入琥珀 ——
+     琥珀只回答「我在哪 / 主操作 / 进行中 / 键盘焦点」，悬停不是其中之一 */
   --bg-sidebar-group: rgba(255, 246, 232, 0.028);
-  --bg-sidebar-hover: color-mix(
-    in srgb,
-    rgba(255, 246, 232, 0.065) 50%,
-    rgba(var(--safelight-rgb), 0.12)
-  );
+  --bg-sidebar-hover: rgba(255, 246, 232, 0.075);
   /* 左栏底光：只有两层 —— 顶缘反光 + 底部安全灯暖光。
      底色不再自绘：侧栏背后是系统的 vibrancy 材质，盖一层半透明底只会把
      材质闷死（改版前 0.52 的暗底让真材质几乎看不见）。
@@ -252,7 +249,7 @@
 
   --border-subtle: rgba(255, 246, 232, 0.07);
   /* 0.5px 发丝线：玻璃边缘、照片内描边、分隔。比 1px 更轻，只负责勾边 */
-  --border-hairline: rgba(255, 246, 232, 0.06);
+  --border-hairline: rgba(255, 246, 232, 0.07);
   --border-default: rgba(255, 246, 232, 0.12);
   --border-hover: rgba(255, 246, 232, 0.2);
   --border-sidebar-divider: rgba(255, 242, 220, 0.12);
@@ -321,7 +318,7 @@
   /* 内高光描边：玻璃的边缘反光。暖白而不是纯白，跟暗房的暖调一致 */
   --glass-stroke: rgba(255, 246, 232, 0.18);
   --glass-stroke-soft: rgba(255, 246, 232, 0.1);
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.1);
   --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.24);
   --glass-shadow-strong: 0 16px 48px rgba(0, 0, 0, 0.34);
 
@@ -344,7 +341,7 @@
   /* 分组卡要在相纸底色上读得出来：0.46 太接近背景，四组会粘成一大块。
      只提高不透明度，不加边框与阴影——密度靠留白与标题，不靠描边。 */
   --bg-sidebar-group: rgba(255, 253, 249, 0.62);
-  --bg-sidebar-hover: color-mix(in srgb, rgba(26, 22, 17, 0.045) 45%, rgba(166, 99, 21, 0.1));
+  --bg-sidebar-hover: rgba(26, 22, 17, 0.065);
   /* 浅色下相纸本身已经很亮，底光再压一档，免得在真材质上糊成一块奶油色 */
   --sidebar-glass-sheen: rgba(255, 255, 255, 0.34);
   --sidebar-glow-warm: rgba(242, 176, 92, 0.22);
@@ -410,6 +407,7 @@
   --border-hover: rgba(26, 22, 17, 0.17);
   --border-sidebar-divider: rgba(110, 82, 46, 0.16);
   --border-input: rgba(26, 22, 17, 0.13);
+  --photo-ring: rgba(0, 0, 0, 0.28);
 
   --shadow-sm: 0 1px 1px rgba(26, 22, 17, 0.05), 0 2px 8px rgba(26, 22, 17, 0.06);
   --shadow-md: 0 1px 2px rgba(26, 22, 17, 0.06), 0 8px 20px rgba(26, 22, 17, 0.08);
@@ -637,10 +635,10 @@ html:not([data-electron]) .sidebar-glass {
   }
 
   /* 区块小标题：详情面板 / 设置 / 侧栏分组共用同一档。
-     12px 半粗 + 微字距，比正文小但比注释重 —— 层级由结构与字重承担，
+     11px 半粗 + 微字距，比正文小但比注释重 —— 层级由结构与字重承担，
      不靠全大写或高饱和色。中文没有大小写，字距是它唯一可靠的「标题感」。 */
   .section-label {
-    font-size: var(--text-caption);
+    font-size: var(--text-micro);
     font-weight: 600;
     letter-spacing: var(--tracking-caps);
     line-height: 1.4;

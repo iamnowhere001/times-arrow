@@ -249,7 +249,7 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
                             className={`shrink-0 transition-colors duration-120 ${
                               active
                                 ? 'text-[var(--accent-blue)]'
-                                : 'text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]'
+                                : 'text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]'
                             }`}
                           >
                             <TagIcon />

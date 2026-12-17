@@ -30,7 +30,9 @@ export default function DuplicateCleanState({
             />
           </svg>
         </div>
-        <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-2">未检测到重复照片</h3>
+        <h3 className="mb-2 text-subhead font-semibold text-[var(--text-primary)]">
+          未检测到重复照片
+        </h3>
         <p className="text-body-lg text-[var(--text-secondary)] mb-6">
           当前图库里既没有完全相同的副本，也没有足够相似的照片。放宽检测参数中的相似度阈值，可以找出更细微的重复。
         </p>
@@ -47,8 +49,8 @@ export default function DuplicateCleanState({
               onClick={suggestion.onClick}
               className={
                 index === 0
-                  ? 'px-5 py-2 text-body-lg font-semibold text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] rounded-xl shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.25)] hover:brightness-110 transition-all duration-180 active:scale-[0.98]'
-                  : 'px-5 py-2 text-body-lg font-medium text-[var(--text-secondary)] border border-[var(--border-default)] bg-[var(--bg-glass)] rounded-xl hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-180 active:scale-[0.98]'
+                  ? 'inline-flex h-9 items-center justify-center rounded-md bg-[var(--accent-blue)] px-5 text-body font-semibold text-[var(--accent-contrast)] shadow-sm transition-all duration-180 hover:bg-[var(--accent-blue-hover)] active:scale-[0.98]'
+                  : 'inline-flex h-9 items-center justify-center rounded-md border border-[var(--border-default)] bg-[var(--bg-glass)] px-5 text-body font-medium text-[var(--text-secondary)] transition-all duration-180 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]'
               }
             >
               {suggestion.label}
@@ -56,7 +58,7 @@ export default function DuplicateCleanState({
           ))}
           <button
             onClick={onRecheck}
-            className="px-5 py-2 text-body-lg font-medium text-[var(--text-secondary)] border border-[var(--border-default)] bg-[var(--bg-glass)] rounded-xl hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-180 active:scale-[0.98]"
+            className="inline-flex h-9 items-center justify-center rounded-md border border-[var(--border-default)] bg-[var(--bg-glass)] px-5 text-body font-medium text-[var(--text-secondary)] transition-all duration-180 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
           >
             重新检测
           </button>

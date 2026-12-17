@@ -94,7 +94,7 @@ const LocationSection: React.FC<LocationSectionProps> = ({
                   }`}
                 >
                   <span
-                    className={`shrink-0 ${unavailableFileCount > 0 ? 'text-[var(--accent-orange)]' : 'text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]'} transition-colors duration-120`}
+                    className={`shrink-0 ${unavailableFileCount > 0 ? 'text-[var(--accent-orange)]' : 'text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]'} transition-colors duration-120`}
                   >
                     <FileIcon />
                   </span>

@@ -82,17 +82,19 @@ const EmptyState: React.FC<{ onBack: () => void }> = ({ onBack }) => (
       className="pointer-events-none absolute left-1/2 top-1/2 w-[min(560px,80%)] -translate-x-1/2 -translate-y-1/2 text-[var(--text-quaternary)] opacity-[0.12]"
     />
     <div className="relative max-w-sm text-center animate-fadeInUp">
-      <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-3xl border border-[rgba(var(--accent-blue-rgb),0.22)] bg-[rgba(var(--accent-blue-rgb),0.1)] text-[var(--accent-blue)]">
+      <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-lg border-[0.5px] border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-tertiary)]">
         <ClockIcon size={30} />
       </div>
-      <h2 className="mb-2 text-xl font-semibold text-[var(--text-primary)]">还没有可回顾的时光</h2>
-      <p className="mb-6 text-body-lg leading-relaxed text-[var(--text-tertiary)]">
+      <h2 className="mb-2 font-display text-display font-medium tracking-[-0.02em] text-balance text-[var(--text-primary)]">
+        还没有可回顾的时光
+      </h2>
+      <p className="mb-6 text-pretty text-body leading-relaxed text-[var(--text-secondary)]">
         导入一些照片或视频后，时光画廊会按拍摄时间把它们整理成一条可漫步的记忆长卷。
       </p>
       <button
         type="button"
         onClick={onBack}
-        className="rounded-xl border border-[var(--border-default)] px-4 py-2 text-body-lg font-medium text-[var(--text-secondary)] transition-all duration-180 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
+        className="inline-flex h-9 items-center justify-center rounded-md border border-[var(--border-default)] px-4 text-body font-medium text-[var(--text-secondary)] transition-all duration-180 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
       >
         返回图库去导入
       </button>
@@ -617,13 +619,13 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
                   整页只有这一种时间语言，「你在这里」就是那个发光的月份圆点。 */}
               <div
                 aria-hidden
-                className="pointer-events-none absolute bottom-0 top-0 rounded-full bg-gradient-to-b from-[var(--border-default)] via-[var(--border-subtle)] to-transparent"
+                className="pointer-events-none absolute bottom-0 top-0 bg-[var(--border-subtle)]"
                 style={{ left: SPINE_LEFT, width: SPINE_WIDTH }}
               />
               <div
                 ref={spineFillRef}
                 aria-hidden
-                className="pointer-events-none absolute top-0 rounded-full bg-gradient-to-b from-[var(--accent-blue)] to-[rgba(var(--accent-blue-rgb),0.35)] transition-[height] duration-240 ease-out motion-reduce:transition-none"
+                className="pointer-events-none absolute top-0 bg-[var(--accent-blue)] transition-[height] duration-240 ease-out motion-reduce:transition-none"
                 style={{ left: SPINE_LEFT, width: SPINE_WIDTH, height: '0%' }}
               />
 
@@ -678,7 +680,7 @@ const TimelineGallery: React.FC<TimelineGalleryProps> = ({
                       aria-hidden
                       className={`absolute rounded-full transition-all duration-240 ${
                         activeMonthKey === 'unknown'
-                          ? 'bg-[var(--accent-blue)] shadow-[0_0_10px_rgba(var(--accent-blue-rgb),0.6)]'
+                          ? 'bg-[var(--accent-blue)]'
                           : 'bg-[var(--border-hover)]'
                       }`}
                       style={{

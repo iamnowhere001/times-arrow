@@ -48,7 +48,7 @@ export const BatchTagsPanel = ({
     progress && progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return (
-    <div className="border-t border-[var(--border-subtle)] pt-4">
+    <div className="border-t-[0.5px] border-[var(--border-hairline)] pt-4">
       <div className="flex items-baseline justify-between gap-2">
         <label className="section-label">批量标签</label>
         <span className="font-numeric text-body tabular-nums text-[var(--text-quaternary)]">

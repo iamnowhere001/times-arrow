@@ -377,7 +377,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
       {/* ===== 左：我是谁 / 我在筛选什么 / 我选了什么 ===== */}
       {inSelectMode ? (
         <div className="flex shrink-0 items-center gap-2">
-          <span className="flex h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-blue)] shadow-[0_0_0_3px_rgba(var(--accent-blue-rgb),0.2)]" />
+          <span className="flex h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-blue)]" />
           <span className="whitespace-nowrap text-subhead font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
             已选 {selectedCount} 项
           </span>

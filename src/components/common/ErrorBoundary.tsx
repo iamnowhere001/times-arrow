@@ -136,9 +136,9 @@ class ErrorBoundary extends React.Component {
             </button>
             <button
               onClick={this.handleReload}
-              className={`px-5 py-2 text-body-lg font-semibold rounded-xl shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.3)] hover:opacity-90 transition-opacity ${
+              className={`px-5 py-2 text-body-lg font-semibold rounded-xl shadow-lg hover:opacity-90 transition-opacity ${
                 repeated
-                  ? 'text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))]'
+                  ? 'text-[var(--accent-contrast)] bg-[var(--accent-blue)]'
                   : 'text-[var(--text-secondary)] border border-[var(--border-default)] bg-[var(--bg-glass)]'
               }`}
             >

@@ -15,7 +15,7 @@ interface ViewHeaderProps {
 }
 
 /**
- * 整页视图共用顶栏：与图库 Toolbar / 侧栏顶带同高（44px）、同一套内距。
+ * 整页视图共用顶栏：与图库 Toolbar / 侧栏顶带同高（48px）、同一套内距。
  *
  * 侧栏在整页视图里依然可见，因此顶栏从侧栏右缘自然起排；收起侧栏时
  * 左侧给红绿灯留出安全区，并保留「显示侧栏」入口 —— 进了模块也能把导航叫回来。
@@ -32,7 +32,7 @@ export default function ViewHeader({ updatePill, progress, children }: ViewHeade
     <header
       className={`app-drag relative z-20 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--shadow-toolbar)] ${paddingClass}`}
     >
-      <div className="app-no-drag flex h-11 items-center gap-2">
+      <div className="app-no-drag flex h-12 items-center gap-2">
         <SidebarToggleButton isOpen={sidebarVisible} onToggle={toggleSidebar} />
         {!sidebarVisible && updatePill && <UpdatePill {...updatePill} />}
         <div className="flex min-w-0 flex-1 items-center gap-3">{children}</div>

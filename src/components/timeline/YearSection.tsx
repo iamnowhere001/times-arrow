@@ -64,13 +64,13 @@ const YearSectionBase: React.FC<YearSectionProps> = ({
 
   return (
     <section className="mb-6" aria-label={`${group.year} 年`}>
-      {/* 年份大标题：New York 衬线。等宽数字是仪表刻度，衬线才像画册的年份——
-          这一处是整个界面唯一「不工程化」的时刻，时间因此有了重量 */}
+      {/* 年份大标题：New York 衬线，画册语法的时间声部。
+          等宽数字是仪表刻度，衬线才有「翻相册」的重量；这套写法同样用于空状态主句与关于页标题 */}
       <div className="mb-4 flex items-end gap-4 md:gap-6">
-        <span className="relative inline-block font-display lining-nums tabular-nums text-[44px] font-medium leading-[0.9] tracking-[-0.01em] text-[var(--text-primary)] sm:text-[56px] md:text-[68px]">
+        <span className="relative inline-block font-display lining-nums tabular-nums text-[44px] font-medium leading-[0.9] tracking-[-0.02em] text-[var(--text-primary)] sm:text-[56px] md:text-[68px]">
           <span
             aria-hidden
-            className="absolute rounded-full bg-[var(--bg-primary)] ring-2 ring-[rgba(var(--accent-blue-rgb),0.7)]"
+            className="absolute rounded-full bg-[var(--border-hover)]"
             style={{
               left: YEAR_DOT_LEFT,
               top: '50%',
@@ -124,7 +124,7 @@ const YearSectionBase: React.FC<YearSectionProps> = ({
         </div>
         <span
           aria-hidden
-          className="mb-3 hidden h-px flex-1 bg-gradient-to-r from-[var(--border-default)] to-transparent sm:block"
+          className="mb-3 hidden h-px flex-1 bg-[var(--border-hairline)] sm:block"
         />
       </div>
 

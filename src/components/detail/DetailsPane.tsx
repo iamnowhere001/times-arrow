@@ -358,24 +358,14 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
           style={{ width }}
           className={`h-full bg-[var(--bg-elevated)] border-l border-[var(--border-subtle)] p-6 flex flex-col items-center justify-center text-center ${drawerContentClass}`}
         >
-          <div className="relative mb-4 h-16 w-16" aria-hidden="true">
-            <span className="absolute inset-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-glass)]" />
-            <span className="absolute inset-[7px] rounded-sm border border-dashed border-[var(--border-default)]" />
-            <svg
-              className="absolute inset-0 m-auto h-6 w-6 text-[var(--text-quaternary)]"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <rect x="3" y="4" width="18" height="16" rx="2" strokeWidth="1.5" />
-              <circle cx="9" cy="10" r="1.6" strokeWidth="1.5" />
-              <polyline points="21 15.5 16 10.5 5 19" strokeWidth="1.5" />
-            </svg>
+          <div className="w-full max-w-[260px] rounded-lg border-[0.5px] border-[var(--border-hairline)] px-5 py-7">
+            <p className="font-display text-subhead leading-relaxed tracking-[-0.01em] text-balance text-[var(--text-secondary)]">
+              选择一张照片查看详情
+            </p>
+            <p className="mt-2 text-body text-pretty text-[var(--text-tertiary)]">
+              按空格快速预览，双击进入全屏
+            </p>
           </div>
-          <p className="text-body font-medium text-[var(--text-secondary)]">选择一张照片查看详情</p>
-          <p className="mt-1.5 text-body text-[var(--text-tertiary)]">
-            按空格快速预览，双击进入全屏
-          </p>
         </div>
         {resizeHandle}
       </div>
@@ -395,7 +385,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
         style={{ width }}
         className={`h-full bg-[var(--bg-elevated)] border-l border-[var(--border-subtle)] select-text flex flex-col overflow-hidden ${drawerContentClass}`}
       >
-        <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] pr-2 pl-5">
+        <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-hairline)] pr-2 pl-5">
           <h2 className="text-subhead font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
             {/* 与情境条的「已选 N 项」同一口径：两处同时可见，不能一个「已选」一个「已选择」 */}
             {isMulti ? `已选 ${selectedPhotos.length} 项` : '详情'}
@@ -407,7 +397,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
             onClick={() => layoutActions.setDetailsPaneOpen(false)}
             title="关闭详情面板"
             aria-label="关闭详情面板"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--text-tertiary)] transition-colors duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)] focus-visible:outline-hidden"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-[var(--text-tertiary)] transition-colors duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:outline-hidden"
           >
             <Glyph size={14} strokeWidth={2}>
               <path d="M6 18L18 6M6 6l12 12" />
@@ -448,13 +438,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                     关着时说「会做什么」，开着时说「现在是什么」—— 不再用一个 11px 的
                     低对比「启用 / 已启用」去重复轨道已经表达过的信息。 */}
                 {isImage && (
-                  <div
-                    className={`rounded-md border bg-[var(--bg-glass)] transition-colors duration-180 ${
-                      isExportMode
-                        ? 'border-[rgba(var(--accent-blue-rgb),0.3)]'
-                        : 'border-[var(--border-subtle)]'
-                    }`}
-                  >
+                  <div className="transition-colors duration-180">
                     <button
                       type="button"
                       role="switch"
@@ -462,9 +446,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                       aria-label="导出与压缩"
                       onClick={() => setIsExportMode(!isExportMode)}
                       title={isExportMode ? '关闭导出与压缩' : '开启导出与压缩'}
-                      className={`flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-glass-hover)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.5)] focus-visible:outline-hidden ${
-                        isExportMode ? 'rounded-t-md' : 'rounded-md'
-                      }`}
+                      className="flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-glass-hover)] focus-visible:outline-hidden"
                     >
                       <span className="min-w-0">
                         <span className="block text-body font-medium text-[var(--text-primary)]">
@@ -473,7 +455,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                         <span
                           className={`mt-0.5 block text-body leading-relaxed transition-colors ${
                             isExportMode
-                              ? 'text-[var(--accent-cyan)]'
+                              ? 'text-[var(--text-secondary)]'
                               : 'text-[var(--text-tertiary)]'
                           }`}
                         >
@@ -497,7 +479,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                         }`}
                       >
                         <span
-                          className={`h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-180 ease-entrance ${
+                          className={`h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-180 ease-out ${
                             isExportMode ? 'translate-x-[14px]' : 'translate-x-0'
                           }`}
                         />
@@ -505,7 +487,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                     </button>
 
                     {isExportMode && (
-                      <div className="animate-fadeIn space-y-3 border-t border-[var(--border-subtle)] px-3.5 py-3">
+                      <div className="animate-fadeIn space-y-3 border-t-[0.5px] border-[var(--border-hairline)] px-2.5 pt-3">
                         <div className="flex items-center justify-between gap-3">
                           <span
                             id="export-format-label"
@@ -550,7 +532,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
                               >
                                 质量
                               </label>
-                              <span className="text-body font-medium tabular-nums text-[var(--accent-cyan)]">
+                              <span className="text-body font-medium tabular-nums text-[var(--text-primary)]">
                                 {Math.round(exportSettings.quality * 100)}%
                               </span>
                             </div>
@@ -718,7 +700,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
               <p className="text-body text-[var(--text-secondary)] leading-relaxed">
                 其它批量操作用图库上方的操作条完成：收藏、重命名、移动到文件夹、导出或移入废纸篓。
               </p>
-              <div className="mt-4 flex items-baseline justify-between border-t border-[var(--border-subtle)] pt-4">
+              <div className="mt-4 flex items-baseline justify-between border-t-[0.5px] border-[var(--border-hairline)] pt-4">
                 <span className="section-label">总大小</span>
                 <span className="text-body font-medium tabular-nums text-[var(--text-primary)]">
                   {formatBytes(selectedPhotos.reduce((acc, p) => acc + p.size, 0))}

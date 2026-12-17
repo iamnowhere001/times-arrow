@@ -426,7 +426,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ isOpen, photos, onClose, onFi
             <button
               onClick={startExport}
               disabled={!targetDir || photos.length === 0}
-              className="px-5 py-2 text-body-lg font-semibold rounded-xl text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.3)] hover:shadow-xl hover:shadow-[rgba(var(--accent-blue-rgb),0.4)] transition-all duration-180 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
+              className="px-5 py-2 text-body-lg font-semibold rounded-xl text-[var(--accent-contrast)] bg-[var(--accent-blue)] shadow-lg transition-all duration-180 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
             >
               导出 {photos.length} 张
             </button>

@@ -160,13 +160,13 @@ const TrustGlyph: React.FC<{ kind: 'shield' | 'trash' | 'lock' }> = ({ kind }) =
  */
 const PhotoStack: React.FC = () => (
   <div aria-hidden="true" className="relative mb-8 h-[128px] w-[196px] animate-fadeInUp">
-    <div className="absolute left-1 top-5 h-[92px] w-[128px] -rotate-6 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-[var(--shadow-photo)]" />
-    <div className="absolute right-1 top-3 h-[92px] w-[128px] rotate-6 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-[var(--shadow-photo)]" />
-    <div className="absolute left-1/2 top-5 h-[104px] w-[146px] -translate-x-1/2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-glass)] p-1.5 shadow-[var(--shadow-photo-hover)]">
-      <div className="relative h-full w-full overflow-hidden rounded-sm bg-[linear-gradient(140deg,rgba(var(--accent-blue-rgb),0.26),rgba(var(--accent-blue-rgb),0.05))]">
-        <span className="absolute right-2 top-2 h-3 w-3 rounded-full bg-[rgba(var(--accent-blue-rgb),0.55)]" />
-        <span className="absolute -bottom-3 -left-2 h-12 w-16 rotate-12 rounded-[40%] bg-[rgba(var(--accent-blue-rgb),0.18)]" />
-        <span className="absolute -bottom-4 left-8 h-12 w-20 -rotate-6 rounded-[40%] bg-[rgba(var(--accent-blue-rgb),0.12)]" />
+    <div className="absolute left-1 top-5 h-[92px] w-[128px] -rotate-6 rounded-lg border-[0.5px] border-[var(--border-hairline)] bg-[var(--bg-card)] shadow-[var(--shadow-photo)]" />
+    <div className="absolute right-1 top-3 h-[92px] w-[128px] rotate-6 rounded-lg border-[0.5px] border-[var(--border-hairline)] bg-[var(--bg-card)] shadow-[var(--shadow-photo)]" />
+    <div className="absolute left-1/2 top-5 h-[104px] w-[146px] -translate-x-1/2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] p-1.5 shadow-[var(--shadow-photo-hover)]">
+      <div className="relative h-full w-full overflow-hidden rounded-sm bg-[var(--bg-secondary)]">
+        <span className="absolute right-2 top-2 h-3 w-3 rounded-full bg-[var(--text-quaternary)]" />
+        <span className="absolute -bottom-3 -left-2 h-12 w-16 rotate-12 rounded-[40%] bg-[var(--bg-glass-active)]" />
+        <span className="absolute -bottom-4 left-8 h-12 w-20 -rotate-6 rounded-[40%] bg-[var(--bg-glass)]" />
       </div>
     </div>
     <div className="absolute inset-x-8 bottom-0 h-3 rounded-full bg-[rgba(0,0,0,0.18)] blur-md" />
@@ -193,13 +193,13 @@ export const WelcomeEmptyState: React.FC<WelcomeEmptyStateProps> = ({
       <PhotoStack />
 
       <h1
-        className="mb-2.5 text-display font-semibold tracking-[-0.01em] text-[var(--text-primary)] animate-fadeInUp"
+        className="mb-2.5 font-display text-display font-medium tracking-[-0.02em] text-balance text-[var(--text-primary)] animate-fadeInUp"
         style={{ animationDelay: '60ms' }}
       >
         {title}
       </h1>
       <p
-        className="mb-7 max-w-[420px] text-body leading-relaxed text-[var(--text-secondary)] animate-fadeInUp"
+        className="mb-7 max-w-[420px] text-pretty text-body leading-relaxed text-[var(--text-secondary)] animate-fadeInUp"
         style={{ animationDelay: '120ms' }}
       >
         {description}
@@ -220,33 +220,35 @@ export const WelcomeEmptyState: React.FC<WelcomeEmptyStateProps> = ({
               setIsDragOver(false);
             }}
             onDrop={() => setIsDragOver(false)}
-            className={`flex w-full flex-col items-center rounded-md border border-dashed px-6 py-5 transition-colors duration-180 ${
+            className={`flex w-full flex-col items-center rounded-md border-[0.5px] px-6 py-6 transition-colors duration-180 ${
               isDragOver
-                ? 'border-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.1)]'
-                : 'border-[var(--border-default)] bg-[var(--bg-glass)]'
+                ? 'border-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.08)]'
+                : 'border-[var(--border-hairline)] bg-[var(--bg-card)] shadow-[var(--shadow-photo)]'
             }`}
           >
-            <p className="text-body font-medium text-[var(--text-secondary)]">
+            <p className="text-body-lg font-medium text-[var(--text-secondary)]">
               {isDragOver ? '松开即可导入' : '把文件或文件夹拖到这里'}
             </p>
             <button
               type="button"
               onClick={onImport}
-              className="mt-3 rounded-md bg-[var(--accent-blue)] px-6 py-2.5 text-body font-semibold text-[var(--accent-contrast)] shadow-sm transition-all duration-180 hover:bg-[var(--accent-blue-hover)] active:scale-[0.98]"
+              className="mt-3 inline-flex h-9 items-center justify-center rounded-md bg-[var(--accent-blue)] px-6 text-body font-semibold text-[var(--accent-contrast)] shadow-sm transition-all duration-180 hover:bg-[var(--accent-blue-hover)] active:scale-[0.98]"
             >
               导入文件或文件夹
             </button>
           </div>
 
-          <ul className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-micro text-[var(--text-secondary)]">
+          <ul className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-micro text-[var(--text-secondary)]">
             <li className="flex items-center gap-1.5">
               <TrustGlyph kind="shield" />
               <span>不改动原文件</span>
             </li>
+            <li aria-hidden="true" className="h-3 w-px bg-[var(--border-default)]" />
             <li className="flex items-center gap-1.5">
               <TrustGlyph kind="trash" />
               <span>删除进废纸篓</span>
             </li>
+            <li aria-hidden="true" className="h-3 w-px bg-[var(--border-default)]" />
             <li className="flex items-center gap-1.5">
               <TrustGlyph kind="lock" />
               <span>全部本地，不上传</span>
@@ -292,7 +294,7 @@ export const QuietEmptyState: React.FC<QuietEmptyStateProps> = ({
   return (
     <div className="flex flex-col items-center text-center">
       <div
-        className={`mb-6 flex h-16 w-16 items-center justify-center rounded-lg border animate-fadeInUp ${TONE_CLASS[tone]}`}
+        className={`mb-6 flex h-16 w-16 items-center justify-center rounded-md border animate-fadeInUp ${TONE_CLASS[tone]}`}
       >
         {/* 静态插画在整屏空白里会显得「页面卡住了」，给它 3px / 6s 的呼吸；
             减小动态效果的偏好由全局降级兜住 */}
@@ -302,13 +304,13 @@ export const QuietEmptyState: React.FC<QuietEmptyStateProps> = ({
       </div>
 
       <p
-        className="mb-2.5 text-title font-semibold text-[var(--text-primary)] animate-fadeInUp"
+        className="mb-2.5 text-balance text-subhead font-semibold text-[var(--text-primary)] animate-fadeInUp"
         style={{ animationDelay: '60ms' }}
       >
         {title}
       </p>
       <p
-        className="mb-6 max-w-[400px] text-body leading-relaxed text-[var(--text-secondary)] animate-fadeInUp"
+        className="mb-6 max-w-[400px] text-pretty text-body leading-relaxed text-[var(--text-secondary)] animate-fadeInUp"
         style={{ animationDelay: '120ms' }}
       >
         {description}
@@ -329,7 +331,7 @@ export const QuietEmptyState: React.FC<QuietEmptyStateProps> = ({
             <button
               type="button"
               onClick={onShowAll}
-              className="rounded-md border border-[var(--border-default)] bg-[var(--bg-glass)] px-5 py-2.5 text-body-lg font-medium text-[var(--text-primary)] transition-all duration-180 hover:bg-[var(--bg-glass-hover)] active:scale-[0.98]"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-[var(--border-default)] bg-[var(--bg-glass)] px-5 text-body-lg font-medium text-[var(--text-primary)] transition-all duration-180 hover:bg-[var(--bg-glass-hover)] active:scale-[0.98]"
             >
               {showAllLabel}
             </button>
@@ -338,7 +340,7 @@ export const QuietEmptyState: React.FC<QuietEmptyStateProps> = ({
             <button
               type="button"
               onClick={onClearSearch}
-              className="rounded-md border border-[var(--border-default)] bg-[var(--bg-glass)] px-5 py-2.5 text-body-lg font-medium text-[var(--text-primary)] transition-all duration-180 hover:bg-[var(--bg-glass-hover)] active:scale-[0.98]"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-[var(--border-default)] bg-[var(--bg-glass)] px-5 text-body-lg font-medium text-[var(--text-primary)] transition-all duration-180 hover:bg-[var(--bg-glass-hover)] active:scale-[0.98]"
             >
               清除搜索
             </button>

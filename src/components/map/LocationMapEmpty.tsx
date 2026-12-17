@@ -16,13 +16,13 @@ export default function LocationMapEmpty({ photoCount, onBack }: LocationMapEmpt
   return (
     <div className="absolute inset-0 flex items-center justify-center px-8">
       <div className="glass-surface glass-surface--strong max-w-sm rounded-2xl p-8 text-center animate-fadeInUp">
-        <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-3xl bg-[rgba(var(--accent-blue-rgb),0.1)] border border-[rgba(var(--accent-blue-rgb),0.22)] text-[var(--accent-blue)]">
+        <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-md bg-[rgba(var(--accent-blue-rgb),0.1)] border border-[rgba(var(--accent-blue-rgb),0.22)] text-[var(--accent-blue)]">
           <MapPinIcon size={30} />
         </div>
-        <h2 className="mb-2 text-xl font-semibold text-[var(--text-primary)]">
+        <h2 className="mb-2 font-display text-display font-medium tracking-[-0.02em] text-balance text-[var(--text-primary)]">
           还没有带地点的照片
         </h2>
-        <p className="mb-6 text-body-lg leading-relaxed text-[var(--text-tertiary)]">
+        <p className="mb-6 text-pretty text-body leading-relaxed text-[var(--text-secondary)]">
           {photoCount === 0
             ? '导入照片后，带 GPS 信息的照片会在这里落成光点，按拍摄地点聚成一个个可浏览的地点。'
             : `当前图库里的 ${photoCount} 张照片都没有记录拍摄地点。在手机相机的设置里开启「记录位置」再拍摄，导进来就会出现在这里。`}
@@ -30,7 +30,7 @@ export default function LocationMapEmpty({ photoCount, onBack }: LocationMapEmpt
         <button
           type="button"
           onClick={onBack}
-          className="rounded-xl border border-[var(--border-default)] px-4 py-2 text-body-lg font-medium text-[var(--text-secondary)] transition-all duration-180 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
+          className="inline-flex h-9 items-center justify-center rounded-md border border-[var(--border-default)] px-4 text-body font-medium text-[var(--text-secondary)] transition-all duration-180 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
         >
           返回图库
         </button>

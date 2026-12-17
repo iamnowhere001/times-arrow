@@ -20,21 +20,21 @@ export const GROUP_CARD = 'py-0.5';
 export const GROUP_DIVIDER = 'my-1.5 mx-1 border-t border-[var(--border-sidebar-divider)]';
 
 export const ROW_BASE =
-  'group w-full flex items-center rounded-sm font-medium transition-all duration-120 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
+  'group w-full flex items-center rounded-md font-medium transition-all duration-120 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';
 export const ROW_STATE = (active: boolean, disabled?: boolean) =>
   active
-    ? 'bg-[var(--select-bg)] text-[var(--select-text)] shadow-[inset_0_0_0_1px_var(--select-border)]'
+    ? "relative bg-[var(--select-bg)] text-[var(--select-text)] before:pointer-events-none before:absolute before:left-0 before:top-1/2 before:h-4 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-[var(--accent-blue)] before:content-['']"
     : disabled
       ? 'text-[var(--text-quaternary)] cursor-not-allowed'
-      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] hover:text-[var(--text-primary)] active:bg-[var(--bg-glass-active)]';
-/** 图标静止时只作「行首标尺」存在，不参与彩色叙事；悬停才给一点琥珀 */
+      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] active:bg-[var(--bg-glass-active)]';
+/** 图标静止时只作「行首标尺」存在；悬停只提亮中性明度，不混入琥珀 */
 export const ROW_ICON = (active: boolean, dim?: boolean) =>
   `shrink-0 transition-colors duration-120 ${
     active
       ? 'text-[var(--select-icon)]'
       : dim
         ? 'text-[var(--text-quaternary)]'
-        : 'text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]'
+        : 'text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]'
   }`;
 
 /** 导航项的数据形状：分类 + 媒体类型共同决定选中态（见 viewContext.navItemActive） */
@@ -113,7 +113,7 @@ export const IconMini: React.FC<{
     disabled={disabled}
     title={label}
     aria-label={label}
-    className={`flex items-center justify-center w-5 h-5 rounded-md transition-colors duration-120 ${
+    className={`flex items-center justify-center w-5 h-5 rounded-sm transition-colors duration-120 ${
       disabled
         ? 'text-[var(--text-quaternary)] opacity-30 cursor-not-allowed'
         : active
@@ -200,7 +200,7 @@ export const SectionActionButton: React.FC<{
     onClick={onClick}
     title={title}
     aria-label={label}
-    className={`flex items-center justify-center ${size === 'md' ? 'w-6 h-6 -mr-0.5' : 'w-5 h-5'} rounded-md text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-120`}
+    className={`flex items-center justify-center ${size === 'md' ? 'w-6 h-6 -mr-0.5' : 'w-5 h-5'} rounded-sm text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-120`}
   >
     <PlusIcon />
   </button>
@@ -241,7 +241,7 @@ export const AlbumRenameInput: React.FC<{
     onBlur={onCancel}
     title="Enter 保存 · Esc 取消"
     aria-label={ariaLabel}
-    className="w-full h-8 px-2 rounded-sm bg-[var(--bg-input)] border border-[var(--accent-blue)] text-body text-[var(--text-primary)] outline-hidden"
+    className="w-full h-8 px-2 rounded-md bg-[var(--bg-input)] border border-[var(--accent-blue)] text-body text-[var(--text-primary)] outline-hidden"
   />
 );
 
@@ -343,7 +343,7 @@ export const AlbumRow: React.FC<{
     {dropActive && (
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-sm bg-[rgba(var(--accent-blue-rgb),0.14)] ring-2 ring-inset ring-[var(--accent-blue)]"
+        className="pointer-events-none absolute inset-0 rounded-md bg-[rgba(var(--accent-blue-rgb),0.14)] ring-2 ring-inset ring-[var(--accent-blue)]"
       />
     )}
   </li>
@@ -359,9 +359,9 @@ export const EmptyAlbumButton: React.FC<{
     type="button"
     onClick={onClick}
     title={title}
-    className="group/empty mt-0.5 w-full flex items-center gap-2.5 h-8 px-2 rounded-sm border border-dashed border-[var(--border-default)] text-body text-[var(--text-tertiary)] hover:border-[rgba(var(--accent-blue-rgb),0.3)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-120"
+    className="group/empty mt-0.5 w-full flex items-center gap-2.5 h-8 px-2 rounded-md border border-[var(--border-subtle)] text-body text-[var(--text-tertiary)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] transition-colors duration-120"
   >
-    <span className="shrink-0 flex items-center justify-center w-[18px] transition-colors duration-120 group-hover/empty:text-[var(--accent-cyan)]">
+    <span className="shrink-0 flex items-center justify-center w-4 transition-colors duration-120 group-hover/empty:text-[var(--text-primary)]">
       <PlusIcon />
     </span>
     <span className="truncate">{label}</span>

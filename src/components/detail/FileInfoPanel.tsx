@@ -67,7 +67,7 @@ export const FileInfoPanel: React.FC<FileInfoPanelProps> = ({
   const hasImageMeta = Boolean(exif && (exif.orientation || exif.colorSpace || exif.gps));
 
   return (
-    <div className="border-t border-[var(--border-subtle)] pt-4 animate-fadeIn">
+    <div className="border-t-[0.5px] border-[var(--border-hairline)] pt-4 animate-fadeIn">
       <GroupLabel>文件信息</GroupLabel>
       <dl className="mt-2.5 text-body">
         {showFormat && format && <Row label="格式" value={format} />}
@@ -115,7 +115,7 @@ export const FileInfoPanel: React.FC<FileInfoPanelProps> = ({
       </dl>
 
       {(hasGear || hasShotMeta || hasImageMeta) && (
-        <div className="mt-3 border-t border-[var(--border-subtle)] pt-3">
+        <div className="mt-3 border-t-[0.5px] border-[var(--border-hairline)] pt-3">
           <GroupLabel>图像属性</GroupLabel>
           <dl className="mt-2 text-body">
             {exif?.model && (

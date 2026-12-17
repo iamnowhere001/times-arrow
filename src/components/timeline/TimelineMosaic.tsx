@@ -114,7 +114,7 @@ const TimelineMosaicBase: React.FC<TimelineMosaicProps> = ({
         >
           <div className="flex h-7 w-full items-center gap-2">
             <span className="flex items-baseline gap-1.5">
-              <span className="text-body-lg font-semibold leading-none text-[var(--text-primary)]">
+              <span className="font-numeric text-caption font-medium tabular-nums leading-none text-[var(--text-primary)]">
                 {day.timestamp ? formatMonthDay(day.timestamp) : '未知时间'}
               </span>
               {day.timestamp > 0 && (
@@ -131,10 +131,7 @@ const TimelineMosaicBase: React.FC<TimelineMosaicProps> = ({
             <span className="font-numeric text-caption tabular-nums leading-none text-[var(--text-quaternary)]">
               {day.count} 项
             </span>
-            <span
-              aria-hidden
-              className="h-px flex-1 bg-gradient-to-r from-[var(--border-default)] to-transparent"
-            />
+            <span aria-hidden className="h-px flex-1 bg-[var(--border-hairline)]" />
           </div>
         </div>
         {renderRows(day.layout)}

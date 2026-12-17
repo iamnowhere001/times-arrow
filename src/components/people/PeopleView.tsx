@@ -442,7 +442,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({
 
   const onboarding = (
     <div className="mx-auto mt-[8vh] w-full max-w-[520px] px-6">
-      <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-8">
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-8">
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--bg-input)] text-[var(--text-secondary)]">
           <PeopleGlyph className="h-6 w-6" />
         </div>

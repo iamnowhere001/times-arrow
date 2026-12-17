@@ -116,10 +116,10 @@ export function mosaicRowHeight(key: DensityKey): number {
  * 所有偏移都由这几个常量推导，避免各处手写魔数后对不齐。
  */
 export const SPINE_LEFT = 18;
-export const SPINE_WIDTH = 2;
+export const SPINE_WIDTH = 1;
 export const CONTENT_PAD = 38;
-export const MONTH_DOT = 9;
-export const YEAR_DOT = 13;
+export const MONTH_DOT = 6;
+export const YEAR_DOT = 6;
 const SPINE_CENTER = SPINE_LEFT + SPINE_WIDTH / 2;
 /** 节点相对「内容列起点」的左偏移（负值，向左探进装订线） */
 export const MONTH_DOT_LEFT = SPINE_CENTER - CONTENT_PAD - MONTH_DOT / 2;

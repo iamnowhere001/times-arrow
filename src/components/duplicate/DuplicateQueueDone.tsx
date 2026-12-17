@@ -42,7 +42,7 @@ export default function DuplicateQueueDone({
             <path d="M20 6 9 17l-5-5" />
           </svg>
         </div>
-        <h3 className="text-base font-semibold text-[var(--text-primary)] mb-2">这轮都看过了</h3>
+        <h3 className="mb-2 text-subhead font-semibold text-[var(--text-primary)]">这轮都看过了</h3>
         <p className="text-body-lg leading-relaxed text-[var(--text-secondary)]">
           {totalGroups} 组全部处理完。
           {markedCount > 0
@@ -57,14 +57,14 @@ export default function DuplicateQueueDone({
         <div className="mt-5 flex items-center justify-center gap-2">
           <button
             onClick={onShowAll}
-            className="px-4 py-2 text-body-lg font-medium text-[var(--text-secondary)] border border-[var(--border-default)] bg-[var(--bg-glass)] rounded-xl hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all duration-180 active:scale-[0.98]"
+            className="inline-flex h-9 items-center justify-center rounded-md border border-[var(--border-default)] bg-[var(--bg-glass)] px-4 text-body font-medium text-[var(--text-secondary)] transition-all duration-180 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
           >
             查看全部
           </button>
           {markedCount > 0 && (
             <button
               onClick={onConfirmDelete}
-              className="px-4 py-2 text-body-lg font-semibold text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-pink),var(--accent-pink-deep))] rounded-xl shadow-lg shadow-[rgba(var(--accent-pink-rgb),0.25)] hover:brightness-110 transition-all duration-180 active:scale-[0.98]"
+              className="inline-flex h-9 items-center justify-center rounded-md bg-[var(--accent-pink)] px-4 text-body font-semibold text-[var(--accent-contrast)] shadow-sm transition-all duration-180 hover:brightness-110 active:scale-[0.98]"
             >
               移至废纸篓
             </button>

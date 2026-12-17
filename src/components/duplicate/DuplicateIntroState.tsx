@@ -24,10 +24,10 @@ export default function DuplicateIntroState({
         className="pointer-events-none absolute left-1/2 top-1/2 w-[min(520px,78%)] -translate-x-1/2 -translate-y-1/2 text-[var(--text-quaternary)] opacity-[0.12]"
       />
       <div className="relative max-w-sm animate-fadeInUp">
-        <div className="w-20 h-20 mx-auto mb-5 rounded-3xl bg-[rgba(var(--accent-blue-rgb),0.1)] border border-[rgba(var(--accent-blue-rgb),0.22)] text-[var(--accent-blue)] flex items-center justify-center">
+        <div className="w-20 h-20 mx-auto mb-5 rounded-md bg-[rgba(var(--accent-blue-rgb),0.1)] border border-[rgba(var(--accent-blue-rgb),0.22)] text-[var(--accent-blue)] flex items-center justify-center">
           <DuplicateGlyph />
         </div>
-        <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-2">
+        <h3 className="mb-2 text-subhead font-semibold text-[var(--text-primary)]">
           找出图库里的重复照片
         </h3>
         <p className="text-body-lg leading-relaxed text-[var(--text-secondary)] mb-6">
@@ -35,7 +35,7 @@ export default function DuplicateIntroState({
         </p>
 
         {canRestore && (
-          <div className="mb-5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-glass)] px-3.5 py-3 text-left">
+          <div className="mb-5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-glass)] px-3.5 py-3 text-left">
             <p className="text-caption text-[var(--text-secondary)] leading-relaxed">
               {lastScanDescription}
             </p>
@@ -49,17 +49,17 @@ export default function DuplicateIntroState({
           {canRestore && (
             <button
               onClick={onRestoreLastScan}
-              className="px-4 py-2 text-body-lg font-semibold rounded-xl text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.25)] transition-all duration-180 hover:brightness-110 active:scale-[0.98]"
+              className="inline-flex h-9 items-center justify-center rounded-md px-4 text-body font-semibold text-[var(--accent-contrast)] bg-[var(--accent-blue)] shadow-lg transition-all duration-180 hover:brightness-110 active:scale-[0.98]"
             >
               接着上次看
             </button>
           )}
           <button
             onClick={onRecheck}
-            className={`px-5 py-2 text-body-lg rounded-xl transition-all duration-180 active:scale-[0.98] ${
+            className={`inline-flex h-9 items-center justify-center rounded-md px-5 text-body transition-all duration-180 active:scale-[0.98] ${
               canRestore
                 ? 'font-medium text-[var(--text-secondary)] border border-[var(--border-default)] bg-[var(--bg-glass)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)]'
-                : 'font-semibold text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.25)] hover:brightness-110'
+                : 'font-semibold text-[var(--accent-contrast)] bg-[var(--accent-blue)] shadow-lg hover:brightness-110'
             }`}
           >
             {canRestore ? '重新检测' : '开始检测'}

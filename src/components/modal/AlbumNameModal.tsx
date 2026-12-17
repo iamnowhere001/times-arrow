@@ -128,7 +128,7 @@ const AlbumNameModal: React.FC<AlbumNameModalProps> = ({
           disabled={!canSubmit}
           className={`px-6 py-2.5 text-body-lg font-semibold rounded-xl transition-all duration-180 ${
             canSubmit
-              ? 'text-[var(--accent-contrast)] bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] shadow-lg shadow-[rgba(var(--accent-blue-rgb),0.3)] active:scale-[0.98]'
+              ? 'text-[var(--accent-contrast)] bg-[var(--accent-blue)] shadow-lg active:scale-[0.98]'
               : 'text-[var(--text-quaternary)] bg-[var(--bg-input)] border border-[var(--border-subtle)] cursor-not-allowed'
           }`}
         >

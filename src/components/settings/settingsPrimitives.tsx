@@ -33,7 +33,7 @@ const ACTION_BASE =
   'inline-flex shrink-0 items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-body font-medium transition-all duration-120 outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.5)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40';
 
 /** 次级动作：设置里 90% 的按钮。悬停才给琥珀，静态保持中性，不与内容抢注意力 */
-export const ACTION_SECONDARY = `${ACTION_BASE} border border-[var(--border-default)] bg-[var(--bg-glass)] text-[var(--text-secondary)] hover:border-[rgba(var(--accent-blue-rgb),0.4)] hover:bg-[rgba(var(--accent-blue-rgb),0.1)] hover:text-[var(--accent-blue)]`;
+export const ACTION_SECONDARY = `${ACTION_BASE} border border-[var(--border-default)] bg-[var(--bg-glass)] text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]`;
 
 /**
  * 主动作：只给「还没配置、需要你处理」的那一项（未配置密钥的 AI 分析）。
@@ -43,7 +43,7 @@ export const ACTION_PRIMARY = `${ACTION_BASE} bg-[var(--accent-blue)] text-[var(
 
 /** 三级动作：缓存面板内部，只考文字与悬停底的层级。仍按 12px 起 —— 11px 的可点文字太轻 */
 export const ACTION_QUIET =
-  'inline-flex shrink-0 items-center gap-1 rounded-xs px-2 py-1 text-body font-medium text-[var(--text-tertiary)] transition-colors duration-120 outline-hidden hover:bg-[var(--bg-glass-hover)] hover:text-[var(--accent-blue)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.5)] disabled:pointer-events-none disabled:opacity-40';
+  'inline-flex shrink-0 items-center gap-1 rounded-xs px-2 py-1 text-body font-medium text-[var(--text-tertiary)] transition-colors duration-120 outline-hidden hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.5)] disabled:pointer-events-none disabled:opacity-40';
 
 /* ------------------------------------------------------------------ */
 /* 分组标题与行                                                        */

@@ -21,9 +21,9 @@ const DragOverlay: React.FC<DragOverlayProps> = ({ mounted, active }) => {
       className={`fixed inset-0 z-50 bg-[var(--bg-overlay)] flex items-center justify-center pointer-events-none transition-opacity duration-180 ease-entrance ${active ? 'opacity-100' : 'opacity-0'}`}
     >
       <div
-        className={`glass-surface glass-surface--strong rounded-3xl p-14 text-center transition-[transform,opacity] duration-180 ease-entrance ${active ? 'scale-100 opacity-100' : 'scale-[0.98] opacity-0'}`}
+        className={`glass-surface glass-surface--strong rounded-2xl p-14 text-center transition-[transform,opacity] duration-180 ease-entrance ${active ? 'scale-100 opacity-100' : 'scale-[0.98] opacity-0'}`}
       >
-        <div className="w-24 h-24 mx-auto mb-8 rounded-full bg-[rgba(var(--accent-blue-rgb),0.12)] flex items-center justify-center shadow-xl shadow-[rgba(var(--accent-blue-rgb),0.15)]">
+        <div className="w-24 h-24 mx-auto mb-8 rounded-full bg-[rgba(var(--accent-blue-rgb),0.12)] flex items-center justify-center shadow-xl">
           <svg
             className="w-12 h-12 text-[var(--accent-blue)]"
             fill="none"

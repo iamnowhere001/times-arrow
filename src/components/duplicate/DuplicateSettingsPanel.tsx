@@ -117,7 +117,7 @@ export default function DuplicateSettingsPanel({
                 onClick={() => onScopeChange(value)}
                 className={`flex-1 px-3 py-1.5 text-caption font-medium rounded-lg transition-all ${
                   scope === value
-                    ? 'bg-[linear-gradient(135deg,var(--accent-blue),var(--accent-blue-hover))] text-[var(--accent-contrast)] shadow-xs'
+                    ? 'bg-[var(--accent-blue)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] hover:bg-[var(--bg-glass)]'
                 }`}
               >

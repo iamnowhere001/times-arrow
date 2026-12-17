@@ -53,13 +53,13 @@ const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
         <div className="mt-3 h-1 overflow-hidden rounded-full bg-[var(--bg-glass-hover)]">
           {hasTotal ? (
             <div
-              className="h-full rounded-full bg-[linear-gradient(90deg,var(--accent-blue),var(--accent-cyan))] transition-[width] duration-320 ease-out"
+              className="h-full rounded-full bg-[var(--accent-blue)] transition-[width] duration-320 ease-out"
               style={{ width: `${Math.max(2, percent)}%` }}
             />
           ) : (
             // 总数未知：一条滑动的光带，只说明「在处理」，不给假的百分比
             <div
-              className="h-full rounded-full bg-[linear-gradient(90deg,transparent,var(--accent-cyan),transparent)]"
+              className="h-full rounded-full bg-[var(--accent-blue)] opacity-60"
               style={{ width: '33%', animation: 'loadingSlide 1.4s ease-in-out infinite' }}
             />
           )}

@@ -54,7 +54,7 @@ export const AudioInfoPanel: React.FC<AudioInfoPanelProps> = ({
   const hasTags = Boolean(tags && (tags.title || tags.artist || tags.album));
 
   return (
-    <div className="border-t border-[var(--border-subtle)] pt-4 animate-fadeIn">
+    <div className="border-t-[0.5px] border-[var(--border-hairline)] pt-4 animate-fadeIn">
       <label className="section-label">音频信息</label>
 
       {hasTags && (

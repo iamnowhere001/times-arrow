@@ -235,10 +235,10 @@ const Sidebar: React.FC<SidebarProps> = ({
           顶带只留红绿灯、拖拽区与右端两个常驻位（更新 / 导入）。
           磨砂玻璃栏不再给顶带铺实色与底线：整栏要从头到尾是一块连续的玻璃，
           顶带一旦有自己的底色和横线，玻璃在 40px 处就被「截断」成两段。
-          高度仍与右邻 Toolbar 对齐（40px），红绿灯才不会错位。
+          高度与右邻 Toolbar 统一为 48px，红绿灯才不会错位，整屏首行也落在同一条基线上。
         */}
         <div
-          className={`app-drag flex h-11 shrink-0 items-center justify-end gap-2 pr-3 ${
+          className={`app-drag flex h-12 shrink-0 items-center justify-end gap-2 pr-3 ${
             hasMacTrafficLights ? 'pl-[var(--sidebar-safe-left)]' : ''
           }`}
         >
@@ -363,14 +363,14 @@ const Sidebar: React.FC<SidebarProps> = ({
           原先这里放外观三段控件，「帮助」组放快捷键与关于 —— 三者都是应用级配置，
           现在统一收进设置模块（通用 / 外观 / 快捷键 / 关于），主侧栏回归「只看照片」。
         */}
-        <div className="shrink-0 border-t border-[var(--border-subtle)] px-3 py-2.5">
+        <div className="shrink-0 border-t border-[var(--border-hairline)] px-3 py-2.5">
           <button
             type="button"
             onClick={onOpenSettings}
             title="通用、外观、快捷键与关于"
-            className="group flex w-full items-center gap-2.5 rounded-sm px-3 py-2 text-body font-medium text-[var(--text-secondary)] transition-all duration-120 hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] active:scale-[0.99] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
+            className="group flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-[var(--text-secondary)] transition-all duration-120 hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] active:scale-[0.99] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
           >
-            <span className="shrink-0 text-[var(--text-tertiary)] group-hover:text-[var(--accent-cyan)]">
+            <span className="shrink-0 text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]">
               <SettingsIcon />
             </span>
             设置

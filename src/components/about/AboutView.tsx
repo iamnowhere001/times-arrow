@@ -41,18 +41,18 @@ interface AboutViewProps {
   onCancelDownload: () => void;
 }
 
-const CARD = 'rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5';
+const CARD = 'rounded-md border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5';
 
 /** 品牌图标：直接引用唯一的图标源文件，不在渲染层复制一份 SVG */
 const APP_ICON = new URL('../../../build/icon-source.svg', import.meta.url).href;
 
 /** 行卡片：左侧标题 + 说明，右侧一个动作，参照「关于」页的更新列表样式 */
-const ROW_CARD = 'rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5';
+const ROW_CARD = 'rounded-md border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5';
 const ROW_ACTION =
-  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[9px] border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-micro font-medium text-[var(--text-primary)] transition-all duration-120 outline-hidden hover:border-[rgba(var(--accent-blue-rgb),0.35)] hover:bg-[rgba(var(--accent-blue-rgb),0.1)] hover:text-[var(--accent-blue)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-sm border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-micro font-medium text-[var(--text-primary)] transition-all duration-120 outline-hidden hover:border-[var(--border-hover)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] disabled:cursor-not-allowed disabled:opacity-50';
 /** 一键更新是这一页唯一的主操作：实心主色，与「检查更新 / 取消」区分开 */
 const ROW_PRIMARY =
-  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[9px] border border-transparent bg-[var(--accent-blue)] px-3.5 py-1.5 text-micro font-semibold text-[var(--accent-contrast)] shadow-[0_2px_8px_-4px_rgba(var(--accent-blue-rgb),0.6)] transition-all duration-120 outline-hidden hover:bg-[var(--accent-blue-hover)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-sm border border-transparent bg-[var(--accent-blue)] px-3.5 py-1.5 text-micro font-semibold text-[var(--accent-contrast)] transition-all duration-120 outline-hidden hover:bg-[var(--accent-blue-hover)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] disabled:cursor-not-allowed disabled:opacity-50';
 
 const Section: React.FC<{ title: string; hint?: string; children: React.ReactNode }> = ({
   title,
@@ -86,7 +86,7 @@ const AutoCheckSwitch: React.FC<{ checked: boolean; onChange: (next: boolean) =>
     }`}
   >
     <span
-      className={`h-[15px] w-[15px] rounded-full bg-[var(--color-paper)] shadow-sm transition-transform duration-180 ease-entrance ${
+      className={`h-[15px] w-[15px] rounded-full bg-[var(--color-paper)] shadow-sm transition-transform duration-180 ease-out ${
         checked ? 'translate-x-[16px]' : 'translate-x-[1px]'
       }`}
     />
@@ -170,15 +170,15 @@ const AboutView: React.FC<AboutViewProps> = ({
             <img
               src={APP_ICON}
               alt=""
-              className="h-[72px] w-[72px] rounded-[18px] shadow-[0_6px_22px_-8px_rgba(0,0,0,0.5)]"
+              className="h-[72px] w-[72px] rounded-xl shadow-[var(--shadow-lg)]"
             />
-            <h2 className="mt-3 text-display-sm font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+            <h2 className="mt-3 font-display text-display font-medium tracking-[-0.02em] text-balance text-[var(--text-primary)]">
               {ABOUT_CONTENT.appName}
             </h2>
             <p className="mt-0.5 text-body text-[var(--text-tertiary)]">
               {ABOUT_CONTENT.appNameEn} · 版本 {version}
             </p>
-            <p className="mt-3 max-w-[56ch] text-caption leading-relaxed text-[var(--text-secondary)]">
+            <p className="mt-3 max-w-[56ch] text-pretty text-caption leading-relaxed text-[var(--text-secondary)]">
               {ABOUT_CONTENT.subtitle} · {ABOUT_CONTENT.tagline}
             </p>
           </section>
@@ -236,7 +236,7 @@ const AboutView: React.FC<AboutViewProps> = ({
                 </div>
               )}
               {hasUpdate && checkResult?.releaseNotes && !isDownloading && !isFinalizing && (
-                <pre className="m-0 mt-3 max-h-36 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 font-sans text-micro leading-relaxed text-[var(--text-secondary)]">
+                <pre className="m-0 mt-3 max-h-36 overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 font-sans text-micro leading-relaxed text-[var(--text-secondary)]">
                   {checkResult.releaseNotes}
                 </pre>
               )}
@@ -280,7 +280,7 @@ const AboutView: React.FC<AboutViewProps> = ({
             {ABOUT_CONTENT.promises.map((item) => (
               <li
                 key={item.title}
-                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-3"
+                className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-3"
               >
                 <div className="flex items-center gap-1.5 text-body font-semibold text-[var(--text-primary)]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-blue)]" />
