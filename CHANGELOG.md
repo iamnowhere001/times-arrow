@@ -84,6 +84,7 @@
 - 资产：DMG `PhotoMinder-0.7.10-arm64.dmg` **90.3MB**（94,721,122 字节），SHA256 `8dc94bf6…65699`；ZIP `PhotoMinder-0.7.10-arm64.zip` 116.2MB（121,867,889 字节），SHA256 `abd1543a…41e5ffc`；`shasum -a 256 -c` 本地复核两件均 OK，`codesign --verify --deep --strict` 通过（ad-hoc）。zip 顶层即 `PhotoMinder.app`（更新 helper 依赖此结构）。
 - DMG 挂载确认含「打开前请读.txt」（右键打开 / `xattr -cr` / SHA256 校验 / 原因说明），F92 的出包确认项延续达成。产物 `Info.plist`：`CFBundleDisplayName`「显影」、版本 `0.7.10`、`CFBundleIdentifier` `com.photominder.app`。
 - 体积较 v0.7.9：dist +11.7%、DMG +0.2%、ZIP +0.6%（体验批次的 QuickLook / 时光画廊 / 重复检测体验组件增长；无异常增长），基线条目已写入 `docs/release-baseline.json`。
+- 对外动作：annotated tag `v0.7.10` 指向 9d650dd；main 与 tag 已 push 到 `origin`；GitHub Release `485985204` `v0.7.10` 三件资产上传后远端 digest 与本地 SHA256 逐项一致，`/releases/latest` 指向 v0.7.10。
 - 待人工确认：⚠ 6 项人工清单（首启放行、主链路四步、误操作恢复、换机迁移、可用性与外观、分发完整性）仍需人做。F90 / F91 / F81 尾仍记 `[~]`（待人工走查）。
 
 ## [0.7.9] — 2026-12-16（已发布，tag `v0.7.9`）
