@@ -13,6 +13,12 @@ interface ModalShellProps {
   ariaLabel?: string;
   /** 批量操作进行中：Esc 不关闭 */
   a11yDisabled?: boolean;
+  /**
+   * 打开时的初始焦点：`first`（默认）聚焦第一个可聚焦控件；
+   * `container` 只把焦点交给对话框本身 —— 大面板（如设置）打开时若直接聚焦
+   * 搜索框，键盘焦点环会在用户还没操作前就画出一圈强调色。
+   */
+  initialFocus?: 'first' | 'container';
   /** 点击遮罩关闭（默认不关，避免误触丢下填到一半的表单） */
   closeOnOverlayClick?: boolean;
   children: React.ReactNode;
@@ -50,11 +56,18 @@ const ModalShell: React.FC<ModalShellProps> = ({
   placement = 'center',
   ariaLabel,
   a11yDisabled = false,
+  initialFocus = 'first',
   closeOnOverlayClick = false,
   children,
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
-  useModalA11y({ isOpen, onClose, containerRef: dialogRef, disabled: a11yDisabled });
+  useModalA11y({
+    isOpen,
+    onClose,
+    containerRef: dialogRef,
+    disabled: a11yDisabled,
+    initialFocus,
+  });
 
   if (!isOpen) return null;
 

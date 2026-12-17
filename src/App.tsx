@@ -176,6 +176,7 @@ const App: React.FC = () => {
     settingsEntry,
     openUpdatePage,
     handleOpenSettings,
+    rememberSettingsTab,
     handleCloseSettings,
   } = useAppSetup();
 
@@ -1450,7 +1451,11 @@ const App: React.FC = () => {
     },
     [openDataAssetsModal]
   );
-  const handleOpenDataAssets = useCallback(() => openDataAssets('operations'), [openDataAssets]);
+  // 设置页可按本机状态指定落点：有不可用来源 / 待重连标注时直接进「路径重连」，否则看最近操作
+  const handleOpenDataAssets = useCallback(
+    (tab?: 'operations' | 'relink') => openDataAssets(tab ?? 'operations'),
+    [openDataAssets]
+  );
 
   useAppMenuEvents({
     onImportPaths: handleImportPaths,
@@ -1921,6 +1926,7 @@ const App: React.FC = () => {
             hasUpdate={updateChecker.checkResult?.status === 'available'}
             initialTab={settingsEntry.tab}
             entryKey={settingsEntry.seq}
+            onTabChange={rememberSettingsTab}
           />
         </Suspense>
       )}

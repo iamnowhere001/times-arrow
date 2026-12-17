@@ -354,6 +354,7 @@ Electron 默认配置偏松，下面九个面是逐项收紧后的现状。规�
 | 导出预设与目录结构 | `src/lib/export/exportPresets.ts` + `electron/main/ipc/files.cjs` 的 `resolveExportDir` | `tests/unit/experienceBatch4.test.ts`、`export-copy.test.cjs` | 预设只是参数组合，不新增概念；保留结构按最深来源根还原相对子目录，逐段清洗并拒绝绝对路径与 `..`，落盘仍必须在已授权目标目录内 |
 | 删除前相簿影响 | `src/lib/album/albumImpact.ts` | `tests/unit/experienceBatch4.test.ts` | 只统计手动相簿（成员表），智能相簿按条件派生不计；只提示、不阻断，也不改删除语义 |
 | 地图时间范围 | `src/lib/geo/mapTimeRange.ts` | `tests/unit/experienceBatch4.test.ts` | 时间滑块默认全范围、只存会话内；没有可用时间的照片不参与范围，也不被筛选藏掉 |
+| 设置页签 / 搜索 / 快捷键筛选 | `src/lib/settings/`（`tabs.ts` / `search.ts` / `shortcuts.ts` / `radioNav.ts`） | `tests/unit/settingsSearch.test.ts` | 页签集合、导航分组与 `useAppSetup` 落点校验共用 `tabs.ts`；设置搜索按空白分词 AND 匹配并复用图库拼音表（全拼 / 首字母）；快捷键清单与键位别名下沉到 `shortcuts.ts`，设置搜索与快捷键页共用同一份匹配；单选卡片的方向键走法共用 `radioNav.ts` |
 | 音频播放列表 | `src/lib/media/audioPlaylist.ts` | `tests/unit/experienceBatch4.test.ts` | 只收当前曲目所在文件夹的音频，按文件名自然排序，不跨文件夹拼接；切曲仍走 QuickLook 当前照片 |
 | 快照差异预览 / issue 草稿 | `electron/main/config-backup.cjs` 的 `preview`、`electron/main/diagnostics.cjs` 的 `buildIssueDraft` | `config-backup.test.cjs`、`diagnostics.test.cjs` | 预览只读、只比配置规模，不读照片；草稿只复用已脱敏报告，不含照片路径、家目录与密钥 |
 

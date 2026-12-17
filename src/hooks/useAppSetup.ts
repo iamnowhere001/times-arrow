@@ -6,11 +6,11 @@
  * 与首启落盘口径收在一处，App 只保留与导入、菜单、Esc 的接线。
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { savePersistedConfig } from '@/lib/persistence/persistence';
+import { isSettingsTab, type SettingsTab } from '@/lib/settings/tabs';
 
-/** 设置面板可落的页签（与 SettingsView 的页签集合一致；hooks 不反向依赖组件类型） */
-export type SettingsTab = 'general' | 'appearance' | 'shortcuts' | 'changelog' | 'about';
+export type { SettingsTab };
 
 export interface SettingsEntry {
   tab: SettingsTab;
@@ -30,6 +30,8 @@ export interface AppSetupResult {
   openUpdatePage: () => void;
   /** 打开设置：同一函数既是菜单事件落点也是侧栏按钮 onClick（入参可能是 MouseEvent） */
   handleOpenSettings: (tab?: unknown) => void;
+  /** 设置页内切页签时记下，下次从侧栏打开时落回上次停留的那一页（会话内） */
+  rememberSettingsTab: (tab: SettingsTab) => void;
   /** 关闭设置面板：只收起它，主内容区与滚动位置原样保留 */
   handleCloseSettings: () => void;
 }
@@ -62,12 +64,17 @@ export function useAppSetup(): AppSetupResult {
     setSettingsEntry((current) => ({ tab: 'about', seq: current.seq + 1, open: true }));
   }, []);
 
+  /** 上次停留的页签（会话内）：与 macOS 系统设置一致，重新打开落在上次那一页 */
+  const lastTabRef = useRef<SettingsTab>('general');
+  const rememberSettingsTab = useCallback((tab: SettingsTab) => {
+    lastTabRef.current = tab;
+  }, []);
+
   const handleOpenSettings = useCallback((tab?: unknown) => {
-    const valid =
-      tab === 'general' || tab === 'appearance' || tab === 'shortcuts' || tab === 'about';
+    // 入参可能是 MouseEvent（侧栏按钮 onClick）：只认合法的页签字符串
+    const target = isSettingsTab(tab) ? tab : lastTabRef.current;
     setSettingsEntry((current) => ({
-      // `valid` 收窄之后 tab 已经是那四个字面量之一，不需要再断言一次
-      tab: valid ? tab : 'general',
+      tab: target,
       seq: current.seq + 1,
       open: true,
     }));
@@ -98,6 +105,7 @@ export function useAppSetup(): AppSetupResult {
     settingsEntry,
     openUpdatePage,
     handleOpenSettings,
+    rememberSettingsTab,
     handleCloseSettings,
   };
 }

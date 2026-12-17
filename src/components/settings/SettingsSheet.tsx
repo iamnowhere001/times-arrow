@@ -45,6 +45,9 @@ const SettingsSheet: React.FC<SettingsSheetProps> = ({
     /* 80：设置与数据与备份同档，都可能在别的弹窗之上打开（如设置里再开 AI 设置） */
     zIndex={80}
     a11yDisabled={suspended}
+    /* 打开时焦点交给对话框本身，而不是自动聚焦搜索框：用户还没操作，不该先亮一圈焦点环。
+       Tab 第一下仍会进搜索框，⌘F 也直接聚焦它 */
+    initialFocus="container"
     ariaLabel="设置"
     panelClassName="glass-surface glass-surface--strong rounded-2xl w-[860px] max-w-[92vw] h-[640px] max-h-[88vh] overflow-hidden animate-scaleIn flex flex-col"
   >

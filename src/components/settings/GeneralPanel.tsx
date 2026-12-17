@@ -4,7 +4,6 @@ import { clearAiCache, clearRuntimeCache, clearThumbCache } from '@/lib/dataAsse
 import { formatBytes } from '@/lib/format/format';
 import { useSettingsOverview } from '@/hooks/useSettingsOverview';
 import {
-  ACTION_PRIMARY,
   ACTION_QUIET,
   ACTION_SECONDARY,
   CARD,
@@ -41,7 +40,10 @@ import {
 export type Notify = (message: string, type: 'success' | 'info' | 'error' | 'warning') => void;
 
 interface GeneralPanelProps {
-  onOpenDataAssets: () => void;
+  /** 面板之上又开了别的弹层（AI 设置 / 数据与备份）：关掉后要重取本机状态 */
+  suspended?: boolean;
+  /** 打开数据与备份；可按当前状态直接落到「路径重连」 */
+  onOpenDataAssets: (tab?: 'operations' | 'relink') => void;
   onOpenAiSettings: () => void;
   onAiCacheCleared: () => void;
   onNotify: Notify;
@@ -57,17 +59,28 @@ interface FactItem {
   tone?: 'neutral' | 'warning' | 'danger' | 'success';
 }
 
-/** 事实之间用中点分隔；某项为 warning 时它自己带色，不做整行染色 */
+/**
+ * 事实之间用中点分隔；某项为 warning 时它自己带色，不做整行染色。
+ * 用 span（display:flex）而不是 div：它渲染在整行 `<button>` 内部，
+ * button 只允许 phrasing 内容。
+ */
 const Facts: React.FC<{ items: FactItem[] }> = ({ items }) => (
-  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+  <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
     {items.map((item, index) => (
       <React.Fragment key={item.key}>
         {index > 0 && <FactDot />}
         <Fact tone={item.tone}>{item.label}</Fact>
       </React.Fragment>
     ))}
-  </div>
+  </span>
 );
+
+/** 相对时间的「最近」表述：`刚刚` 拼成「最近 刚刚」读起来像口吃，单独给一句 */
+const latestSnapshotLabel = (timestamp: number): string | null => {
+  const ago = relativeTime(timestamp);
+  if (!ago) return null;
+  return ago === '刚刚' ? '刚刚更新' : `最近更新 ${ago}`;
+};
 
 /* ------------------------------------------------------------------ */
 /* 缓存面板                                                            */
@@ -141,12 +154,14 @@ const CachePanel: React.FC<CachePanelProps> = ({
       // 主进程已删盘；渲染层内存副本与照片上的 AI 字段同步清掉，
       // 否则界面会继续显示已经不存在的结果，和「清空」自相矛盾
       onAiCacheCleared();
-      onNotify(
-        res.data.removed > 0
-          ? `已清空 ${res.data.removed} 条 AI 分析结果`
-          : '没有可清空的 AI 分析结果',
-        res.data.removed > 0 ? 'success' : 'info'
-      );
+      const { removed, freedBytes } = res.data;
+      if (removed > 0) {
+        onNotify(`已清空 ${removed} 条 AI 分析结果`, 'success');
+      } else if (freedBytes > 0) {
+        onNotify('AI 分析缓存已是空的，已清理缓存文件', 'info');
+      } else {
+        onNotify('没有可清空的 AI 分析结果', 'info');
+      }
       await onRefresh();
     } finally {
       setBusy(null);
@@ -177,7 +192,8 @@ const CachePanel: React.FC<CachePanelProps> = ({
     );
   }
 
-  if (error || !health) {
+  // 只有「完全没有报告」才把整块换成错误页；有旧报告时继续显示数据，错误另起一行说明
+  if (!health) {
     return (
       <div className="border-t border-[var(--border-subtle)] px-4 py-4">
         <p role="alert" className="text-body leading-relaxed text-[var(--accent-pink)]">
@@ -201,6 +217,21 @@ const CachePanel: React.FC<CachePanelProps> = ({
 
   return (
     <div className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] bg-[var(--bg-glass)]">
+      {error && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2">
+          <p role="status" className="text-micro leading-relaxed text-[var(--accent-orange)]">
+            刷新失败，以下为上一次的统计：{error}
+          </p>
+          <button
+            type="button"
+            className={ACTION_QUIET}
+            disabled={disabled}
+            onClick={() => void onRefresh()}
+          >
+            重试
+          </button>
+        </div>
+      )}
       {/* 缩略图：唯一有预算上限的一类，用量条比数字更能说明「快满了」 */}
       <section className="px-4 py-3.5">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -237,7 +268,7 @@ const CachePanel: React.FC<CachePanelProps> = ({
         </div>
         <p className="mt-1.5 text-micro leading-relaxed text-[var(--text-tertiary)]">
           {ratio >= 0.8
-            ? '已接近预算上限，启动时会自动修剪最久未访问的那部分。'
+            ? '已接近预算上限；超出后会在启动时自动修剪最久未访问的那部分。'
             : '超出预算时按最久未访问自动修剪；清理后浏览时按需重建，不影响照片与标注。'}
         </p>
       </section>
@@ -247,7 +278,7 @@ const CachePanel: React.FC<CachePanelProps> = ({
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h3 className="text-body font-semibold text-[var(--text-primary)]">AI 分析缓存</h3>
           <span className="font-numeric text-micro tabular-nums text-[var(--text-tertiary)]">
-            {formatBytes(aiItem?.bytes ?? 0, 1)}
+            {aiItem ? formatBytes(aiItem.bytes, 1) : '暂无结果'}
           </span>
           <button
             type="button"
@@ -263,7 +294,7 @@ const CachePanel: React.FC<CachePanelProps> = ({
         </p>
       </section>
 
-      {/* 运行缓存：这一项原先只在「数据与备份 → 健康」里，设个置页找不到 */}
+      {/* 运行缓存：这一项原先只在「数据与备份 → 健康」里，设置页找不到 */}
       <section className="px-4 py-3.5">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h3 className="text-body font-semibold text-[var(--text-primary)]">运行缓存</h3>
@@ -283,10 +314,10 @@ const CachePanel: React.FC<CachePanelProps> = ({
       </section>
 
       <div className="flex items-center gap-1.5 px-4 py-2.5">
-        <span className="font-numeric text-micro tabular-nums text-[var(--text-quaternary)]">
+        <span className="font-numeric text-micro tabular-nums text-[var(--text-tertiary)]">
           本机数据合计 {formatBytes(storage.totalBytes, 1)}
         </span>
-        <span className="text-micro text-[var(--text-quaternary)]">（不含照片与备份）</span>
+        <span className="text-micro text-[var(--text-tertiary)]">（不含照片与备份）</span>
       </div>
     </div>
   );
@@ -297,12 +328,13 @@ const CachePanel: React.FC<CachePanelProps> = ({
 /* ------------------------------------------------------------------ */
 
 export const GeneralPanel: React.FC<GeneralPanelProps> = ({
+  suspended = false,
   onOpenDataAssets,
   onOpenAiSettings,
   onAiCacheCleared,
   onNotify,
 }) => {
-  const { health, healthError, ai, loading, refresh } = useSettingsOverview();
+  const { health, healthError, ai, aiError, loading, refresh } = useSettingsOverview(suspended);
   const [cacheOpen, setCacheOpen] = useState(false);
   const cachePanelRef = useRef<HTMLDivElement | null>(null);
 
@@ -322,7 +354,14 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({
       if (!panel) return;
       const scroller = panel.closest('[data-settings-scroller]');
       const fits = panel.getBoundingClientRect().height < (scroller?.clientHeight ?? 0);
-      panel.scrollIntoView({ block: fits ? 'end' : 'start', behavior: 'smooth' });
+      // 尊重系统的「减少动态效果」：JS 的 smooth 不受 CSS 的 scroll-behavior 规则影响
+      const reduceMotion =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      panel.scrollIntoView({
+        block: fits ? 'end' : 'start',
+        behavior: reduceMotion ? 'auto' : 'smooth',
+      });
     });
     return () => cancelAnimationFrame(frame);
   }, [cacheOpen]);
@@ -335,16 +374,20 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({
     if (!health) return null;
     const backups = health.config.backups.filter((item) => item.exists);
     const latest = backups.reduce((max, item) => Math.max(max, item.mtime ?? 0), 0);
-    const ago = relativeTime(latest);
+    const latestLabel = latestSnapshotLabel(latest);
     const facts: FactItem[] = [
       { key: 'snapshot', label: backups.length > 0 ? `${backups.length} 份快照` : '尚无快照' },
     ];
-    if (ago) facts.push({ key: 'latest', label: `最近 ${ago}` });
-    facts.push({
-      key: 'sources',
-      label: `来源 ${health.sources.available}/${health.sources.total} 可用`,
-      tone: health.sources.available < health.sources.total ? 'danger' : 'neutral',
-    });
+    if (latestLabel) facts.push({ key: 'latest', label: latestLabel });
+    if (health.sources.total === 0) {
+      facts.push({ key: 'sources', label: '尚未添加来源' });
+    } else {
+      facts.push({
+        key: 'sources',
+        label: `来源 ${health.sources.available}/${health.sources.total} 可用`,
+        tone: health.sources.available < health.sources.total ? 'danger' : 'neutral',
+      });
+    }
     if (health.orphans > 0) {
       facts.push({ key: 'orphans', label: `${health.orphans} 条标注待重连`, tone: 'warning' });
     }
@@ -354,14 +397,23 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({
   const aiConfigured = ai?.hasApiKey === true;
   const aiModel = ai?.model ?? ai?.defaults.model ?? '';
   const aiFacts = ((): FactItem[] | null => {
-    if (!ai) return null;
+    if (!ai) {
+      if (aiError)
+        return [{ key: 'error', label: `无法读取 AI 配置：${aiError}`, tone: 'warning' }];
+      return null;
+    }
     const facts: FactItem[] = [];
     if (aiConfigured) {
       if (aiModel) facts.push({ key: 'model', label: aiModel });
-      if (ai.maskedApiKey) facts.push({ key: 'mask', label: `密钥 ${ai.maskedApiKey}` });
-      if (ai.keySource === 'env') facts.push({ key: 'source', label: '来自环境变量' });
+      // 环境变量提供的密钥不归应用管理，显示尾号没有意义；只说明来源
+      if (ai.keySource === 'env') {
+        facts.push({ key: 'source', label: '来自环境变量' });
+      } else if (ai.maskedApiKey) {
+        facts.push({ key: 'mask', label: `密钥 ${ai.maskedApiKey}` });
+      }
     } else {
-      facts.push({ key: 'missing', label: '未设置密钥，AI 分析暂不可用', tone: 'warning' });
+      // 徽标已经写着「未配置」，这里不再重复同一句；给一个可行动的信息：默认模型
+      if (aiModel) facts.push({ key: 'model', label: `默认模型 ${aiModel}` });
     }
     // 明文与解不开是两种「能用但不该这样」，如实说明比统一显示「已配置」负责
     if (ai.keyStorage === 'plaintext') {
@@ -374,20 +426,40 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({
   })();
 
   const thumbCache = health?.thumbCache ?? null;
+  const aiCacheItem = health?.storage.items.find((item) => item.key === 'aiCache') ?? null;
   const cacheFacts = ((): FactItem[] | null => {
     if (!thumbCache) return null;
-    if (thumbCache.files === 0) return [{ key: 'empty', label: '暂无缓存' }];
-    return [
-      {
+    if (thumbCache.files === 0 && !aiCacheItem) return [{ key: 'empty', label: '暂无缓存' }];
+    const facts: FactItem[] = [];
+    if (thumbCache.files > 0) {
+      facts.push({
         key: 'bytes',
         label: `${formatBytes(thumbCache.bytes, 1)} / ${formatBytes(thumbCache.budgetBytes, 1)}`,
-      },
-      { key: 'files', label: `${thumbCache.files} 个缩略图` },
-      ...(thumbCache.corrupt > 0
-        ? [{ key: 'corrupt', label: `${thumbCache.corrupt} 个损坏`, tone: 'warning' as const }]
-        : []),
-    ];
+      });
+      facts.push({ key: 'files', label: `${thumbCache.files} 个缩略图` });
+      if (thumbCache.corrupt > 0) {
+        facts.push({ key: 'corrupt', label: `${thumbCache.corrupt} 个损坏`, tone: 'warning' });
+      }
+    }
+    if (aiCacheItem) {
+      facts.push({ key: 'ai', label: `AI 缓存 ${formatBytes(aiCacheItem.bytes, 1)}` });
+    }
+    return facts;
   })();
+
+  const hasDataWarning =
+    health !== null &&
+    (health.orphans > 0 ||
+      (health.sources.total > 0 && health.sources.available < health.sources.total));
+
+  // 数据与备份的落点：有不可用来源 / 待重连标注时直接进「路径重连」，否则看最近操作。
+  // 统计本身读不出来时整行变成「重试」，而不是带用户去一个没有数据的弹窗。
+  const dataRow =
+    healthError && !health
+      ? { label: '重试', onClick: () => void refresh() }
+      : hasDataWarning
+        ? { label: '去重连', onClick: () => onOpenDataAssets('relink') }
+        : { label: '打开', onClick: () => onOpenDataAssets('operations') };
 
   return (
     <div className={PAGE}>
@@ -411,11 +483,8 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({
                 <Fact tone="warning">{healthError ?? '本机数据统计不可用'}</Fact>
               )
             }
-            action={
-              <button type="button" onClick={onOpenDataAssets} className={ACTION_SECONDARY}>
-                打开
-              </button>
-            }
+            actionLabel={dataRow.label}
+            onClick={dataRow.onClick}
           />
           <SettingsRow
             icon={<SparklesIcon />}
@@ -429,17 +498,11 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({
                 )
               ) : undefined
             }
-            desc="兼容 OpenAI 协议的接口与 API Key，密钥只留本机，仅主动分析时联网。"
+            desc="兼容 OpenAI 协议的接口与密钥，只留本机；仅主动分析时联网。"
             meta={aiFacts ? <Facts items={aiFacts} /> : loading ? <Fact>正在读取配置…</Fact> : null}
-            action={
-              <button
-                type="button"
-                onClick={onOpenAiSettings}
-                className={aiConfigured ? ACTION_SECONDARY : ACTION_PRIMARY}
-              >
-                {aiConfigured ? 'AI 设置' : '配置 AI'}
-              </button>
-            }
+            actionLabel={aiConfigured ? 'AI 设置' : '配置 AI'}
+            actionTone={aiConfigured ? 'secondary' : 'primary'}
+            onClick={onOpenAiSettings}
           />
         </div>
       </section>
@@ -460,17 +523,10 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({
                 <Fact>{loading ? '正在统计…' : '统计不可用'}</Fact>
               )
             }
-            action={
-              <button
-                type="button"
-                onClick={() => setCacheOpen((open) => !open)}
-                aria-expanded={cacheOpen}
-                aria-controls="settings-cache-panel"
-                className={ACTION_SECONDARY}
-              >
-                {cacheOpen ? '收起' : '管理'}
-              </button>
-            }
+            actionLabel={cacheOpen ? '收起' : '管理'}
+            onClick={() => setCacheOpen((open) => !open)}
+            ariaExpanded={cacheOpen}
+            ariaControls="settings-cache-panel"
           />
           {cacheOpen && (
             <div id="settings-cache-panel" ref={cachePanelRef} className="animate-fadeIn">

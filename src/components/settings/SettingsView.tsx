@@ -5,6 +5,14 @@ import AboutView from '@/components/about/AboutView';
 import ChangelogView from '@/components/about/ChangelogView';
 import { resolveSearchResultIndex } from '@/lib/ui/searchResultNav';
 import type { GridDensity } from '@/lib/grid/gridDensity';
+import { searchSettings } from '@/lib/settings/search';
+import { countShortcutMatches } from '@/lib/settings/shortcuts';
+import {
+  SETTINGS_NAV_GROUPS,
+  SETTINGS_TABS,
+  SETTINGS_TAB_LABELS,
+  type SettingsTab,
+} from '@/lib/settings/tabs';
 import GeneralPanel from '@/components/settings/GeneralPanel';
 import AppearancePanel from '@/components/settings/AppearancePanel';
 import {
@@ -41,7 +49,6 @@ import {
 
 type Theme = 'dark' | 'light' | 'system';
 type AboutProps = ComponentProps<typeof AboutView>;
-type SettingsTab = 'general' | 'appearance' | 'shortcuts' | 'changelog' | 'about';
 type Notify = (message: string, type: 'success' | 'info' | 'error' | 'warning') => void;
 
 export type { SettingsTab };
@@ -54,10 +61,12 @@ interface SettingsViewProps {
   /** 网格间距：舒适（净 4px）/ 紧凑（净 2px） */
   gridDensity: GridDensity;
   onGridDensityChange: (density: GridDensity) => void;
-  /** 打开数据与备份弹窗（配置导入导出 / 备份 / 操作日志） */
-  onOpenDataAssets: () => void;
+  /** 打开数据与备份弹窗；可按本机状态直接落到「路径重连」 */
+  onOpenDataAssets: (tab?: 'operations' | 'relink') => void;
   /** 打开 AI 设置弹窗 */
   onOpenAiSettings: () => void;
+  /** 切页签时通知外层：下次打开设置落回这一页 */
+  onTabChange?: (tab: SettingsTab) => void;
   /** 清空 AI 分析缓存后同步渲染层内存副本（App 持有 aiCacheRef 与照片状态） */
   onAiCacheCleared: () => void;
   /** Toast 出口：缓存清理结果需要用户看见 */
@@ -90,103 +99,21 @@ interface SettingsViewProps {
 /* 导航与搜索索引                                                      */
 /* ------------------------------------------------------------------ */
 
-const TABS: { id: SettingsTab; label: string; hint: string; icon: React.ReactNode }[] = [
-  { id: 'general', label: '通用', hint: '本机数据、AI 分析与缓存', icon: <SettingsIcon /> },
-  { id: 'appearance', label: '外观', hint: '浅色 / 深色 / 跟随系统', icon: <MonitorIcon /> },
-  { id: 'shortcuts', label: '快捷键', hint: '全部键盘操作说明', icon: <KeyboardIcon /> },
-  { id: 'changelog', label: '更新日志', hint: '按版本查看全部变化', icon: <HistoryIcon /> },
-  { id: 'about', label: '关于', hint: '版本信息与更新', icon: <InfoIcon /> },
-];
-
-/**
- * 导航分两组：前三项改「怎么用」，后两项是「看」。
- *
- * 顺序与 TABS 完全一致（键盘上下移动按 TABS 走），分组只影响视觉，不引入第二套顺序 ——
- * 两处顺序一旦不同，方向键的移动就会看起来在跳。
- */
-const NAV_GROUPS: { label: string; items: SettingsTab[] }[] = [
-  { label: '应用', items: ['general', 'appearance', 'shortcuts'] },
-  { label: '信息', items: ['changelog', 'about'] },
-];
-
-const TAB_LABEL: Record<SettingsTab, string> = {
-  general: '通用',
-  appearance: '外观',
-  shortcuts: '快捷键',
-  changelog: '更新日志',
-  about: '关于',
+/** 页签的图标与悬停提示；页签集合与显示名来自 `lib/settings/tabs` 的单一事实源 */
+const TAB_META: Record<SettingsTab, { hint: string; icon: React.ReactNode }> = {
+  general: { hint: '本机数据、AI 分析与缓存', icon: <SettingsIcon /> },
+  appearance: { hint: '浅色 / 深色 / 跟随系统', icon: <MonitorIcon /> },
+  shortcuts: { hint: '全部键盘操作说明', icon: <KeyboardIcon /> },
+  changelog: { hint: '按版本查看全部变化', icon: <HistoryIcon /> },
+  about: { hint: '版本信息与更新', icon: <InfoIcon /> },
 };
 
-interface SearchEntry {
-  tab: SettingsTab;
-  label: string;
-  meta: string;
-  keywords: string;
-}
-
-/** 扁平检索表：让「搜索设置」直接命中某一项，而不是只匹配五个分栏名 */
-const SEARCH_ENTRIES: SearchEntry[] = [
-  {
-    tab: 'general',
-    label: '数据与备份',
-    meta: '导入导出 · 快照 · 重连 · 日志',
-    keywords: '数据 备份 快照 恢复 导入 导出 配置 路径 重连 操作日志 撤销 诊断包',
-  },
-  {
-    tab: 'general',
-    label: 'AI 分析',
-    meta: 'AI 接口 · API Key',
-    keywords: 'ai 分析 密钥 key 配置 openai 兼容 接口 联网 描述 标签 模型',
-  },
-  {
-    tab: 'general',
-    label: '缓存管理',
-    meta: '缩略图 · AI 结果 · 运行缓存',
-    keywords: '缓存 清理 清空 缩略图 ai 结果 运行缓存 网页 脚本 存储 空间 释放 占用',
-  },
-  {
-    tab: 'appearance',
-    label: '主题模式',
-    meta: '浅色 · 深色 · 跟随系统',
-    keywords: '外观 主题 浅色 深色 暗黑 明亮 跟随系统 颜色 相纸',
-  },
-  {
-    tab: 'appearance',
-    label: '网格间距',
-    meta: '舒适 · 紧凑',
-    keywords: '网格 间距 留白 密度 紧凑 舒适 照片 大小',
-  },
-  {
-    tab: 'appearance',
-    label: '减少透明度',
-    meta: '玻璃材质 · 实色底',
-    keywords: '透明度 玻璃 毛玻璃 材质 实色 对比度 辅助功能',
-  },
-  {
-    tab: 'shortcuts',
-    label: '快捷键',
-    meta: '主视图 · 预览 · 播放',
-    keywords: '快捷键 键盘 按键 组合键 操作 shift esc space',
-  },
-  {
-    tab: 'about',
-    label: '版本与更新',
-    meta: '检查 · 下载 · 安装',
-    keywords: '关于 版本 更新 升级 检查 下载 安装 重启 发布 github',
-  },
-  {
-    tab: 'changelog',
-    label: '更新日志',
-    meta: '全部版本 · 逐版要点',
-    keywords: '更新日志 更新记录 版本 变化 变更 历史 release changelog',
-  },
-  {
-    tab: 'about',
-    label: '功能与特色',
-    meta: '主要功能 · 操作技巧',
-    keywords: '功能 特色 技巧 介绍 隐私 联网 定位',
-  },
-];
+const TABS: { id: SettingsTab; label: string; hint: string; icon: React.ReactNode }[] =
+  SETTINGS_TABS.map((id) => ({
+    id,
+    label: SETTINGS_TAB_LABELS[id],
+    ...TAB_META[id],
+  }));
 
 /* ------------------------------------------------------------------ */
 /* 搜索框                                                              */
@@ -226,6 +153,9 @@ const SearchField: React.FC<SearchFieldProps> = ({
       type="text"
       value={value}
       autoFocus={autoFocus}
+      /* 有内容时才接管 Esc（清空输入）：ModalShell 的 Esc 监听在捕获阶段，
+         只有带 data-esc-local 的控件能让它让路；空值时去掉标记，Esc 恢复「关闭面板」 */
+      data-esc-local={value ? '' : undefined}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={(event) => {
         // Esc 只清空搜索，不冒泡到全局「Esc 返回图库」
@@ -238,14 +168,14 @@ const SearchField: React.FC<SearchFieldProps> = ({
       }}
       placeholder={placeholder}
       aria-label={ariaLabel}
-      className="h-8 w-full rounded-sm border border-[var(--border-subtle)] bg-[var(--bg-glass)] pl-8 pr-9 text-body text-[var(--text-primary)] outline-hidden transition-colors duration-120 placeholder:text-[var(--text-quaternary)] hover:border-[var(--border-default)] focus:border-[rgba(var(--accent-blue-rgb),0.45)] focus:bg-[var(--bg-input)]"
+      className="settings-search-input h-8 w-full rounded-sm border border-[var(--border-subtle)] bg-[var(--bg-glass)] pl-8 pr-9 text-body text-[var(--text-primary)] outline-hidden transition-colors duration-120 placeholder:text-[var(--text-quaternary)] hover:border-[var(--border-default)] focus:border-[rgba(var(--accent-blue-rgb),0.45)] focus:bg-[var(--bg-input)]"
     />
     {value ? (
       <button
         type="button"
         onClick={() => onChange('')}
         aria-label="清空搜索"
-        className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-md text-body-lg text-[var(--text-quaternary)] transition-colors duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-secondary)]"
+        className="absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-sm text-body-lg text-[var(--text-tertiary)] transition-colors duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
       >
         ×
       </button>
@@ -266,8 +196,12 @@ const SearchField: React.FC<SearchFieldProps> = ({
 /* 快捷键页                                                            */
 /* ------------------------------------------------------------------ */
 
-const ShortcutsPanel: React.FC = () => {
-  const [query, setQuery] = useState('');
+const ShortcutsPanel: React.FC<{ initialQuery?: string }> = ({ initialQuery = '' }) => {
+  const [query, setQuery] = useState(initialQuery);
+  // 从设置搜索结果点进来时带着筛选词；已在快捷键页时再次搜索也要更新
+  useEffect(() => {
+    setQuery(initialQuery);
+  }, [initialQuery]);
   return (
     <div className={PAGE}>
       <PageHeading
@@ -311,6 +245,7 @@ export default function SettingsView({
   onOpenAiSettings,
   onAiCacheCleared,
   onNotify = () => {},
+  onTabChange,
   onBack,
   hasUpdate,
   initialTab = 'general',
@@ -321,7 +256,10 @@ export default function SettingsView({
   const isSheet = variant === 'sheet';
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [query, setQuery] = useState('');
+  /** 从设置搜索跳到快捷键页时带过去的筛选词 */
+  const [shortcutFilter, setShortcutFilter] = useState('');
   const searchRef = useRef<HTMLInputElement | null>(null);
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
   /** 搜索结果按钮的引用：键盘上下键要能真正把焦点移过去 */
   const resultRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -329,6 +267,18 @@ export default function SettingsView({
   useEffect(() => {
     setTab(initialTab);
   }, [entryKey, initialTab]);
+
+  // 通知外层记下当前页签：下次从侧栏打开设置落回这一页（与 macOS 系统设置一致）
+  useEffect(() => {
+    onTabChange?.(tab);
+  }, [onTabChange, tab]);
+
+  // 切页签回到顶部：滚动容器在外层，不重置的话从「展开缓存」的通用页切到外观页
+  // 会直接停在页面中段（浏览器会保留同一滚动容器的 scrollTop）
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (scroller) scroller.scrollTop = 0;
+  }, [tab]);
 
   // ⌘F：把焦点送到搜索框并全选，重新输入一条即可覆盖上一次查询
   useEffect(() => {
@@ -346,16 +296,22 @@ export default function SettingsView({
   }, [suspended]);
 
   const trimmedQuery = query.trim().toLowerCase();
-  const results = useMemo(() => {
-    if (!trimmedQuery) return [];
-    return SEARCH_ENTRIES.filter((entry) =>
-      `${entry.label} ${entry.meta} ${entry.keywords}`.toLowerCase().includes(trimmedQuery)
-    );
-  }, [trimmedQuery]);
+  const results = useMemo(() => (trimmedQuery ? searchSettings(trimmedQuery) : []), [trimmedQuery]);
+  /** 快捷键行命中的数量：命中时在结果末尾附一条「去快捷键页按此筛选」 */
+  const shortcutHits = useMemo(
+    () => (trimmedQuery ? countShortcutMatches(trimmedQuery) : 0),
+    [trimmedQuery]
+  );
+  const totalResults = results.length + (shortcutHits > 0 ? 1 : 0);
 
-  const goToTab = useCallback((next: SettingsTab) => {
+  const goToTab = useCallback((next: SettingsTab, shortcutQuery?: string) => {
     setTab(next);
     setQuery('');
+    setShortcutFilter(next === 'shortcuts' ? (shortcutQuery ?? '') : '');
+    // 同页跳转（搜索命中当前页）也要回到顶部：否则内容停在上次滚到的位置，
+    // 用户点了结果却看不到目标那一行。切到别的页时 effect 会再兜一次
+    const scroller = scrollerRef.current;
+    if (scroller) scroller.scrollTop = 0;
     requestAnimationFrame(() =>
       document.getElementById(`settings-tab-${next}`)?.focus({ preventScroll: true })
     );
@@ -369,16 +325,17 @@ export default function SettingsView({
   // 不用先按 Tab 绕过几个分栏按钮才摸到结果。
   const handleSearchKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
-      if (!trimmedQuery || results.length === 0) return;
+      if (!trimmedQuery || totalResults === 0) return;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
-        focusResultAt(event.key === 'ArrowDown' ? 0 : results.length - 1);
+        focusResultAt(event.key === 'ArrowDown' ? 0 : totalResults - 1);
       } else if (event.key === 'Enter') {
         event.preventDefault();
-        goToTab(results[0].tab);
+        if (results.length > 0) goToTab(results[0].tab);
+        else goToTab('shortcuts', trimmedQuery);
       }
     },
-    [focusResultAt, goToTab, results, trimmedQuery]
+    [focusResultAt, goToTab, results, totalResults, trimmedQuery]
   );
 
   // 左侧导航的键盘走法：非搜索态在页签间循环；搜索态在结果列表里循环。
@@ -394,7 +351,7 @@ export default function SettingsView({
         const current = resultRefs.current.indexOf(
           document.activeElement as HTMLButtonElement | null
         );
-        const next = resolveSearchResultIndex(current, key, results.length);
+        const next = resolveSearchResultIndex(current, key, totalResults);
         if (next >= 0) focusResultAt(next);
         return;
       }
@@ -407,7 +364,7 @@ export default function SettingsView({
             : (current + (key === 'ArrowDown' ? 1 : -1) + TABS.length) % TABS.length;
       goToTab(TABS[nextIndex].id);
     },
-    [focusResultAt, goToTab, results.length, tab, trimmedQuery]
+    [focusResultAt, goToTab, tab, totalResults, trimmedQuery]
   );
 
   const version = about.currentVersion;
@@ -421,9 +378,10 @@ export default function SettingsView({
         type="button"
         role="tab"
         aria-selected={active}
+        aria-controls={`settings-panel-${item.id}`}
         tabIndex={active ? 0 : -1}
         title={item.hint}
-        onClick={() => setTab(item.id)}
+        onClick={() => goToTab(item.id)}
         onKeyDown={handleNavKeyDown}
         className={`group mb-0.5 flex w-full items-center gap-2.5 rounded-sm px-2.5 py-[7px] text-body font-medium transition-colors duration-120 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.5)] ${
           active
@@ -443,10 +401,11 @@ export default function SettingsView({
         </span>
         {item.label}
         {item.id === 'about' && hasUpdate && (
-          <span
-            className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--accent-blue)]"
-            title="有新版本"
-          />
+          <span className="ml-auto flex items-center" title="有新版本">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--accent-blue)]" />
+            {/* 圆点是纯视觉标记：读屏靠这行隐藏文字知道「有新版本」 */}
+            <span className="sr-only">有新版本可用</span>
+          </span>
         )}
       </button>
     );
@@ -483,12 +442,12 @@ export default function SettingsView({
           className="min-h-0 flex-1 overflow-y-auto custom-scrollbar px-2 pb-2"
         >
           {trimmedQuery ? (
-            results.length === 0 ? (
+            totalResults === 0 ? (
               <div className="px-2 py-8 text-center">
-                <p className="text-body leading-relaxed text-[var(--text-quaternary)]">
+                <p className="text-body leading-relaxed text-[var(--text-secondary)]">
                   没有匹配「{query.trim()}」的设置项
                 </p>
-                <p className="mt-1.5 text-micro leading-relaxed text-[var(--text-quaternary)]">
+                <p className="mt-1.5 text-micro leading-relaxed text-[var(--text-tertiary)]">
                   试试：备份、缓存、主题、密钥
                 </p>
               </div>
@@ -496,8 +455,8 @@ export default function SettingsView({
               <>
                 {/* 搜索是「导航过滤」而不是「就地过滤」：点结果会跳到那一页，
                     不是把右侧缩成匹配项。既然行为不同，就得在这里说明一句 */}
-                <p className="px-2.5 pb-1 text-micro text-[var(--text-quaternary)]">
-                  {results.length} 项 · 点击跳到所在页
+                <p className="px-2.5 pb-1 text-micro text-[var(--text-tertiary)]">
+                  {totalResults} 项 · 点击跳到所在页
                 </p>
                 <ul aria-label="搜索结果" className="space-y-0.5">
                   {results.map((entry, index) => (
@@ -518,17 +477,41 @@ export default function SettingsView({
                             {entry.meta}
                           </span>
                         </span>
-                        <span className="shrink-0 text-micro text-[var(--text-quaternary)]">
-                          {TAB_LABEL[entry.tab]}
+                        <span className="shrink-0 text-micro text-[var(--text-tertiary)]">
+                          {SETTINGS_TAB_LABELS[entry.tab]}
                         </span>
                       </button>
                     </li>
                   ))}
+                  {shortcutHits > 0 && (
+                    <li>
+                      <button
+                        ref={(node) => {
+                          resultRefs.current[results.length] = node;
+                        }}
+                        type="button"
+                        onClick={() => goToTab('shortcuts', trimmedQuery)}
+                        className="group flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left transition-colors duration-120 outline-hidden hover:bg-[var(--bg-sidebar-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.5)]"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-body font-medium text-[var(--text-primary)]">
+                            快捷键匹配
+                          </span>
+                          <span className="mt-0.5 block truncate text-micro text-[var(--text-tertiary)]">
+                            匹配 {shortcutHits} 项 · 点击后筛选
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-micro text-[var(--text-tertiary)]">
+                          {SETTINGS_TAB_LABELS.shortcuts}
+                        </span>
+                      </button>
+                    </li>
+                  )}
                 </ul>
               </>
             )
           ) : (
-            NAV_GROUPS.map((group) => (
+            SETTINGS_NAV_GROUPS.map((group) => (
               <div key={group.label} role="presentation" className="mb-3 last:mb-0">
                 <p className="section-label px-2.5 pb-1">{group.label}</p>
                 {group.items.map((id) => {
@@ -577,17 +560,23 @@ export default function SettingsView({
         </header>
 
         <div
+          ref={scrollerRef}
           data-settings-scroller=""
           className="flex min-h-0 flex-1 flex-col overflow-y-auto scroll-pt-3 custom-scrollbar"
         >
           <div
             key={tab}
+            id={`settings-panel-${tab}`}
             role="tabpanel"
-            aria-labelledby={`settings-tab-${tab}`}
-            className={`animate-fadeInUp ${tab === 'about' ? 'h-full' : 'flex flex-1 flex-col'}`}
+            /* 搜索态下页签按钮不在 DOM 里（左栏换成结果列表），aria-labelledby 会指向
+               不存在的节点；这时用页名直接作为标签 */
+            aria-label={trimmedQuery ? SETTINGS_TAB_LABELS[tab] : undefined}
+            aria-labelledby={trimmedQuery ? undefined : `settings-tab-${tab}`}
+            className="flex flex-1 flex-col animate-fadeInUp"
           >
             {tab === 'general' && (
               <GeneralPanel
+                suspended={suspended}
                 onOpenDataAssets={onOpenDataAssets}
                 onOpenAiSettings={onOpenAiSettings}
                 onAiCacheCleared={onAiCacheCleared}
@@ -602,7 +591,7 @@ export default function SettingsView({
                 onGridDensityChange={onGridDensityChange}
               />
             )}
-            {tab === 'shortcuts' && <ShortcutsPanel />}
+            {tab === 'shortcuts' && <ShortcutsPanel initialQuery={shortcutFilter} />}
             {tab === 'changelog' && (
               <ChangelogView currentVersion={version} onOpenRelease={about.onOpenRelease} />
             )}

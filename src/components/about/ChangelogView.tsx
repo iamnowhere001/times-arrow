@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
 import { LATEST_RELEASE, RELEASES } from '@/lib/about/changelogContent';
+import {
+  ACTION_SECONDARY,
+  CARD,
+  PAGE,
+  PageHeading,
+  StatusBadge,
+} from '@/components/settings/settingsPrimitives';
 
 /**
  * 「设置 · 更新日志」页。
@@ -7,6 +14,9 @@ import { LATEST_RELEASE, RELEASES } from '@/lib/about/changelogContent';
  * 逐版记录从关于页拆出来后单独成页：版本倒序，当前版本默认展开，
  * 其余版本点开看要点。数据仍只有 `changelogContent.ts` 一份，
  * 这里只负责呈现；不直连 IPC、不读网络、不改任何应用状态。
+ *
+ * 版式与「通用 / 外观 / 快捷键」共用 `PAGE` / `PageHeading` / `CARD`：
+ * 上一版这里自己写了 22px 标题、16px 圆角与 760px 宽，切页签时内容会左右上下跳。
  */
 
 interface ChangelogViewProps {
@@ -14,14 +24,6 @@ interface ChangelogViewProps {
   currentVersion: string;
   onOpenRelease: () => void;
 }
-
-const CARD = 'rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]';
-
-const ROW_ACTION =
-  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-sm border border-[var(--border-default)] bg-[var(--bg-glass)] px-3 py-1.5 text-micro font-medium text-[var(--text-primary)] transition-all duration-120 outline-hidden hover:border-[var(--border-hover)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] disabled:cursor-not-allowed disabled:opacity-50';
-
-const BADGE_CURRENT =
-  'rounded-full border border-[rgba(var(--accent-green-rgb),0.3)] bg-[rgba(var(--accent-green-rgb),0.12)] px-2 py-0.5 text-caption text-[var(--accent-green)]';
 
 const ChevronIcon: React.FC<{ open: boolean }> = ({ open }) => (
   <svg
@@ -42,8 +44,14 @@ const ChevronIcon: React.FC<{ open: boolean }> = ({ open }) => (
 
 const ChangelogView: React.FC<ChangelogViewProps> = ({ currentVersion, onOpenRelease }) => {
   const version = currentVersion || LATEST_RELEASE.version;
+  // 开发版 / 预览版的版本号不在发布清单里：此时列表高亮与默认展开回退到最新一条，
+  // 否则「当前版本」标题与下面没有任何徽标的列表对不上
+  const listedVersion = RELEASES.some((release) => release.version === version)
+    ? version
+    : LATEST_RELEASE.version;
+  const listedRelease = RELEASES.find((release) => release.version === listedVersion);
   // 当前版本默认展开：大多数用户只想知道「我现在用的是哪一版、改了什么」
-  const [expanded, setExpanded] = useState<string[]>([LATEST_RELEASE.version]);
+  const [expanded, setExpanded] = useState<string[]>([listedVersion]);
 
   const toggle = (target: string) => {
     setExpanded((current) =>
@@ -52,43 +60,39 @@ const ChangelogView: React.FC<ChangelogViewProps> = ({ currentVersion, onOpenRel
   };
 
   return (
-    <div className="mx-auto w-full max-w-[760px] px-8 py-8">
-      <div className="mb-6">
-        <h2 className="text-display-sm font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-          更新日志
-        </h2>
-        <p className="mt-1.5 max-w-[58ch] text-body leading-relaxed text-[var(--text-secondary)]">
-          每个版本做了什么，按时间倒序记在这里。内容随应用打包，查看时不用联网。
-        </p>
-      </div>
+    <div className={PAGE}>
+      <PageHeading
+        title="更新日志"
+        desc="每个版本做了什么，按时间倒序记在这里。内容随应用打包，查看时不用联网。"
+      />
 
-      <div className={`${CARD} mb-6 flex flex-wrap items-center justify-between gap-3 px-4 py-3.5`}>
+      <div className={`${CARD} mb-5 flex flex-wrap items-center justify-between gap-3 px-4 py-3.5`}>
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-2">
             <span className="text-body font-semibold text-[var(--text-primary)]">
               当前版本 v{version}
             </span>
             <span className="text-body font-numeric tabular-nums text-[var(--text-tertiary)]">
-              {LATEST_RELEASE.date}
+              {listedRelease?.date ?? LATEST_RELEASE.date}
             </span>
           </div>
           <p className="mt-1 text-micro text-[var(--text-tertiary)]">
             共 {RELEASES.length} 个版本 · 展开查看每版的完整变化
           </p>
         </div>
-        <button type="button" onClick={onOpenRelease} className={ROW_ACTION}>
+        <button type="button" onClick={onOpenRelease} className={ACTION_SECONDARY}>
           打开发布页
         </button>
       </div>
 
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h3 className="text-title font-semibold text-[var(--text-primary)]">所有版本</h3>
+      <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
+        <h2 className="section-label">所有版本</h2>
         <span className="text-micro text-[var(--text-tertiary)]">点击版本展开或收起</span>
       </div>
 
-      <ul className={`${CARD} divide-y divide-[var(--border-subtle)] overflow-hidden`}>
+      <ul className={`${CARD} divide-y divide-[var(--border-subtle)]`}>
         {RELEASES.map((release) => {
-          const current = release.version === version;
+          const current = release.version === listedVersion;
           const open = expanded.includes(release.version);
           const panelId = `changelog-panel-${release.version}`;
           return (
@@ -106,11 +110,11 @@ const ChangelogView: React.FC<ChangelogViewProps> = ({ currentVersion, onOpenRel
                 <span className="text-body font-semibold font-numeric tabular-nums text-[var(--text-primary)]">
                   v{release.version}
                 </span>
-                <span className="text-body font-numeric tabular-nums text-[var(--text-quaternary)]">
+                <span className="text-body font-numeric tabular-nums text-[var(--text-tertiary)]">
                   {release.date}
                 </span>
-                {current && <span className={BADGE_CURRENT}>当前版本</span>}
-                <span className="ml-auto text-micro text-[var(--text-quaternary)]">
+                {current && <StatusBadge tone="success">当前版本</StatusBadge>}
+                <span className="ml-auto text-micro text-[var(--text-tertiary)]">
                   {release.highlights.length} 项变化
                 </span>
               </button>

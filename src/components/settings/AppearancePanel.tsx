@@ -1,6 +1,7 @@
 import React from 'react';
 import type { GridDensity } from '@/lib/grid/gridDensity';
 import { savePersistedConfig } from '@/lib/persistence/persistence';
+import { resolveRadioNav } from '@/lib/settings/radioNav';
 import { setUserReduceTransparency } from '@/lib/ui/appearance';
 import { useAppearance } from '@/hooks/useAppearance';
 import { MonitorIcon, MoonIcon, SunIcon } from '@/components/layout/sidebarIcons';
@@ -14,6 +15,9 @@ import { CARD, CheckIcon, PAGE, PageHeading } from '@/components/settings/settin
  * - 网格间距：改的是照片之间的缝，必须给**真实间距**（4px vs 2px 的方块阵列），
  *   写「舒适 / 紧凑」而不给图等于让人靠猜；
  * - 减少透明度：改的是材质本身，一句话说明即够，给开关。
+ *
+ * 两组单选卡片都支持方向键（含上下与 Home / End）—— 卡片是非活动项不在 Tab 顺序里，
+ * 少了方向键，键盘用户只能停在当前档、切不到另一档。
  */
 
 type Theme = 'dark' | 'light' | 'system';
@@ -26,15 +30,15 @@ interface AppearancePanelProps {
 }
 
 const THEME_OPTIONS = [
-  { id: 'system', label: '跟随系统', icon: <MonitorIcon />, desc: '随 macOS 的深浅色偏好自动切换' },
+  { id: 'system', label: '跟随系统', icon: <MonitorIcon />, desc: '随系统自动切换深浅色' },
   { id: 'light', label: '浅色', icon: <SunIcon />, desc: '始终使用相纸白主题' },
   { id: 'dark', label: '深色', icon: <MoonIcon />, desc: '始终使用暖石墨暗房主题' },
 ] as const;
 
 /** 网格间距只给两档：再多就又变成「每个组件自己判断 11 还是 12」 */
 const DENSITY_OPTIONS: { id: GridDensity; label: string; desc: string }[] = [
-  { id: 'comfortable', label: '舒适', desc: '照片之间留一条 4px 细缝，看得清边界又不打断画面' },
-  { id: 'compact', label: '紧凑', desc: '净留白 2px，照片几乎贴齐，同一屏看到更多' },
+  { id: 'comfortable', label: '舒适', desc: '照片间 4px 细缝，边界清楚' },
+  { id: 'compact', label: '紧凑', desc: '净留白 2px，同屏看到更多' },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -184,7 +188,7 @@ const ChoiceCard: React.FC<ChoiceCardProps> = ({
     }`}
   >
     {children}
-    <span className="mt-2.5 flex items-center gap-1.5">
+    <span className="mt-2 flex items-center gap-1.5">
       <span
         className={`flex w-4 shrink-0 items-center justify-center transition-colors duration-120 ${
           active
@@ -212,7 +216,7 @@ const ChoiceCard: React.FC<ChoiceCardProps> = ({
         <CheckIcon />
       </span>
     </span>
-    <span className="mt-0.5 block text-micro leading-relaxed text-[var(--text-tertiary)]">
+    <span className="mt-0.5 block text-pretty text-micro leading-relaxed text-[var(--text-tertiary)]">
       {desc}
     </span>
   </button>
@@ -242,16 +246,28 @@ export const AppearancePanel: React.FC<AppearancePanelProps> = ({
     void savePersistedConfig({ reduceTransparency: next });
   };
 
-  // 单选组的方向键：与原生 radio 一致，移动即选中；焦点跟着落到新选项上
+  // 单选组的键盘走法：与原生 radio 一致，移动即选中；焦点跟着落到新选项上
   const handleThemeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    event.preventDefault();
     const current = THEME_OPTIONS.findIndex((option) => option.id === themeMode);
-    const delta = event.key === 'ArrowRight' ? 1 : -1;
-    const next = THEME_OPTIONS[(current + delta + THEME_OPTIONS.length) % THEME_OPTIONS.length];
-    onThemeModeChange(next.id);
+    const nextIndex = resolveRadioNav(current, event.key, THEME_OPTIONS.length);
+    if (nextIndex < 0) return;
+    event.preventDefault();
+    const next = THEME_OPTIONS[nextIndex];
+    if (next.id !== themeMode) onThemeModeChange(next.id);
     requestAnimationFrame(() =>
       document.getElementById(`theme-option-${next.id}`)?.focus({ preventScroll: true })
+    );
+  };
+
+  const handleDensityKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const current = DENSITY_OPTIONS.findIndex((option) => option.id === gridDensity);
+    const nextIndex = resolveRadioNav(current, event.key, DENSITY_OPTIONS.length);
+    if (nextIndex < 0) return;
+    event.preventDefault();
+    const next = DENSITY_OPTIONS[nextIndex];
+    if (next.id !== gridDensity) onGridDensityChange(next.id);
+    requestAnimationFrame(() =>
+      document.getElementById(`density-option-${next.id}`)?.focus({ preventScroll: true })
     );
   };
 
@@ -264,7 +280,7 @@ export const AppearancePanel: React.FC<AppearancePanelProps> = ({
         desc="相纸与暗房：浅色偏相纸白，深色是暖石墨。照片之外的区域尽量安静。"
       />
 
-      <section className="mb-5" aria-labelledby="settings-appearance-theme">
+      <section className="mb-4" aria-labelledby="settings-appearance-theme">
         <div className="flex items-baseline justify-between gap-3 px-1 pb-2">
           <h2 id="settings-appearance-theme" className="section-label">
             主题模式
@@ -295,17 +311,23 @@ export const AppearancePanel: React.FC<AppearancePanelProps> = ({
         </div>
       </section>
 
-      <section className="mb-5" aria-labelledby="settings-appearance-density">
+      <section className="mb-4" aria-labelledby="settings-appearance-density">
         <div className="flex items-baseline justify-between gap-3 px-1 pb-2">
           <h2 id="settings-appearance-density" className="section-label">
             网格间距
           </h2>
           <span className="text-micro text-[var(--text-quaternary)]">只影响网格视图</span>
         </div>
-        <div role="radiogroup" aria-label="网格间距" className="grid gap-2.5 sm:grid-cols-2">
+        <div
+          role="radiogroup"
+          aria-label="网格间距"
+          onKeyDown={handleDensityKeyDown}
+          className="grid gap-2.5 sm:grid-cols-2"
+        >
           {DENSITY_OPTIONS.map((option) => (
             <ChoiceCard
               key={option.id}
+              id={`density-option-${option.id}`}
               active={gridDensity === option.id}
               onClick={() => {
                 if (gridDensity !== option.id) onGridDensityChange(option.id);
@@ -345,7 +367,7 @@ export const AppearancePanel: React.FC<AppearancePanelProps> = ({
                 </span>
               )}
             </div>
-            <p className="mt-1 text-micro leading-relaxed text-[var(--text-tertiary)]">
+            <p className="mt-1 text-pretty text-micro leading-relaxed text-[var(--text-tertiary)]">
               关掉窗口与弹层的半透明材质，改用实色底。背景杂乱或需要更高对比度时更清楚。
             </p>
             {appearance.systemReduceTransparency && (

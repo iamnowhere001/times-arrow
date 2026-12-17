@@ -35,11 +35,19 @@ const ACTION_BASE =
 /** 次级动作：设置里 90% 的按钮。悬停才给琥珀，静态保持中性，不与内容抢注意力 */
 export const ACTION_SECONDARY = `${ACTION_BASE} border border-[var(--border-default)] bg-[var(--bg-glass)] text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]`;
 
-/**
- * 主动作：只给「还没配置、需要你处理」的那一项（未配置密钥的 AI 分析）。
+/** 主动作：只给「还没配置、需要你处理」的那一项（未配置密钥的 AI 分析）。
  * 一旦配置完成就退回次级 —— 琥珀在设置里是「有事等你」，不是装饰。
  */
 export const ACTION_PRIMARY = `${ACTION_BASE} bg-[var(--accent-blue)] text-[var(--accent-contrast)] hover:bg-[var(--accent-blue-hover)]`;
+
+/**
+ * 整行按钮里的动作视觉：不再是独立 `<button>`（整行已经是按钮，嵌套按钮非法），
+ * 悬停由整行的 `group` 驱动，所以把 `hover:` 换成 `group-hover:`。
+ */
+const ROW_ACTION_BASE =
+  'inline-flex shrink-0 items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-body font-medium transition-all duration-120';
+const ROW_ACTION_SECONDARY = `${ROW_ACTION_BASE} border border-[var(--border-default)] bg-[var(--bg-glass)] text-[var(--text-secondary)] group-hover:border-[var(--border-hover)] group-hover:bg-[var(--bg-glass-hover)] group-hover:text-[var(--text-primary)]`;
+const ROW_ACTION_PRIMARY = `${ROW_ACTION_BASE} bg-[var(--accent-blue)] text-[var(--accent-contrast)] group-hover:bg-[var(--accent-blue-hover)]`;
 
 /** 三级动作：缓存面板内部，只考文字与悬停底的层级。仍按 12px 起 —— 11px 的可点文字太轻 */
 export const ACTION_QUIET =
@@ -83,7 +91,14 @@ interface SettingsRowProps {
   badge?: React.ReactNode;
   /** 说明下方的一行本机事实（计数 / 占用 / 时间） */
   meta?: React.ReactNode;
-  action?: React.ReactNode;
+  /** 右侧动作的文案（视觉上像按钮，实际由整行承担点击） */
+  actionLabel?: string;
+  actionTone?: 'secondary' | 'primary';
+  /** 整行点击动作；不传则渲染为静态行 */
+  onClick?: () => void;
+  /** 展开 / 收起型行的无障碍状态 */
+  ariaExpanded?: boolean;
+  ariaControls?: string;
 }
 
 /**
@@ -92,6 +107,11 @@ interface SettingsRowProps {
  * 说明与事实分成两层而不是揉成一句：说明是「这一项能干什么」（不随状态变），
  * 事实是「你现在是什么样」（随磁盘变）。混在一起会让每次刷新都改写同一段文字，
  * 用户也难以区分哪句是承诺、哪句是现状。
+ *
+ * **整行是一个按钮**：上一版是「静态 div + 右侧小按钮」，但整行仍有 hover 高亮 ——
+ * 看起来哪儿都能点，点标题与说明却没反应。现在整行承担点击、右侧只画动作外观，
+ * 键盘 Tab 一次就能到，不再需要在行里找那个按钮。内部只用 phrasing 元素
+ * （span / 块级 span），避免把 div / p 塞进 button 的不规范嵌套。
  */
 export const SettingsRow: React.FC<SettingsRowProps> = ({
   icon,
@@ -99,26 +119,56 @@ export const SettingsRow: React.FC<SettingsRowProps> = ({
   desc,
   badge,
   meta,
-  action,
-}) => (
-  <div className="flex items-start gap-3 px-4 py-4 transition-colors duration-120 hover:bg-[var(--bg-glass-hover)]">
-    <span
-      aria-hidden="true"
-      className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-[rgba(var(--accent-blue-rgb),0.16)] bg-[rgba(var(--accent-blue-rgb),0.08)] text-[var(--accent-blue)]"
+  actionLabel,
+  actionTone = 'secondary',
+  onClick,
+  ariaExpanded,
+  ariaControls,
+}) => {
+  const content = (
+    <>
+      <span
+        aria-hidden="true"
+        className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-[rgba(var(--accent-blue-rgb),0.16)] bg-[rgba(var(--accent-blue-rgb),0.08)] text-[var(--accent-blue)]"
+      >
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-body font-semibold text-[var(--text-primary)]">{title}</span>
+          {badge}
+        </span>
+        <span className="mt-0.5 block text-pretty text-body leading-relaxed text-[var(--text-secondary)]">
+          {desc}
+        </span>
+        {meta && <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">{meta}</span>}
+      </span>
+      {actionLabel && (
+        <span
+          className={`mt-0.5 ${actionTone === 'primary' ? ROW_ACTION_PRIMARY : ROW_ACTION_SECONDARY}`}
+        >
+          {actionLabel}
+        </span>
+      )}
+    </>
+  );
+
+  if (!onClick) {
+    return <div className="flex items-start gap-3 px-4 py-4">{content}</div>;
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={ariaExpanded}
+      aria-controls={ariaControls}
+      className="group flex w-full items-start gap-3 px-4 py-4 text-left transition-colors duration-120 outline-hidden hover:bg-[var(--bg-glass-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.5)] active:bg-[var(--bg-glass-active)]"
     >
-      {icon}
-    </span>
-    <div className="min-w-0 flex-1">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="text-body font-semibold text-[var(--text-primary)]">{title}</span>
-        {badge}
-      </div>
-      <p className="mt-0.5 text-body leading-relaxed text-[var(--text-secondary)]">{desc}</p>
-      {meta && <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">{meta}</div>}
-    </div>
-    {action && <div className="mt-0.5 shrink-0">{action}</div>}
-  </div>
-);
+      {content}
+    </button>
+  );
+};
 
 /* ------------------------------------------------------------------ */
 /* 状态徽标与事实                                                      */

@@ -572,6 +572,24 @@ function createHealthCheck({
   }
 
   /**
+   * 数一下 ai-cache.json 里有多少条分析结果。
+   *
+   * 缓存文件是 `{ version, entries }`；之前清空只报「删了 1 个文件」，界面把它说成
+   * 「已清空 1 条 AI 分析结果」—— 有一百条时也这么说。这里按 entries 的键数计条数，
+   * 文件损坏 / 结构不认识时按 0 计（文件本身仍会被删掉，释放字节照报）。
+   */
+  async function countAiCacheEntries(cachePath) {
+    try {
+      const raw = JSON.parse(await fs.promises.readFile(cachePath, 'utf8'));
+      const entries = raw?.entries;
+      if (entries && typeof entries === 'object') return Object.keys(entries).length;
+    } catch {
+      /* 损坏 / 非 JSON：无法计数 */
+    }
+    return 0;
+  }
+
+  /**
    * 清空 AI 分析缓存。只动 `userData/ai-cache.json`，不接收渲染层路径。
    * 用户取消返回 null（IpcResult 里表示「用户取消」，不是失败）。
    */
@@ -596,6 +614,7 @@ function createHealthCheck({
       if (answer.response !== 1) return null;
     }
 
+    const entryCount = await countAiCacheEntries(cachePath);
     try {
       await fs.promises.unlink(cachePath);
     } catch (error) {
@@ -603,7 +622,7 @@ function createHealthCheck({
     }
     // 内存里的 storeCache 也要作废，否则下一次读取仍会拿到已删除的旧结果
     store?.storeCache?.delete(AI_CACHE_FILE);
-    return { removed: 1, freedBytes: summary.size };
+    return { removed: entryCount, freedBytes: summary.size };
   }
 
   function registerIpc({ handle, ok, fail }) {

@@ -145,9 +145,12 @@ describe('关于页更新流程护栏', () => {
 
   it('更新日志是左栏独立页签，关于页不留入口也不重复时间线', () => {
     const settings = read('src/components/settings/SettingsView.tsx');
-    expect(settings).toContain(
-      "type SettingsTab = 'general' | 'appearance' | 'shortcuts' | 'changelog' | 'about'"
+    // 页签集合已收口到 lib/settings/tabs 的单一事实源（useAppSetup 的落点校验也读它）
+    const tabs = read('src/lib/settings/tabs.ts');
+    expect(tabs).toContain(
+      "SETTINGS_TABS = ['general', 'appearance', 'shortcuts', 'changelog', 'about'] as const"
     );
+    expect(settings).toContain("from '@/lib/settings/tabs'");
     expect(settings).toContain('<ChangelogView currentVersion={version}');
     expect(settings).toContain('<AboutView {...about} />');
     expect(settings).not.toContain('onOpenChangelog');

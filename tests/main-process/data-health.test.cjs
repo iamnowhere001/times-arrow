@@ -40,9 +40,16 @@ fs.writeFileSync(path.join(userData, 'config.json.bak'), JSON.stringify(config, 
 fs.writeFileSync(path.join(userData, 'config.json.bak.1'), 'not json');
 
 // AI 分析结果缓存：可清空，清空后健康报告里不再出现这一项
+// 放两条：清空回执的 removed 要按「条数」计，而不是「删了 1 个文件」
 fs.writeFileSync(
   path.join(userData, 'ai-cache.json'),
-  JSON.stringify({ version: 2, entries: { 'fid-1': { description: '海边', tags: ['旅行'] } } })
+  JSON.stringify({
+    version: 2,
+    entries: {
+      'fid-1': { description: '海边', tags: ['旅行'] },
+      'fid-2': { description: '山顶', tags: ['风景'] },
+    },
+  })
 );
 
 const thumbDir = path.join(userData, 'thumbnails');
@@ -256,8 +263,8 @@ const app = loadMainProcess({ userData });
   app.fakeElectron.dialog.showMessageBox = async () => ({ response: 1 });
   const clearedAi = await app.call('clear-ai-cache');
   check(
-    '确认清空：返回删除数量与释放字节',
-    clearedAi.ok && clearedAi.data?.removed === 1 && clearedAi.data?.freedBytes > 0,
+    '确认清空：返回清掉的条数与释放字节',
+    clearedAi.ok && clearedAi.data?.removed === 2 && clearedAi.data?.freedBytes > 0,
     JSON.stringify(clearedAi)
   );
   check('AI 缓存文件已删除', !fs.existsSync(aiCachePath));

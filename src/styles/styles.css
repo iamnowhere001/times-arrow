@@ -958,6 +958,21 @@ html.window-inactive :focus-visible {
   box-shadow: none;
 }
 
+/* 对话框容器本身不画焦点环：打开面板时焦点落在容器上（避免一开门就聚焦某个控件），
+   它是 tabindex="-1" 的承载节点，不是可操作控件。 */
+[role='dialog']:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* 设置搜索框：全局焦点双环（2px 实线 + 4px 光晕）在 32px 高的输入框上像三层描边，
+   过重。这里收成一层细边 + 3px 柔光；输入框自身已有底色与边框变化作为聚焦反馈。 */
+.settings-search-input:focus-visible {
+  outline: none;
+  border-color: rgba(var(--accent-blue-rgb), 0.45);
+  box-shadow: 0 0 0 3px rgba(var(--accent-blue-rgb), 0.14);
+}
+
 /* 键盘键位提示（快捷键提示条） */
 .kbd {
   display: inline-flex;
