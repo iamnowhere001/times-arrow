@@ -11,6 +11,7 @@ import {
 import { DROP_HOVER_EXPAND_DELAY_MS, withExpandedNode } from '@/lib/filter/folderTree';
 import {
   buildMapTimeBounds,
+  buildMapTimeTicks,
   clampMapTimeRange,
   filterPhotosByMapTime,
   formatMapTimeLabel,
@@ -137,6 +138,30 @@ describe('地图时间范围', () => {
     expect(isFullMapTimeRange(bounds, { start: bounds.min, end: bounds.max })).toBe(true);
     expect(isFullMapTimeRange(bounds, { start: bounds.min, end: bounds.max - 1 })).toBe(false);
     expect(formatMapTimeLabel(localTime(2024, 6, 15))).toBe('2024-06');
+  });
+
+  it('时间尺刻度锚定首尾、中间取整年且不超过上限', () => {
+    const longBounds = {
+      min: localTime(2014, 6, 15),
+      max: localTime(2021, 1, 20),
+      total: 3,
+    };
+    const ticks = buildMapTimeTicks(longBounds);
+    expect(ticks.map((tick) => tick.label)).toEqual(['2014', '2016', '2018', '2020', '2021']);
+    expect(ticks[0].timestamp).toBe(longBounds.min);
+    expect(ticks[ticks.length - 1].timestamp).toBe(longBounds.max);
+    expect(ticks[1].timestamp).toBe(new Date(2016, 0, 1).getTime());
+
+    const shortBounds = {
+      min: localTime(2024, 3, 2),
+      max: localTime(2024, 11, 8),
+      total: 2,
+    };
+    expect(buildMapTimeTicks(shortBounds).map((tick) => tick.label)).toEqual([
+      '2024-03',
+      '2024-11',
+    ]);
+    expect(buildMapTimeTicks(longBounds, 4).length).toBeLessThanOrEqual(4);
   });
 });
 

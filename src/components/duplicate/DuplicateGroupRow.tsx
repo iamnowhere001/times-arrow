@@ -19,7 +19,7 @@ const CARDS_PAGE_SIZE = 24;
 /**
  * 组内列数与单卡宽度上限：
  * 旧版固定 150px 小卡片、2 张组右侧大片空白；但直接铺满整行又会把 2 张图拉到
- * 四五百像素，竖图高度过高。这里按张数给出「约 230px 宽」的网格上限并居中，
+ * 四五百像素，竖图高度过高。这里按张数给出「约 230px 宽」的网格上限并靠左，
  * 小屏自动收列，大屏也不会继续放大到费眼。
  */
 const GRID_CLASSES = {
@@ -354,7 +354,7 @@ function DuplicateGroupRow({
           {renderCards && (
             // 上下内边距比左右小：这里每一像素都让给照片，横向仍与组头文字对齐
             <div className="border-t border-[var(--border-subtle)] px-3 py-2">
-              <div className={`mx-auto grid w-full gap-3 ${gridClass}`}>
+              <div className={`grid w-full gap-3 ${gridClass}`}>
                 {nearViewport
                   ? displayedPhotos.map((photo) => (
                       <DuplicatePhotoCard

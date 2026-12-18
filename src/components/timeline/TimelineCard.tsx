@@ -74,10 +74,11 @@ const TimelineCard = memo(function TimelineCard({
   const resolvedWidth = width ?? cardWidth(photo, height);
   /**
    * 极端宽图（网页长截图、全景条）的卡片形状已被布局钳到 MAX_CARD_ASPECT（见 ADR-044），
-   * 再用 object-cover 会沿两侧裁掉大半内容；改用 contain 完整显示，留白交给卡片底色。
+   * 再用 object-cover 会沿两侧裁掉大半内容；改用 contain 完整显示并靠左贴齐，留白交给卡片底色。
    * 普通比例的照片卡片就是真实形状，两种写法视觉一致。
    */
-  const fitClass = photoAspect(photo) > MAX_CARD_ASPECT ? 'object-contain' : 'object-cover';
+  const fitClass =
+    photoAspect(photo) > MAX_CARD_ASPECT ? 'object-contain object-left' : 'object-cover';
   // 缩略图按显示尺寸 × 屏幕像素比请求：长卷里一张全景可能横跨两三倍行高，
   // 只按高度要图会在 Retina 上明显发糊。
   const dpr = useDevicePixelRatio();

@@ -15,7 +15,6 @@ import {
   formatWeekday,
   groupByTime,
   groupPhotosByDay,
-  isMosaicRowCentered,
   mosaicRowHeight,
   nearestAtlasIndex,
   stepAtlasIndex,
@@ -269,7 +268,7 @@ describe('buildDayMosaicLayout', () => {
 });
 
 describe('buildMosaicLayout', () => {
-  it('未铺满的末行按上限放大并提示居中，满行不需要居中', () => {
+  it('未铺满的末行按上限放大，几何仍从左边起算', () => {
     const short = [
       makePhoto({ id: 'a', dimensions: { width: 400, height: 300 } }),
       makePhoto({ id: 'b', dimensions: { width: 400, height: 300 } }),
@@ -278,13 +277,16 @@ describe('buildMosaicLayout', () => {
     const layout = buildMosaicLayout(short, 600, 100, 4);
     expect(layout.rows).toHaveLength(1);
     expect(layout.rows[0].height).toBeGreaterThan(100);
-    expect(isMosaicRowCentered(layout.rows[0], 600)).toBe(true);
+    expect(layout.rows[0].cells[0].left).toBe(0);
+    expect(layout.rows[0].cells.reduce((sum, cell) => sum + cell.width, 0)).toBeLessThanOrEqual(
+      600
+    );
 
     const full = Array.from({ length: 6 }, (_, i) =>
       makePhoto({ id: `f${i}`, dimensions: { width: 400, height: 300 } })
     );
     const fullLayout = buildMosaicLayout(full, 600, 100, 4);
-    expect(fullLayout.rows.some((row) => !isMosaicRowCentered(row, 600))).toBe(true);
+    expect(fullLayout.rows.some((row) => row.cells[0]?.left === 0)).toBe(true);
   });
 });
 

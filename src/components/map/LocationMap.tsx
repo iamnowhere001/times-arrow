@@ -27,11 +27,11 @@ import {
   buildMapTimeBounds,
   clampMapTimeRange,
   filterPhotosByMapTime,
-  formatMapTimeLabel,
   isFullMapTimeRange,
   type MapTimeRange,
 } from '@/lib/geo/mapTimeRange';
 import LocationMapHeader from './LocationMapHeader';
+import MapTimeRangePopover from './MapTimeRangePopover';
 import MapZoomControls from './MapZoomControls';
 import HoverCard from './HoverCard';
 import SiteStrip from './SiteStrip';
@@ -844,65 +844,14 @@ const LocationMap: React.FC<LocationMapProps> = ({
         </div>
 
         {showTimeSlider && timeBounds && (
-          <div
-            data-map-overlay
-            className="glass-surface glass-surface--strong app-no-drag absolute left-1/2 top-4 z-20 w-[300px] max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-xl px-3 py-2"
-          >
-            <div className="flex items-center justify-between gap-2 text-micro text-[var(--text-secondary)]">
-              <span className="tabular-nums">
-                {formatMapTimeLabel(effectiveRange?.start ?? timeBounds.min)} —{' '}
-                {formatMapTimeLabel(effectiveRange?.end ?? timeBounds.max)}
-              </span>
-              <span className="flex items-center gap-1.5 text-[var(--text-quaternary)] tabular-nums">
-                {visiblePhotos.length} / {photos.length} 张
-                {effectiveRange && (
-                  <button
-                    type="button"
-                    onClick={() => setTimeRange(null)}
-                    className="rounded px-1 text-[var(--accent-blue)] transition-colors hover:bg-[var(--bg-glass-hover)]"
-                  >
-                    全部
-                  </button>
-                )}
-              </span>
-            </div>
-            <div className="mt-1.5 flex flex-col gap-1">
-              <label className="flex items-center gap-2 text-micro text-[var(--text-quaternary)]">
-                <span className="w-7 shrink-0">起</span>
-                <input
-                  type="range"
-                  aria-label="起始时间"
-                  min={timeBounds.min}
-                  max={timeBounds.max}
-                  step={86400000}
-                  value={effectiveRange?.start ?? timeBounds.min}
-                  onChange={(event) => {
-                    const next = Number(event.target.value);
-                    const end = effectiveRange?.end ?? timeBounds.max;
-                    setTimeRange(clampMapTimeRange(timeBounds, next, end));
-                  }}
-                  className="w-full accent-[var(--accent-blue)]"
-                />
-              </label>
-              <label className="flex items-center gap-2 text-micro text-[var(--text-quaternary)]">
-                <span className="w-7 shrink-0">止</span>
-                <input
-                  type="range"
-                  aria-label="结束时间"
-                  min={timeBounds.min}
-                  max={timeBounds.max}
-                  step={86400000}
-                  value={effectiveRange?.end ?? timeBounds.max}
-                  onChange={(event) => {
-                    const next = Number(event.target.value);
-                    const start = effectiveRange?.start ?? timeBounds.min;
-                    setTimeRange(clampMapTimeRange(timeBounds, start, next));
-                  }}
-                  className="w-full accent-[var(--accent-blue)]"
-                />
-              </label>
-            </div>
-          </div>
+          <MapTimeRangePopover
+            bounds={timeBounds}
+            range={effectiveRange}
+            visibleCount={visiblePhotos.length}
+            totalCount={photos.length}
+            onChange={(next) => setTimeRange(next)}
+            onReset={() => setTimeRange(null)}
+          />
         )}
 
         {isEmpty ? (

@@ -11,7 +11,6 @@ import {
   buildMosaicLayout,
   formatMonthDay,
   formatWeekday,
-  isMosaicRowCentered,
   type DayMosaicSection,
 } from './timelineModel';
 import TimelineCard from './TimelineCard';
@@ -74,7 +73,6 @@ const TimelineMosaicBase: React.FC<TimelineMosaicProps> = ({
             paddingTop: CARD_PADDING,
             paddingBottom: CARD_PADDING,
             gap: MOSAIC_GAP,
-            justifyContent: isMosaicRowCentered(row, width) ? 'center' : undefined,
           }}
         >
           {row.cells.map((cell) => (

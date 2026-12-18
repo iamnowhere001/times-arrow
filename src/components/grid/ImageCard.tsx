@@ -282,11 +282,12 @@ const ImageCard = React.memo(
     const durationLabel = isVideo ? formatVideoDuration(photo.duration) : '';
 
     /**
-     * 比例已知 → 按原形状完整显示（截屏里的文字、人脸边缘都不能裁）；
+     * 比例已知 → 按原形状完整显示（截屏里的文字、人脸边缘都不能裁），画面靠左贴齐；
      * 比例未知 → 先填满卡片。后者只在尺寸回填前的极短窗口出现，
      * 用 contain 的话一张 3:4 竖图会在 1:1 卡片里空出两侧，满屏都是白洞。
      */
-    const fitClass = photo.dimensions || photo.gridAspect ? 'object-contain' : 'object-cover';
+    const fitClass =
+      photo.dimensions || photo.gridAspect ? 'object-contain object-left' : 'object-cover';
     const tags = photo.tags ?? [];
     const showFavoriteMark = infoDensity !== 'small' && photo.isFavorite && !isSelected;
     const labelAlwaysVisible = infoDensity === 'large';

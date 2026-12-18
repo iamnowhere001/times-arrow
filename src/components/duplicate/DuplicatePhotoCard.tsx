@@ -122,7 +122,7 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
       }`}
     >
       {/* 预览框比例跟随原图方向（4:3 / 3:4 / 1:1），用 contain 完整展示画面，
-          不裁掉截图与横图的边缘；需要看细节可点右下角放大或双击进 QuickLook */}
+          画面靠左贴齐，不裁掉截图与横图的边缘；需要看细节可点右下角放大或双击进 QuickLook */}
       <div
         className="relative bg-[var(--bg-card)]"
         style={{ aspectRatio: `${aspect.width} / ${aspect.height}` }}
@@ -134,7 +134,7 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
             loading="lazy"
             decoding="async"
             draggable={false}
-            className="w-full h-full object-contain"
+            className="w-full h-full object-contain object-left"
           />
         ) : null}
 

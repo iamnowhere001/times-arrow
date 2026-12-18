@@ -71,3 +71,37 @@ export function isFullMapTimeRange(bounds: MapTimeBounds, range: MapTimeRange | 
   if (!range) return true;
   return range.start <= bounds.min && range.end >= bounds.max;
 }
+
+export interface MapTimeTick {
+  timestamp: number;
+  label: string;
+}
+
+/** 刻度步长（年）：取能让刻度数落进上限的最小档 */
+const TICK_YEAR_STEPS = [1, 2, 5, 10, 20, 25, 50, 100];
+
+/**
+ * 时间尺刻度：首尾锚定真实范围，中间取整年节点，总数不超过 maxTicks。
+ * 跨度不足一年时退回首尾月份（落在同一个月只留一个刻度）。
+ */
+export function buildMapTimeTicks(bounds: MapTimeBounds, maxTicks = 5): MapTimeTick[] {
+  const startYear = new Date(bounds.min).getFullYear();
+  const endYear = new Date(bounds.max).getFullYear();
+  const spanYears = endYear - startYear;
+  if (spanYears < 1) {
+    const first: MapTimeTick = { timestamp: bounds.min, label: formatMapTimeLabel(bounds.min) };
+    const endLabel = formatMapTimeLabel(bounds.max);
+    return endLabel === first.label ? [first] : [first, { timestamp: bounds.max, label: endLabel }];
+  }
+  const limit = Math.max(2, maxTicks);
+  // 中间刻度只取严格落在首尾之间的整年，总数 = 中间数 + 2（首尾）
+  const step =
+    TICK_YEAR_STEPS.find((candidate) => Math.floor((spanYears - 1) / candidate) + 2 <= limit) ??
+    TICK_YEAR_STEPS[TICK_YEAR_STEPS.length - 1];
+  const ticks: MapTimeTick[] = [{ timestamp: bounds.min, label: String(startYear) }];
+  for (let year = startYear + step; year < endYear; year += step) {
+    ticks.push({ timestamp: new Date(year, 0, 1).getTime(), label: String(year) });
+  }
+  ticks.push({ timestamp: bounds.max, label: String(endYear) });
+  return ticks;
+}

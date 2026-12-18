@@ -13,7 +13,6 @@ import {
   MONTH_LABELS,
   MOSAIC_GAP,
   buildDayMosaicLayout,
-  isMosaicRowCentered,
   monthRangeLabel,
   type MonthGroup,
   type TimelineLayout,
@@ -202,7 +201,6 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
                           paddingTop: CARD_PADDING,
                           paddingBottom: CARD_PADDING,
                           gap: MOSAIC_GAP,
-                          justifyContent: isMosaicRowCentered(row, width) ? 'center' : undefined,
                         }}
                       >
                         {row.cells.map((cell) => (

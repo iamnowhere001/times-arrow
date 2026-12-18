@@ -997,6 +997,49 @@ html.window-inactive :focus-visible {
   background: rgba(0, 0, 0, 0.14);
 }
 
+/* 地图时间范围：双拇指共用一条轨道。
+   原生 range 只留键盘与读屏能力（透明、不接指针），拖拽统一由轨道层处理，
+   拇指外观自绘 —— 原生双滑块在指针离开拇指后会失去拖拽，重叠时还会互相挡住。
+   选择器带上 input 以压过上面通用 input[type='range'] 的轨道底色与高度。 */
+.light-theme input.map-range-input,
+input.map-range-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  border-radius: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.map-range-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.map-range-knob {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--glass-solid);
+  border-radius: 9999px;
+  background: var(--accent-blue);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* 键盘焦点落在透明输入上时，把双环画到对应的自绘拇指上 */
+.map-range-input--start:focus-visible ~ .map-range-knob-layer .map-range-knob--start,
+.map-range-input--end:focus-visible ~ .map-range-knob-layer .map-range-knob--end {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(var(--accent-blue-rgb), 0.2);
+}
+
 /* 主题切换：只在切换的那一瞬间（.theme-transition 挂载 240ms）启用颜色过渡。
    刻意不加 !important —— 这样 prefers-reduced-motion 的全局降级仍然压得住它。 */
 .theme-transition *,

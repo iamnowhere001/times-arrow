@@ -2,12 +2,7 @@ import { Photo } from '@/types';
 import { isVideoPhoto } from '@/utils';
 // 时间语义统一入口：原先在主组件内联了 `dateTaken || lastModified || 0`
 import { calendarDayKey, photoTakenTime } from '@/lib/media/photoTime';
-import {
-  buildGridLayout,
-  gridRowWidth,
-  type GridLayout,
-  type GridRow,
-} from '@/lib/grid/justifiedLayout';
+import { buildGridLayout, type GridLayout } from '@/lib/grid/justifiedLayout';
 
 /** 月份中文名 */
 export const MONTH_LABELS = [
@@ -304,7 +299,7 @@ export const MOSAIC_LAST_ROW_STRETCH = 1.25;
  *
  * 图库末行不拉伸是为了不让几张照片突然变大；但时间线按日切章后，
  * 一天常常只有一两张——如果沿用原样，照片会缩在左边、右边空一大块。
- * 这里让末行尽量铺满，超过封顶高度就停在封顶值，再由渲染层把未满行居中。
+ * 这里让末行尽量铺满，超过封顶高度就停在封顶值；未满行靠左，和图库保持一致。
  */
 export function buildMosaicLayout(
   photos: Photo[],
@@ -316,11 +311,6 @@ export function buildMosaicLayout(
     stretchLastRow: true,
     lastRowMaxHeight: Math.round(rowHeight * MOSAIC_LAST_ROW_STRETCH),
   });
-}
-
-/** 未铺满的行是否应居中；满行返回 false，不做无意义的偏移 */
-export function isMosaicRowCentered(row: GridRow, width: number): boolean {
-  return gridRowWidth(row) < width - 1;
 }
 
 /**

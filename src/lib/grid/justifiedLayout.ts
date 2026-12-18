@@ -85,7 +85,7 @@ export interface GridLayoutOptions {
    * 时间线的按日章节打开它——一天只有一两张时，小图缩在左边会像布局坏掉。
    */
   stretchLastRow?: boolean;
-  /** 末行拉伸的最大行高（像素）：超过后停在封顶高度，由调用方把未满行居中 */
+  /** 末行拉伸的最大行高（像素）：超过后停在封顶高度，未满行靠左 */
   lastRowMaxHeight?: number;
 }
 
