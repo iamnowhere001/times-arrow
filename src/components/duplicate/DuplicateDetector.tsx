@@ -31,11 +31,14 @@ import type { DuplicateScanReport, IgnoredDuplicateGroup } from '@/lib/duplicate
 import {
   clearDecisionSession,
   loadDecisionSession,
+  normalizeDuplicateListFilter,
   sanitizeDecisionSession,
   saveDecisionSession,
+  type DuplicateListFilter,
 } from '@/lib/duplicate/decisionSession';
 import DuplicateDetectorHeader from './DuplicateDetectorHeader';
 import DuplicateContextBar from './DuplicateContextBar';
+import DuplicateFilterBar from './DuplicateFilterBar';
 import DuplicateGroupRow from './DuplicateGroupRow';
 import DuplicateScanProgressView from './DuplicateScanProgressView';
 import DuplicateStreamingBar from './DuplicateStreamingBar';
@@ -49,9 +52,11 @@ import { WarningIcon } from './duplicateIcons';
 import {
   DEFAULT_EXPANDED_GROUPS,
   computeGroupMeta,
+  filterDuplicateGroups,
   groupKeyOf,
   isGroupDecided,
   keepIdOf,
+  matchesDuplicateSearch,
   planKeepAllOriginals,
   sortDuplicateGroups,
   summarizeMarked,
@@ -171,12 +176,15 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
     restoredSession ? restoredSession.keepIds : new Map()
   );
   /**
-   * 结果列表筛选：全部 / 只看还没做决定的组。
-   * 「待处理」把一堆组收成一条能走完的队列，也让批量标记后的遗留项自己浮出来。
+   * 结果列表筛选：全部 / 待处理 / 指纹一致 / 画面相似 / 有更大副本。
+   * 「待处理」把一堆组收成一条能走完的队列，也让批量标记后的遗留项自己浮出来；
+   * 其余维度帮助在成百上千张重复照片里先处理最安全或最需要确认的部分。
    */
-  const [listFilter, setListFilter] = useState<'all' | 'pending'>(
-    () => restoredSession?.listFilter ?? 'all'
+  const [listFilter, setListFilter] = useState<DuplicateListFilter>(() =>
+    restoredSession ? normalizeDuplicateListFilter(restoredSession.listFilter) : 'all'
   );
+  /** 文件名 / 文件夹搜索词：与筛选叠加，只缩小展示范围，不改变批量作用域 */
+  const [searchQuery, setSearchQuery] = useState<string>(() => restoredSession?.searchQuery ?? '');
   /** 结果排序：只改展示顺序，不改变分组与批量作用域 */
   const [sortMode, setSortMode] = useState<DuplicateSortMode>(
     () => restoredSession?.sortMode ?? 'default'
@@ -259,9 +267,10 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
     keepIds,
     expandedGroups,
     listFilter,
+    searchQuery,
     sortMode,
   });
-  sessionRef.current = { markedIds, keepIds, expandedGroups, listFilter, sortMode };
+  sessionRef.current = { markedIds, keepIds, expandedGroups, listFilter, searchQuery, sortMode };
   const isProcessingRef = useRef(isProcessing);
   isProcessingRef.current = isProcessing;
   const hasGroupsRef = useRef(duplicateGroups.length > 0);
@@ -289,6 +298,7 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
       setExpandedGroups(new Set());
       setMountedGroups(new Set());
       setListFilter('all');
+      setSearchQuery('');
       setBulkSkip(null);
       setActiveKey(null);
       setIsSettingsOpen(false);
@@ -486,19 +496,52 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
     [orderedGroups, decidedKeys]
   );
 
+  /** 存在更大副本的风险组 key：用于「有更大副本」筛选与批量跳过说明 */
+  const caveatKeys = useMemo(() => {
+    const keys = new Set<string>();
+    orderedGroups.forEach((group, position) => {
+      if (!groupMeta[position]?.caveat) return;
+      const key = groupKeyOf(group);
+      if (key) keys.add(key);
+    });
+    return keys;
+  }, [orderedGroups, groupMeta]);
+
   /**
    * 当前列表：筛选只影响展示，不影响「只留每组原图」的作用域。
    *
-   * 正在展开的组即使已经标记了也留在列表里 —— 否则在「只看待处理」下点第一张卡片，
+   * 「待处理」下正在展开的组即使已经标记了也留在列表里 —— 否则点第一张卡片，
    * 整组就会立刻消失，用户连第二张都点不到。收起它（或切走筛选）才真正归档。
+   * 搜索词再在筛选结果上叠加一层文件名 / 文件夹匹配。
    */
   const visibleGroups = useMemo(() => {
-    if (listFilter !== 'pending') return orderedGroups;
-    return orderedGroups.filter((group) => {
-      const key = groupKeyOf(group);
-      return !decidedKeys.has(key) || (!!key && expandedGroups.has(key));
+    const byFilter = filterDuplicateGroups(orderedGroups, {
+      listFilter,
+      decidedKeys,
+      expandedKeys: expandedGroups,
+      caveatKeys,
     });
-  }, [listFilter, orderedGroups, decidedKeys, expandedGroups]);
+    const query = searchQuery.trim();
+    if (!query) return byFilter;
+    return byFilter.filter((group) => matchesDuplicateSearch(group, query));
+  }, [listFilter, orderedGroups, decidedKeys, expandedGroups, caveatKeys, searchQuery]);
+
+  /** 筛选按钮上的计数：始终按全部结果统计，搜索与筛选本身不改变分母 */
+  const filterCounts = useMemo(() => {
+    let identical = 0;
+    let similar = 0;
+    for (const group of orderedGroups) {
+      if (group.kind === 'identical') identical += 1;
+      else similar += 1;
+    }
+    return {
+      all: orderedGroups.length,
+      pending: pendingGroups.length,
+      identical,
+      similar,
+      risky: caveatKeys.size,
+    };
+  }, [orderedGroups, pendingGroups.length, caveatKeys]);
 
   /** 当前键盘 / 高亮所在的组被筛掉或删掉后清掉，避免指向不存在的组 */
   useEffect(() => {
@@ -525,18 +568,29 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
     });
   }, [visibleGroups]);
 
-  /** 切到「只看待处理」时重置展开集：只留前 3 个待处理组，已处理的组一律收起 */
+  /** 切到「待处理」时重置展开集：只留前 3 个待处理组，已处理的组一律收起 */
+  const applyListFilter = useCallback(
+    (next: DuplicateListFilter) => {
+      setListFilter(next);
+      if (next === 'pending') {
+        // 不能把旧展开集并进来：批量标记后那些「已处理但还展开着」的组会继续占着筛选结果，
+        // 队列视图就又变成一堆已完成的组。进入队列 = 从干净的待办开始。
+        const firstKeys = pendingGroups.slice(0, 3).map(groupKeyOf).filter(Boolean);
+        setExpandedGroups(new Set(firstKeys));
+        setActiveKey(firstKeys[0] ?? null);
+      }
+    },
+    [pendingGroups]
+  );
+
   const handleTogglePendingOnly = useCallback(() => {
-    const next = listFilter === 'pending' ? 'all' : 'pending';
-    setListFilter(next);
-    if (next === 'pending') {
-      // 不能把旧展开集并进来：批量标记后那些「已处理但还展开着」的组会继续占着筛选结果，
-      // 队列视图就又变成一堆已完成的组。进入队列 = 从干净的待办开始。
-      const firstKeys = pendingGroups.slice(0, 3).map(groupKeyOf).filter(Boolean);
-      setExpandedGroups(new Set(firstKeys));
-      setActiveKey(firstKeys[0] ?? null);
-    }
-  }, [listFilter, pendingGroups]);
+    applyListFilter(listFilter === 'pending' ? 'all' : 'pending');
+  }, [applyListFilter, listFilter]);
+
+  const handleClearFilters = useCallback(() => {
+    setListFilter('all');
+    setSearchQuery('');
+  }, []);
 
   /**
    * 单击标记：若把「保留项」标成待删，同时撤销那一组的保留选择，避免两条状态互相打架。
@@ -997,14 +1051,19 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
   /** 边扫边出组：已出组的阶段把整页进度换成顶部细进度条，列表照常可展开与标记 */
   const streamingWithGroups = isProcessing && orderedGroups.length > 0;
   const inSelectionMode = markedPhotos.length > 0;
+  const hasActiveSearch = searchQuery.trim().length > 0;
   /** 「待处理」筛选下已经没有组可处理：画一条终点线，而不是给一片空白 */
   const queueFinished =
     listFilter === 'pending' &&
+    !hasActiveSearch &&
     orderedGroups.length > 0 &&
     pendingGroups.length === 0 &&
     // 正在展开的组即使已处理也还留在列表里（方便继续点第二张），
     // 收起它之后才进入终点页
     visibleGroups.length === 0;
+  /** 有结果但当前搜索 / 筛选下没有命中：给可清除的说明，而不是空白 */
+  const noFilterMatches =
+    !isProcessing && orderedGroups.length > 0 && visibleGroups.length === 0 && !queueFinished;
 
   /** 一键标记的说明文案：跳过风险组与沿用显式保留项都要说清楚，不静默吞掉 */
   const bulkSkipText = bulkSkip
@@ -1129,11 +1188,7 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
                 <button
                   onClick={() => {
                     setBulkSkip(null);
-                    setListFilter('pending');
-                    // 与「待处理」筛选同一条规则：进入队列时收起已处理的组
-                    const firstKeys = pendingGroups.slice(0, 3).map(groupKeyOf).filter(Boolean);
-                    setExpandedGroups(new Set(firstKeys));
-                    setActiveKey(firstKeys[0] ?? null);
+                    applyListFilter('risky');
                   }}
                   className="shrink-0 text-caption font-medium text-[var(--accent-orange)] hover:opacity-80 px-2 py-1 rounded-lg hover:bg-[rgba(var(--accent-orange-rgb),0.12)] whitespace-nowrap"
                 >
@@ -1148,6 +1203,21 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
                 ✕
               </button>
             </div>
+          )}
+
+          {/* 搜索与筛选：100 / 1000 张重复照片时先缩小范围，再逐组处理。
+              只影响展示列表，不改变批量动作的作用域。 */}
+          {orderedGroups.length > 0 && !isProcessing && (
+            <DuplicateFilterBar
+              searchQuery={searchQuery}
+              onSearchQueryChange={setSearchQuery}
+              listFilter={listFilter}
+              onListFilterChange={applyListFilter}
+              counts={filterCounts}
+              shownCount={visibleGroups.length}
+              totalGroups={orderedGroups.length}
+              onClearFilters={handleClearFilters}
+            />
           )}
 
           {/* 内容区 */}
@@ -1189,6 +1259,27 @@ const DuplicateDetector: React.FC<DuplicateDetectorProps> = ({
                 onShowAll={() => setListFilter('all')}
                 onConfirmDelete={handleConfirmDelete}
               />
+            )}
+
+            {/* 有结果但搜索 / 筛选下没有命中：给一个明确出口 */}
+            {noFilterMatches && (
+              <div className="flex flex-col items-center justify-center gap-3 px-6 py-20 text-center">
+                <p className="text-subhead font-medium text-[var(--text-primary)]">
+                  没有符合当前条件的重复组
+                </p>
+                <p className="text-caption text-[var(--text-tertiary)]">
+                  {hasActiveSearch
+                    ? `没有文件名或文件夹包含「${searchQuery.trim()}」的组`
+                    : '换一个筛选条件，或清除筛选查看全部结果'}
+                </p>
+                <button
+                  type="button"
+                  onClick={handleClearFilters}
+                  className="rounded-lg border border-[var(--border-default)] px-3 py-1.5 text-caption font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+                >
+                  清除搜索与筛选
+                </button>
+              </div>
             )}
 
             {/* 分组结果：完整检测或边扫边出组都可展开与标记 */}

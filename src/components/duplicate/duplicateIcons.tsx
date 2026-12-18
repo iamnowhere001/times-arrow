@@ -41,3 +41,13 @@ export const WarningIcon = ({ size = 12 }: { size?: number }) => (
     <path d="M12 17h.01" />
   </Glyph>
 );
+
+/** 卡片上的大图预览按钮：放大看细节，不改变待删标记 */
+export const PreviewIcon = ({ size = 13 }: { size?: number }) => (
+  <Glyph size={size} strokeWidth={2}>
+    <path d="M15 3h6v6" />
+    <path d="M9 21H3v-6" />
+    <path d="M21 3l-7 7" />
+    <path d="M3 21l7-7" />
+  </Glyph>
+);

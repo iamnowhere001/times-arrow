@@ -13,7 +13,26 @@
 import type { DuplicateGroup, DuplicateSortMode } from '@/types';
 import { groupKeyOf } from './groupKey';
 
-export type DuplicateListFilter = 'all' | 'pending';
+/**
+ * 结果列表的筛选维度。
+ *
+ * - `pending` 保持原有队列语义：已处理的组收起，但正在展开的组留在列表里，
+ *   否则点第一张卡片时整组会瞬间消失；
+ * - `identical` / `similar` 按可信度拆分结果，方便只清理风险最低的指纹一致组；
+ * - `risky` 只看存在更大副本、一键清理会主动跳过的组。
+ */
+export type DuplicateListFilter = 'all' | 'pending' | 'identical' | 'similar' | 'risky';
+
+const LIST_FILTERS: readonly DuplicateListFilter[] = [
+  'all',
+  'pending',
+  'identical',
+  'similar',
+  'risky',
+];
+
+export const normalizeDuplicateListFilter = (raw: unknown): DuplicateListFilter =>
+  LIST_FILTERS.includes(raw as DuplicateListFilter) ? (raw as DuplicateListFilter) : 'all';
 
 export interface DuplicateDecisionSession {
   /** 待删除的照片 id（会话内 Photo.id） */
@@ -23,6 +42,8 @@ export interface DuplicateDecisionSession {
   /** 已展开的组 key */
   expandedGroups: Set<string>;
   listFilter: DuplicateListFilter;
+  /** 文件名 / 文件夹搜索词；离开再回来仍然保留 */
+  searchQuery: string;
   sortMode: DuplicateSortMode;
 }
 
@@ -31,6 +52,7 @@ export const createEmptyDecisionSession = (): DuplicateDecisionSession => ({
   keepIds: new Map(),
   expandedGroups: new Set(),
   listFilter: 'all',
+  searchQuery: '',
   sortMode: 'default',
 });
 
@@ -41,6 +63,7 @@ const cloneSession = (session: DuplicateDecisionSession): DuplicateDecisionSessi
   keepIds: new Map(session.keepIds),
   expandedGroups: new Set(session.expandedGroups),
   listFilter: session.listFilter,
+  searchQuery: session.searchQuery,
   sortMode: session.sortMode,
 });
 
@@ -98,7 +121,8 @@ export const sanitizeDecisionSession = (
     markedIds,
     keepIds,
     expandedGroups,
-    listFilter: session.listFilter,
+    listFilter: normalizeDuplicateListFilter(session.listFilter),
+    searchQuery: typeof session.searchQuery === 'string' ? session.searchQuery.slice(0, 200) : '',
     sortMode: session.sortMode,
   };
 };

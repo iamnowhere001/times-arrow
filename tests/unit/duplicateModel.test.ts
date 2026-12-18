@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { DuplicateGroup, Photo } from '@/types';
 import {
   computeGroupMeta,
+  filterDuplicateGroups,
+  groupKeyOf,
   isGroupDecided,
   keepIdOf,
+  matchesDuplicateSearch,
   planKeepAllOriginals,
+  previewAspectOf,
   recommendationCaveatOf,
   recommendationReasonOf,
   sortDuplicateGroups,
@@ -383,6 +387,151 @@ describe('结果排序', () => {
     ]);
     const unknown = groupOf([photo({ id: 'w1', isRecommended: true }), photo({ id: 'w2' })]);
     expect(sortDuplicateGroups([late, unknown, early], 'oldest')).toEqual([early, late, unknown]);
+  });
+});
+
+describe('搜索与筛选', () => {
+  const identical = groupOf(
+    [
+      photo({
+        id: 's1',
+        name: 'IMG_001.jpg',
+        path: '/Volumes/Photos/2024/旅行/IMG_001.jpg',
+        dimensions: { width: 4000, height: 3000 },
+        isRecommended: true,
+      }),
+      photo({
+        id: 's2',
+        name: 'IMG_001 copy.jpg',
+        path: '/Volumes/Photos/2024/旅行/IMG_001 copy.jpg',
+      }),
+    ],
+    'identical'
+  );
+  const bigger = groupOf(
+    [
+      photo({
+        id: 'r1',
+        name: 'cover.jpg',
+        path: '/Volumes/Photos/2024/截图/cover.jpg',
+        dimensions: { width: 2000, height: 1500 },
+        isRecommended: true,
+      }),
+      photo({
+        id: 'r2',
+        name: 'cover-original.jpg',
+        path: '/Volumes/Photos/2024/截图/cover-original.jpg',
+        dimensions: { width: 4000, height: 3000 },
+      }),
+    ],
+    'similar'
+  );
+  const plain = groupOf([
+    photo({ id: 'p1', name: 'other.jpg', path: '/Volumes/Archive/other.jpg', isRecommended: true }),
+    photo({ id: 'p2', name: 'other (1).jpg', path: '/Volumes/Archive/other (1).jpg' }),
+  ]);
+
+  it('搜索覆盖文件名、完整路径与短文件夹标签，多个词按 AND 组合', () => {
+    expect(matchesDuplicateSearch(identical, 'img_001')).toBe(true);
+    expect(matchesDuplicateSearch(identical, '2024 旅行')).toBe(true);
+    expect(matchesDuplicateSearch(identical, '旅行 copy')).toBe(true);
+    expect(matchesDuplicateSearch(identical, '2020')).toBe(false);
+    expect(matchesDuplicateSearch(identical, '旅行 不存在')).toBe(false);
+    expect(matchesDuplicateSearch(plain, '   ')).toBe(true);
+  });
+
+  it('按类型拆分：指纹一致 / 画面相似', () => {
+    const groups = [identical, bigger, plain];
+    const base = {
+      decidedKeys: new Set<string>(),
+      expandedKeys: new Set<string>(),
+      caveatKeys: new Set<string>(),
+    };
+    expect(
+      filterDuplicateGroups(groups, { ...base, listFilter: 'identical' }).map(groupKeyOf)
+    ).toEqual([groupKeyOf(identical)]);
+    expect(
+      filterDuplicateGroups(groups, { ...base, listFilter: 'similar' }).map(groupKeyOf)
+    ).toEqual([groupKeyOf(bigger), groupKeyOf(plain)]);
+  });
+
+  it('风险筛选只看存在更大副本的组', () => {
+    const groups = [identical, bigger, plain];
+    const filtered = filterDuplicateGroups(groups, {
+      listFilter: 'risky',
+      decidedKeys: new Set(),
+      expandedKeys: new Set(),
+      caveatKeys: new Set([groupKeyOf(bigger)]),
+    });
+    expect(filtered).toEqual([bigger]);
+  });
+
+  it('待处理隐藏已决定的组，但正在展开的组保留以免点击第一张就整组消失', () => {
+    const groups = [identical, bigger, plain];
+    const decidedKeys = new Set([groupKeyOf(identical), groupKeyOf(bigger)]);
+    const options = {
+      listFilter: 'pending' as const,
+      decidedKeys,
+      expandedKeys: new Set([groupKeyOf(bigger)]),
+      caveatKeys: new Set<string>(),
+    };
+    expect(filterDuplicateGroups(groups, options).map(groupKeyOf)).toEqual([
+      groupKeyOf(bigger),
+      groupKeyOf(plain),
+    ]);
+  });
+
+  it('全部筛选返回副本，不改入参数组', () => {
+    const input = [identical, bigger];
+    const result = filterDuplicateGroups(input, {
+      listFilter: 'all',
+      decidedKeys: new Set(),
+      expandedKeys: new Set(),
+      caveatKeys: new Set(),
+    });
+    expect(result).toEqual(input);
+    expect(result).not.toBe(input);
+  });
+});
+
+describe('预览框比例', () => {
+  it('横图 / 竖图 / 方图分别用 4:3、3:4、1:1，优先参考推荐项', () => {
+    const landscape = groupOf([
+      photo({ id: 'l1', isRecommended: true, dimensions: { width: 4000, height: 3000 } }),
+      photo({ id: 'l2', dimensions: { width: 3000, height: 4000 } }),
+    ]);
+    expect(previewAspectOf(landscape)).toEqual({
+      width: 4,
+      height: 3,
+      orientation: 'landscape',
+    });
+
+    const portrait = groupOf([
+      photo({ id: 'p1', dimensions: { width: 2000, height: 3000 } }),
+      photo({ id: 'p2', isRecommended: true, dimensions: { width: 3000, height: 4000 } }),
+    ]);
+    expect(previewAspectOf(portrait)).toEqual({
+      width: 3,
+      height: 4,
+      orientation: 'portrait',
+    });
+
+    const square = groupOf([
+      photo({ id: 's1', isRecommended: true, dimensions: { width: 2048, height: 2048 } }),
+    ]);
+    expect(previewAspectOf(square)).toEqual({
+      width: 1,
+      height: 1,
+      orientation: 'square',
+    });
+  });
+
+  it('缺少尺寸信息时退回横图 4:3', () => {
+    expect(previewAspectOf(groupOf([photo({ id: 'x1' }), photo({ id: 'x2' })]))).toEqual({
+      width: 4,
+      height: 3,
+      orientation: 'landscape',
+    });
   });
 });
 

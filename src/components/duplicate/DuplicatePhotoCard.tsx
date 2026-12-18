@@ -5,7 +5,7 @@ import { useThumbnailSrc } from '@/hooks/useThumbnailSrc';
 import { useDevicePixelRatio } from '@/hooks/useDevicePixelRatio';
 import { thumbRequestSize } from '@/lib/cache/thumbCache';
 import { formatDateTime, getFolderPath, type RecommendationCaveat } from './duplicateModel';
-import { WarningIcon } from './duplicateIcons';
+import { PreviewIcon, WarningIcon } from './duplicateIcons';
 
 /** 卡片上的一行「标签 + 时间」 */
 const TimeRow: FC<{ label: string; value: string; strong?: boolean }> = ({
@@ -33,6 +33,7 @@ const TimeRow: FC<{ label: string; value: string; strong?: boolean }> = ({
  */
 const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
   photo,
+  aspect,
   marked,
   keep,
   keepDecided,
@@ -44,6 +45,8 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
   onQuickLook,
 }: {
   photo: Photo;
+  /** 本组共用的预览框比例（按原图方向选 4:3 / 3:4 / 1:1） */
+  aspect: { width: number; height: number };
   marked: boolean;
   /** 本组当前的保留项（用户显式选择或默认推荐） */
   keep: boolean;
@@ -61,8 +64,8 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
 }) {
   const folderPath = getFolderPath(photo.path || '');
   /**
-   * 缩略图尺寸按卡片实测宽度 × 4:5 竖幅高度 × DPR 请求。
-   * 旧实现固定 360px（没乘 DPR、也没按最长边），Retina 上 4:5 卡片被放大 1.5 倍以上。
+   * 缩略图尺寸按卡片实测宽度 × 预览框高度 × DPR 请求，取最长边向上取档。
+   * 卡片列宽随组内张数变化，同步按实际比例算高度，避免把 640 档放大到 Retina 卡片上发糊。
    */
   const cardRef = useRef<HTMLDivElement>(null);
   const [cardWidth, setCardWidth] = useState(0);
@@ -76,13 +79,13 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const measuredWidth = cardWidth > 0 ? cardWidth : 180;
-  const thumbSrc = useThumbnailSrc(
-    photo,
-    thumbRequestSize(measuredWidth, measuredWidth * (5 / 4), dpr)
-  );
+  const measuredWidth = cardWidth > 0 ? cardWidth : 320;
+  const measuredHeight =
+    aspect.width > 0 ? (measuredWidth * aspect.height) / aspect.width : measuredWidth;
+  const thumbSrc = useThumbnailSrc(photo, thumbRequestSize(measuredWidth, measuredHeight, dpr));
   // 有磁盘路径时用缩略图（不加载原图）；拖放降级等无路径场景回退到原图地址
   const src = thumbSrc || (photo.path ? null : photo.url);
+  const dimsText = photo.dimensions ? `${photo.dimensions.width} × ${photo.dimensions.height}` : '';
 
   /**
    * 只在「当前保留项」上显示保留徽标。
@@ -100,7 +103,7 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
       role="checkbox"
       aria-checked={marked}
       aria-label={`${marked ? '取消标记：' : '标记为待删除：'}${photo.name}`}
-      title={`${photo.name}${photo.dateTaken ? `\n拍摄 ${formatDateTime(photo.dateTaken)}` : ''}\n创建 ${formatDateTime(photo.dateCreated)}\n修改 ${formatDateTime(photo.lastModified)}\n单击标记为待删除 · 双击预览`}
+      title={`${photo.name}${dimsText ? `\n分辨率 ${dimsText}` : ''}${photo.dateTaken ? `\n拍摄 ${formatDateTime(photo.dateTaken)}` : ''}\n创建 ${formatDateTime(photo.dateCreated)}\n修改 ${formatDateTime(photo.lastModified)}\n单击标记为待删除 · 双击预览`}
       tabIndex={0}
       onClick={() => onToggle(photo)}
       onDoubleClick={() => onQuickLook(photo)}
@@ -118,16 +121,20 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
             : 'border-[var(--border-subtle)] hover:border-[var(--border-hover)]'
       }`}
     >
-      {/* 4:5 竖幅：照片里竖拍占多数，方形裁切会把上下裁掉太多；
-          同时整张卡片也更高，日期与体积两行不再挤在一起 */}
-      <div className="relative aspect-[4/5] bg-[var(--bg-card)]">
+      {/* 预览框比例跟随原图方向（4:3 / 3:4 / 1:1），用 contain 完整展示画面，
+          不裁掉截图与横图的边缘；需要看细节可点右下角放大或双击进 QuickLook */}
+      <div
+        className="relative bg-[var(--bg-card)]"
+        style={{ aspectRatio: `${aspect.width} / ${aspect.height}` }}
+      >
         {src ? (
           <img
             src={src}
             alt={photo.name}
             loading="lazy"
             decoding="async"
-            className="w-full h-full object-cover"
+            draggable={false}
+            className="w-full h-full object-contain"
           />
         ) : null}
 
@@ -219,13 +226,29 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
             移至废纸篓
           </div>
         )}
+
+        {/* 大图入口：不想离开列表时也能点开 QuickLook 看细节；不改动待删标记 */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onQuickLook(photo);
+          }}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+          aria-label={`预览大图：${photo.name}`}
+          title="预览大图（也可双击卡片）"
+          className={`absolute right-1.5 ${
+            marked ? 'bottom-7' : 'bottom-1.5'
+          } flex items-center gap-1 rounded-lg bg-[rgba(0,0,0,0.55)] px-2 py-1 text-caption font-medium text-white opacity-0 backdrop-blur-xs transition-opacity duration-120 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-[rgba(0,0,0,0.72)]`}
+        >
+          <PreviewIcon size={12} />
+          预览
+        </button>
       </div>
 
       <div className="p-2 bg-[var(--bg-glass)]">
-        <p
-          className="text-caption font-medium text-[var(--text-primary)] truncate"
-          title={photo.name}
-        >
+        <p className="text-body font-medium text-[var(--text-primary)] truncate" title={photo.name}>
           {photo.name}
         </p>
 
@@ -245,7 +268,11 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
           >
             {folderPath}
           </span>
-          <span className="text-caption text-[var(--text-tertiary)] shrink-0">
+          <span
+            className="text-caption text-[var(--text-tertiary)] tabular-nums shrink-0"
+            title={dimsText ? `分辨率 ${dimsText} · ${formatBytes(photo.size)}` : undefined}
+          >
+            {dimsText ? `${dimsText} · ` : ''}
             {formatBytes(photo.size)}
           </span>
         </div>
@@ -253,5 +280,42 @@ const DuplicatePhotoCard = memo(function DuplicatePhotoCard({
     </div>
   );
 });
+
+/**
+ * 离屏展开组的等高占位。
+ *
+ * 与卡片使用完全相同的边框 / 比例 / 文字类名，只把内容透明化：
+ * 行高与真实卡片一致，滚动条长度和恢复滚动位置不会跳；
+ * 同时不创建图片请求、ResizeObserver 与缩略图 Hook。
+ */
+export function DuplicateCardSkeleton({
+  photo,
+  aspect,
+}: {
+  photo: Photo;
+  aspect: { width: number; height: number };
+}) {
+  return (
+    <div aria-hidden="true" className="rounded-lg border-2 border-transparent overflow-hidden">
+      <div
+        className="bg-[var(--bg-card)]"
+        style={{ aspectRatio: `${aspect.width} / ${aspect.height}` }}
+      />
+      <div className="p-2 bg-[var(--bg-glass)]">
+        <p className="text-body font-medium text-transparent select-none">&nbsp;</p>
+        <div className="mt-1 space-y-0.5">
+          {photo.dateTaken ? (
+            <div className="text-caption text-transparent select-none">&nbsp;</div>
+          ) : null}
+          <div className="text-caption text-transparent select-none">&nbsp;</div>
+        </div>
+        <div className="flex items-center justify-between gap-1 mt-1 text-caption text-transparent select-none">
+          <span>&nbsp;</span>
+          <span>&nbsp;</span>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default DuplicatePhotoCard;

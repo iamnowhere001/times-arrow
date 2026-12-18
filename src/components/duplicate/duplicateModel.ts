@@ -8,6 +8,7 @@ import type {
 import { hammingDistance, photoOriginalTime } from '@/utils';
 import { formatBytes } from '@/lib/format/format';
 import { groupKeyOf } from '@/lib/duplicate/groupKey';
+import type { DuplicateListFilter } from '@/lib/duplicate/decisionSession';
 
 export { groupKeyOf };
 export type { DuplicateSortMode } from '@/types';
@@ -504,6 +505,84 @@ export const sortDuplicateGroups = (
     return diff || a.index - b.index;
   });
   return indexed.map((item) => item.group);
+};
+
+export interface DuplicateSearchOptions {
+  /** 空串 / 全空白视为不过滤；多个词按 AND 组合，覆盖文件名与文件夹 */
+  query: string;
+}
+
+/**
+ * 搜索一组重复照片：文件名、完整磁盘路径与短文件夹标签都参与匹配。
+ *
+ * 词之间按 AND 组合，方便在 1000 张重复照片里输入「2024 截图」缩小范围；
+ * 统一转小写后做子串匹配，不引入正则，避免用户输入特殊字符时误报错。
+ */
+export const matchesDuplicateSearch = (group: DuplicateGroup, query: string): boolean => {
+  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+  const haystack = group.photos
+    .map((photo) => {
+      const filePath = photo.path || '';
+      return `${photo.name || ''}\n${filePath}\n${getFolderPath(filePath)}`.toLowerCase();
+    })
+    .join('\n');
+  return tokens.every((token) => haystack.includes(token));
+};
+
+export interface DuplicateFilterOptions {
+  listFilter: DuplicateListFilter;
+  /** 已做决定的组 key：用于「待处理」队列 */
+  decidedKeys: ReadonlySet<string>;
+  /** 正在展开的组 key：待处理队列里保留它们，避免点第一张卡片后整组消失 */
+  expandedKeys: ReadonlySet<string>;
+  /** 存在更大副本的风险组 key */
+  caveatKeys: ReadonlySet<string>;
+}
+
+/** 按「待处理 / 类型 / 风险」筛选展示列表；不改变分组与批量动作的作用域 */
+export const filterDuplicateGroups = (
+  groups: readonly DuplicateGroup[],
+  options: DuplicateFilterOptions
+): DuplicateGroup[] => {
+  const { listFilter, decidedKeys, expandedKeys, caveatKeys } = options;
+  if (listFilter === 'all') return [...groups];
+  return groups.filter((group) => {
+    const key = groupKeyOf(group);
+    if (listFilter === 'pending') {
+      return !key || !decidedKeys.has(key) || expandedKeys.has(key);
+    }
+    if (listFilter === 'identical') return group.kind === 'identical';
+    if (listFilter === 'similar') return group.kind !== 'identical';
+    return !!key && caveatKeys.has(key);
+  });
+};
+
+export interface PreviewAspect {
+  width: number;
+  height: number;
+  orientation: 'portrait' | 'landscape' | 'square';
+}
+
+/**
+ * 同组照片共用的预览框比例。
+ *
+ * 旧版所有卡片固定 4:5 竖幅：横图与截图被上下裁掉大半，卡片又只有 150px 宽，
+ * 2 张一组的右侧还空着半行。现在按组内代表照片的方向选择 4:3 / 3:4 / 1:1，
+ * 让预览盒接近原图比例，再由卡片铺满所在列 —— 图片更大，裁切更少。
+ */
+export const previewAspectOf = (group: DuplicateGroup): PreviewAspect => {
+  const sample =
+    group.photos.find((photo) => photo.isRecommended && photo.dimensions) ??
+    group.photos.find((photo) => photo.dimensions);
+  const dims = sample?.dimensions;
+  if (!dims || dims.width <= 0 || dims.height <= 0) {
+    return { width: 4, height: 3, orientation: 'landscape' };
+  }
+  const ratio = dims.width / dims.height;
+  if (ratio < 0.92) return { width: 3, height: 4, orientation: 'portrait' };
+  if (ratio > 1.08) return { width: 4, height: 3, orientation: 'landscape' };
+  return { width: 1, height: 1, orientation: 'square' };
 };
 
 export interface BulkKeepPlan {

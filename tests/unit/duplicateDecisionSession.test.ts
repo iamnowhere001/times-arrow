@@ -41,6 +41,7 @@ describe('重复检测决策会话', () => {
       keepIds: new Map([['a1', 'a2']]),
       expandedGroups: new Set(['a1']),
       listFilter: 'pending',
+      searchQuery: '2024 旅行',
       sortMode: 'space',
     });
     saveDecisionSession(session);
@@ -53,6 +54,7 @@ describe('重复检测决策会话', () => {
     expect(loaded?.keepIds).toEqual(new Map([['a1', 'a2']]));
     expect(loaded?.expandedGroups).toEqual(new Set(['a1']));
     expect(loaded?.listFilter).toBe('pending');
+    expect(loaded?.searchQuery).toBe('2024 旅行');
     expect(loaded?.sortMode).toBe('space');
 
     loaded?.markedIds.clear();
@@ -89,5 +91,32 @@ describe('重复检测决策会话', () => {
     expect(cleaned.expandedGroups).toEqual(new Set(['a1']));
     expect(cleaned.listFilter).toBe('pending');
     expect(cleaned.sortMode).toBe('oldest');
+  });
+
+  it('新筛选维度与搜索词随会话收敛：未知筛选回退全部，超长搜索截断到 200 字', () => {
+    const groups = [
+      groupOf([makePhoto({ id: 'a1', isRecommended: true }), makePhoto({ id: 'a2' })]),
+    ];
+    const risky = sanitizeDecisionSession(
+      sessionOf({ listFilter: 'risky', searchQuery: '2024', sortMode: 'oldest' }),
+      groups
+    );
+    expect(risky.listFilter).toBe('risky');
+    expect(risky.searchQuery).toBe('2024');
+
+    const invalid = sanitizeDecisionSession(
+      sessionOf({
+        listFilter: 'bogus' as DuplicateDecisionSession['listFilter'],
+        searchQuery: 'x'.repeat(260),
+        sortMode: 'oldest',
+      }),
+      groups
+    );
+    expect(invalid.listFilter).toBe('all');
+    expect(invalid.searchQuery).toHaveLength(200);
+
+    // 旧会话对象可能没有 searchQuery 字段：按空串收敛，不影响其余状态
+    const legacy = { ...createEmptyDecisionSession(), searchQuery: undefined as unknown as string };
+    expect(sanitizeDecisionSession(legacy, groups).searchQuery).toBe('');
   });
 });

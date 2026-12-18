@@ -1,8 +1,8 @@
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Photo, type DuplicateGroup } from '@/types';
 import { photoOriginalTime } from '@/utils';
 import { groupDisplayNameOf } from '@/lib/duplicate/groupTitle';
-import DuplicatePhotoCard from './DuplicatePhotoCard';
+import DuplicatePhotoCard, { DuplicateCardSkeleton } from './DuplicatePhotoCard';
 import { CheckIcon, ChevronIcon, WarningIcon } from './duplicateIcons';
 import {
   type GroupMeta,
@@ -10,7 +10,35 @@ import {
   groupConfidenceOf,
   groupKeyOf,
   groupKindLabel,
+  previewAspectOf,
 } from './duplicateModel';
+
+/** 单个大组默认先显示多少张：100 张副本一组时不必一次挂载全部卡片 */
+const CARDS_PAGE_SIZE = 24;
+
+/**
+ * 组内列数与单卡宽度上限：
+ * 旧版固定 150px 小卡片、2 张组右侧大片空白；但直接铺满整行又会把 2 张图拉到
+ * 四五百像素，竖图高度过高。这里按张数给出「约 230px 宽」的网格上限并居中，
+ * 小屏自动收列，大屏也不会继续放大到费眼。
+ */
+const GRID_CLASSES = {
+  one: 'grid-cols-1 max-w-[280px]',
+  two: 'grid-cols-1 sm:grid-cols-2 max-w-[480px]',
+  three: 'grid-cols-2 sm:grid-cols-3 max-w-[720px]',
+  four: 'grid-cols-2 max-w-[480px]',
+  medium: 'grid-cols-2 sm:grid-cols-3 2xl:grid-cols-4 max-w-[720px] 2xl:max-w-[960px]',
+  dense: 'grid-cols-[repeat(auto-fill,minmax(170px,1fr))] max-w-[760px]',
+} as const;
+
+const gridClassOf = (count: number): string => {
+  if (count <= 1) return GRID_CLASSES.one;
+  if (count === 2) return GRID_CLASSES.two;
+  if (count === 3) return GRID_CLASSES.three;
+  if (count === 4) return GRID_CLASSES.four;
+  if (count <= 8) return GRID_CLASSES.medium;
+  return GRID_CLASSES.dense;
+};
 
 interface DuplicateGroupRowProps {
   group: DuplicateGroup;
@@ -86,6 +114,48 @@ function DuplicateGroupRow({
   onQuickLook,
 }: DuplicateGroupRowProps) {
   const groupKey = groupKeyOf(group);
+  /**
+   * 视口邻域：只有滚动到附近的展开组才挂载真实卡片；离屏后换成等高骨架。
+   * 50 个默认展开组 / 批量「展开全部」因此不会一次性创建上千张图片与缩略图请求，
+   * 骨架与卡片同高，滚动条长度和回滚位置不漂移。
+   */
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [nearViewport, setNearViewport] = useState(index < 4);
+  /** 大组渐进展开：先展示前 24 张，再用「再显示 / 显示全部」继续 */
+  const [cardLimit, setCardLimit] = useState(CARDS_PAGE_SIZE);
+
+  useEffect(() => {
+    setCardLimit(CARDS_PAGE_SIZE);
+  }, [groupKey]);
+
+  useEffect(() => {
+    if (!renderCards) {
+      setNearViewport(false);
+      return;
+    }
+    const el = rowRef.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setNearViewport(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1];
+        if (entry) setNearViewport(entry.isIntersecting);
+      },
+      { rootMargin: '360px 0px', threshold: 0 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [renderCards]);
+
+  const aspect = previewAspectOf(group);
+  const displayedPhotos =
+    group.photos.length > cardLimit ? group.photos.slice(0, cardLimit) : group.photos;
+  const hasMoreCards = group.photos.length > cardLimit;
+  const gridClass = gridClassOf(group.photos.length);
+
   const handleKeep = useCallback(
     (target: Photo) => onKeepPhoto(group, target),
     [group, onKeepPhoto]
@@ -149,6 +219,7 @@ function DuplicateGroupRow({
     // content-visibility：上百组常驻 DOM 时，跳过屏外组的布局与绘制，滚动更跟手。
     // 入场动画按组序错峰（封顶前 12 组），时间线自挂载起算，滚到屏外组时动画早已落位。
     <div
+      ref={rowRef}
       data-group-key={groupKey || undefined}
       style={{ animationDelay: `${Math.min(index, 11) * 28}ms` }}
       className={`group/row rounded-xl border bg-[var(--bg-glass)] overflow-hidden animate-fadeInUp [content-visibility:auto] [contain-intrinsic-size:auto_46px] ${
@@ -282,32 +353,60 @@ function DuplicateGroupRow({
         <div className="overflow-hidden min-h-0">
           {renderCards && (
             // 上下内边距比左右小：这里每一像素都让给照片，横向仍与组头文字对齐
-            <div className="border-t border-[var(--border-subtle)] px-3 py-1.5">
-              {/* 自适应列宽：卡片永远不小于 150px，避免「1 保留 + 1 拷贝」的小组里
-                  日期被截断 —— 而时间恰好是判断哪张是原图的关键信息 */}
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5">
-                {group.photos.map((photo) => (
-                  <DuplicatePhotoCard
-                    key={photo.id}
-                    photo={photo}
-                    marked={markedIds.has(photo.id)}
-                    keep={photo.id === keepId}
-                    keepDecided={keepDecided}
-                    kind={group.kind}
-                    caveat={caveat}
-                    similarity={
-                      photo.id === keepId
-                        ? 100
-                        : (meta?.sims.get(photo.id) ??
-                          // 完全相同 / 几乎相同的组没有哈希也照样是 100%，不该因此丢掉角标
-                          (group.kind === 'similar' ? null : 100))
-                    }
-                    onToggle={onTogglePhoto}
-                    onKeep={handleKeep}
-                    onQuickLook={onQuickLook}
-                  />
-                ))}
+            <div className="border-t border-[var(--border-subtle)] px-3 py-2">
+              <div className={`mx-auto grid w-full gap-3 ${gridClass}`}>
+                {nearViewport
+                  ? displayedPhotos.map((photo) => (
+                      <DuplicatePhotoCard
+                        key={photo.id}
+                        photo={photo}
+                        aspect={aspect}
+                        marked={markedIds.has(photo.id)}
+                        keep={photo.id === keepId}
+                        keepDecided={keepDecided}
+                        kind={group.kind}
+                        caveat={caveat}
+                        similarity={
+                          photo.id === keepId
+                            ? 100
+                            : (meta?.sims.get(photo.id) ??
+                              // 完全相同 / 几乎相同的组没有哈希也照样是 100%，不该因此丢掉角标
+                              (group.kind === 'similar' ? null : 100))
+                        }
+                        onToggle={onTogglePhoto}
+                        onKeep={handleKeep}
+                        onQuickLook={onQuickLook}
+                      />
+                    ))
+                  : displayedPhotos.map((photo) => (
+                      <DuplicateCardSkeleton key={photo.id} photo={photo} aspect={aspect} />
+                    ))}
               </div>
+              {hasMoreCards && (
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCardLimit((value) =>
+                        Math.min(group.photos.length, value + CARDS_PAGE_SIZE)
+                      )
+                    }
+                    className="rounded-lg border border-[var(--border-default)] px-3 py-1.5 text-caption font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+                  >
+                    再显示 {Math.min(CARDS_PAGE_SIZE, group.photos.length - cardLimit)} 张
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCardLimit(group.photos.length)}
+                    className="rounded-lg px-3 py-1.5 text-caption text-[var(--text-tertiary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
+                  >
+                    显示全部 {group.photos.length} 张
+                  </button>
+                  <span className="text-micro tabular-nums text-[var(--text-quaternary)]">
+                    当前显示 {displayedPhotos.length} / {group.photos.length} 张
+                  </span>
+                </div>
+              )}
             </div>
           )}
         </div>
