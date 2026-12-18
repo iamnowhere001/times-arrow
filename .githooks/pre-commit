@@ -1,4 +1,6 @@
 #!/bin/sh
 # 提交前质量闸门：与 docs/quality.md 的 DoD 底线一致，失败即阻断提交。
 # 启用方式（克隆后执行一次）：git config core.hooksPath .githooks
-exec npm run verify
+# 走静默入口 check（内部仍是完整 verify）：判定不变，但成功只回一行，
+# 不会把上千行测试回放灌进 agent 的上下文。
+exec npm run check

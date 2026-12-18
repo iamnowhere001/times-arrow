@@ -23,9 +23,13 @@
  * 是同步的，能保证「退出码非 0 时日志一定完整」。
  *
  * 用法：
- *   npm run test:main                 # 跑全部
+ *   npm run test:main                 # 跑全部；每个文件只回一行 PASS，失败才整块回放
  *   npm run test:main -- updater      # 只跑文件名包含 updater 的
- *   PM_TEST_CONCURRENCY=1 npm run test:main   # 串行（排障用）
+ *   PM_TEST_VERBOSE=1 npm run test:main      # 回放全部文件输出（排障用）
+ *   PM_TEST_CONCURRENCY=1 npm run test:main  # 串行（排障用）
+ *
+ * 默认只回摘要：一个文件几十行 PASS 对 agent 是纯噪声，会淹没真正的失败行；
+ * 失败文件的完整输出仍然一字不改地打出来，判定只认退出码。
  */
 const fs = require('fs');
 const os = require('os');
@@ -64,6 +68,7 @@ const logDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-test-main-'));
 const results = new Array(files.length);
 const failed = [];
 const startedAt = Date.now();
+const verbose = process.env.PM_TEST_VERBOSE === '1';
 
 let nextIndex = 0;
 let nextToPrint = 0;
@@ -71,7 +76,11 @@ let nextToPrint = 0;
 /** 按文件名顺序回放已完成的输出，保证并发下日志仍可逐行阅读 */
 function flushInOrder() {
   while (nextToPrint < files.length && results[nextToPrint]) {
-    process.stdout.write(results[nextToPrint].output);
+    const result = results[nextToPrint];
+    // 通过的文件只回一行；失败的文件整块回放（错误上下文不能省）
+    process.stdout.write(
+      result.ok && !verbose ? `PASS ${result.file} ${result.ms}ms\n` : result.output
+    );
     nextToPrint += 1;
   }
 }
@@ -81,6 +90,7 @@ function runFile(index) {
   const full = path.join(__dirname, file);
   const logPath = path.join(logDir, `${String(index).padStart(2, '0')}-${file}.log`);
   const fd = fs.openSync(logPath, 'a');
+  const fileStarted = Date.now();
 
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [full], {
@@ -116,6 +126,8 @@ function runFile(index) {
       if (timedOut) output += `[runner] ${file} 超时（${perFileTimeoutMs}ms），已终止\n`;
 
       results[index] = {
+        file,
+        ms: Date.now() - fileStarted,
         output: `\n──────── ${file} ────────\n${output}`,
         ok,
       };

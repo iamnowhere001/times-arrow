@@ -141,7 +141,9 @@ tsgolint 走 `require()` 的跨模块推断在 CJS 侧不可靠（实测 7 处�
 
 - **单测**：`vitest.config.mts` 的 `include: ['tests/unit/**/*.test.ts']`。
 - **主进程**：`tests/main-process/run.cjs` 扫描同目录 `*.test.cjs`，按文件名排序，每个文件独立进程；
-  默认最多 4 路并发（不超过 CPU 核数；`PM_TEST_CONCURRENCY=1` 退回串行），输出按文件名顺序整块回放。
+  默认最多 4 路并发（不超过 CPU 核数；`PM_TEST_CONCURRENCY=1` 退回串行），输出按文件名顺序回放：
+  通过的文件只回一行 `PASS <file> <ms>`，失败的文件整块输出（`PM_TEST_VERBOSE=1` 全量回放）。
+  一个文件几十行 PASS 对 agent 是纯噪声，会淹没真正的失败行；判定只认退出码。
 - **e2e**：`playwright.config.mjs` 的 `testDir: tests/e2e` + `*.spec.mjs`，串行单 worker；
   截图基线在 `tests/e2e/__screenshots__/`，绑定当前 macOS arm64 的字体渲染，样式改动确认无误后用
   `npm run test:e2e:update` 重写。
