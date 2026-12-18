@@ -71,7 +71,7 @@ const BASELINE = {
 };
 
 /** 棘轮断言：基线内允许（且不得超过记录次数），基线外出现即失败 */
-function checkRatchet(label, hits, baseline) {
+function checkRatchet(label, hits, baseline, fix) {
   const counts = new Map();
   for (const hit of hits) counts.set(hit.file, (counts.get(hit.file) || 0) + 1);
   const offenders = [];
@@ -79,7 +79,7 @@ function checkRatchet(label, hits, baseline) {
     const allowed = baseline[file] || 0;
     if (count > allowed) offenders.push(`${file} ×${count}（基线 ${allowed}）`);
   }
-  check(label, offenders.length === 0, offenders.join('；'));
+  check(label, offenders.length === 0, offenders.join('；'), fix);
   if (offenders.length) {
     for (const hit of hits) {
       if (!baseline[hit.file] || counts.get(hit.file) > baseline[hit.file]) {
@@ -94,7 +94,8 @@ const hooksToComponentsHits = scan(hooksFiles, /from ['"]@\/components/);
 check(
   'hooks → components 为 0 处',
   hooksToComponentsHits.length === 0,
-  hooksToComponentsHits.map((h) => `${h.file}:${h.line}`).join('；')
+  hooksToComponentsHits.map((h) => `${h.file}:${h.line}`).join('；'),
+  '组件只通过 props / 回调接数据；纯逻辑下沉到 @/lib'
 );
 for (const hit of hooksToComponentsHits)
   console.log(`        ${hit.file}:${hit.line}  ${hit.text}`);
@@ -104,7 +105,8 @@ const libBarrelHits = scan(libFiles, /from ['"]@\/utils['"]/);
 check(
   'lib → @/utils 为 0 处',
   libBarrelHits.length === 0,
-  libBarrelHits.map((h) => `${h.file}:${h.line}`).join('；')
+  libBarrelHits.map((h) => `${h.file}:${h.line}`).join('；'),
+  '从具体模块 import，不要走 @/utils barrel'
 );
 for (const hit of libBarrelHits) console.log(`        ${hit.file}:${hit.line}  ${hit.text}`);
 
@@ -113,7 +115,8 @@ const libToComponentsHits = scan(libFiles, /from ['"]@\/components/);
 check(
   'lib → components 为 0 处',
   libToComponentsHits.length === 0,
-  libToComponentsHits.map((h) => `${h.file}:${h.line}`).join('；')
+  libToComponentsHits.map((h) => `${h.file}:${h.line}`).join('；'),
+  '类型下沉到 @/types，逻辑移到 @/lib'
 );
 for (const hit of libToComponentsHits) console.log(`        ${hit.file}:${hit.line}  ${hit.text}`);
 
@@ -121,7 +124,8 @@ section('4. src/components 不得直接调用 window.electronAPI（基线内允�
 checkRatchet(
   'components 直连 IPC 无新增违规',
   scan(componentFiles, /window\.electronAPI/),
-  BASELINE.componentsUseIpc
+  BASELINE.componentsUseIpc,
+  '走按域 service（src/services/），组件不直接调 window.electronAPI'
 );
 
 section('5. electron/main/*.cjs 不得反向 require 入口 main.cjs');
@@ -129,7 +133,8 @@ const backRefs = scan(mainModuleFiles, /require\(\s*[`'"][^`'"]*main\.cjs/);
 check(
   '主进程模块无反向依赖',
   backRefs.length === 0,
-  backRefs.map((h) => `${h.file}:${h.line}`).join('；')
+  backRefs.map((h) => `${h.file}:${h.line}`).join('；'),
+  '共享逻辑下沉到 electron/lib/，由 main.cjs 注入'
 );
 for (const hit of backRefs) console.log(`        ${hit.file}:${hit.line}  ${hit.text}`);
 
@@ -139,7 +144,8 @@ const servicesToUiHits = scan(servicesFiles, /from ['"]@\/(components|hooks)/);
 check(
   'services → components/hooks 为 0 处',
   servicesToUiHits.length === 0,
-  servicesToUiHits.map((h) => `${h.file}:${h.line}`).join('；')
+  servicesToUiHits.map((h) => `${h.file}:${h.line}`).join('；'),
+  'services 只依赖 @/lib 与 @/types'
 );
 for (const hit of servicesToUiHits) console.log(`        ${hit.file}:${hit.line}  ${hit.text}`);
 
@@ -148,7 +154,8 @@ const libToUpperHits = scan(libFiles, /from ['"]@\/(hooks|services)/);
 check(
   'lib → hooks/services 为 0 处',
   libToUpperHits.length === 0,
-  libToUpperHits.map((h) => `${h.file}:${h.line}`).join('；')
+  libToUpperHits.map((h) => `${h.file}:${h.line}`).join('；'),
+  '被依赖的纯逻辑下沉到 lib 内部模块'
 );
 for (const hit of libToUpperHits) console.log(`        ${hit.file}:${hit.line}  ${hit.text}`);
 
@@ -158,7 +165,8 @@ const typeRuntimeHits = scan(typeFiles, /from ['"]@\/(components|hooks|lib|servi
 check(
   'types → 运行时层为 0 处',
   typeRuntimeHits.length === 0,
-  typeRuntimeHits.map((h) => `${h.file}:${h.line}`).join('；')
+  typeRuntimeHits.map((h) => `${h.file}:${h.line}`).join('；'),
+  '类型契约文件不得 import 运行时实现'
 );
 for (const hit of typeRuntimeHits) console.log(`        ${hit.file}:${hit.line}  ${hit.text}`);
 
@@ -168,7 +176,8 @@ const mainToRendererHits = scan(mainAllFiles, /require\(\s*[`'"][^`'"]*src\//);
 check(
   'electron → src 为 0 处',
   mainToRendererHits.length === 0,
-  mainToRendererHits.map((h) => `${h.file}:${h.line}`).join('；')
+  mainToRendererHits.map((h) => `${h.file}:${h.line}`).join('；'),
+  '主进程不得 require 渲染层；共用逻辑放 electron/lib'
 );
 for (const hit of mainToRendererHits) console.log(`        ${hit.file}:${hit.line}  ${hit.text}`);
 

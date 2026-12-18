@@ -52,7 +52,10 @@ describe('网络出口白名单（AGENTS.md §4.1）', () => {
     expect(srcFiles.length, 'src 扫描为空，守卫已空转').toBeGreaterThan(30);
     const actual = hits(srcFiles);
     expect(actual.length, '未扫到任何已知 fetch，守卫已空转').toBeGreaterThan(0);
-    expect(actual).toEqual([
+    expect(
+      actual,
+      '渲染层出现新的 fetch：fix: 走主进程 IPC，仅本地 pm:// 取图例外；确需新增先看 docs/privacy.md'
+    ).toEqual([
       // 导出转换时 fetch 的是 pm:// 本地地址，只为取源文件的 EXIF 字节，不涉及网络
       'src/components/modal/ExportModal.tsx',
       'src/lib/heic/heicDisplay.ts',
@@ -76,7 +79,10 @@ describe('网络出口白名单（AGENTS.md §4.1）', () => {
       ),
     ].sort();
     expect(actual.length, '未扫到任何已知网络调用，守卫已空转').toBeGreaterThan(0);
-    expect(actual).toEqual([
+    expect(
+      actual,
+      '主进程出现新的网络模块：fix: 只能走已有三条通道；新增第四条先按 AGENTS.md §9 确认并在白名单登记'
+    ).toEqual([
       'electron/main/ai.cjs',
       'electron/main/face/model-store.cjs',
       'electron/main/updater.cjs',

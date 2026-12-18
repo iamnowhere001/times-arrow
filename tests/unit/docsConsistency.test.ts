@@ -130,7 +130,10 @@ describe('文档一致性', () => {
       }
     }
 
-    expect(broken, `断链：\n${broken.join('\n')}`).toEqual([]);
+    expect(
+      broken,
+      `断链（fix: 更新链接指向的真实文件，或删掉失效引用）：\n${broken.join('\n')}`
+    ).toEqual([]);
   });
 
   it('架构文档覆盖 electron/main 与 electron/lib 的全部模块', () => {
@@ -144,7 +147,10 @@ describe('文档一致性', () => {
     expect(modules.length, '模块扫描为空，守卫已空转').toBeGreaterThan(10);
 
     const missing = modules.filter((name) => !architecture.includes(name));
-    expect(missing, `docs/architecture.md 未覆盖：${missing.join(', ')}`).toEqual([]);
+    expect(
+      missing,
+      `docs/architecture.md 未覆盖（fix: 在 §3 目录地图给该模块补一行）：${missing.join(', ')}`
+    ).toEqual([]);
   });
 
   it('文档地图覆盖关键文档，且验证入口真实存在', () => {
@@ -259,9 +265,10 @@ describe('文档一致性', () => {
       }
     }
 
-    expect([...new Set(broken)], `反引号路径不存在：\n${[...new Set(broken)].join('\n')}`).toEqual(
-      []
-    );
+    expect(
+      [...new Set(broken)],
+      `反引号路径不存在（fix: 改成真实路径，或去掉不该当路径的反引号）：\n${[...new Set(broken)].join('\n')}`
+    ).toEqual([]);
   });
 
   /**
@@ -299,7 +306,10 @@ describe('文档一致性', () => {
     expect(topLevel.length, 'docs/ 顶层文档扫描为空，守卫已空转').toBeGreaterThan(5);
 
     const missing = topLevel.filter((name) => !map.includes(name));
-    expect(missing, `docs/README.md 未登记：${missing.join(', ')}`).toEqual([]);
+    expect(
+      missing,
+      `docs/README.md 未登记（fix: 在该文档的文档清单表格里加一行）：${missing.join(', ')}`
+    ).toEqual([]);
     for (const rootDoc of ROOT_DOCS) {
       expect(map, `docs/README.md 未引用根文档 ${rootDoc}`).toContain(rootDoc);
     }
@@ -336,9 +346,10 @@ describe('文档一致性', () => {
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name);
     const missing = domains.filter((name) => !architecture.includes(`${name}/`));
-    expect(missing, `docs/architecture.md 未覆盖 src/lib 领域目录：${missing.join(', ')}`).toEqual(
-      []
-    );
+    expect(
+      missing,
+      `docs/architecture.md 未覆盖 src/lib 领域目录（fix: 在 §3 目录地图补一行）：${missing.join(', ')}`
+    ).toEqual([]);
   });
 
   /**

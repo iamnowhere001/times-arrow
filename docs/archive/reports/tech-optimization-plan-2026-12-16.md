@@ -2,7 +2,7 @@
 
 > **最后更新**：2026-12-16 · **适用版本**：0.7.9（含 `[Unreleased]` 时光画廊 v3 等改动）
 > **事实源**：`electron/`、`src/`、`tests/e2e/perf.spec.mjs`、`ROADMAP.md` §6.1 与 §4.12、2026-12-16 本机数据目录快照
-> **本文不回答**：功能清单与用法（→ [`README.md`](../README.md)）、排期与任务状态（→ [`ROADMAP.md`](../ROADMAP.md) §4 / §10）、历史审查结论（→ [`critical-review-2026-12-11.md`](../docs/critical-review-2026-12-11.md)、[`craft-review-2026-12-15.md`](../docs/craft-review-2026-12-15.md)）。
+> **本文不回答**：功能清单与用法（→ [`README.md`](../../../README.md)）、排期与任务状态（→ [`ROADMAP.md`](../../../ROADMAP.md) §4 / §10）、历史审查结论（→ [`critical-review-2026-12-11.md`](../../../docs/critical-review-2026-12-11.md)、[`craft-review-2026-12-15.md`](../../../docs/craft-review-2026-12-15.md)）。
 > **执行记录**：P0 见 [`perf-baseline-2026-12-16.md`](./perf-baseline-2026-12-16.md)；P1（方案 4 / 5 / 6 / 7）见 [`p1-experience-2026-12-16.md`](./p1-experience-2026-12-16.md)。
 
 ---

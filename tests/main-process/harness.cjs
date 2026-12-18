@@ -305,13 +305,14 @@ function createChecker() {
   let pass = 0;
   let fail = 0;
   return {
-    check(label, cond, extra) {
+    check(label, cond, extra, fix) {
       if (cond) {
         pass++;
         console.log('  PASS  ' + label);
       } else {
         fail++;
         console.log('  FAIL  ' + label + (extra ? '  → ' + extra : ''));
+        if (fix) console.log('        FIX   → ' + fix);
       }
     },
     section(title) {
