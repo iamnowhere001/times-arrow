@@ -26,8 +26,8 @@
 | 动效 / 交互反馈 | [`design-baseline.md`](./design-baseline.md) → [`motion.md`](./motion.md) → `src/styles/styles.css` → `AGENTS.md` §4.7 | decisions、ROADMAP |
 | 人脸 / 重复检测 / 连拍挑片 | [`architecture.md`](./architecture.md) 对应节 → `electron/main/face/`、`src/lib/duplicate/` 或 `src/lib/culling/` | external |
 | 打包 / 发布 / 版本 | [`quality.md`](./quality.md) §1 → `build/` → `scripts/release.sh` | data-model、ipc |
-| 产品方向 / 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §4 / §10（最近批次看 §4.11） | 其余全部 |
-| 项目状态 / 路线判断 | [`README.md`](../README.md)「项目状态」→ [`ROADMAP.md`](../ROADMAP.md) §0.1 / §4.11 / §10.2 | 其余全部 |
+| 产品方向 / 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §4 / §10（当前状态看 §10.2） | 其余全部 |
+| 项目状态 / 路线判断 | [`README.md`](../README.md)「项目状态」→ [`ROADMAP.md`](../ROADMAP.md) §0.1 / §0.2 / §10.2 | 其余全部 |
 | 用户可感知的行为 | [`README.md`](../README.md) | 其余全部 |
 | 外部依赖 / 网络边界 | [`external.md`](./external.md) | 其余全部 |
 | 跨领域 / 结构性改动 | [`architecture.md`](./architecture.md) → [`decisions.md`](./decisions.md) → [`quality.md`](./quality.md) | README |
@@ -113,7 +113,7 @@
 | 现在能做什么 | 代码 + [`README.md`](../README.md) | ROADMAP 只谈方向，不重复功能清单；隐私细节归 [`privacy.md`](./privacy.md) |
 | 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §10 | §4 的批次节只写退出标准；CHANGELOG 只写已交付 |
 | 产品方向 / 优先级 | [`ROADMAP.md`](../ROADMAP.md) §4 | §10 的任务不得自行改变 §4 的优先级 |
-| 项目状态 / 路线范围 | [`ROADMAP.md`](../ROADMAP.md) §4.11 + [`README.md`](../README.md)「项目状态」 | §10 的任务清单 |
+| 项目状态 / 路线范围 | [`ROADMAP.md`](../ROADMAP.md) §10.2 + [`README.md`](../README.md)「项目状态」 | §10 的任务清单 |
 | 已交付事实 | [`CHANGELOG.md`](../CHANGELOG.md) | 历史日期与数字是快照，不回改 |
 | 架构、分层、依赖方向 | [`docs/architecture.md`](./architecture.md) + `layering.test.cjs` | 口头约定不算数，测试才算 |
 | 领域类型与字段 | `src/types/index.ts` | 文档只解释「为什么」，不复制字段表 |
@@ -209,9 +209,9 @@
 - 拿不准某段内容该进 README 还是 `docs/`，用 §4 的三条判断；拿不准是否该加守卫，先问「这条漂移会造成损失吗」。
 - 收尾跑 `npm run check`：文档一致性、链接、反引号路径、分层覆盖、文档地图覆盖、README 必备章节都在 `tests/unit/docsConsistency.test.ts` 里随单测一起跑，**没有单独的 `verify:docs`**。
 
-### 发布时：五处回写
+### 发布时：回写状态
 
-按 `ROADMAP.md` §11.2 的发布清单回写：§0.1 成本表、§4.2 状态列、§4.11 当前批次、§10.2 / §10.3、§6.1 实测列；同时更新 `README.md` 的「当前版本」与「项目状态」、`CHANGELOG.md` 的版本节、`AGENTS.md` 的「当前版本 / 当前批次」。漏任何一处都算发布未完成。
+按 `ROADMAP.md` §11.2 的发布清单回写：§0「现在在哪」与 §4 批次、§6.1 实测列、§10 状态；同时更新 `README.md` 的「当前版本」与「项目状态」、`CHANGELOG.md` 的版本节、`AGENTS.md` 的「当前版本 / 当前批次」。漏任何一处都算发布未完成。
 
 ### 过期、归档与删除
 
