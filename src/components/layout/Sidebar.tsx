@@ -101,9 +101,7 @@ interface SidebarProps extends LocationSectionProps {
   isDuplicatesActive: boolean;
   /** 进入挑片：逐张过当前视图，F 收藏 / X 标记待删 */
   onStartCulling: () => void;
-  /** 请求清空照片列表：破坏性操作，由 App 统一弹二次确认。入口在「整理 · 文件夹」末尾 */
-  onRequestReset: () => void;
-  /** 库中是否有内容：决定「相似照片 / 清空照片列表」是否可用 */
+  /** 库中是否有内容：决定「视图入口 / 挑片 / 重复照片」是否可用 */
   hasPhotos: boolean;
   /** 打开设置模块（通用 / 外观 / 快捷键 / 关于），从底栏进入 */
   onOpenSettings: () => void;
@@ -181,7 +179,6 @@ const Sidebar: React.FC<SidebarProps> = ({
   onCheckDuplicates,
   isDuplicatesActive,
   onStartCulling,
-  onRequestReset,
   hasPhotos,
   onOpenSettings,
   updatePill,
@@ -318,11 +315,9 @@ const Sidebar: React.FC<SidebarProps> = ({
 
             <OrganizeSection
               hasPhotos={hasPhotos}
-              counts={counts}
               onStartCulling={onStartCulling}
               onCheckDuplicates={onCheckDuplicates}
               isDuplicatesActive={isDuplicatesActive}
-              onRequestReset={onRequestReset}
               rankedTags={rankedTags}
               activeTags={libraryActiveTags}
               onSelectTag={onSelectTag}

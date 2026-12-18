@@ -1267,7 +1267,7 @@ const App: React.FC = () => {
   }, [backToLibrary, handleCloseSettings, settingsEntry.open]);
 
   /**
-   * 「显示」「帮助」里的视图类命令。
+   * 「文件 / 显示 / 帮助」里的菜单命令。
    *
    * 网格缩放与顶栏滑杆共用同一份 scale 状态（0.5–2.0，步长 0.1），
    * 这里按步长加减并夹在边界内，再四舍五入到一位小数 —— 浮点累加会漂成 0.7000000000000001，
@@ -1307,9 +1307,18 @@ const App: React.FC = () => {
         case 'start-culling':
           handleStartCulling();
           break;
+        case 'clear-list':
+          handleRequestClearList();
+          break;
       }
     },
-    [modals.shortcuts, modals.deleteConfirm, handleStartCulling, toggleSidebar]
+    [
+      modals.shortcuts,
+      modals.deleteConfirm,
+      handleStartCulling,
+      handleRequestClearList,
+      toggleSidebar,
+    ]
   );
   /** 地图照片条 → QuickLook：翻页范围限定在该地点的照片内 */
   const handleMapQuickLook = useCallback((photo: Photo, scope: Photo[]) => {
@@ -1599,7 +1608,6 @@ const App: React.FC = () => {
         rankedTags={rankedTags}
         activeTags={filters.tags}
         onSelectTag={tagSelect}
-        onRequestReset={handleRequestClearList}
         hasPhotos={photos.length > 0}
         onOpenSettings={handleOpenSettings}
         updatePill={updatePill}

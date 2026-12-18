@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ManualAlbum, SmartAlbum } from '@/types';
-import { CullIcon, RefreshIcon } from '@/components/icons';
+import { CullIcon } from '@/components/icons';
 import { Stat } from '@/components/common/Stat';
 import type { RankedTag } from '@/lib/tags/tagOperations';
 import { clearInternalDrag, isInternalDrag } from '@/lib/drag/internalDrag';
@@ -29,16 +29,12 @@ import {
  * （manual- / album-），不会互相误伤。查重与落盘都交给上层 hook。
  */
 interface OrganizeSectionProps {
-  /** 库中是否有内容：决定「挑片 / 重复照片 / 清空列表」是否可用 */
+  /** 库中是否有内容：决定「挑片 / 重复照片」是否可用 */
   hasPhotos: boolean;
-  /** 只读 `counts.all`：清空列表行尾显示当前张数 */
-  counts: { all: number };
   onStartCulling: () => void;
   onCheckDuplicates: () => void;
   /** 当前是否处于重复照片视图：与整页模块共用同一套选中态 */
   isDuplicatesActive: boolean;
-  /** 请求清空照片列表：破坏性操作，由 App 统一弹二次确认 */
-  onRequestReset: () => void;
   /** 全库标签频次（与批量标签面板同源） */
   rankedTags: RankedTag[];
   /** 当前作为筛选条件生效的标签 */
@@ -87,11 +83,9 @@ interface OrganizeSectionProps {
 /** 挑片 / 重复照片：两条清理入口，都没有计数列 */
 const OrganizeSection: React.FC<OrganizeSectionProps> = ({
   hasPhotos,
-  counts,
   onStartCulling,
   onCheckDuplicates,
   isDuplicatesActive,
-  onRequestReset,
   rankedTags,
   activeTags,
   onSelectTag,
@@ -532,46 +526,6 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
           </div>
         </>
       )}
-
-      <div aria-hidden="true" className={GROUP_DIVIDER} />
-
-      {/* 清空列表：会话操作，放在「整理」末尾；磁盘文件不受影响。 */}
-      <div>
-        <button
-          type="button"
-          onClick={onRequestReset}
-          disabled={!hasPhotos}
-          title={
-            hasPhotos
-              ? '清空列表中的全部照片并重置筛选与缓存；磁盘上的原文件不会被删除'
-              : '列表为空'
-          }
-          className={`${ROW_BASE} h-8 gap-2.5 px-2 text-body ${
-            hasPhotos
-              ? 'text-[var(--text-secondary)] hover:bg-[rgba(var(--accent-pink-rgb),0.1)] hover:text-[var(--accent-pink)]'
-              : 'text-[var(--text-quaternary)] cursor-not-allowed'
-          }`}
-        >
-          <span
-            className={`shrink-0 transition-colors duration-120 ${
-              hasPhotos
-                ? 'text-[var(--text-tertiary)] group-hover:text-[var(--accent-pink)]'
-                : 'text-[var(--text-quaternary)]'
-            }`}
-          >
-            <RefreshIcon size={13} strokeWidth={2} />
-          </span>
-          <span className="truncate">清空列表</span>
-          {hasPhotos && (
-            <Stat
-              value={counts.all}
-              emphasis="micro"
-              inheritColor
-              className="ml-auto shrink-0 text-[var(--text-quaternary)] transition-colors duration-120 group-hover:text-[var(--accent-pink)]"
-            />
-          )}
-        </button>
-      </div>
     </section>
   );
 };

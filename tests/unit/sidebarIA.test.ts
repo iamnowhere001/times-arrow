@@ -99,13 +99,18 @@ describe('侧栏信息架构（静态断言）', () => {
     expect(allSidebar).not.toContain('aria-label="帮助"');
   });
 
-  it('「清空列表」是带文字的入口，落在「整理」组而不是底栏图标', () => {
-    expect(sections.organize).toContain('onRequestReset');
-    expect(sections.organize).toContain('清空列表');
+  it('「清空列表」不再占侧栏行，入口留在文件菜单与右键', () => {
+    expect(allSidebar).not.toContain('onRequestReset');
+    expect(sections.organize).not.toContain('清空列表');
     // 底栏（</nav> 之后）只剩设置入口：破坏性操作不该出现在拇指区
     const footer = sidebar.slice(sidebar.lastIndexOf('</nav>'));
     expect(footer).not.toContain('onRequestReset');
     expect(footer).not.toContain('onOpenShortcuts');
+
+    expect(read('electron/main/menu.cjs')).toContain("label: '清空照片列表…'");
+    expect(read('electron/main/menu.cjs')).toContain("win.send('menu-command', 'clear-list')");
+    expect(read('src/App.tsx')).toContain("case 'clear-list':");
+    expect(read('src/lib/contextMenuActions.ts')).toContain("label: '清空照片列表'");
   });
 
   it('重组不删入口：整页视图、筛选分类与标签仍然可达', () => {

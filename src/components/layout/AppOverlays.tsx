@@ -307,7 +307,7 @@ export default function AppOverlays({
         />
       )}
 
-      {/* 清空照片列表二次确认：侧栏底部入口与右键菜单都走这里 */}
+      {/* 清空照片列表二次确认：文件菜单与右键菜单都走这里 */}
       <ClearListConfirmModal
         isOpen={modals.clearList.isOpen}
         count={photos.length}

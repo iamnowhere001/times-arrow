@@ -6,7 +6,7 @@
  * 这份清单散在组合根里时，加一个缓存就很容易漏掉一条（表现为切库后内存只增不减）；
  * 集中一处后「清空到底意味着什么」有唯一定义。
  *
- * 入口保持「请求 → 确认 → 执行」三段式：侧栏底部与右键菜单共用同一条确认路径。
+ * 入口保持「请求 → 确认 → 执行」三段式：文件菜单与右键菜单共用同一条确认路径。
  */
 
 import type { Dispatch, RefObject, SetStateAction } from 'react';
@@ -43,7 +43,7 @@ export interface UseClearLibraryParams {
 }
 
 export interface ClearLibraryResult {
-  /** 打开确认框：侧栏底部与右键菜单共用 */
+  /** 打开确认框：文件菜单与右键菜单共用 */
   handleRequestClearList: () => void;
   /** 确认后执行复位 */
   handleConfirmClearList: () => void;

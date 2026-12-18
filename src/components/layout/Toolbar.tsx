@@ -186,7 +186,7 @@ const ToolButton: React.FC<ToolButtonProps> = ({
  * 顶栏只放「作用于整个应用」的东西：搜索与筛选是入口，详情开关是整窗布局。
  * 排序、网格缩放与网格 / 列表切换回答的是「怎么看当前这批照片」，
  * 已经下沉到情境条右端（见 ViewControls），和「我在看什么」排在同一条阅读线上。
- * 导入、挑片、相似照片、清空照片列表等动作仍归侧栏 / 菜单。
+ * 导入、挑片、相似照片归侧栏 / 菜单；清空照片列表收在「文件」菜单与右键里。
  */
 const Toolbar: React.FC<ToolbarProps> = ({
   hasPhotos,

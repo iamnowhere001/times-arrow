@@ -23,9 +23,9 @@ declare global {
     'general' | 'cache' | 'appearance' | 'shortcuts' | 'changelog' | 'about';
 
   /**
-   * 视图类菜单命令。
-   * 它们都只改渲染层状态（侧栏 / 详情面板 / 网格缩放 / 快捷键总览），
-   * 因此共用一条 `menu-command` 事件，不各开一条通道。
+   * 菜单命令：从「文件 / 显示 / 帮助」进入、由渲染层执行的动作。
+   * 它们共用一条 `menu-command` 事件，不各开一条通道；
+   * 「移到废纸篓」「清空照片列表」也走这里，但确认与执行仍留在渲染层。
    */
   type MenuCommand =
     | 'toggle-sidebar'
@@ -37,7 +37,9 @@ declare global {
     /** 文件 → 移到废纸篓：与网格上的 Delete 走同一条确认链路 */
     | 'delete-selection'
     /** 文件 → 挑片：进入逐张过片 */
-    | 'start-culling';
+    | 'start-culling'
+    /** 文件 → 清空照片列表：与右键菜单共用同一条确认链路 */
+    | 'clear-list';
 
   /** 扫描 / stat 返回的单个文件信息 */
   interface FileInfo {

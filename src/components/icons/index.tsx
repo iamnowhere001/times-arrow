@@ -33,7 +33,7 @@ export const ChevronLeftIcon = ({ size = 18, strokeWidth = 1.6, className }: Ico
 
 /**
  * 刷新 / 重置：环形箭头。
- * 「重新检测」与「清空列表」共用同一图形 —— 两者对用户都是「从头再来一次」。
+ * 「重新检测 / 重新扫描 / 重新评分」共用同一图形 —— 对用户都是「从头再来一次」。
  */
 export const RefreshIcon = ({ size = 16, strokeWidth = 1.6, className }: IconProps) => (
   <Glyph size={size} strokeWidth={strokeWidth} className={className}>
