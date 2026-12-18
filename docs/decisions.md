@@ -707,7 +707,7 @@ Google Photos / Flickr 那一套：行满宽、按比例分宽、不裁切。
 - `gridAspect` 不持久化（会话内校正），持久化的是主进程的尺寸缓存；两者的 key 不同：
   前者按 `photo.id`，后者按路径指纹。
 - 新增图片格式时，`readImageSize` 必须能给出显示尺寸，否则该格式会永远停在兜底比例。
-- 图片之间的缝只剩 2~4px，卡片边框（1px + 1px 内边距）成为主要的边界信号，不要再调大。
+- 图片之间的缝只剩 2~4px，卡片边界靠投影（`--shadow-photo`）与间距承担，不再画 1px 灰色描边（2026-12-18 去掉；悬停才出现提亮描边），间距也不要再调大。
 
 **守卫**：`tests/unit/gridLayout.test.ts`（三级比例优先级、1:1 兜底、净留白 2/4px）、
 `tests/main-process/heif-size.test.cjs`（ispe / irot / 多尺寸 / 截断头部）、

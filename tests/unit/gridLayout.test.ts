@@ -274,11 +274,14 @@ describe('布局常量与渲染层的一致性（静态断言）', () => {
     expect(source).toContain('e.target === e.currentTarget || e.target === contentRef.current');
   });
 
-  it('悬停微交互：卡片轻抬 1px、描边提亮，不再缩放或叠相机标识', () => {
+  it('悬停微交互：卡片轻抬 1px、悬停才出现描边，默认不画灰色描边', () => {
     const source = readGrid();
     const css = readFileSync(resolve(ROOT, 'src/styles/styles.css'), 'utf8');
     expect(source).toContain('group-hover:-translate-y-px');
     expect(source).toContain('group-hover:border-[var(--border-hover)]');
+    // 2026-12-18：静止态不再画 1px 灰色描边（浅色底上像贴了一圈纸边），悬停才提亮
+    expect(source).not.toContain('--photo-ring');
+    expect(css).not.toContain('--photo-ring');
     expect(source).not.toContain('group-hover:scale-[1.04]');
     expect(source).not.toContain('cameraKeyOf(photo)');
     expect(css).toContain('--shadow-photo:');

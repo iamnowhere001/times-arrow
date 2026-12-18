@@ -315,13 +315,13 @@ const ImageCard = React.memo(
           isExiting ? 'opacity-0 scale-[0.92] pointer-events-none' : ''
         }`}
       >
-        {/* 照片本身：静止只有照片与一道发丝内描边；悬停浮起 1px、描边提亮一档，
-            投影保持 --shadow-photo 不变 —— 「浮起」只有一种回答。 */}
+        {/* 照片本身：静止只有照片与投影（不再画一圈灰色描边，浅色底上像贴了白纸边）；
+            悬停浮起 1px、描边才出现并提亮一档，投影保持 --shadow-photo 不变。 */}
         <div
           className={`relative flex-1 min-h-0 w-full rounded-[3px] overflow-hidden bg-[var(--bg-card)] border shadow-[var(--shadow-photo)] transition-[border-color,transform] duration-120 ease-out group-hover:-translate-y-px ${
             isSelected
               ? 'border-transparent'
-              : 'border-[var(--photo-ring)] group-hover:border-[var(--border-hover)]'
+              : 'border-transparent group-hover:border-[var(--border-hover)]'
           }`}
         >
           {/* 悬停 peek：停 500ms 后原位浮出 2560 档预览，移开即收。
@@ -447,10 +447,7 @@ const ImageCard = React.memo(
               缩略图请求本身保证会落定（见 useThumbnailSrc），空框只是极短的过程态，
               真正的「在动」由图片载入后的淡入表达 —— 占位与照片之间是一次交叉淡入。 */}
           {(!loaded || mediaPending) && !loadError && (
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-[var(--bg-card)] ring-1 ring-inset ring-[var(--photo-ring)]"
-            />
+            <div aria-hidden="true" className="absolute inset-0 bg-[var(--bg-card)]" />
           )}
 
           {loadError && (
