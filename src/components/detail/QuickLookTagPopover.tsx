@@ -123,7 +123,7 @@ const QuickLookTagPopover: React.FC<QuickLookTagPopoverProps> = ({
               type="button"
               onClick={() => handleAddTag(item.name)}
               title={`${item.count} 张照片使用；点击添加`}
-              className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 py-0.5 text-caption text-[var(--text-secondary)] transition-colors hover:border-[rgba(var(--accent-cyan-rgb),0.35)] hover:text-[var(--accent-cyan)]"
+              className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 py-0.5 text-caption text-[var(--text-secondary)] transition-colors hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]"
             >
               #{item.name}
             </button>

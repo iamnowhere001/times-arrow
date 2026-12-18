@@ -71,7 +71,7 @@ const BatchTagMenu: React.FC<BatchTagMenuProps> = ({ rankedTags, isApplying = fa
         className={`flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-caption font-medium transition-[color,background-color] duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.4)] disabled:cursor-not-allowed disabled:opacity-40 ${
           open
             ? 'bg-[rgba(var(--accent-blue-rgb),0.14)] text-[var(--accent-blue)]'
-            : 'text-[var(--text-secondary)] hover:bg-[rgba(var(--accent-blue-rgb),0.14)] hover:text-[var(--accent-blue)]'
+            : 'text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]'
         }`}
       >
         <Glyph size={14} strokeWidth={1.8} className="shrink-0">
@@ -144,7 +144,7 @@ const BatchTagMenu: React.FC<BatchTagMenuProps> = ({ rankedTags, isApplying = fa
                   type="button"
                   onClick={() => apply(item.name)}
                   disabled={isApplying}
-                  className="rounded-md px-1.5 py-0.5 text-caption text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--accent-blue)] disabled:opacity-40"
+                  className="rounded-md px-1.5 py-0.5 text-caption text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
                 >
                   #{item.name}
                 </button>

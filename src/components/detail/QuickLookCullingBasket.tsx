@@ -20,7 +20,7 @@ const BasketThumb: React.FC<{ photo: Photo; onUnmark: (id: string) => void }> = 
       onClick={() => onUnmark(photo.id)}
       title={`撤销待删：${photo.name}`}
       aria-label={`撤销待删：${photo.name}`}
-      className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-md border border-[rgba(255,255,255,0.18)] bg-[rgba(255,255,255,0.06)] transition-colors hover:border-[var(--accent-pink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-pink)]"
+      className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-md border border-[rgba(255,255,255,0.18)] bg-[rgba(255,255,255,0.06)] transition-colors hover:border-[rgba(255,255,255,0.4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-pink)]"
     >
       {src ? (
         <img

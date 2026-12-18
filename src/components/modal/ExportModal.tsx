@@ -336,7 +336,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
                 onClick={() => applyPreset(preset)}
                 disabled={isExporting}
                 title={preset.hint}
-                className={`px-2.5 py-2 rounded-xl border text-left transition-all disabled:opacity-60 ${
+                className={`px-2.5 py-2 rounded-lg border text-left transition-all disabled:opacity-60 ${
                   presetId === preset.id
                     ? 'border-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.12)]'
                     : 'border-[var(--border-subtle)] hover:border-[var(--border-hover)] bg-[var(--bg-input)]'
@@ -370,7 +370,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
                   if (opt.value === 'original') setMaxEdge(null);
                 }}
                 disabled={isExporting}
-                className={`px-3 py-2.5 rounded-xl border text-left transition-all disabled:opacity-60 ${
+                className={`px-3 py-2.5 rounded-lg border text-left transition-all disabled:opacity-60 ${
                   format === opt.value
                     ? 'border-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.12)]'
                     : 'border-[var(--border-subtle)] hover:border-[var(--border-hover)] bg-[var(--bg-input)]'
@@ -424,7 +424,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
         {/* 缩放与目录结构：两个可独立开关的参数 */}
         <div className="space-y-2">
           {format !== 'original' && (
-            <label className="flex items-start gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2.5 text-body text-[var(--text-secondary)]">
+            <label className="flex items-start gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2.5 text-body text-[var(--text-secondary)]">
               <input
                 type="checkbox"
                 checked={maxEdge !== null}
@@ -443,7 +443,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
               </span>
             </label>
           )}
-          <label className="flex items-start gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2.5 text-body text-[var(--text-secondary)]">
+          <label className="flex items-start gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2.5 text-body text-[var(--text-secondary)]">
             <input
               type="checkbox"
               checked={keepStructure}
@@ -471,7 +471,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
           <button
             onClick={pickDirectory}
             disabled={isExporting}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] hover:border-[var(--border-hover)] transition-all text-left disabled:opacity-60"
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] hover:border-[var(--border-hover)] transition-all text-left disabled:opacity-60"
           >
             <svg
               className="w-5 h-5 shrink-0 text-[var(--accent-blue)]"
@@ -523,7 +523,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
             onClick={() => {
               cancelRef.current = true;
             }}
-            className="px-4 py-2 text-body-lg font-medium rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
+            className="px-4 py-2 text-body-lg font-medium rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
           >
             取消导出
           </button>
@@ -531,14 +531,14 @@ const ExportModal: React.FC<ExportModalProps> = ({
           <>
             <button
               onClick={onClose}
-              className="px-4 py-2 text-body-lg font-medium rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
+              className="px-4 py-2 text-body-lg font-medium rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] transition-colors"
             >
               取消
             </button>
             <button
               onClick={startExport}
               disabled={!targetDir || photos.length === 0}
-              className="px-5 py-2 text-body-lg font-semibold rounded-xl text-[var(--accent-contrast)] bg-[var(--accent-blue)] shadow-lg transition-all duration-180 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
+              className="px-5 py-2 text-body-lg font-semibold rounded-lg text-[var(--accent-contrast)] bg-[var(--accent-blue)] shadow-lg transition-all duration-180 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
             >
               导出 {photos.length} 张
             </button>

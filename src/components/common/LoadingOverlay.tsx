@@ -79,7 +79,7 @@ const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
         {onCancel && (
           <button
             onClick={onCancel}
-            className="mt-4 h-8 w-full rounded-lg border border-[var(--border-default)] text-caption font-medium text-[var(--text-secondary)] transition-colors duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.99]"
+            className="mt-4 h-8 w-full rounded-lg border border-[var(--border-default)] text-caption font-medium text-[var(--text-secondary)] transition-colors duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]"
           >
             取消
           </button>

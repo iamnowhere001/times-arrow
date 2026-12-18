@@ -26,7 +26,7 @@ const SidebarResizer: React.FC<SidebarResizerProps> = ({
     onDoubleClick={() => onWidthChange(244)}
     onKeyDown={resizeByKeyboard}
     title="拖拽调整侧栏宽度（双击复位）"
-    className="absolute right-0 top-0 z-30 h-full w-1.5 cursor-col-resize bg-transparent transition-colors duration-120 hover:bg-[rgba(var(--accent-blue-rgb),0.2)] focus-visible:bg-[rgba(var(--accent-blue-rgb),0.24)] focus-visible:outline-none"
+    className="absolute right-0 top-0 z-30 h-full w-1.5 cursor-col-resize bg-transparent transition-colors duration-120 hover:bg-[var(--border-hover)] focus-visible:bg-[rgba(var(--accent-blue-rgb),0.24)] focus-visible:outline-none"
   />
 );
 

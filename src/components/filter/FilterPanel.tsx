@@ -45,7 +45,7 @@ const Chip: React.FC<{
     onClick={onClick}
     title={title}
     aria-pressed={active}
-    className={`px-2.5 py-1 rounded-lg text-caption font-medium border transition-all duration-180 active:scale-[0.97] ${
+    className={`px-2.5 py-1 rounded-lg text-caption font-medium border transition-colors duration-120 ${
       active
         ? 'border-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.14)] text-[var(--accent-blue)]'
         : 'border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]'

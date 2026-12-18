@@ -100,11 +100,11 @@ const YearSectionBase: React.FC<YearSectionProps> = ({
                 onClick={() => onJumpMonth(key)}
                 title={`${MONTH_LABELS[month]} · ${count > 0 ? `${count} 项` : '暂无内容'}`}
                 aria-label={`跳到 ${group.year} 年 ${MONTH_LABELS[month]}${count > 0 ? `，共 ${count} 项` : '，暂无内容'}`}
-                className={`relative w-[4px] origin-bottom rounded-t-[1px] transition-[height,background-color,transform] duration-180 before:absolute before:inset-y-0 before:-inset-x-0.5 before:content-[''] ${
+                className={`relative w-[4px] origin-bottom rounded-t-[1px] transition-[height,background-color,opacity] duration-120 before:absolute before:inset-y-0 before:-inset-x-0.5 before:content-[''] ${
                   isCurrent
                     ? 'bg-[var(--accent-blue)]'
                     : count > 0
-                      ? 'bg-[var(--text-quaternary)] opacity-60 hover:scale-y-110 hover:bg-[var(--text-tertiary)] hover:opacity-100'
+                      ? 'bg-[var(--text-quaternary)] opacity-60 hover:bg-[var(--text-tertiary)] hover:opacity-100'
                       : 'cursor-default bg-[var(--border-subtle)]'
                 }`}
                 style={{ height: count === 0 ? 2 : 3 + Math.round(17 * Math.sqrt(ratio)) }}

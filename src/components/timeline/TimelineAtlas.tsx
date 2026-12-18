@@ -227,7 +227,7 @@ const TimelineAtlasBase: React.FC<TimelineAtlasProps> = ({
               style={{ left: tooltipLeft, top: 1 }}
             >
               {previewPhoto && (
-                <span className="h-6 w-6 shrink-0 overflow-hidden rounded-[4px] bg-[var(--bg-secondary)]">
+                <span className="h-6 w-6 shrink-0 overflow-hidden rounded-xs bg-[var(--bg-secondary)]">
                   <ThumbImage
                     photo={previewPhoto}
                     size={64}

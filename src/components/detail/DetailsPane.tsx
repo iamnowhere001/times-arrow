@@ -340,7 +340,7 @@ const DetailsPane: React.FC<DetailsPaneProps> = ({
       onDoubleClick={() => onWidthChange(380)}
       onKeyDown={resizeByKeyboard}
       title="拖拽调整详情面板宽度（双击复位）"
-      className="absolute left-0 top-0 z-30 h-full w-1.5 -translate-x-1/2 cursor-col-resize bg-transparent transition-colors duration-120 hover:bg-[rgba(var(--accent-blue-rgb),0.2)] focus-visible:bg-[rgba(var(--accent-blue-rgb),0.24)] focus-visible:outline-none"
+      className="absolute left-0 top-0 z-30 h-full w-1.5 -translate-x-1/2 cursor-col-resize bg-transparent transition-colors duration-120 hover:bg-[var(--border-hover)] focus-visible:bg-[rgba(var(--accent-blue-rgb),0.24)] focus-visible:outline-none"
     />
   ) : null;
 

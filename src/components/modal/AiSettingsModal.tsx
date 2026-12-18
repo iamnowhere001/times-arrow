@@ -272,7 +272,7 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
               placeholder={isLoading ? '读取中…' : '填写新密钥以替换当前值'}
               autoComplete="off"
               spellCheck={false}
-              className="w-full pl-4 pr-11 py-2.5 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-xl text-body-lg font-mono text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all disabled:opacity-60"
+              className="w-full pl-4 pr-11 py-2.5 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-lg text-body-lg font-mono text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all disabled:opacity-60"
             />
             <button
               type="button"
@@ -322,7 +322,7 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
             placeholder="留空使用内置默认接口（兼容 OpenAI 协议）"
             autoComplete="off"
             spellCheck={false}
-            className="w-full px-4 py-2.5 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-xl text-body-lg font-mono text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all disabled:opacity-60"
+            className="w-full px-4 py-2.5 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-lg text-body-lg font-mono text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all disabled:opacity-60"
           />
         </div>
 
@@ -341,7 +341,7 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
             placeholder="留空使用内置默认模型"
             autoComplete="off"
             spellCheck={false}
-            className="w-full px-4 py-2.5 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-xl text-body-lg font-mono text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all disabled:opacity-60"
+            className="w-full px-4 py-2.5 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-lg text-body-lg font-mono text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all disabled:opacity-60"
           />
           <p className="mt-1.5 text-micro text-[var(--text-quaternary)]">
             需要支持图像输入的模型；留空使用内置默认值。
@@ -366,7 +366,7 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
           type="button"
           onClick={handleTest}
           disabled={!electronReady || isTesting || isLoading || (!apiKey.trim() && !hasApiKey)}
-          className="px-4 py-2.5 text-body-lg font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] rounded-xl transition-all duration-180 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
+          className="px-4 py-2.5 text-body-lg font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-default)] hover:bg-[var(--bg-glass-hover)] rounded-lg transition-all duration-180 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
         >
           {isTesting && (
             <span className="w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" />
@@ -376,14 +376,14 @@ const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ isOpen, onClose, onNo
         <div className="flex items-center gap-3">
           <button
             onClick={onClose}
-            className="px-5 py-2.5 text-body-lg font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] border border-[var(--border-default)] rounded-xl transition-all duration-180"
+            className="px-5 py-2.5 text-body-lg font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] border border-[var(--border-default)] rounded-lg transition-all duration-180"
           >
             取消
           </button>
           <button
             onClick={handleSave}
             disabled={!electronReady || isSaving || isLoading}
-            className="px-6 py-2.5 text-body-lg font-semibold rounded-xl transition-all duration-180 text-[var(--accent-contrast)] bg-[var(--accent-blue)] shadow-lg active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+            className="px-6 py-2.5 text-body-lg font-semibold rounded-lg transition-all duration-180 text-[var(--accent-contrast)] bg-[var(--accent-blue)] shadow-lg active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
             {isSaving && (
               <span className="w-3.5 h-3.5 rounded-full border-2 border-white/30 border-t-white animate-spin" />

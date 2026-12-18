@@ -1,6 +1,6 @@
 # 文档地图
 
-> **最后更新**：2026-12-17 · **适用版本**：0.7.10
+> **最后更新**：2026-12-18 · **适用版本**：0.7.10
 > **事实源**：文档体系本身以本文件为准；版本号以 `package.json` 的 `version` 为准
 > 这份索引回答四件事：**遇到问题该看哪份文档、哪份文档说了算、改完代码要同步哪里、文档怎么长期维护。**
 > 面向 AI 代理与新贡献者。先读 [`AGENTS.md`](../AGENTS.md)，再按本文的阅读顺序进入。
@@ -22,8 +22,8 @@
 | 新增 / 修改 IPC | [`ipc.md`](./ipc.md) → `electron/main/authorization.cjs` | decisions、ROADMAP |
 | 搜索 / 筛选 / 位置 | `AGENTS.md` §4.3 → `src/lib/filter/` | ipc、external |
 | 缩略图 / 媒体 / 性能 | `AGENTS.md` §4.6 → `src/lib/cache/` → `electron/main/media-pipeline.cjs` | decisions |
-| 主题 / 视觉 | `AGENTS.md` §4.7 → `src/styles/styles.css` → `src/components/common/` | 其余全部 |
-| 动效 / 交互反馈 | [`motion.md`](./motion.md) → `src/styles/styles.css` → `AGENTS.md` §4.7 | decisions、ROADMAP |
+| 主题 / 视觉 | [`design-baseline.md`](./design-baseline.md) → `AGENTS.md` §4.7 → `src/styles/styles.css` → `src/components/common/` | 其余全部 |
+| 动效 / 交互反馈 | [`design-baseline.md`](./design-baseline.md) → [`motion.md`](./motion.md) → `src/styles/styles.css` → `AGENTS.md` §4.7 | decisions、ROADMAP |
 | 人脸 / 重复检测 / 连拍挑片 | [`architecture.md`](./architecture.md) 对应节 → `electron/main/face/`、`src/lib/duplicate/` 或 `src/lib/culling/` | external |
 | 打包 / 发布 / 版本 | [`quality.md`](./quality.md) §1 → `build/` → `scripts/release.sh` | data-model、ipc |
 | 产品方向 / 任务状态 | [`ROADMAP.md`](../ROADMAP.md) §4 / §10（最近批次看 §4.11） | 其余全部 |
@@ -121,6 +121,7 @@
 | IPC 通道清单 | `tests/main-process/ipc-contract.test.cjs` 的 `CHANNELS` | [`docs/ipc.md`](./ipc.md) 只讲规则，不列通道名 |
 | 外部依赖清单 | `package.json` | [`docs/external.md`](./external.md) 只讲边界与理由 |
 | 验证基线 | [`docs/quality.md`](./quality.md) + `package.json` scripts | 文档不写死测试数量，以命令输出为准 |
+| 设计基准（品味 / 视觉 / 交互取舍） | [`docs/design-baseline.md`](./design-baseline.md) + `src/styles/styles.css` 令牌 | 审查快照与 `motion.md` 是历史与执行细则；冲突时以基准与令牌为准 |
 | 关键决策 | [`docs/decisions.md`](./decisions.md) | 决策变更先加 ADR，再改代码 |
 
 ### 冲突处理
@@ -146,6 +147,7 @@
 | `privacy.md` | 面向用户：碰哪些数据、三条联网通道、哪些事不做、密钥与诊断包边界 | 功能用法（→ README）、字段（→ types） | 联网通道、密钥存储、诊断包范围变化 |
 | `quality.md` | 怎么证明没改坏 | 具体测试用例（→ `tests/`） | 命令、测试分层、DoD、棘轮规则变化 |
 | `decisions.md` | 为什么是现在这样 | 实现细节 | 关键取舍变化 |
+| `design-baseline.md` | 显影的品味、审美与视觉 / 交互取舍；新增界面怎样不偏离；什么算改基准 | 动效编排细则（→ `motion.md`）、令牌取值（→ `styles.css`）、排期（→ `ROADMAP.md` §4）、历史审查（→ 快照与归档） | 色板 / 字体 / 圆角 / 动效 / 布局模型 / 材质分层等基准变化（先写 ADR） |
 | `motion.md` | 动效怎么编排、为什么这么走、哪些地方刻意不动 | 令牌取值（→ `styles.css`）、排期（→ `ROADMAP.md` §4） | 交互节奏、开合顺序、固定预览与分区导航的规则变化 |
 | `design-review-2026-12.md` | 展示与交互的审查结论、优化方案、验收口径 | 实现细节（→ 组件代码）、排期（→ `ROADMAP.md` §4） | 复审时另起新文件，不改旧快照 |
 | `critical-review-2026-12.md` | 第一轮工程与架构的对抗性审查：会伤到用户的缺陷、架构内聚、过度工程、修复优先级 | 展示与交互（→ `design-review-2026-12.md`）、排期（→ `ROADMAP.md` §4） | 复审时另起新文件，不改旧快照 |
@@ -191,6 +193,7 @@
 | 外部能力 / 依赖边界 | `external.md` |
 | 命令 / 测试分层 / DoD | `quality.md` |
 | 关键取舍 | `decisions.md` |
+| 视觉 / 交互基准 | `design-baseline.md`（改基准同时补 ADR、守卫与视觉基线） |
 | 动效 / 交互节奏 | `motion.md` |
 | 开启新主线版本系列 | 把上一系列的 CHANGELOG 节移进 `docs/archive/`（只搬不改写，修相对链接），根文件保留总览与归档入口；`docsConsistency.test.ts` 会校验（ADR-036） |
 | 文档本身增删 | 本文 §4 + §7 + 检查 `AGENTS.md` §6 的链接是否仍成立 |
@@ -247,6 +250,7 @@ docs/
 ├── privacy.md           # 面向用户：数据、联网通道、密钥与诊断包边界
 ├── quality.md           # 验证基线、测试分层、DoD、棘轮
 ├── decisions.md         # ADR：关键决策与守卫
+├── design-baseline.md   # 设计基准：品味、三律、尺度、界面范式、防漂移机制
 ├── motion.md            # 交互与动效编排：节奏、开合顺序、固定预览与分区导航、降级
 ├── design-review-2026-12.md  # 设计与交互审查：发现、方案、验收（快照）
 ├── critical-review-2026-12.md # 工程与架构批判性审查：缺陷、架构、优先级（快照）

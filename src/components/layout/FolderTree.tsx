@@ -51,7 +51,7 @@ const activeRowClass =
   'bg-[var(--select-bg)] text-[var(--select-text)] shadow-[inset_0_0_0_1px_var(--select-border)]';
 
 const idleRowClass =
-  'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] hover:text-[var(--text-primary)] active:bg-[var(--bg-glass-active)]';
+  'text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] active:bg-[var(--bg-glass-active)]';
 
 const ROW_SHAPE =
   'w-full flex items-center rounded-sm text-body font-medium transition-all duration-120 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]';

@@ -477,7 +477,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({
             <button
               type="button"
               onClick={() => void downloadModel()}
-              className="rounded-xl bg-[var(--accent-blue)] px-4 py-2 text-body font-medium text-[var(--accent-contrast)] transition-opacity hover:opacity-90 active:scale-[0.99]"
+              className="rounded-lg bg-[var(--accent-blue)] px-4 py-2 text-body font-medium text-[var(--accent-contrast)] transition-opacity hover:opacity-90"
             >
               下载并启用模型
             </button>
@@ -565,7 +565,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({
                 alt={displayPersonName(person)}
                 loading="lazy"
                 draggable={false}
-                className="h-full w-full object-cover transition-transform duration-240 group-hover:scale-[1.03]"
+                className="h-full w-full object-cover"
               />
             ) : (
               <div className="flex h-full w-full items-center justify-center text-[var(--text-tertiary)]">
@@ -845,7 +845,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({
                           photo={photo}
                           size={320}
                           alt={photo.name}
-                          className="h-full w-full object-cover transition-transform duration-240 group-hover:scale-[1.03]"
+                          className="h-full w-full object-cover"
                         />
                         {photoSelectionMode && (
                           <span
@@ -977,7 +977,7 @@ const PeopleView: React.FC<PeopleViewProps> = ({
                   <button
                     type="button"
                     onClick={() => void startScan(false)}
-                    className="mt-6 rounded-xl bg-[var(--accent-blue)] px-4 py-2 text-body font-medium text-[var(--accent-contrast)] transition-opacity hover:opacity-90 active:scale-[0.99]"
+                    className="mt-6 rounded-lg bg-[var(--accent-blue)] px-4 py-2 text-body font-medium text-[var(--accent-contrast)] transition-opacity hover:opacity-90"
                   >
                     开始识别
                   </button>

@@ -139,7 +139,7 @@ const TagManagerModal: React.FC<TagManagerModalProps> = ({ isOpen, tags, onClose
             onChange={(e) => setQuery(e.target.value)}
             placeholder={`在 ${tags.length} 个标签中查找`}
             aria-label="查找标签"
-            className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-input)] py-2 pl-9 pr-3 text-body-lg text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
+            className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-input)] py-2 pl-9 pr-3 text-body-lg text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
           />
         </div>
         {error && (
@@ -308,7 +308,7 @@ const TagManagerModal: React.FC<TagManagerModalProps> = ({ isOpen, tags, onClose
                           className={`shrink-0 rounded-md px-2 py-1 text-caption font-medium transition-colors ${
                             mergeSources.length === 0 || isMergeSource
                               ? 'cursor-not-allowed text-[var(--text-quaternary)]'
-                              : 'text-[var(--accent-blue)] hover:bg-[rgba(var(--accent-blue-rgb),0.14)]'
+                              : 'text-[var(--accent-blue)] hover:bg-[var(--bg-glass-hover)]'
                           }`}
                         >
                           合并到此

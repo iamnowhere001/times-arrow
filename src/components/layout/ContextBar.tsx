@@ -269,7 +269,6 @@ const ContinueGlyph = () => (
 /** 悬停语义色：静止态统一中性，靠悬停表达「这一下会做什么颜色的动作」 */
 const TONE = {
   neutral: 'hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)]',
-  blue: 'hover:bg-[rgba(var(--accent-blue-rgb),0.14)] hover:text-[var(--accent-blue)]',
   pink: 'hover:bg-[rgba(var(--accent-pink-rgb),0.14)] hover:text-[var(--accent-pink)]',
   green: 'hover:bg-[rgba(var(--accent-green-rgb),0.14)] hover:text-[var(--accent-green)]',
 };
@@ -439,7 +438,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
                   onClick={onClearLocation}
                   title="清除位置，回到全部照片"
                   aria-label="清除位置"
-                  className="flex h-4 w-4 items-center justify-center rounded-full text-[var(--text-tertiary)] transition-colors hover:bg-[rgba(var(--accent-blue-rgb),0.18)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+                  className="flex h-4 w-4 items-center justify-center rounded-full text-[var(--text-tertiary)] transition-colors hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
                 >
                   <CloseIcon />
                 </button>
@@ -455,7 +454,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
                 onClick={importBatch.onClear}
                 title="不再只看这批，回到原来的范围"
                 aria-label="退出「刚导入的这批」"
-                className="flex h-4 w-4 items-center justify-center rounded-full transition-colors hover:bg-[rgba(var(--accent-blue-rgb),0.18)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+                className="flex h-4 w-4 items-center justify-center rounded-full transition-colors hover:bg-[var(--bg-glass-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
               >
                 <CloseIcon />
               </button>
@@ -470,10 +469,10 @@ const ContextBar: React.FC<ContextBarProps> = ({
                   onClick={() => clearChip(chip)}
                   title={`清除「${chip.label}」条件`}
                   aria-label={`清除「${chip.label}」条件`}
-                  className="group flex max-w-[180px] shrink-0 items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1 pl-2 pr-1 text-caption text-[var(--text-secondary)] transition-all duration-180 hover:border-[rgba(var(--accent-blue-rgb),0.4)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+                  className="group flex max-w-[180px] shrink-0 items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1 pl-2 pr-1 text-caption text-[var(--text-secondary)] transition-colors duration-120 hover:border-[var(--border-hover)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
                 >
                   <span className="truncate">{chip.label}</span>
-                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[var(--text-tertiary)] transition-colors group-hover:bg-[rgba(var(--accent-blue-rgb),0.18)] group-hover:text-[var(--text-primary)]">
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[var(--text-tertiary)] transition-colors group-hover:bg-[var(--bg-glass-hover)] group-hover:text-[var(--text-primary)]">
                     <CloseIcon />
                   </span>
                 </button>
@@ -531,7 +530,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
                     type="button"
                     onClick={resumeHint.onResume}
                     title={`回到上次整理的位置：${resumeHint.label}`}
-                    className="group flex h-7 items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] pl-2 pr-1.5 text-body text-[var(--text-secondary)] transition-colors duration-120 hover:border-[rgba(var(--accent-blue-rgb),0.4)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+                    className="group flex h-7 items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] pl-2 pr-1.5 text-body text-[var(--text-secondary)] transition-colors duration-120 hover:border-[var(--border-hover)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
                   >
                     <span className="text-[var(--accent-cyan)]">
                       <FolderGlyph />
@@ -577,7 +576,6 @@ const ContextBar: React.FC<ContextBarProps> = ({
                 icon={<CullIcon />}
                 label="挑片"
                 title="从所选第一张开始，逐张过片：收藏 / 标记待删，再一次删除"
-                tone="blue"
               />
             )}
             <BarAction
@@ -600,7 +598,6 @@ const ContextBar: React.FC<ContextBarProps> = ({
                 icon={<AlbumIcon />}
                 label="加入相簿"
                 title="把选中项加入一本手动相簿（照片不会被移动）"
-                tone="blue"
               />
             )}
             {onRemoveFromAlbum && (
@@ -618,7 +615,6 @@ const ContextBar: React.FC<ContextBarProps> = ({
                 icon={<PencilIcon />}
                 label="重命名"
                 title="批量重命名"
-                tone="blue"
               />
             )}
             {onMoveSelected && (
@@ -627,7 +623,6 @@ const ContextBar: React.FC<ContextBarProps> = ({
                 icon={<MoveIcon />}
                 label="移动到"
                 title="移动选中项到其他文件夹（可在面板中新建文件夹）"
-                tone="blue"
               />
             )}
             {onExportSelected && (
@@ -680,7 +675,7 @@ const ContextBar: React.FC<ContextBarProps> = ({
                   ? '把当前筛选条件保存为智能相簿（不含当前位置与「刚导入的这批」：相簿只存条件）'
                   : '把当前条件保存为智能相簿，内容会随图库自动更新'
               }
-              className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-caption font-medium text-[var(--accent-blue)] transition-colors duration-180 hover:bg-[rgba(var(--accent-blue-rgb),0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+              className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-caption font-medium text-[var(--accent-blue)] transition-colors duration-120 hover:bg-[var(--bg-glass-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
             >
               <SaveIcon />
               存为智能相簿

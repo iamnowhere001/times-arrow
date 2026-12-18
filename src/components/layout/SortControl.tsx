@@ -80,7 +80,7 @@ const SortControl: React.FC<SortControlProps> = ({ sortConfig, onSort }) => {
         aria-haspopup="menu"
         aria-expanded={isOpen}
         title={`排序：${current.label}（${directionLabel}）`}
-        className={`flex h-8 items-center gap-1.5 rounded-md border px-2 transition-all duration-180 active:scale-[0.97] ${
+        className={`flex h-8 items-center gap-1.5 rounded-md border px-2 transition-colors duration-120 ${
           isOpen
             ? 'border-[rgba(var(--accent-blue-rgb),0.32)] bg-[rgba(var(--accent-blue-rgb),0.15)] text-[var(--accent-blue)]'
             : 'border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]'

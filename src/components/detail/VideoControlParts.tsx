@@ -19,7 +19,7 @@ export const ControlButton: React.FC<{
     onClick={onClick}
     title={label}
     aria-label={label}
-    className={`w-9 h-9 flex items-center justify-center rounded-lg transition-colors active:scale-95 ${
+    className={`w-9 h-9 flex items-center justify-center rounded-lg transition-colors ${
       active
         ? 'text-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.15)]'
         : 'text-[rgba(255,255,255,0.85)] hover:text-white hover:bg-[rgba(255,255,255,0.12)]'

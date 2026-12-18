@@ -43,10 +43,10 @@ const UpdatePill: React.FC<UpdatePillProps> = ({
     title={title}
     aria-label={title}
     aria-busy={busy}
-    className={`app-no-drag relative overflow-hidden inline-flex h-[26px] shrink-0 items-center justify-center gap-1.5 rounded-full border px-3.5 text-micro font-semibold transition-[opacity,transform,box-shadow,background-color,border-color] duration-120 outline-hidden active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-elevated)] ${
+    className={`app-no-drag relative overflow-hidden inline-flex h-[26px] shrink-0 items-center justify-center gap-1.5 rounded-full border px-3.5 text-micro font-semibold transition-[opacity,box-shadow,background-color,border-color] duration-120 outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-elevated)] ${
       ready
         ? 'border-transparent bg-[var(--accent-blue)] text-[var(--accent-contrast)] shadow-[0_2px_8px_-4px_rgba(var(--accent-blue-rgb),0.6)] hover:bg-[var(--accent-blue-hover)]'
-        : 'border-[rgba(var(--accent-blue-rgb),0.45)] bg-[rgba(var(--accent-blue-rgb),0.08)] text-[var(--accent-blue)] hover:bg-[rgba(var(--accent-blue-rgb),0.14)]'
+        : 'border-[rgba(var(--accent-blue-rgb),0.45)] bg-[rgba(var(--accent-blue-rgb),0.08)] text-[var(--accent-blue)] hover:bg-[var(--bg-glass-hover)]'
     } ${className}`}
   >
     {/* 下载进度：垫在文字之下的一条填充，percentage 同时写在 label 里，

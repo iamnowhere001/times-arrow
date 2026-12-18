@@ -155,7 +155,7 @@ const AdjustDateModal: React.FC<AdjustDateModalProps> = ({ isOpen, photos, onClo
           const next = parseInt(e.target.value, 10);
           setValue(Number.isFinite(next) ? next : 0);
         }}
-        className="w-full px-3 py-2 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-xl text-body-lg text-[var(--text-primary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
+        className="w-full px-3 py-2 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-lg text-body-lg text-[var(--text-primary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
       />
     </div>
   );
@@ -216,7 +216,7 @@ const AdjustDateModal: React.FC<AdjustDateModalProps> = ({ isOpen, photos, onClo
                 step={1}
                 value={targetValue}
                 onChange={(e) => setTargetValue(e.target.value)}
-                className="w-full px-3 py-2 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-xl text-body-lg text-[var(--text-primary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
+                className="w-full px-3 py-2 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-lg text-body-lg text-[var(--text-primary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
               />
             </div>
 
@@ -282,14 +282,14 @@ const AdjustDateModal: React.FC<AdjustDateModalProps> = ({ isOpen, photos, onClo
       <div className="px-6 py-4 border-t border-[var(--border-subtle)] flex justify-end gap-3">
         <button
           onClick={onClose}
-          className="px-6 py-2.5 text-body-lg font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] border border-[var(--border-default)] rounded-xl transition-all duration-180"
+          className="px-6 py-2.5 text-body-lg font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] border border-[var(--border-default)] rounded-lg transition-all duration-180"
         >
           取消
         </button>
         <button
           onClick={() => canApply && onApply(adjustments)}
           disabled={!canApply}
-          className={`px-6 py-2.5 text-body-lg font-semibold rounded-xl transition-all duration-180 ${
+          className={`px-6 py-2.5 text-body-lg font-semibold rounded-lg transition-all duration-180 ${
             canApply
               ? 'text-[var(--accent-contrast)] bg-[var(--accent-blue)] shadow-lg active:scale-[0.98]'
               : 'text-[var(--text-quaternary)] bg-[var(--bg-input)] border border-[var(--border-subtle)] cursor-not-allowed'

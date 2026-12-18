@@ -281,7 +281,7 @@ const OrganizeSection: React.FC<OrganizeSectionProps> = ({
                               ? 'bg-[rgba(var(--accent-blue-rgb),0.18)] text-[var(--accent-blue)] ring-2 ring-inset ring-[var(--accent-blue)]'
                               : active
                                 ? 'bg-[rgba(var(--accent-blue-rgb),0.15)] text-[var(--accent-blue)] ring-1 ring-inset ring-[rgba(var(--accent-blue-rgb),0.3)]'
-                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] hover:shadow-[inset_0_0_0_1px_rgba(var(--accent-blue-rgb),0.12)] active:bg-[var(--bg-glass-active)]'
+                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-sidebar-hover)] active:bg-[var(--bg-glass-active)]'
                           }`}
                         >
                           <span

@@ -63,7 +63,7 @@ const card = 'rounded-xl border border-[var(--border-default)] bg-[var(--bg-inpu
 const smallBtn =
   'px-3 py-1.5 text-caption font-medium rounded-lg border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] transition-all disabled:opacity-40 disabled:cursor-not-allowed';
 const primaryBtn =
-  'px-4 py-2 text-body-lg font-medium rounded-xl text-[var(--accent-contrast)] bg-[var(--accent-blue)] disabled:opacity-50 disabled:cursor-not-allowed';
+  'px-4 py-2 text-body-lg font-medium rounded-lg text-[var(--accent-contrast)] bg-[var(--accent-blue)] disabled:opacity-50 disabled:cursor-not-allowed';
 
 /**
  * 「数据与备份」面板（菜单：文件 → 数据与备份…，⌘⇧D）。

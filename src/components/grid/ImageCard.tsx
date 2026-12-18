@@ -83,7 +83,7 @@ interface ImageCardProps {
  * 视觉不变，静态时不再为看不见的按钮付出代价。
  */
 const OVERLAY_BTN =
-  'flex items-center justify-center w-7 h-7 rounded-full border border-[rgba(255,255,255,0.24)] bg-[rgba(0,0,0,0.42)] text-white transition-all duration-180 hover:scale-[1.06] active:scale-[0.94] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.6)]';
+  'flex items-center justify-center w-7 h-7 rounded-full border border-[rgba(255,255,255,0.24)] bg-[rgba(0,0,0,0.42)] text-white transition-colors duration-120 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.6)]';
 
 /** 图标盒子统一 16px：几何上对齐，视觉重量再靠 strokeWidth 微调 */
 const OVERLAY_ICON = 'w-4 h-4';
@@ -400,7 +400,7 @@ const ImageCard = React.memo(
                     e.stopPropagation();
                     onCopyImage(photo);
                   }}
-                  className={`${OVERLAY_BTN} cursor-pointer hover:border-[rgba(var(--accent-blue-rgb),0.75)] hover:bg-[rgba(var(--accent-blue-rgb),0.35)]`}
+                  className={`${OVERLAY_BTN} cursor-pointer hover:border-[rgba(255,255,255,0.5)] hover:bg-[rgba(0,0,0,0.62)]`}
                   title="复制图片"
                   aria-label="复制图片"
                 >
@@ -426,7 +426,7 @@ const ImageCard = React.memo(
                   e.stopPropagation();
                   onShowDeleteConfirm();
                 }}
-                className={`${OVERLAY_BTN} hover:text-[var(--accent-pink)] hover:border-[rgba(var(--accent-pink-rgb),0.7)] hover:bg-[rgba(var(--accent-pink-rgb),0.28)]`}
+                className={`${OVERLAY_BTN} hover:text-[var(--accent-pink)] hover:border-[rgba(255,255,255,0.5)] hover:bg-[rgba(0,0,0,0.62)]`}
                 title="删除"
                 aria-label="删除选中"
               >

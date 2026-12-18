@@ -211,6 +211,7 @@ describe('文档一致性', () => {
       'docs/external.md',
       'docs/quality.md',
       'docs/decisions.md',
+      'docs/design-baseline.md',
       'docs/motion.md',
     ];
     const missing = layered.filter((doc) => {

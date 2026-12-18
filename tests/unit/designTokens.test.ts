@@ -218,6 +218,81 @@ describe('弹层基座统一（D17）', () => {
   });
 });
 
+describe('设计基准（ADR-045）', () => {
+  it('不再保留彩色光晕阴影令牌', () => {
+    expect(css).not.toMatch(/--shadow-glow/);
+    expect(css).not.toContain('glow-blue');
+    expect(css).not.toContain('glow-purple');
+    expect(css).not.toContain('glow-cyan');
+  });
+
+  it('四档时长固定在 :root，两条曲线固定在 @theme', () => {
+    expect(rootBlock).toContain('--duration-quick: 120ms;');
+    expect(rootBlock).toContain('--duration-base: 180ms;');
+    expect(rootBlock).toContain('--duration-enter: 240ms;');
+    expect(rootBlock).toContain('--duration-slow: 320ms;');
+    expect(themeBlock).toContain('--ease-out: cubic-bezier(0.2, 0, 0, 1);');
+    expect(themeBlock).toContain('--ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);');
+  });
+
+  it('键盘焦点是 2px 琥珀实线 + 4px 20% 光晕的双环', () => {
+    expect(css).toContain('outline: 2px solid var(--accent-blue);');
+    expect(css).toContain('box-shadow: 0 0 0 4px rgba(var(--accent-blue-rgb), 0.2);');
+  });
+
+  it('悬停不混入琥珀描边 / 内阴影，按压缩放只有 0.98，悬停不放大', () => {
+    const offenders: string[] = [];
+    const collect = (dir: string) => {
+      for (const entry of readdirSync(resolve(process.cwd(), dir), { withFileTypes: true })) {
+        const rel = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) {
+          collect(rel);
+          continue;
+        }
+        if (!entry.name.endsWith('.tsx')) continue;
+        const source = readFileSync(resolve(process.cwd(), rel), 'utf8').replace(
+          /disabled:active:scale-100/g,
+          ''
+        );
+        if (/hover:(?:border|shadow)-\[[^\]]*accent-blue/.test(source)) {
+          offenders.push(`${rel}: 琥珀 hover 描边`);
+        }
+        if (/hover:shadow-\[inset/.test(source)) {
+          offenders.push(`${rel}: 悬停内阴影`);
+        }
+        for (const match of source.matchAll(/(?:^|[^\w-])active:scale-[^\s'"`]+/g)) {
+          if (!match[0].includes('active:scale-[0.98]')) {
+            offenders.push(`${rel}: ${match[0].trim()}`);
+          }
+        }
+        if (/(?:group-)?hover:scale-\[1\.|(?:group-)?hover:scale-10[1-9]/.test(source)) {
+          offenders.push(`${rel}: 悬停放大`);
+        }
+      }
+    };
+    collect('src/components');
+    expect(offenders).toEqual([]);
+  });
+
+  it('显式圆角只减不增（当前基线 5 处：照片 3px 与空状态插画形状）', () => {
+    let total = 0;
+    const collect = (dir: string) => {
+      for (const entry of readdirSync(resolve(process.cwd(), dir), { withFileTypes: true })) {
+        const rel = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) {
+          collect(rel);
+          continue;
+        }
+        if (!entry.name.endsWith('.tsx')) continue;
+        const source = readFileSync(resolve(process.cwd(), rel), 'utf8');
+        total += (source.match(/rounded-\[(?!inherit)[^\]]+\]/g) ?? []).length;
+      }
+    };
+    collect('src/components');
+    expect(total).toBeLessThanOrEqual(5);
+  });
+});
+
 describe('键盘与状态反馈回归', () => {
   const readSource = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 

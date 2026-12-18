@@ -28,7 +28,7 @@ export default function SidebarToggleButton({ isOpen, onToggle }: SidebarToggleB
       title={isOpen ? '隐藏侧栏' : '显示侧栏'}
       aria-label={isOpen ? '隐藏侧栏' : '显示侧栏'}
       aria-expanded={isOpen}
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--text-secondary)] transition-[color,background-color,transform] duration-180 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.97] active:bg-[var(--bg-glass-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--text-secondary)] transition-[color,background-color] duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:bg-[var(--bg-glass-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
     >
       <SidebarIcon />
     </button>

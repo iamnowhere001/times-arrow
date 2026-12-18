@@ -672,7 +672,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
           e.stopPropagation();
           onClose();
         }}
-        className={`absolute top-6 right-6 z-30 w-10 h-10 bg-[var(--bg-elevated)] backdrop-blur-xl hover:bg-[var(--bg-glass-hover)] rounded-full flex items-center justify-center text-[rgba(255,255,255,0.9)] transition-all duration-240 border border-[rgba(255,255,255,0.1)] hover:scale-105 active:scale-95 ${chromeClass}`}
+        className={`absolute top-6 right-6 z-30 w-10 h-10 bg-[var(--bg-elevated)] backdrop-blur-xl hover:bg-[var(--bg-glass-hover)] rounded-full flex items-center justify-center text-[rgba(255,255,255,0.9)] transition-colors duration-120 border border-[rgba(255,255,255,0.1)] ${chromeClass}`}
         title="关闭（Esc）"
         aria-label="关闭预览"
       >
@@ -698,7 +698,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
             e.stopPropagation();
             toggleFavorite();
           }}
-          className={`absolute top-6 right-20 z-30 w-10 h-10 backdrop-blur-xl rounded-full flex items-center justify-center transition-all duration-240 border hover:scale-105 active:scale-95 ${chromeClass} ${
+          className={`absolute top-6 right-20 z-30 w-10 h-10 backdrop-blur-xl rounded-full flex items-center justify-center transition-colors duration-120 border ${chromeClass} ${
             photo.isFavorite
               ? 'bg-[rgba(var(--accent-pink-rgb),0.25)] border-[rgba(var(--accent-pink-rgb),0.4)] text-[var(--accent-pink)]'
               : 'bg-[rgba(30,30,40,0.85)] border-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.9)] hover:text-[var(--accent-pink)]'
@@ -844,7 +844,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
             }}
           >
             <button
-              className="w-12 h-12 bg-[var(--bg-elevated)] backdrop-blur-xl border border-[rgba(255,255,255,0.1)] rounded-full flex items-center justify-center text-[rgba(255,255,255,0.9)] opacity-40 group-hover:opacity-100 group-hover:border-[rgba(var(--accent-blue-rgb),0.5)] transform -translate-x-2 group-hover:translate-x-0 transition-all duration-240 shadow-lg"
+              className="w-12 h-12 bg-[var(--bg-elevated)] backdrop-blur-xl border border-[rgba(255,255,255,0.1)] rounded-full flex items-center justify-center text-[rgba(255,255,255,0.9)] opacity-40 group-hover:opacity-100 group-hover:border-[rgba(255,255,255,0.4)] transform -translate-x-2 group-hover:translate-x-0 transition-all duration-240 shadow-lg"
               title="上一张（←）"
               aria-label="上一张"
             >
@@ -876,7 +876,7 @@ const QuickLook: React.FC<QuickLookProps> = ({
             }}
           >
             <button
-              className="w-12 h-12 bg-[var(--bg-elevated)] backdrop-blur-xl border border-[rgba(255,255,255,0.1)] rounded-full flex items-center justify-center text-[rgba(255,255,255,0.9)] opacity-40 group-hover:opacity-100 group-hover:border-[rgba(var(--accent-blue-rgb),0.5)] transform translate-x-2 group-hover:translate-x-0 transition-all duration-240 shadow-lg"
+              className="w-12 h-12 bg-[var(--bg-elevated)] backdrop-blur-xl border border-[rgba(255,255,255,0.1)] rounded-full flex items-center justify-center text-[rgba(255,255,255,0.9)] opacity-40 group-hover:opacity-100 group-hover:border-[rgba(255,255,255,0.4)] transform translate-x-2 group-hover:translate-x-0 transition-all duration-240 shadow-lg"
               title="下一张（→）"
               aria-label="下一张"
             >

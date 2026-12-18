@@ -368,7 +368,7 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({
               type="button"
               onClick={togglePlay}
               aria-label={isPlaying ? '暂停' : '播放'}
-              className="w-14 h-14 rounded-full flex items-center justify-center bg-[rgba(255,255,255,0.92)] text-black hover:bg-white transition-transform active:scale-95 shadow-lg"
+              className="w-14 h-14 rounded-full flex items-center justify-center bg-[rgba(255,255,255,0.92)] text-black hover:bg-white transition-colors duration-120 shadow-lg"
             >
               {isPlaying ? (
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">

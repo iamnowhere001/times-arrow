@@ -643,7 +643,7 @@ const VirtualGrid = forwardRef<
               title={onFilterByDate ? '只看这一天' : undefined}
               className={`glass-surface animate-scaleIn inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-caption font-semibold text-[var(--text-primary)] ${
                 onFilterByDate
-                  ? 'pointer-events-auto cursor-pointer hover:border-[var(--accent-cyan)] hover:text-[var(--accent-cyan)] transition-colors'
+                  ? 'pointer-events-auto cursor-pointer hover:border-[var(--border-hover)] hover:text-[var(--text-primary)] transition-colors'
                   : ''
               }`}
             >
@@ -673,7 +673,7 @@ const VirtualGrid = forwardRef<
             <>
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute rounded-[2px] border border-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.12)] shadow-[0_0_0_1px_rgba(var(--accent-blue-rgb),0.2)]"
+                className="pointer-events-none absolute rounded-xs border border-[var(--accent-blue)] bg-[rgba(var(--accent-blue-rgb),0.12)] shadow-[0_0_0_1px_rgba(var(--accent-blue-rgb),0.2)]"
                 style={{
                   left: Math.min(marquee.x1, marquee.x2),
                   top: Math.min(marquee.y1, marquee.y2),

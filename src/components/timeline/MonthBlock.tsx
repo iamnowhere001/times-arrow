@@ -208,7 +208,7 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
                         {row.cells.map((cell) => (
                           <div
                             key={cell.photo.id}
-                            className="skeleton rounded-[6px] border border-[var(--border-subtle)]"
+                            className="skeleton rounded-sm border border-[var(--border-subtle)]"
                             style={{
                               width: cell.width,
                               height: row.height,
@@ -226,7 +226,7 @@ const MonthBlockBase: React.FC<MonthBlockProps> = ({
               {[1.4, 1, 1.6, 1.05, 1.35, 0.9].map((aspect, i) => (
                 <div
                   key={i}
-                  className="skeleton shrink-0 rounded-[6px] border border-[var(--border-subtle)]"
+                  className="skeleton shrink-0 rounded-sm border border-[var(--border-subtle)]"
                   style={{ height, width: Math.round(height * aspect) }}
                 />
               ))}

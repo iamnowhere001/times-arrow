@@ -33,7 +33,7 @@ export interface QuickLookToolbarProps {
 
 /** 工具栏按钮的统一外壳：间距 / 命中区 / 按下反馈只有一份 */
 const TOOL_BTN =
-  'w-10 h-10 flex items-center justify-center rounded-xl transition-all active:scale-90';
+  'w-10 h-10 flex items-center justify-center rounded-lg transition-colors duration-120';
 /** 暗底上的次级动作：常态半透明白，悬停转实白 */
 const TOOL_TONE = 'text-[rgba(255,255,255,0.8)] hover:text-white hover:bg-[rgba(255,255,255,0.1)]';
 /** 选中态用强调色，未选中回到次级动作 */
@@ -109,7 +109,7 @@ const QuickLookToolbar: React.FC<QuickLookToolbarProps> = ({
           </button>
           <button
             onClick={zoom.onFit}
-            className={`px-2 h-10 flex items-center justify-center text-caption font-semibold tabular-nums rounded-xl transition-all active:scale-90 ${TOOL_TONE}`}
+            className={`px-2 h-10 flex items-center justify-center text-caption font-semibold tabular-nums rounded-lg transition-colors duration-120 ${TOOL_TONE}`}
             title="适应窗口（0）"
           >
             {Math.round(zoom.scale * 100)}%
@@ -171,7 +171,7 @@ const QuickLookToolbar: React.FC<QuickLookToolbarProps> = ({
         <div className="relative" ref={slideshow.menuRef}>
           <button
             onClick={slideshow.onToggleMenu}
-            className={`h-10 min-w-[44px] px-2 flex items-center justify-center rounded-xl font-numeric text-caption font-semibold tabular-nums transition-all active:scale-90 ${
+            className={`h-10 min-w-[44px] px-2 flex items-center justify-center rounded-lg font-numeric text-caption font-semibold tabular-nums transition-colors duration-120 ${
               slideshow.menuOpen
                 ? 'text-white bg-[rgba(255,255,255,0.14)]'
                 : 'text-[rgba(255,255,255,0.8)] hover:text-white hover:bg-[rgba(255,255,255,0.1)]'
@@ -200,7 +200,7 @@ const QuickLookToolbar: React.FC<QuickLookToolbarProps> = ({
                       slideshow.onSelectInterval(seconds);
                       slideshow.onCloseMenu();
                     }}
-                    className={`w-full flex items-center justify-between h-8 px-3 rounded-xl text-caption transition-colors ${
+                    className={`w-full flex items-center justify-between h-8 px-3 rounded-md text-caption transition-colors ${
                       active
                         ? 'text-[var(--accent-cyan)] bg-[rgba(var(--accent-cyan-rgb),0.14)]'
                         : 'text-[rgba(255,255,255,0.78)] hover:text-white hover:bg-[rgba(255,255,255,0.1)]'
@@ -223,7 +223,7 @@ const QuickLookToolbar: React.FC<QuickLookToolbarProps> = ({
 
         <button
           onClick={onReset}
-          className="px-4 h-10 text-caption font-semibold uppercase tracking-wider text-[rgba(255,255,255,0.8)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] rounded-xl transition-all active:scale-90"
+          className="px-4 h-10 text-caption font-semibold uppercase tracking-wider text-[rgba(255,255,255,0.8)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] rounded-lg transition-colors duration-120"
           title="重置缩放与旋转（0）"
         >
           重置

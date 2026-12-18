@@ -41,7 +41,7 @@ const MODE_TABS: Array<{ value: RenameOptions['mode']; label: string }> = [
 ];
 
 const INPUT_CLASS =
-  'w-full px-4 py-2.5 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-xl focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.5)] focus:border-[var(--accent-blue)] outline-hidden transition-all text-body-lg text-[var(--text-primary)] placeholder-[var(--text-quaternary)]';
+  'w-full px-4 py-2.5 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-lg focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.5)] focus:border-[var(--accent-blue)] outline-hidden transition-all text-body-lg text-[var(--text-primary)] placeholder-[var(--text-quaternary)]';
 
 const LABEL_CLASS = 'block text-body-lg font-medium text-[var(--text-tertiary)] mb-2';
 
@@ -466,7 +466,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                     type="button"
                     onClick={handleSavePreset}
                     disabled={!presetNameDraft.trim()}
-                    className="shrink-0 px-4 text-body-lg font-medium rounded-xl bg-[var(--bg-input)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--accent-blue)] disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                    className="shrink-0 px-4 text-body-lg font-medium rounded-lg bg-[var(--bg-input)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                   >
                     {presetEditMode === 'rename' ? '改名' : '保存'}
                   </button>
@@ -502,7 +502,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                     type="button"
                     onClick={() => insertToken(item.token)}
                     title={`${item.label}（如 ${item.sample}）`}
-                    className="flex flex-col items-center px-1 py-1.5 bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-lg hover:border-[var(--accent-blue)] transition-all"
+                    className="flex flex-col items-center px-1 py-1.5 bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-lg hover:border-[var(--border-hover)] transition-all"
                   >
                     <span className="text-caption font-mono text-[var(--accent-cyan)]">
                       {`{${item.token}}`}
@@ -568,7 +568,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                     <button
                       key={digits}
                       onClick={() => patchTemplate({ seqPadding: digits })}
-                      className={`flex-1 py-2 text-body-lg font-medium rounded-xl border transition-all ${
+                      className={`flex-1 py-2 text-body-lg font-medium rounded-lg border transition-all ${
                         template.seqPadding === digits
                           ? 'bg-[rgba(var(--accent-blue-rgb),0.15)] border-[var(--accent-blue)] text-[var(--accent-blue)]'
                           : 'bg-[var(--bg-input)] border-[var(--border-default)] text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]'
@@ -654,7 +654,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                   <button
                     key={digits}
                     onClick={() => setNumberPadding(digits)}
-                    className={`flex-1 py-2 text-body-lg font-medium rounded-xl border transition-all ${
+                    className={`flex-1 py-2 text-body-lg font-medium rounded-lg border transition-all ${
                       numberPadding === digits
                         ? 'bg-[rgba(var(--accent-blue-rgb),0.15)] border-[var(--accent-blue)] text-[var(--accent-blue)]'
                         : 'bg-[var(--bg-input)] border-[var(--border-default)] text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] hover:border-[var(--border-hover)]'
@@ -711,7 +711,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                           : f + (f.endsWith('_') || f === '' ? token : `_${token}`)
                       )
                     }
-                    className="flex items-center gap-1.5 px-2 py-1.5 bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-lg hover:border-[var(--accent-blue)] transition-all text-left"
+                    className="flex items-center gap-1.5 px-2 py-1.5 bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-lg hover:border-[var(--border-hover)] transition-all text-left"
                     title={`点击插入 ${token}`}
                   >
                     <span className="px-1.5 py-0.5 bg-[rgba(var(--accent-blue-rgb),0.15)] text-[var(--accent-cyan)] rounded-md text-caption font-mono">
@@ -765,7 +765,7 @@ const RenameModal: React.FC<RenameModalProps> = ({
                   <label
                     key={rule.id}
                     htmlFor={rule.id}
-                    className="flex items-start gap-3 p-3 bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-xl cursor-pointer hover:border-[var(--border-hover)] transition-all"
+                    className="flex items-start gap-3 p-3 bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-lg cursor-pointer hover:border-[var(--border-hover)] transition-all"
                   >
                     <input
                       type="checkbox"
@@ -951,14 +951,14 @@ const RenameModal: React.FC<RenameModalProps> = ({
           <button
             onClick={onClose}
             disabled={isBusy}
-            className="px-6 py-2.5 text-body-lg font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] border border-[var(--border-default)] hover:border-[var(--border-hover)] rounded-xl transition-all duration-180 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-6 py-2.5 text-body-lg font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] border border-[var(--border-default)] hover:border-[var(--border-hover)] rounded-lg transition-all duration-180 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             取消
           </button>
           <button
             onClick={handleConfirm}
             disabled={!canConfirm}
-            className={`px-6 py-2.5 text-body-lg font-semibold rounded-xl transition-all duration-180 ${
+            className={`px-6 py-2.5 text-body-lg font-semibold rounded-lg transition-all duration-180 ${
               canConfirm
                 ? 'text-[var(--accent-contrast)] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] shadow-lg active:scale-[0.98]'
                 : 'text-[var(--text-quaternary)] bg-[var(--bg-input)] border border-[var(--border-subtle)] cursor-not-allowed'

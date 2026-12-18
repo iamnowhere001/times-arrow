@@ -86,7 +86,7 @@ const SaveAlbumModal: React.FC<SaveAlbumModalProps> = ({
             }}
             placeholder="例如：2024 旅行"
             aria-invalid={nameTaken}
-            className="w-full px-4 py-2.5 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-xl text-body-lg text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
+            className="w-full px-4 py-2.5 bg-[var(--bg-input)] border border-[var(--border-default)] rounded-lg text-body-lg text-[var(--text-primary)] placeholder-[var(--text-quaternary)] outline-hidden focus:border-[var(--accent-blue)] focus:ring-2 focus:ring-[rgba(var(--accent-blue-rgb),0.25)] transition-all"
           />
           {nameTaken && (
             <p className="mt-1.5 text-caption text-[var(--accent-pink)]" role="alert">
@@ -144,14 +144,14 @@ const SaveAlbumModal: React.FC<SaveAlbumModalProps> = ({
       <div className="px-6 py-4 border-t border-[var(--border-subtle)] flex justify-end gap-3">
         <button
           onClick={onClose}
-          className="px-6 py-2.5 text-body-lg font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] border border-[var(--border-default)] rounded-xl transition-all duration-180"
+          className="px-6 py-2.5 text-body-lg font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] border border-[var(--border-default)] rounded-lg transition-all duration-180"
         >
           取消
         </button>
         <button
           onClick={submit}
           disabled={!canSave}
-          className={`px-6 py-2.5 text-body-lg font-semibold rounded-xl transition-all duration-180 ${
+          className={`px-6 py-2.5 text-body-lg font-semibold rounded-lg transition-all duration-180 ${
             canSave
               ? 'text-[var(--accent-contrast)] bg-[var(--accent-blue)] shadow-lg active:scale-[0.98]'
               : 'text-[var(--text-quaternary)] bg-[var(--bg-input)] border border-[var(--border-subtle)] cursor-not-allowed'

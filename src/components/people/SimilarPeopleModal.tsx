@@ -160,7 +160,7 @@ const SimilarPeopleModal: React.FC<SimilarPeopleModalProps> = ({
             onRefresh();
           }}
           disabled={loading || busy}
-          className="rounded-lg px-2.5 py-1.5 text-body font-medium text-[var(--accent-blue)] transition-colors hover:bg-[rgba(var(--accent-blue-rgb),0.14)] disabled:opacity-40"
+          className="rounded-lg px-2.5 py-1.5 text-body font-medium text-[var(--accent-blue)] transition-colors hover:bg-[var(--bg-glass-hover)] disabled:opacity-40"
         >
           重新查找
         </button>

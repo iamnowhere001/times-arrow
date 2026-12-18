@@ -161,7 +161,7 @@ const ToolButton: React.FC<ToolButtonProps> = ({
                   ? 'text-[var(--accent-blue)]'
                   : SOFT_ACTIVE
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-glass-hover)] active:bg-[var(--bg-glass-active)]'
-        } ${disabled ? '' : 'active:scale-[0.94]'}`}
+        }`}
         style={tint ? { color: tint } : undefined}
       >
         {icon}

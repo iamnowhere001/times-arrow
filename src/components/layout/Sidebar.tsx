@@ -253,7 +253,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             onClick={onImport}
             title="导入图片、视频或文件夹（可批量多选）"
             aria-label="导入文件或文件夹"
-            className="app-no-drag flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--text-secondary)] transition-[color,background-color,transform] duration-180 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
+            className="app-no-drag flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--text-secondary)] transition-[color,background-color] duration-120 hover:bg-[var(--bg-glass-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--accent-blue-rgb),0.45)]"
           >
             <FolderPlusIcon />
           </button>
@@ -372,7 +372,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={onOpenSettings}
             title="通用、外观、快捷键与关于"
-            className="group flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-[var(--text-secondary)] transition-all duration-120 hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] active:scale-[0.99] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
+            className="group flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-[var(--text-secondary)] transition-colors duration-120 hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(var(--accent-blue-rgb),0.55)]"
           >
             <span className="shrink-0 text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]">
               <SettingsIcon />
