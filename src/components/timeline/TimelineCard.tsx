@@ -4,6 +4,7 @@ import { ThumbImage } from '@/components/grid/ThumbnailImage';
 import { thumbRequestSize } from '@/lib/cache/thumbCache';
 import { useDevicePixelRatio } from '@/hooks/useDevicePixelRatio';
 import { formatVideoDuration, isVideoPhoto } from '@/utils';
+import { MAX_CARD_ASPECT, photoAspect } from '@/lib/grid/justifiedLayout';
 import { cardWidth, formatDayTime, photoTimestamp, prefersReducedMotion } from './timelineModel';
 
 /** 视频：画面中央一个克制的播放标识，保证「这是视频」一眼可辨 */
@@ -71,6 +72,12 @@ const TimelineCard = memo(function TimelineCard({
 }: TimelineCardProps) {
   const isVideo = isVideoPhoto(photo);
   const resolvedWidth = width ?? cardWidth(photo, height);
+  /**
+   * 极端宽图（网页长截图、全景条）的卡片形状已被布局钳到 MAX_CARD_ASPECT（见 ADR-044），
+   * 再用 object-cover 会沿两侧裁掉大半内容；改用 contain 完整显示，留白交给卡片底色。
+   * 普通比例的照片卡片就是真实形状，两种写法视觉一致。
+   */
+  const fitClass = photoAspect(photo) > MAX_CARD_ASPECT ? 'object-contain' : 'object-cover';
   // 缩略图按显示尺寸 × 屏幕像素比请求：长卷里一张全景可能横跨两三倍行高，
   // 只按高度要图会在 Retina 上明显发糊。
   const dpr = useDevicePixelRatio();
@@ -137,7 +144,7 @@ const TimelineCard = memo(function TimelineCard({
         <ThumbImage
           photo={photo}
           size={thumbSize}
-          className="animate-fadeIn h-full w-full object-cover transition-transform duration-320 ease-entrance group-hover:scale-[1.03]"
+          className={`animate-fadeIn h-full w-full ${fitClass} transition-transform duration-320 ease-entrance group-hover:scale-[1.03]`}
           alt={photo.name}
         />
       ) : (

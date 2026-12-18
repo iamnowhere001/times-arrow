@@ -34,6 +34,31 @@ const MAX_IMAGE_ASPECT = 5;
 /** 行高下限：太矮的缩略图没有辨识度 */
 const MIN_ROW_HEIGHT = 48;
 
+/**
+ * 卡片在布局里的宽高比上限（宽 / 高）。
+ *
+ * 真实比例比它更扁的图（网页长截图、全景条）不按真实比例参与铺行：放大档位下
+ * 一张 8:1 的图算出来的行高只有一百多像素，单张就占满一整行 —— 一整行浪费在
+ * 一条小图上。这里按 2.5:1 的卡片与相邻照片共行，内容在卡片内 object-contain
+ * 居中（不裁切，见 ADR-025）。
+ * 2.5 高于横屏手机截屏（19.5:9 ≈ 2.17），常见宽图不受影响。
+ */
+export const MAX_CARD_ASPECT = 2.5;
+
+/**
+ * 长图隔离阈值（宽 / 高）：比它更窄的长图（网页长截图）不参与普通行，独占一行。
+ * 与普通照片共行时它只分到 0.2 份行高，卡片宽只剩几十像素；独占一行后高度
+ * 按缩放档位放大，宽度按真实比例跟着回来（见 ADR-044）。
+ * 0.4 低于手机竖屏截屏（9:19.5 ≈ 0.46），常见竖图不受影响。
+ */
+export const TALL_ISOLATION_ASPECT = 0.4;
+
+/**
+ * 独占一行的长图高度上限 = 目标行高的倍数（同时不超过容器宽度）。
+ * 跟着缩放滑块走：50% 档普通图只有 100px 高，长图不该仍固定占 1000px。
+ */
+const TALL_MAX_HEIGHT_FACTOR = 4;
+
 export interface GridCell {
   photo: Photo;
   left: number;
@@ -65,9 +90,11 @@ export interface GridLayoutOptions {
 }
 
 /**
- * 取照片的展示宽高比。
+ * 取照片的展示宽高比（真实比例，含极端值钳制）。
  * 手机截屏（约 9:19.5）、竖幅人像、全景都会被如实保留 —— 长图因此得到更高的卡片，
  * 配合图片区的 object-contain，画面内容（含截屏里的文字）不会被裁掉。
+ * 布局怎么用它（宽图卡片化、长图独占一行）由 `buildGridLayout` 决定，这里只回答
+ * 「这张照片到底是什么形状」。
  *
  * 取值优先级（三级，全项目只走这一个入口）：
  * 1. `gridAspect`：缩略图加载后实测的宽高比。缩略图已按 EXIF 方向校正、且保持原比例，
@@ -90,7 +117,9 @@ export function photoAspect(photo: Photo): number {
 /**
  * 居中行布局（justified rows，类似 Google Photos / Flickr）：
  * 按原始顺序把照片逐行铺满容器宽度，同一行共用行高、宽度按各自比例分配。
- * 好处：排序顺序不变、行内不留空隙、每张卡片的比例与照片一致（不裁切内容）。
+ * 好处：排序顺序不变、行内不留空隙、普通照片的卡片比例与照片一致（不裁切内容）。
+ * 两个例外（见 ADR-044）：比 MAX_CARD_ASPECT 更扁的宽图按 2.5:1 卡片参与铺行，
+ * 比 TALL_ISOLATION_ASPECT 更窄的长图独占一行；两者的内容都由 object-contain 完整显示。
  *
  * `containerWidth` 必须是**内容区可用宽度**（已扣掉滚动容器的横向 padding），
  * 不是 `clientWidth`。后者含 padding，直接拿来铺行会让最右一张越出内容区。
@@ -127,8 +156,8 @@ export function buildGridLayout(
     let height = canStretch
       ? Math.min(fitHeight, maxStretchHeight)
       : Math.min(fitHeight, targetRowHeight);
-    // 单张极端竖图不该把行撑得比容器还高
-    height = Math.min(height, containerWidth);
+    // 单张极端竖图不该把行撑得比容器还高；独占一行的长图同时受缩放档位封顶
+    height = Math.min(height, containerWidth, targetRowHeight * TALL_MAX_HEIGHT_FACTOR);
     // 下限不能反过来突破 fitHeight：窄窗口 + 超宽全景图时会让整行超宽
     height = Math.max(height, Math.min(MIN_ROW_HEIGHT, fitHeight));
 
@@ -149,8 +178,19 @@ export function buildGridLayout(
 
   for (let i = 0; i < items.length; i += 1) {
     const aspect = photoAspect(items[i]);
-    buffer.push({ photo: items[i], aspect, index: i });
-    ratioSum += aspect;
+    if (aspect < TALL_ISOLATION_ASPECT) {
+      // 极端长图独占一行：先把前面累积的行按末行收掉（不拉伸），再让长图自己成行。
+      // 与普通照片共行时它只分到 aspect 份行高，宽会被压成一条细线。
+      flush(false);
+      buffer.push({ photo: items[i], aspect, index: i });
+      ratioSum += aspect;
+      flush(true);
+      continue;
+    }
+    // 极端宽图按卡片比例上限参与铺行：不再单张占满整行
+    const cardAspect = Math.min(aspect, MAX_CARD_ASPECT);
+    buffer.push({ photo: items[i], aspect: cardAspect, index: i });
+    ratioSum += cardAspect;
     const chrome = CARD_PADDING * 2 * buffer.length + gap * (buffer.length - 1);
     // 本行已「矮」到目标行高以下 → 收行
     if ((containerWidth - chrome) / ratioSum <= targetRowHeight) flush(true);

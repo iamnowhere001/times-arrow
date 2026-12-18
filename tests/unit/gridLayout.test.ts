@@ -8,6 +8,8 @@ import {
   CARD_CHROME_HEIGHT,
   CARD_PADDING,
   GRID_GAP,
+  MAX_CARD_ASPECT,
+  TALL_ISOLATION_ASPECT,
   type GridRow,
 } from '@/lib/grid/justifiedLayout';
 import { DEFAULT_GRID_DENSITY, GRID_GAP_BY_DENSITY } from '@/lib/grid/gridDensity';
@@ -173,6 +175,75 @@ describe('justified 行布局几何', () => {
     const panorama = makePhoto({ id: 'p' });
     panorama.gridAspect = 40;
     expect(photoAspect(panorama)).toBe(5);
+  });
+});
+
+/**
+ * 极端比例（ADR-044）：200% 缩放下，一张 8:1 的网页长截图按真实比例算出来的
+ * 行高只有 130px 左右，单张就占满一整行；1:4 的长图与普通照片共行时只分到
+ * 几十像素宽。两条规则分别把它们从两个极端拉回可用形状。
+ */
+describe('极端比例的卡片化与长图隔离', () => {
+  const W = 1080;
+  const TARGET = 400; // 200% 缩放档位
+
+  it('极端宽图不再单张占满一行，而是按卡片比例与相邻照片共行', () => {
+    const items = [
+      photo('wide1', 8000, 1000), // 8:1 网页长截图
+      photo('normal', 4000, 3000),
+      photo('wide2', 8000, 1000),
+      photo('normal2', 4000, 3000),
+    ];
+    const layout = buildGridLayout(items, W, TARGET, 4);
+
+    expect(layout.rows[0].cells).toHaveLength(2);
+    expect(layout.rows[1].cells).toHaveLength(2);
+    for (const row of layout.rows) {
+      expect(row.height).toBeLessThanOrEqual(TARGET);
+      for (const cell of row.cells) {
+        // 卡片形状被钳到 MAX_CARD_ASPECT 以内（+ 两侧 1px 内边距）
+        expect(cell.width).toBeLessThanOrEqual(MAX_CARD_ASPECT * row.height + 2.01);
+      }
+    }
+    // 宽图卡片不再占满整行
+    const wideCell = layout.rows[0].cells[0];
+    expect(wideCell.width).toBeLessThan(W - 100);
+  });
+
+  it('极端长图独占一行并按缩放档位放大，宽度不再被压成细条', () => {
+    const tall = photo('tall', 1000, 4000); // 1:4
+    const items = [photo('a', 4000, 3000), tall, photo('b', 4000, 3000)];
+    const layout = buildGridLayout(items, W, TARGET, 4);
+
+    const tallRow = layout.rows[layout.rowOfItem[1]];
+    expect(tallRow.cells).toHaveLength(1);
+    // 高度 = min(容器宽度, 4 × 目标行高)
+    expect(tallRow.height).toBeCloseTo(Math.min(W, TARGET * 4), 5);
+    // 宽度按真实比例算：0.25 × 行高，远宽于共行时的 ~90px
+    expect(tallRow.cells[0].width).toBeCloseTo(0.25 * tallRow.height + CARD_PADDING * 2, 5);
+    expect(tallRow.cells[0].width).toBeGreaterThan(200);
+
+    // 长图前后的普通图仍按目标行高成行，不被拖成满屏一张
+    for (const index of [0, 2]) {
+      const row = layout.rows[layout.rowOfItem[index]];
+      expect(row.height).toBeLessThanOrEqual(TARGET);
+    }
+  });
+
+  it('长图隔离的高度跟着缩放档位走，不会在 50% 档仍占满容器', () => {
+    const tall = photo('tall', 1000, 4000);
+    const layout = buildGridLayout([tall], W, 100, 4);
+    expect(layout.rows[0].height).toBeCloseTo(100 * 4, 5);
+    expect(layout.rows[0].cells[0].width).toBeCloseTo(0.25 * 400 + 2, 5);
+  });
+
+  it('手机竖屏截屏（9:19.5）不触发长图隔离，仍与普通照片共行', () => {
+    const shot = photo('shot', 1080, 2340);
+    expect(photoAspect(shot)).toBeGreaterThan(TALL_ISOLATION_ASPECT);
+    const items = [shot, photo('a', 4000, 3000), photo('b', 4000, 3000)];
+    const layout = buildGridLayout(items, W, 200, 4);
+    expect(layout.rows[0].cells.length).toBeGreaterThan(1);
+    expect(layout.rows[0].height).toBeLessThanOrEqual(200);
   });
 });
 
