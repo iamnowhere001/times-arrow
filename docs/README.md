@@ -50,7 +50,7 @@
 | 重复检测 | `src/components/duplicate/DuplicateDetector.tsx`、`src/lib/duplicate/duplicateDetection.ts`、`electron/lib/dhash.cjs` |
 | 连拍挑选 / 画质 | `src/components/culling/BurstView.tsx`、`src/lib/culling/burst.ts`、`src/lib/culling/quality.ts` |
 | AI / 检查更新 | `electron/main/ai.cjs`、`updater.cjs`、`src/services/aiService.ts`、`src/hooks/useUpdateChecker.ts`、`src/components/modal/AiSettingsModal.tsx` / `src/components/about/AboutView.tsx`（设置 · 关于） |
-| 设置 / 关于 / 更新入口 | `src/components/settings/SettingsView.tsx`、`src/components/about/AboutView.tsx`、`src/hooks/useUpdateChecker.ts` |
+| 设置 / 关于 / 更新入口 | `src/components/settings/SettingsView.tsx`、`src/components/settings/CachePanel.tsx`、`src/components/about/AboutView.tsx`、`src/hooks/useUpdateChecker.ts` |
 | 数据与备份 / 诊断包 | `src/components/modal/DataAssetsModal.tsx`、`electron/main/data-assets.cjs`、`electron/main/config-backup.cjs`、`electron/main/diagnostics.cjs` |
 | 主题 / 视觉 | `src/styles/styles.css`、`src/components/common/`、`src/components/icons/` |
 | 布局 / 窄窗侧栏让位 | `src/lib/state/effectiveLayout.ts`、`src/hooks/useEffectiveLayout.ts`、`src/lib/state/layout.ts` |

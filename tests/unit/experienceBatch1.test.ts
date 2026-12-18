@@ -173,6 +173,24 @@ describe('EXIF 摘要格式化', () => {
     expect(fields[0].value).toBe('Apple iPhone 15 Pro');
     expect(formatExifFields(undefined)).toEqual([]);
   });
+
+  it('历史缓存里的数值字段不触发 .trim 崩溃', () => {
+    const dirty = {
+      make: 1,
+      model: 2,
+      exposureTime: 0.004,
+      fNumber: 2.8,
+      iso: 100,
+      focalLength: 6.765,
+    } as never;
+    expect(formatExifFields(dirty).map((f) => f.value)).toEqual([
+      '1 2',
+      '1/250 s',
+      'f/2.8',
+      'ISO 100',
+      '6.765 mm',
+    ]);
+  });
 });
 
 describe('悬停 peek 常量', () => {

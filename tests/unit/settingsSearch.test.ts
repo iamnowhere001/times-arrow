@@ -20,9 +20,10 @@ import { resolveRadioNav } from '@/lib/settings/radioNav';
  */
 
 describe('设置页签单一事实源', () => {
-  it('五个页签、显示名齐全', () => {
+  it('六个页签、显示名齐全', () => {
     expect([...SETTINGS_TABS]).toEqual([
       'general',
+      'cache',
       'appearance',
       'shortcuts',
       'changelog',
@@ -39,8 +40,9 @@ describe('设置页签单一事实源', () => {
     expect(new Set(flat).size).toBe(flat.length);
   });
 
-  it('落点校验接受全部五个页签（含更新日志）并拒绝未知值', () => {
+  it('落点校验接受全部六个页签（含缓存管理与更新日志）并拒绝未知值', () => {
     for (const tab of SETTINGS_TABS) expect(isSettingsTab(tab)).toBe(true);
+    expect(isSettingsTab('cache')).toBe(true);
     expect(isSettingsTab('changelog')).toBe(true);
     expect(isSettingsTab('unknown')).toBe(false);
     expect(isSettingsTab(null)).toBe(false);

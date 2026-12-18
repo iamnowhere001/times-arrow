@@ -38,7 +38,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
       'ai 分析 密钥 key 配置 openai 兼容 接口 联网 描述 标签 模型 deepseek 环境变量 密文 加密',
   },
   {
-    tab: 'general',
+    tab: 'cache',
     label: '缓存管理',
     meta: '缩略图 · AI 结果 · 运行缓存',
     keywords: '缓存 清理 清空 缩略图 ai 结果 运行缓存 网页 脚本 存储 空间 释放 占用 预算 损坏',

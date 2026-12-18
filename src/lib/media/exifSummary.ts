@@ -14,7 +14,11 @@ export interface ExifField {
   value: string;
 }
 
-const clean = (value?: string): string => (value ?? '').trim();
+/**
+ * EXIF 值按契约都是字符串，但少数解码结果和历史缓存会给出数值；
+ * 这里先转成字符串再 trim，避免偶发的 `.trim is not a function`。
+ */
+const clean = (value?: string): string => String(value ?? '').trim();
 
 export function formatCamera(exif?: ExifData): string {
   const make = clean(exif?.make);

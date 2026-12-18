@@ -14,10 +14,12 @@ import {
   type SettingsTab,
 } from '@/lib/settings/tabs';
 import GeneralPanel from '@/components/settings/GeneralPanel';
+import CachePanel from '@/components/settings/CachePanel';
 import AppearancePanel from '@/components/settings/AppearancePanel';
 import {
   CloseGlyph,
   HistoryIcon,
+  LayersIcon,
   PAGE,
   PageHeading,
   SearchIcon,
@@ -35,15 +37,15 @@ import {
  * 心智模型与 macOS 系统设置一致：左侧是导航与搜索，右侧是带大标题的分组内容。
  * 这一版动的三件事：
  *
- * 1. **导航分组**（应用 / 信息）。五个平铺页签里，前三项改的是使用方式、后两项
- *    只是「看」—— 平铺会让「更新日志」和「通用」读起来同等重要。
+ * 1. **导航分组**（应用 / 信息）。改使用方式的几页与只是「看」的两页分开 ——
+ *    平铺会让「更新日志」和「通用」读起来同等重要。
  * 2. **顶栏只说「设置」**。原来顶栏写「设置 / 通用」、页面里又一个大标题「通用」，
  *    两个「通用」相邻同权，人先读到的是重复。现在顶栏是容器名，页名只在页面里出现一次。
  * 3. **⌘F 聚焦搜索**。搜索框在侧栏顶部，鼠标要跨半屏；键盘入口让「找一个设置项」
  *    变成一次按键。
  *
  * 本文件只负责路由与外框（导航 / 搜索 / 顶栏 / 页容器），
- * 「通用」「外观」两页的实现分别在 GeneralPanel / AppearancePanel ——
+ * 「通用」「缓存管理」「外观」三页的实现分别在 GeneralPanel / CachePanel / AppearancePanel ——
  * 它们各自要读本机状态，混在这里会让这个文件继续长成一个 1500 行的 god 组件。
  */
 
@@ -101,7 +103,8 @@ interface SettingsViewProps {
 
 /** 页签的图标与悬停提示；页签集合与显示名来自 `lib/settings/tabs` 的单一事实源 */
 const TAB_META: Record<SettingsTab, { hint: string; icon: React.ReactNode }> = {
-  general: { hint: '本机数据、AI 分析与缓存', icon: <SettingsIcon /> },
+  general: { hint: '数据与备份、AI 分析', icon: <SettingsIcon /> },
+  cache: { hint: '缩略图、AI 结果与运行缓存', icon: <LayersIcon /> },
   appearance: { hint: '浅色 / 深色 / 跟随系统', icon: <MonitorIcon /> },
   shortcuts: { hint: '全部键盘操作说明', icon: <KeyboardIcon /> },
   changelog: { hint: '按版本查看全部变化', icon: <HistoryIcon /> },
@@ -579,6 +582,11 @@ export default function SettingsView({
                 suspended={suspended}
                 onOpenDataAssets={onOpenDataAssets}
                 onOpenAiSettings={onOpenAiSettings}
+              />
+            )}
+            {tab === 'cache' && (
+              <CachePanel
+                suspended={suspended}
                 onAiCacheCleared={onAiCacheCleared}
                 onNotify={onNotify}
               />

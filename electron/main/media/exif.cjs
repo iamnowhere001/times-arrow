@@ -49,6 +49,16 @@ function toDecimalGps(coord, ref) {
   return Number(decimal.toFixed(6));
 }
 
+/**
+ * ExifReader 的 description 对少数标签会给出数值或数值数组，
+ * 而渲染层按 string 使用；进入应用前统一转成字符串，避免下游 `.trim()` 崩溃。
+ */
+function toExifString(value) {
+  if (value === undefined || value === null) return undefined;
+  if (Array.isArray(value)) return value.map(String).join(', ');
+  return String(value);
+}
+
 function parseExifBuffer(buffer) {
   try {
     // 惰性加载：只在真的解析 EXIF 时才把 exifreader 拉起来
@@ -89,19 +99,21 @@ function parseExifBuffer(buffer) {
       orientationValue:
         orientationValue >= 1 && orientationValue <= 8 ? orientationValue : undefined,
       exif: {
-        make: tags.Make?.description,
-        model: tags.Model?.description,
-        exposureTime: tags.ExposureTime?.description,
-        fNumber: tags.FNumber?.description,
-        iso: tags.ISOSpeedRatings?.description,
-        focalLength: tags.FocalLength?.description,
-        lensModel: tags.LensModel?.description,
+        make: toExifString(tags.Make?.description),
+        model: toExifString(tags.Model?.description),
+        exposureTime: toExifString(tags.ExposureTime?.description),
+        fNumber: toExifString(tags.FNumber?.description),
+        iso: toExifString(tags.ISOSpeedRatings?.description),
+        focalLength: toExifString(tags.FocalLength?.description),
+        lensModel: toExifString(tags.LensModel?.description),
         orientation:
           orientationValue >= 1 && orientationValue <= 8
             ? ORIENTATION_LABELS[orientationValue]
             : undefined,
         colorSpace: tags.ColorSpace
-          ? (COLOR_SPACE_LABELS[Number(tags.ColorSpace.value)] ?? tags.ColorSpace.description)
+          ? toExifString(
+              COLOR_SPACE_LABELS[Number(tags.ColorSpace.value)] ?? tags.ColorSpace.description
+            )
           : undefined,
         gps:
           latitude !== undefined && longitude !== undefined ? { latitude, longitude } : undefined,
@@ -324,6 +336,7 @@ module.exports = {
   readImageSize,
   readHeifSize,
   toDecimalGps,
+  toExifString,
   readWebpSize,
   readJpegSize,
   hasExifMarker,

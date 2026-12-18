@@ -147,15 +147,15 @@ describe('关于页更新流程护栏', () => {
     const settings = read('src/components/settings/SettingsView.tsx');
     // 页签集合已收口到 lib/settings/tabs 的单一事实源（useAppSetup 的落点校验也读它）
     const tabs = read('src/lib/settings/tabs.ts');
-    expect(tabs).toContain(
-      "SETTINGS_TABS = ['general', 'appearance', 'shortcuts', 'changelog', 'about'] as const"
+    expect(tabs).toMatch(
+      /SETTINGS_TABS\s*=\s*\[\s*'general',\s*'cache',\s*'appearance',\s*'shortcuts',\s*'changelog',\s*'about',\s*\]\s*as const/
     );
     expect(settings).toContain("from '@/lib/settings/tabs'");
     expect(settings).toContain('<ChangelogView currentVersion={version}');
     expect(settings).toContain('<AboutView {...about} />');
     expect(settings).not.toContain('onOpenChangelog');
-    expect(read('src/types/global.d.ts')).toContain(
-      "type SettingsTabPayload = 'general' | 'appearance' | 'shortcuts' | 'changelog' | 'about'"
+    expect(read('src/types/global.d.ts')).toMatch(
+      /type SettingsTabPayload\s*=\s*'general'\s*\|\s*'cache'\s*\|\s*'appearance'\s*\|\s*'shortcuts'\s*\|\s*'changelog'\s*\|\s*'about'/
     );
     const about = read('src/components/about/AboutView.tsx');
     expect(about).not.toContain('onOpenChangelog');
