@@ -8,6 +8,21 @@ import {
   readSlideshowInterval,
 } from '@/lib/media/slideshow';
 import { loadPrefs, savePrefs } from '@/components/detail/videoPrefs';
+import {
+  FRAME_STEP_SECONDS,
+  isPlaybackRate,
+  SPEED_OPTIONS,
+  stepFrameTime,
+  stepSpeed,
+  surfaceDoubleClickAction,
+} from '@/lib/media/videoPlayback';
+import {
+  clearRememberedPositions,
+  forgetPosition,
+  isResumablePosition,
+  recallPosition,
+  rememberPosition,
+} from '@/lib/media/videoResume';
 
 /**
  * 播放器纯函数守卫（2026-12-02，VideoPlayer / QuickLook 拆分时抽出）。
@@ -130,6 +145,84 @@ describe('解码看门狗的判据', () => {
   it('文案给出可执行的下一步，而不是只说「无法播放」', () => {
     expect(NO_DECODER_REASON).toContain('其他应用');
     expect(NO_DECODER_REASON).toContain('ProRes');
+  });
+});
+
+describe('倍速档位步进', () => {
+  it('标准档位覆盖慢放与 3× 加速', () => {
+    expect(SPEED_OPTIONS[0]).toBe(0.25);
+    expect(SPEED_OPTIONS[SPEED_OPTIONS.length - 1]).toBe(3);
+  });
+
+  it('按方向切到相邻档位，边界不越界', () => {
+    expect(stepSpeed(1, 1)).toBe(1.25);
+    expect(stepSpeed(1, -1)).toBe(0.75);
+    expect(stepSpeed(0.25, -1)).toBe(0.25);
+    expect(stepSpeed(3, 1)).toBe(3);
+  });
+
+  it('非标准倍速按方向找最近的标准档位', () => {
+    expect(stepSpeed(1.1, 1)).toBe(1.25);
+    expect(stepSpeed(1.1, -1)).toBe(1);
+  });
+
+  it('偏好校验只接受标准档位', () => {
+    expect(isPlaybackRate(1.5)).toBe(true);
+    expect(isPlaybackRate(0.25)).toBe(true);
+    expect(isPlaybackRate(1.1)).toBe(false);
+    expect(isPlaybackRate('1')).toBe(false);
+  });
+});
+
+describe('双击画面分区', () => {
+  it('左右两侧分别快退 / 快进，中间仍是全屏', () => {
+    expect(surfaceDoubleClickAction(10, 1000)).toBe('seek-back');
+    expect(surfaceDoubleClickAction(990, 1000)).toBe('seek-forward');
+    expect(surfaceDoubleClickAction(500, 1000)).toBe('fullscreen');
+  });
+
+  it('宽度未知时退回全屏，不把双击误判成快进', () => {
+    expect(surfaceDoubleClickAction(10, 0)).toBe('fullscreen');
+    expect(surfaceDoubleClickAction(Number.NaN, 1000)).toBe('fullscreen');
+  });
+});
+
+describe('逐帧步进', () => {
+  it('前后移动一帧并钳制在片长内', () => {
+    expect(stepFrameTime(10, 1, 60)).toBeCloseTo(10 + FRAME_STEP_SECONDS);
+    expect(stepFrameTime(0, -1, 60)).toBe(0);
+    expect(stepFrameTime(60, 1, 60)).toBe(60);
+  });
+
+  it('时长未知时仍可前进，不产生负数', () => {
+    expect(stepFrameTime(1, 1, Number.NaN)).toBeGreaterThan(1);
+    expect(stepFrameTime(-1, -1, Number.NaN)).toBe(0);
+  });
+});
+
+describe('会话内续播位置', () => {
+  it('只在片中段算可续播：片头与片尾附近不恢复', () => {
+    expect(isResumablePosition(10, 60)).toBe(true);
+    expect(isResumablePosition(2, 60)).toBe(false);
+    expect(isResumablePosition(59, 60)).toBe(false);
+    expect(isResumablePosition(10, 0)).toBe(false);
+  });
+
+  it('记住后可按当前片长读回；回到开头或接近结尾会清掉旧记录', () => {
+    clearRememberedPositions();
+    rememberPosition('file-a', 20, 120);
+    expect(recallPosition('file-a', 120)).toBe(20);
+    rememberPosition('file-a', 1, 120);
+    expect(recallPosition('file-a', 120)).toBeNull();
+    rememberPosition('file-b', 20, 120);
+    forgetPosition('file-b');
+    expect(recallPosition('file-b', 120)).toBeNull();
+  });
+
+  it('片长变化后旧位置不再合理时返回 null', () => {
+    clearRememberedPositions();
+    rememberPosition('file-c', 20, 120);
+    expect(recallPosition('file-c', 15)).toBeNull();
   });
 });
 

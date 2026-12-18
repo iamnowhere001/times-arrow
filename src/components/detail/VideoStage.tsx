@@ -26,7 +26,7 @@ export const VideoStage: React.FC<{
   mediaSize: { width: number; height: number };
   videoEvents: React.VideoHTMLAttributes<HTMLVideoElement>;
   onClick: () => void;
-  onDoubleClick: () => void;
+  onDoubleClick: (e: React.MouseEvent<HTMLDivElement>) => void;
   onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
   onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => void;
   onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => void;

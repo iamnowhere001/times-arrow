@@ -1,6 +1,8 @@
 import React, { useCallback } from 'react';
 import { Photo } from '@/types';
 import { reportVideoMetaFromElement, videoMetaKeyOf } from '@/lib/media/videoMeta';
+import { assetKeyOf } from '@/lib/media/photoIdentity';
+import { recallPosition, rememberPosition } from '@/lib/media/videoResume';
 import { bufferedEndAt } from '@/lib/media/videoBuffered';
 import { describeMediaError } from '@/lib/media/videoErrors';
 import type { PlaybackOutlook } from '@/lib/media/mediaTypes';
@@ -29,6 +31,8 @@ interface VideoMediaEventsOptions {
   setCurrentTime: React.Dispatch<React.SetStateAction<number>>;
   /** 关掉缓冲指示（含清除延时定时器） */
   hideBuffering: () => void;
+  /** 从上次位置续播时通知外层给出可见反馈 */
+  onResumed?: (seconds: number) => void;
 }
 
 export function useVideoMediaEvents({
@@ -45,6 +49,7 @@ export function useVideoMediaEvents({
   setBufferedEnd,
   setCurrentTime,
   hideBuffering,
+  onResumed,
 }: VideoMediaEventsOptions) {
   const handleLoadedMetadata = useCallback(
     (e: React.SyntheticEvent<HTMLVideoElement>) => {
@@ -59,8 +64,21 @@ export function useVideoMediaEvents({
       video.volume = volume;
       video.muted = muted;
       video.playbackRate = rate;
+
+      // 会话内续播：按内容指纹取上次位置，只在中段才恢复；片头 / 片尾附近从 0 开始
+      const total = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+      const resumeAt = total > 0 ? recallPosition(assetKeyOf(photo), total) : null;
+      if (resumeAt !== null) {
+        try {
+          video.currentTime = resumeAt;
+        } catch {
+          /* 容器未就绪时忽略，保持从头播放 */
+        }
+        setCurrentTime(resumeAt);
+        onResumed?.(resumeAt);
+      }
     },
-    [photo, volume, muted, rate, setDuration, setMediaSize]
+    [photo, volume, muted, rate, setDuration, setMediaSize, setCurrentTime, onResumed]
   );
 
   const handleProgress = useCallback(
@@ -73,9 +91,12 @@ export function useVideoMediaEvents({
 
   const handleTimeUpdate = useCallback(
     (e: React.SyntheticEvent<HTMLVideoElement>) => {
-      if (!isScrubbing) setCurrentTime(e.currentTarget.currentTime);
+      const video = e.currentTarget;
+      if (!isScrubbing) setCurrentTime(video.currentTime);
+      const duration = Number.isFinite(video.duration) ? video.duration : 0;
+      if (duration > 0) rememberPosition(assetKeyOf(photo), video.currentTime, duration);
     },
-    [isScrubbing, setCurrentTime]
+    [isScrubbing, photo, setCurrentTime]
   );
 
   const handleError = useCallback(

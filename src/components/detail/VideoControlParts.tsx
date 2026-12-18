@@ -53,6 +53,23 @@ export const PopoverItem: React.FC<{
   </button>
 );
 
+/** 上一帧 / 下一帧：竖线 + 三角，与 10 秒快进退的双箭头区分开 */
+export const FrameStepIcon: React.FC<{ direction: -1 | 1 }> = ({ direction }) => (
+  <Glyph size={18}>
+    {direction < 0 ? (
+      <>
+        <path d="M7 5v14" />
+        <path d="M17 6l-6 6 6 6" />
+      </>
+    ) : (
+      <>
+        <path d="M17 5v14" />
+        <path d="M7 6l6 6-6 6" />
+      </>
+    )}
+  </Glyph>
+);
+
 /** 快退 10 秒：环形箭头 + 数字 */
 export const RewindIcon: React.FC = () => (
   <span className="relative flex items-center justify-center">

@@ -9,12 +9,12 @@ import Glyph from '@/components/common/Glyph';
  * `showCenterPlay` / `status`），这里不持有任何状态。
  */
 
-/** 缓冲指示 */
-export const VideoBuffering: React.FC = () => (
+/** 缓冲 / 首次加载指示：文案由外层按当前阶段传入 */
+export const VideoBuffering: React.FC<{ label?: string }> = ({ label = '缓冲中…' }) => (
   <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 pointer-events-none">
     <div className="w-12 h-12 rounded-full border-2 border-[rgba(255,255,255,0.18)] border-t-[var(--accent-blue)] animate-spin" />
     <span className="text-caption font-medium tracking-wide text-[rgba(255,255,255,0.7)]">
-      缓冲中…
+      {label}
     </span>
   </div>
 );

@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { formatClock } from '@/lib/format/videoClock';
-import { SPEED_OPTIONS, QualityMode } from './videoPrefs';
+import { SPEED_OPTIONS } from '@/lib/media/videoPlayback';
+import { QualityMode } from './videoPrefs';
 import Glyph from '@/components/common/Glyph';
 import {
   ControlButton,
   ForwardIcon,
+  FrameStepIcon,
   Popover,
   PopoverItem,
   RewindIcon,
@@ -16,6 +18,8 @@ import {
  *
  * 这里**不持有任何播放状态**：所有状态机（video 事件、定时器、seek、全屏、手势）
  * 都留在 VideoPlayer 内，本文件只接收渲染所需的快照与回调。
+ * 唯一的例外是进度条内部用 rAF 直接写 DOM 宽度 —— 播放时每秒 60 帧的状态更新
+ * 会带着整个播放器重渲染，而这里只需要两条 CSS 属性，绕过 React 反而更平滑。
  * 拆开的理由是控制条占了原文件近三分之一，且改动频率远低于事件逻辑。
  */
 
@@ -24,6 +28,8 @@ const SEEK_STEP = 10;
 /** 进度条键盘微调：默认 5 秒，按住 Shift 细调到 1 秒 */
 const KEYBOARD_SEEK_STEP = 5;
 const KEYBOARD_SEEK_STEP_FINE = 1;
+/** 进度条 rAF 更新间隔：约 20fps 足够顺滑，又不与解码抢主线程 */
+const PROGRESS_FRAME_MS = 50;
 
 /** 展开中的菜单：倍速 / 画质 */
 export type VideoMenu = 'speed' | 'quality';
@@ -37,11 +43,17 @@ export type VideoMenu = 'speed' | 'quality';
  * 一致），父组件只提供 `onSeekBy` / `onSeekTo` / `onTogglePlay` 三个动作。
  * 事件里的 preventDefault / stopPropagation 必须保留 —— 否则方向键会被外层
  * QuickLook 当成翻页。
+ *
+ * 播放中的进度用 rAF 直写宽度 / 滑柄位置：`timeupdate` 只有 ~4Hz，看起来一格
+ * 一格跳；把它提到 React 状态又会让整棵控制树每秒重渲染几十次。直写 DOM 两者
+ * 都能兼顾，暂停 / 拖拽 / 跳转时再按快照对齐一次。
  */
 export const VideoProgressBar: React.FC<{
   trackRef: React.RefObject<HTMLDivElement | null>;
+  videoRef: React.RefObject<HTMLVideoElement | null>;
   duration: number;
   currentTime: number;
+  isPlaying: boolean;
   bufferedRatio: number;
   progressRatio: number;
   isScrubbing: boolean;
@@ -56,8 +68,10 @@ export const VideoProgressBar: React.FC<{
   onTogglePlay: () => void;
 }> = ({
   trackRef,
+  videoRef,
   duration,
   currentTime,
+  isPlaying,
   bufferedRatio,
   progressRatio,
   isScrubbing,
@@ -71,6 +85,47 @@ export const VideoProgressBar: React.FC<{
   onSeekTo,
   onTogglePlay,
 }) => {
+  const fillRef = useRef<HTMLDivElement>(null);
+  const handleRef = useRef<HTMLDivElement>(null);
+
+  const applyRatio = useCallback((ratio: number) => {
+    const clamped = Math.min(1, Math.max(0, Number.isFinite(ratio) ? ratio : 0));
+    const percent = `${clamped * 100}%`;
+    if (fillRef.current) fillRef.current.style.width = percent;
+    if (handleRef.current) handleRef.current.style.left = `calc(${percent} - 7px)`;
+  }, []);
+
+  // 暂停 / 拖拽 / 键盘跳转：以元素真实时间为准，避免 timeupdate 的 250ms 回跳
+  useLayoutEffect(() => {
+    if (isScrubbing) {
+      applyRatio(progressRatio);
+      return;
+    }
+    const video = videoRef.current;
+    if (video && duration > 0 && video.readyState >= 1) {
+      applyRatio(video.currentTime / duration);
+    } else {
+      applyRatio(progressRatio);
+    }
+  }, [applyRatio, duration, isScrubbing, progressRatio, videoRef]);
+
+  // 播放中：只写样式，不触发 React 重渲染
+  useEffect(() => {
+    if (!isPlaying || isScrubbing || duration <= 0) return;
+    let raf = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      raf = window.requestAnimationFrame(tick);
+      if (now - last < PROGRESS_FRAME_MS) return;
+      last = now;
+      const video = videoRef.current;
+      if (!video) return;
+      applyRatio(video.currentTime / duration);
+    };
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, [applyRatio, duration, isPlaying, isScrubbing, videoRef]);
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (duration <= 0) return;
     const step = e.shiftKey ? KEYBOARD_SEEK_STEP_FINE : KEYBOARD_SEEK_STEP;
@@ -116,6 +171,7 @@ export const VideoProgressBar: React.FC<{
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
       onPointerLeave={onPointerLeave}
       onKeyDown={handleKeyDown}
     >
@@ -125,14 +181,16 @@ export const VideoProgressBar: React.FC<{
           className="absolute inset-y-0 left-0 bg-[rgba(255,255,255,0.28)]"
           style={{ width: `${bufferedRatio * 100}%` }}
         />
-        {/* 已播放 */}
+        {/* 已播放：宽度由 rAF 直写，见组件注释 */}
         <div
+          ref={fillRef}
           className="absolute inset-y-0 left-0 bg-[var(--accent-blue)]"
           style={{ width: `${progressRatio * 100}%` }}
         />
       </div>
       {/* 滑柄 */}
       <div
+        ref={handleRef}
         className={`absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-white shadow-md transition-transform duration-120 ${
           isScrubbing || hoverRatio !== null ? 'scale-100' : 'scale-0'
         }`}
@@ -160,6 +218,7 @@ export const PlaybackControls: React.FC<{
   showRemaining: boolean;
   onTogglePlay: () => void;
   onSeekBy: (seconds: number) => void;
+  onStepFrame: (direction: 1 | -1) => void;
   onToggleShowRemaining: () => void;
 }> = ({
   isPlaying,
@@ -168,6 +227,7 @@ export const PlaybackControls: React.FC<{
   showRemaining,
   onTogglePlay,
   onSeekBy,
+  onStepFrame,
   onToggleShowRemaining,
 }) => (
   <>
@@ -189,6 +249,12 @@ export const PlaybackControls: React.FC<{
     </ControlButton>
     <ControlButton label={`快进 ${SEEK_STEP} 秒（L）`} onClick={() => onSeekBy(SEEK_STEP)}>
       <ForwardIcon />
+    </ControlButton>
+    <ControlButton label="上一帧（,）" onClick={() => onStepFrame(-1)}>
+      <FrameStepIcon direction={-1} />
+    </ControlButton>
+    <ControlButton label="下一帧（.）" onClick={() => onStepFrame(1)}>
+      <FrameStepIcon direction={1} />
     </ControlButton>
 
     <button
@@ -220,6 +286,8 @@ export const ViewControls: React.FC<{
   muted: boolean;
   effectiveVolume: number;
   isFullscreen: boolean;
+  isPiP: boolean;
+  pipAvailable: boolean;
   onToggleLoop: () => void;
   onToggleMenu: (menu: VideoMenu) => void;
   onSelectRate: (rate: number) => void;
@@ -237,6 +305,8 @@ export const ViewControls: React.FC<{
   muted,
   effectiveVolume,
   isFullscreen,
+  isPiP,
+  pipAvailable,
   onToggleLoop,
   onToggleMenu,
   onSelectRate,
@@ -261,7 +331,7 @@ export const ViewControls: React.FC<{
       <button
         type="button"
         onClick={() => onToggleMenu('speed')}
-        title="播放速度"
+        title="播放速度（< / >）"
         aria-label="播放速度"
         className={`h-9 px-2.5 rounded-lg text-caption font-semibold tabular-nums transition-colors ${
           openMenu === 'speed' || rate !== 1
@@ -278,6 +348,9 @@ export const ViewControls: React.FC<{
               {option === 1 ? '正常' : `${option}×`}
             </PopoverItem>
           ))}
+          <p className="px-3 pt-1 pb-1.5 text-caption leading-snug text-[rgba(255,255,255,0.42)] w-44">
+            &lt; / &gt; 调倍速，, / . 逐帧
+          </p>
         </Popover>
       )}
     </div>
@@ -342,12 +415,14 @@ export const ViewControls: React.FC<{
       </div>
     </div>
 
-    <ControlButton label="画中画" onClick={onTogglePiP}>
-      <Glyph size={18}>
-        <rect x="2" y="4" width="20" height="16" rx="2" />
-        <rect x="12" y="12" width="8" height="6" rx="1" fill="currentColor" stroke="none" />
-      </Glyph>
-    </ControlButton>
+    {pipAvailable && (
+      <ControlButton label={isPiP ? '退出画中画' : '画中画'} active={isPiP} onClick={onTogglePiP}>
+        <Glyph size={18}>
+          <rect x="2" y="4" width="20" height="16" rx="2" />
+          <rect x="12" y="12" width="8" height="6" rx="1" fill="currentColor" stroke="none" />
+        </Glyph>
+      </ControlButton>
+    )}
 
     <ControlButton label={isFullscreen ? '退出全屏' : '全屏'} onClick={onToggleFullscreen}>
       {isFullscreen ? (

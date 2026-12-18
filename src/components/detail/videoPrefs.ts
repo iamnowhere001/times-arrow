@@ -6,8 +6,7 @@
  * 存储失败（隐私模式 / 存储不可用）一律静默回退，不影响播放。
  */
 
-/** 倍速档位 */
-export const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+import { isPlaybackRate } from '@/lib/media/videoPlayback';
 
 /** 画质：适应窗口（等比缩放）/ 原始尺寸（1:1 像素，可拖动查看细节） */
 export type QualityMode = 'fit' | 'actual';
@@ -36,7 +35,7 @@ export function loadPrefs(): VideoPrefs {
     const raw = window.localStorage.getItem(PREFS_KEY);
     if (!raw) return DEFAULT_PREFS;
     const parsed = JSON.parse(raw) as Partial<VideoPrefs>;
-    const rate = SPEED_OPTIONS.includes(parsed.rate as number) ? (parsed.rate as number) : 1;
+    const rate = isPlaybackRate(parsed.rate) ? parsed.rate : 1;
     const volume = typeof parsed.volume === 'number' ? Math.min(1, Math.max(0, parsed.volume)) : 1;
     return {
       volume,

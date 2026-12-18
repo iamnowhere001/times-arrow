@@ -431,6 +431,19 @@ const QuickLook: React.FC<QuickLookProps> = ({
         case 'J':
           if (playback) playback.seekBy(-10);
           break;
+        // 逐帧查看：逗号 / 句点；上下档位用 Shift + 逗号 / 句点（即 < / >）
+        case ',':
+          if (isVideo) videoControlRef.current?.stepFrame(-1);
+          break;
+        case '.':
+          if (isVideo) videoControlRef.current?.stepFrame(1);
+          break;
+        case '<':
+          if (isVideo) videoControlRef.current?.adjustRate(-1);
+          break;
+        case '>':
+          if (isVideo) videoControlRef.current?.adjustRate(1);
+          break;
         case 'k':
         case 'K':
           if (playback) playback.togglePlay();
@@ -785,6 +798,8 @@ const QuickLook: React.FC<QuickLookProps> = ({
             photo={isVideo ? photo : liveVideo!}
             controlRef={videoControlRef}
             onRevealInFinder={revealInFinder}
+            onNext={isVideo && hasNext ? onNext : undefined}
+            onPrev={isVideo && hasPrev ? onPrev : undefined}
           />
         ) : isAudio ? (
           <AudioPlayer

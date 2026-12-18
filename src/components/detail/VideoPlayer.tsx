@@ -9,10 +9,20 @@ import React, {
 import { Photo } from '@/types';
 import { videoPlaybackOutlook } from '@/lib/media/mediaTypes';
 import { isDecoderMissing, NO_DECODER_REASON } from '@/lib/media/videoErrors';
+import { formatClock } from '@/lib/format/videoClock';
+import {
+  clampPlaybackTime,
+  stepFrameTime,
+  stepSpeed,
+  surfaceDoubleClickAction,
+} from '@/lib/media/videoPlayback';
+import { assetKeyOf } from '@/lib/media/photoIdentity';
+import { forgetPosition } from '@/lib/media/videoResume';
 import { openWithSystem } from '@/services/fileService';
 import { BASE_THUMB_SIZE } from '@/lib/cache/thumbCache';
 import { useVideoPoster } from '@/hooks/useVideoPoster';
 import { useVideoMediaEvents } from '@/hooks/useVideoMediaEvents';
+import { useVideoMediaSession } from '@/hooks/useVideoMediaSession';
 import { useVideoTrackScrub } from '@/hooks/useVideoTrackScrub';
 import { loadPrefs, savePrefs, QualityMode, VideoPrefs } from './videoPrefs';
 import { VideoHud, VideoHudState } from './VideoHud';
@@ -49,6 +59,10 @@ export interface VideoPlayerHandle {
   toggleMute: () => void;
   /** 全屏切换 */
   toggleFullscreen: () => void;
+  /** 逐帧前后移动（会先暂停） */
+  stepFrame: (direction: 1 | -1) => void;
+  /** 步进倍速档位 */
+  adjustRate: (direction: 1 | -1) => void;
   /** 复位视图（回到适应窗口、清除平移） */
   resetView: () => void;
   /** 是否处于全屏（供外层键盘处理判断优先级） */
@@ -59,6 +73,9 @@ interface VideoPlayerProps {
   photo: Photo;
   /** 无法解码时的兜底入口 */
   onRevealInFinder?: () => void;
+  /** 系统媒体键的下一段 / 上一段（QuickLook 传入；没有相邻项时不接） */
+  onNext?: () => void;
+  onPrev?: () => void;
   /** 命令式句柄：让 QuickLook 的全局键盘能驱动播放 */
   controlRef?: React.Ref<VideoPlayerHandle>;
 }
@@ -71,6 +88,8 @@ const BUFFERING_HIDE_DELAY = 220;
 const CLICK_DELAY = 180;
 /** 操作反馈浮层（快进 / 快退 / 音量）的停留时长 */
 const HUD_DURATION = 700;
+/** 双击左右两侧快进 / 快退的秒数（与 J / L 一致） */
+const DOUBLE_CLICK_SEEK_SECONDS = 10;
 /**
  * 解码看门狗的判定延时。
  *
@@ -80,12 +99,20 @@ const HUD_DURATION = 700;
 const DECODER_PROBE_DELAY = 1500;
 
 /** 视频表面可点击区域：单击播放/暂停，双击全屏 */
-const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, controlRef }) => {
+const VideoPlayer: React.FC<VideoPlayerProps> = ({
+  photo,
+  onRevealInFinder,
+  onNext,
+  onPrev,
+  controlRef,
+}) => {
   const prefs = useMemo(loadPrefs, []);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorReason, setErrorReason] = useState('');
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
+  /** 首次加载超过一小段延迟才亮「加载中」，避免快速切换时每次都闪一下转圈 */
+  const [showLoading, setShowLoading] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -96,6 +123,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
   const [loop, setLoop] = useState(prefs.loop);
   const [quality, setQuality] = useState<QualityMode>(prefs.quality);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isPiP, setIsPiP] = useState(false);
   const [showControls, setShowControls] = useState(true);
   const [openMenu, setOpenMenu] = useState<VideoMenu | null>(null);
   const [hoverRatio, setHoverRatio] = useState<number | null>(null);
@@ -121,6 +149,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
   const panStartRef = useRef({ pointerX: 0, pointerY: 0, originX: 0, originY: 0 });
   /** 本次指针交互是否真的发生了拖动：拖动结束时不应再触发「播放/暂停」 */
   const didPanRef = useRef(false);
+  /** 拖拽进度时暂停缓冲指示（同步读取，避免事件闭包拿到旧 state） */
+  const isScrubbingRef = useRef(false);
   const [isPanning, setIsPanning] = useState(false);
 
   /** 首帧海报：视频解码完成前先用它铺底，避免黑屏闪烁。
@@ -205,8 +235,20 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
 
   useEffect(() => () => clearHideTimer(), [clearHideTimer]);
 
+  /* ------------------------------ 首次加载反馈 ------------------------------ */
+  useEffect(() => {
+    if (status !== 'loading') {
+      setShowLoading(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowLoading(true), 500);
+    return () => window.clearTimeout(timer);
+  }, [status, photo.id]);
+
   /* ------------------------------ 缓冲反馈 ------------------------------ */
   const showBuffering = useCallback(() => {
+    // 拖进度条时每一跳都会触发 seeking，转圈会跟着手指一直闪
+    if (isScrubbingRef.current) return;
     if (bufferingTimerRef.current !== null) window.clearTimeout(bufferingTimerRef.current);
     bufferingTimerRef.current = window.setTimeout(() => setIsBuffering(true), BUFFERING_HIDE_DELAY);
   }, []);
@@ -218,6 +260,18 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
     }
     setIsBuffering(false);
   }, []);
+
+  /** 拖拽期间静默缓冲指示；松手落点若仍在 seek，则交回普通 seek 的 220ms 延时判定 */
+  useEffect(() => {
+    const wasScrubbing = isScrubbingRef.current;
+    isScrubbingRef.current = isScrubbing;
+    if (isScrubbing) {
+      hideBuffering();
+    } else if (wasScrubbing) {
+      const video = videoRef.current;
+      if (video?.seeking) showBuffering();
+    }
+  }, [isScrubbing, hideBuffering, showBuffering]);
 
   /** 中央短暂反馈：键盘 / 按钮调整进度与音量时给出可见结果，避免「按了但没反应」 */
   const showHud = useCallback((kind: VideoHudState['kind'], text: string) => {
@@ -264,19 +318,27 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
   }, [photo.id, status, hideBuffering]);
 
   /* ------------------------------ 播放控制 ------------------------------ */
+  /** 只请求播放（系统媒体键的 play 事件不能走 toggle，否则状态错位时会反着来） */
+  const requestPlay = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    // 播完后再次播放：从头开始，符合大多数播放器的预期
+    if (video.ended) video.currentTime = 0;
+    void video.play().catch(() => {
+      /* 自动播放被拦截时保持暂停，由中央按钮提示用户 */
+    });
+  }, []);
+
+  const requestPause = useCallback(() => {
+    videoRef.current?.pause();
+  }, []);
+
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
-    if (video.paused || video.ended) {
-      // 播完后再次点击：从头开始，符合大多数播放器的预期
-      if (video.ended) video.currentTime = 0;
-      void video.play().catch(() => {
-        /* 自动播放被拦截时保持暂停，由中央按钮提示用户 */
-      });
-    } else {
-      video.pause();
-    }
-  }, []);
+    if (video.paused || video.ended) requestPlay();
+    else requestPause();
+  }, [requestPause, requestPlay]);
 
   /** 跳到绝对时间点（秒），越界时钳制到 [0, 时长] */
   const seekTo = useCallback(
@@ -284,7 +346,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
       const video = videoRef.current;
       if (!video) return;
       const total = Number.isFinite(video.duration) ? video.duration : effectiveDuration;
-      const next = Math.min(Math.max(0, seconds), total > 0 ? total : seconds);
+      const next = clampPlaybackTime(seconds, total);
       video.currentTime = next;
       setCurrentTime(next);
     },
@@ -302,6 +364,45 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
       );
     },
     [seekTo, showHud]
+  );
+
+  /** 逐帧查看：先暂停，再按约 1/30 秒步进 */
+  const stepFrame = useCallback(
+    (direction: 1 | -1) => {
+      const video = videoRef.current;
+      if (!video) return;
+      if (!video.paused) video.pause();
+      const total =
+        Number.isFinite(video.duration) && video.duration > 0 ? video.duration : effectiveDuration;
+      const next = stepFrameTime(video.currentTime, direction, total);
+      try {
+        video.currentTime = next;
+      } catch {
+        return;
+      }
+      setCurrentTime(next);
+      showHud('frame', direction > 0 ? '下一帧' : '上一帧');
+    },
+    [effectiveDuration, showHud]
+  );
+
+  /** 应用一个倍速档位（菜单点击与键盘步进共用同一入口） */
+  const applyRate = useCallback(
+    (next: number) => {
+      const video = videoRef.current;
+      if (video) video.playbackRate = next;
+      setRate(next);
+      setOpenMenu(null);
+      showHud('speed', `${next}×`);
+    },
+    [showHud]
+  );
+
+  const adjustRate = useCallback(
+    (direction: 1 | -1) => {
+      applyRate(stepSpeed(rate, direction));
+    },
+    [applyRate, rate]
   );
 
   const nudgeVolume = useCallback(
@@ -354,7 +455,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
 
   const togglePiP = useCallback(async () => {
     const video = videoRef.current;
-    if (!video?.requestPictureInPicture) return;
+    if (!video?.requestPictureInPicture || !document.pictureInPictureEnabled) return;
     try {
       if (document.pictureInPictureElement) {
         await document.exitPictureInPicture();
@@ -386,12 +487,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
     setOpenMenu((prev) => (prev === menu ? null : menu));
   }, []);
 
-  const selectRate = useCallback((next: number) => {
-    const video = videoRef.current;
-    if (video) video.playbackRate = next;
-    setRate(next);
-    setOpenMenu(null);
-  }, []);
+  const selectRate = useCallback((next: number) => applyRate(next), [applyRate]);
 
   const selectQuality = useCallback((next: QualityMode) => {
     setQuality(next);
@@ -415,13 +511,31 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
       nudgeVolume,
       toggleMute,
       toggleFullscreen,
+      stepFrame,
+      adjustRate,
       resetView,
       isFullscreen: () => Boolean(document.fullscreenElement),
     }),
-    [togglePlay, seekBy, nudgeVolume, toggleMute, toggleFullscreen, resetView]
+    [
+      togglePlay,
+      seekBy,
+      nudgeVolume,
+      toggleMute,
+      toggleFullscreen,
+      stepFrame,
+      adjustRate,
+      resetView,
+    ]
   );
 
   /* ------------------------------ 媒体事件 ------------------------------ */
+  const handleResumed = useCallback(
+    (seconds: number) => {
+      showHud('resume', `从 ${formatClock(seconds)} 继续`);
+    },
+    [showHud]
+  );
+
   const { handleLoadedMetadata, handleProgress, handleTimeUpdate, handleError } =
     useVideoMediaEvents({
       photo,
@@ -437,7 +551,38 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
       setBufferedEnd,
       setCurrentTime,
       hideBuffering,
+      onResumed: handleResumed,
     });
+
+  useVideoMediaSession({
+    photo,
+    posterSrc: poster.src,
+    videoRef,
+    isPlaying,
+    duration: effectiveDuration,
+    rate,
+    currentTime,
+    onPlay: requestPlay,
+    onPause: requestPause,
+    onSeekTo: seekTo,
+    onSeekBy: seekBy,
+    onNext,
+    onPrev,
+  });
+
+  /* ------------------------------ 画中画状态 ------------------------------ */
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const onEnterPiP = () => setIsPiP(true);
+    const onLeavePiP = () => setIsPiP(false);
+    video.addEventListener('enterpictureinpicture', onEnterPiP);
+    video.addEventListener('leavepictureinpicture', onLeavePiP);
+    return () => {
+      video.removeEventListener('enterpictureinpicture', onEnterPiP);
+      video.removeEventListener('leavepictureinpicture', onLeavePiP);
+    };
+  }, []);
 
   /* ------------------------------ 全屏状态同步 ------------------------------ */
   useEffect(() => {
@@ -446,10 +591,11 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
 
-  // 关闭预览 / 切换条目时若仍停留在全屏，必须显式退出，否则整个应用会卡在全屏态
+  // 关闭预览 / 切换条目时若仍停留在全屏或画中画，必须显式退出，否则整个应用会卡在全屏态
   useEffect(
     () => () => {
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+      if (document.pictureInPictureElement) void document.exitPictureInPicture().catch(() => {});
     },
     []
   );
@@ -481,13 +627,22 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
     }, CLICK_DELAY);
   }, [togglePlay]);
 
-  const handleSurfaceDoubleClick = useCallback(() => {
-    if (clickTimerRef.current !== null) {
-      window.clearTimeout(clickTimerRef.current);
-      clickTimerRef.current = null;
-    }
-    toggleFullscreen();
-  }, [toggleFullscreen]);
+  const handleSurfaceDoubleClick = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (clickTimerRef.current !== null) {
+        window.clearTimeout(clickTimerRef.current);
+        clickTimerRef.current = null;
+      }
+      const rect = rootRef.current?.getBoundingClientRect();
+      const action = rect
+        ? surfaceDoubleClickAction(e.clientX - rect.left, rect.width)
+        : 'fullscreen';
+      if (action === 'seek-back') seekBy(-DOUBLE_CLICK_SEEK_SECONDS);
+      else if (action === 'seek-forward') seekBy(DOUBLE_CLICK_SEEK_SECONDS);
+      else toggleFullscreen();
+    },
+    [seekBy, toggleFullscreen]
+  );
 
   // 原始尺寸模式下画面可能超出视口，允许拖动查看（限制在画面范围内，避免拖飞）
   const handlePanStart = useCallback(
@@ -551,6 +706,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
   const actualMode = quality === 'actual' && mediaSize.width > 0;
   /** 音量滑杆与时间码的当前值（静音时按 0 显示） */
   const effectiveVolume = muted ? 0 : volume;
+  const pipAvailable = Boolean(document.pictureInPictureEnabled);
 
   /**
    * 画面容器的比例。
@@ -596,7 +752,10 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
     onCanPlay: hideBuffering,
     onProgress: handleProgress,
     onTimeUpdate: handleTimeUpdate,
-    onEnded: () => setIsPlaying(false),
+    onEnded: () => {
+      setIsPlaying(false);
+      forgetPosition(assetKeyOf(photo));
+    },
     onError: handleError,
     onVolumeChange: (e) => {
       setVolume(e.currentTarget.volume);
@@ -608,7 +767,9 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
   return (
     <div
       ref={rootRef}
-      className="relative w-full h-full flex items-center justify-center overflow-hidden bg-black"
+      className={`relative w-full h-full flex items-center justify-center overflow-hidden bg-black ${
+        !showControls ? 'cursor-none' : ''
+      }`}
       onMouseMove={revealControls}
       onMouseLeave={() => {
         if (isPlaying && !openMenu && !isScrubbing) setShowControls(false);
@@ -638,8 +799,10 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
         onPointerUp={handlePanEnd}
       />
 
-      {/* 缓冲指示 */}
-      {isBuffering && status !== 'error' && <VideoBuffering />}
+      {/* 缓冲 / 首次加载指示 */}
+      {(isBuffering || showLoading) && status !== 'error' && (
+        <VideoBuffering label={showLoading && !isBuffering ? '加载中…' : '缓冲中…'} />
+      )}
 
       {/* 操作反馈：快进 / 快退 / 音量变化时短暂提示，避免键位操作没有可见结果 */}
       {hud && status !== 'error' && <VideoHud hud={hud} />}
@@ -683,14 +846,19 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
         >
           <VideoProgressBar
             trackRef={trackRef}
+            videoRef={videoRef}
             duration={effectiveDuration}
             currentTime={currentTime}
+            isPlaying={isPlaying}
             bufferedRatio={bufferedRatio}
             progressRatio={progressRatio}
             isScrubbing={isScrubbing}
             hoverRatio={hoverRatio}
             previewRatio={previewRatio}
-            onPointerDown={handleTrackPointerDown}
+            onPointerDown={(e) => {
+              hideBuffering();
+              handleTrackPointerDown(e);
+            }}
             onPointerMove={handleTrackPointerMove}
             onPointerUp={handleTrackPointerUp}
             onPointerLeave={() => setHoverRatio(null)}
@@ -708,6 +876,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
               showRemaining={showRemaining}
               onTogglePlay={togglePlay}
               onSeekBy={seekBy}
+              onStepFrame={stepFrame}
               onToggleShowRemaining={toggleShowRemaining}
             />
 
@@ -722,6 +891,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ photo, onRevealInFinder, cont
               muted={muted}
               effectiveVolume={effectiveVolume}
               isFullscreen={isFullscreen}
+              isPiP={isPiP}
+              pipAvailable={pipAvailable}
               onToggleLoop={toggleLoop}
               onToggleMenu={toggleMenu}
               onSelectRate={selectRate}

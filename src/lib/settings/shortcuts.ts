@@ -93,9 +93,12 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: [['Space'], ['K']], desc: '播放 / 暂停' },
       { keys: [['J']], desc: '快退 10 秒' },
       { keys: [['L']], desc: '快进 10 秒' },
+      { keys: [['<'], ['>']], desc: '降低 / 提高播放速度' },
+      { keys: [[','], ['.']], desc: '上一帧 / 下一帧（先暂停再逐帧）' },
       { keys: [['↑'], ['↓']], desc: '音量增减' },
       { keys: [['M']], desc: '静音切换' },
       { keys: [['双击画面']], desc: '全屏 / 退出全屏' },
+      { keys: [['双击左右两侧']], desc: '快退 / 快进 10 秒' },
     ],
   },
   {
