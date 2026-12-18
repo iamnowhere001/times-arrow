@@ -180,17 +180,21 @@ tsgolint 走 `require()` 的跨模块推断在 CJS 侧不可靠（实测 7 处�
 
 ## 4. Definition of Done
 
-- [ ] `npm run typecheck` 通过
-- [ ] `npm run lint` 0 problems
-- [ ] `npm run format:check` 通过
-- [ ] `npm run test` 通过；改主进程必须跑 `test:main`
-- [ ] 改构建 / 打包 / 入口 / 窗口 / 协议时 `npm run build` 通过，必要时跑 `test:smoke`
-- [ ] 新增纯逻辑有单测；新增 IPC / 权限 / 迁移有主进程测试
-- [ ] 新增 / 修改文档链接可解析（`docsConsistency.test.ts`）
-- [ ] 手动验证相关路径：导入、选择、操作、失败、重启恢复
+按改动规模选档位，**不要给 XS 改动套完整走查**：
+
+| 档位 | 判据 | 必须做 |
+| --- | --- | --- |
+| XS | 单文件：文案 / 样式 / 注释 / 测试 | 定向测试 + `npm run check` |
+| S / M | 多文件，但不写盘、不改持久化 | `npm run check` + 改动面对应的 1 条手动路径 |
+| L / 触盘 | 文件写盘、持久化、迁移、IPC 契约、授权 | `npm run check` + 完整走查：导入 → 选择 → 操作 → 制造一次失败 → 重启恢复 |
+
+`npm run check` 已经覆盖 typecheck / lint / format / 单测 / 主进程测试 / 文档守卫，不再逐条复述。此外：
+
+- [ ] 改构建 / 打包 / 入口 / 窗口 / 协议时 `npm run verify:full` 通过，必要时跑 `test:smoke`
+- [ ] 新增纯逻辑有单测；新增 IPC / 权限 / 迁移 / 写盘有主进程测试
 - [ ] 同步文档：行为 → `README.md`；任务 → `ROADMAP.md` §10；用户可感知 → `CHANGELOG.md`；方向 → `ROADMAP.md` §4；关键取舍 → `docs/decisions.md`（先加 ADR 再改代码）；架构 → `docs/architecture.md`
 
-> 提交前最省事的顺序：`npm run check`（等价 verify，输出一行）→ 手动验证 → `npm run verify:full`（如涉及构建）。
+> 提交前最省事的顺序：`npm run check`（一行输出）→ 按档位手动验证 → `npm run verify:full`（如涉及构建）。
 
 ---
 
